@@ -9,6 +9,7 @@ if (api.protocol !== 'https:' || api.username || api.password || api.pathname !=
 }
 
 export const config = {
+  git: { deploymentEnabled: { master: false } },
   rewrites: [
     { source: '/api/:path*', destination: `${api.origin}/api/:path*` },
     { source: '/(.*)', destination: '/index.html' },

@@ -1,0 +1,40 @@
+name: Deploy UI to Vercel
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: deploy-ui
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Request Vercel deploy
+        shell: bash
+        env:
+          DEPLOY_HOOK: ${{ secrets.VERCEL_DEPLOY_HOOK }}
+        run: |
+          if [[ -z "$DEPLOY_HOOK" ]]; then
+            echo "::error::GitHub Actions secret VERCEL_DEPLOY_HOOK is missing."
+            exit 1
+          fi
+
+          if ! status="$(curl --silent --output /dev/null --write-out '%{http_code}' \
+            --request POST --proto '=https' --connect-timeout 10 --max-time 30 \
+            --url "$DEPLOY_HOOK")"; then
+            echo "::error::Could not reach the Vercel deploy hook."
+            exit 1
+          fi
+
+          if [[ "$status" != 2?? ]]; then
+            echo "::error::Vercel rejected the deploy request (HTTP $status)."
+            exit 1
+          fi
+
+          echo "Vercel accepted the deploy request (HTTP $status)."
