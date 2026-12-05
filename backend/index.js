@@ -1,4 +1,9 @@
+import { fileURLToPath } from 'node:url'
+import { config as loadEnv } from 'dotenv'
 import express from 'express'
+import { initializeUserDatabase } from './config/db.js'
+
+loadEnv({ path: fileURLToPath(new URL('.env', import.meta.url)), quiet: true })
 
 const app = express()
 const port = Number(process.env.PORT || 3000)
@@ -7,6 +12,13 @@ app.get('/', (_req, res) => {
   res.type('text/plain').send('Hello World!')
 })
 
-const server = app.listen(port, () => {
-  console.log(`Server listening on port ${server.address().port}`)
-})
+try {
+  await initializeUserDatabase()
+  const server = app.listen(port)
+  server.once('listening', () => {
+    console.log(`Server listening on port ${server.address().port}`)
+  })
+} catch (error) {
+  console.error(error.message)
+  process.exitCode = 1
+}
