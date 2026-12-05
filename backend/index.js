@@ -1,4 +1,5 @@
 import { fileURLToPath } from 'node:url'
+import cors from 'cors'
 import { config as loadEnv } from 'dotenv'
 import express from 'express'
 import { initializeUserDatabase } from './config/db.js'
@@ -9,13 +10,30 @@ loadEnv({ path: fileURLToPath(new URL('.env', import.meta.url)), quiet: true })
 const app = express()
 const port = Number(process.env.PORT || 3000)
 
-app.use('/api/auth', authRouter)
-
-app.get('/', (_req, res) => {
-  res.type('text/plain').send('Hello World!')
-})
+function configuredUiOrigin(value) {
+  if (!value?.trim()) return null
+  const url = new URL(value.trim())
+  if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password
+      || url.pathname !== '/' || url.search || url.hash) {
+    throw new Error('AUTH_ORIGIN must be an HTTP or HTTPS origin without a path.')
+  }
+  return url.origin
+}
 
 try {
+  const uiOrigin = configuredUiOrigin(process.env.AUTH_ORIGIN)
+  app.locals.authOrigin = uiOrigin
+  app.use('/api', cors({
+    origin: uiOrigin ? [uiOrigin] : false,
+    credentials: true,
+    methods: ['GET', 'HEAD', 'POST'],
+    allowedHeaders: ['Content-Type'],
+  }))
+  app.use('/api/auth', authRouter)
+  app.get('/', (_req, res) => {
+    res.type('text/plain').send('Hello World!')
+  })
+
   await initializeUserDatabase()
   const server = app.listen(port)
   server.once('listening', () => {

@@ -1,6 +1,6 @@
 export type SessionUser = {
   id: string
-  username: string
+  username: string | null
   email: string
   provider: 'Boardom' | 'Google'
   createdAt: string
@@ -13,8 +13,16 @@ const authErrors = [
   'accountExists',
   'invalidCredentials',
   'invalidRegistration',
+  'invalidEmail',
+  'invalidPassword',
   'rateLimited',
   'sessionUnavailable',
+  'googleUnavailable',
+  'googleSignInFailed',
+  'googleAccountConflict',
+  'invalidUsername',
+  'usernameTaken',
+  'usernameAlreadySet',
 ] as const
 
 type AuthErrorCode = 'authRequestFailed' | typeof authErrors[number]
@@ -42,7 +50,7 @@ async function request(endpoint: string, options?: RequestInit) {
   return response
 }
 
-function post(endpoint: string, body?: Credentials | (Credentials & { email: string })) {
+function post(endpoint: string, body?: object) {
   return request(endpoint, {
     method: 'POST',
     headers: body ? { 'Content-Type': 'application/json' } : undefined,
@@ -50,7 +58,7 @@ function post(endpoint: string, body?: Credentials | (Credentials & { email: str
   })
 }
 
-export async function signUp(details: Credentials & { email: string }): Promise<SessionUser> {
+export async function signUp(details: Credentials & { email: string }): Promise<SessionUser & { username: string }> {
   const response = await post('signup', details)
   const { user } = await response.json()
   return user
@@ -60,8 +68,24 @@ export async function signIn(credentials: Credentials) {
   await post('signin', credentials)
 }
 
+export async function getGoogleClientId(signal: AbortSignal): Promise<string | null> {
+  const response = await request('google/config', { signal })
+  const { clientId } = await response.json()
+  return clientId
+}
+
+export async function signInWithGoogle(credential: string) {
+  await post('google', { credential })
+}
+
 export async function getSession(signal?: AbortSignal): Promise<SessionUser | null> {
   const response = await request('session', { signal })
+  const { user } = await response.json()
+  return user
+}
+
+export async function setUpUsername(username: string): Promise<SessionUser> {
+  const response = await post('setup-username', { username })
   const { user } = await response.json()
   return user
 }

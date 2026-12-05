@@ -1,6 +1,6 @@
 import mongoose from 'mongoose'
 import AuthSession from '../models/AuthSession.js'
-import User from '../models/User.js'
+import User, { ensureUserIndexes } from '../models/User.js'
 
 const cluster = 'mongodb+srv://main.hjuuh70.mongodb.net/'
 
@@ -27,7 +27,7 @@ export async function initializeUserDatabase() {
       { nameOnly: true, authorizedCollections: true },
     ).hasNext()
     if (hasUsersCollection) {
-      await User.createIndexes()
+      await ensureUserIndexes()
       await AuthSession.createIndexes()
     }
   } catch (error) {

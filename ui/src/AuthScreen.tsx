@@ -1,14 +1,18 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { authErrorMessage, signIn, signUp } from './authApi'
+import { authErrorMessage, signIn, signInWithGoogle, signUp } from './authApi'
+import { isValidEmail, isValidPassword, isValidUsername } from './authValidation'
+import { GoogleSignIn } from './GoogleSignIn'
+import { PasswordField } from './PasswordField'
 import { translations } from './i18n'
 import type { Language } from './i18n'
 import logo from './assets/logo.png'
 
 type Mode = 'signin' | 'signup'
-type Field = 'username' | 'email' | 'password'
+type Field = 'username' | 'email' | 'password' | 'confirmation'
 type Feedback =
-  | { field: Field; message: 'usernameRequired' | 'invalidEmail' | 'passwordRequired' | 'passwordTooShort' }
+  | { field: Field; message: 'usernameRequired' | 'invalidUsername' | 'invalidEmail' | 'passwordRequired'
+    | 'invalidPassword' | 'confirmPasswordRequired' | 'passwordMismatch' }
   | { message: 'signUpComplete' | ReturnType<typeof authErrorMessage>; error?: boolean }
 
 export function AuthScreen({ language, onSignedIn }: {
@@ -19,6 +23,7 @@ export function AuthScreen({ language, onSignedIn }: {
   const [feedback, setFeedback] = useState<Feedback | null>(null)
   const [registeredUsername, setRegisteredUsername] = useState('')
   const [pending, setPending] = useState(false)
+  const authInProgress = useRef(false)
   const messages = translations[language]
   const signingUp = mode === 'signup'
 
@@ -28,28 +33,52 @@ export function AuthScreen({ language, onSignedIn }: {
     setMode(nextMode)
   }
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
+  async function authenticate(action: () => Promise<void>) {
+    if (authInProgress.current) return
+    authInProgress.current = true
+    setPending(true)
+    setFeedback(null)
+    try {
+      await action()
+    } catch (error) {
+      setFeedback({ message: authErrorMessage(error), error: true })
+    } finally {
+      authInProgress.current = false
+      setPending(false)
+    }
+  }
+
+  function onGoogleCredential(credential: string) {
+    void authenticate(async () => {
+      await signInWithGoogle(credential)
+      await onSignedIn()
+    })
+  }
+
+  function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (pending) return
     const form = event.currentTarget
     const username = form.querySelector<HTMLInputElement>('#username')
     const email = form.querySelector<HTMLInputElement>('#email')
     const password = form.querySelector<HTMLInputElement>('#password')
+    const confirmation = form.querySelector<HTMLInputElement>('#confirm-password')
 
-    if (username && !username.value.trim()) {
-      setFeedback({ field: 'username', message: 'usernameRequired' })
+    if (username && (!username.value.trim() || (signingUp && !isValidUsername(username.value)))) {
+      setFeedback({ field: 'username', message: username.value.trim() ? 'invalidUsername' : 'usernameRequired' })
       username.focus()
-    } else if (email && !email.validity.valid) {
+    } else if (email && !isValidEmail(email.value)) {
       setFeedback({ field: 'email', message: 'invalidEmail' })
       email.focus()
-    } else if (password && (!password.value || (signingUp && password.value.length < 8))) {
-      setFeedback({ field: 'password', message: password.value ? 'passwordTooShort' : 'passwordRequired' })
+    } else if (password && (!password.value || (signingUp && !isValidPassword(password.value)))) {
+      setFeedback({ field: 'password', message: password.value ? 'invalidPassword' : 'passwordRequired' })
       password.focus()
+    } else if (confirmation && (!confirmation.value || confirmation.value !== password?.value)) {
+      setFeedback({ field: 'confirmation', message: confirmation.value ? 'passwordMismatch' : 'confirmPasswordRequired' })
+      confirmation.focus()
     } else if (username && password) {
-      setPending(true)
-      setFeedback(null)
-      try {
-        const credentials = { username: username.value, password: password.value }
+      const credentials = { username: username.value, password: password.value }
+      void authenticate(async () => {
         if (signingUp && email) {
           const user = await signUp({ ...credentials, email: email.value })
           setRegisteredUsername(user.username)
@@ -59,11 +88,7 @@ export function AuthScreen({ language, onSignedIn }: {
           await signIn(credentials)
           await onSignedIn()
         }
-      } catch (error) {
-        setFeedback({ message: authErrorMessage(error), error: true })
-      } finally {
-        setPending(false)
-      }
+      })
     }
   }
 
@@ -88,12 +113,13 @@ export function AuthScreen({ language, onSignedIn }: {
         <label htmlFor="username">{messages.username}</label>
         <input
           id="username" name="username" type="text" autoComplete="username" required
-          maxLength={64}
+          maxLength={signingUp ? undefined : 64}
           defaultValue={signingUp ? '' : registeredUsername}
           disabled={pending}
           aria-invalid={invalidField === 'username'}
-          aria-describedby={invalidField === 'username' ? 'form-feedback' : undefined}
+          aria-describedby={invalidField === 'username' ? 'form-feedback' : signingUp ? 'username-hint' : undefined}
         />
+        {signingUp && <p id="username-hint" className="field-hint">{messages.usernameHint}</p>}
         {signingUp && (
           <>
             <label htmlFor="email">{messages.email}</label>
@@ -107,17 +133,34 @@ export function AuthScreen({ language, onSignedIn }: {
           </>
         )}
         <label htmlFor="password">{messages.password}</label>
-        <input
-          id="password" name="password" type="password"
+        <PasswordField
+          id="password" name="password"
           autoComplete={signingUp ? 'new-password' : 'current-password'}
+          showLabel={messages.showPassword}
+          hideLabel={messages.hidePassword}
           required
           minLength={signingUp ? 8 : undefined}
-          maxLength={128}
+          maxLength={signingUp ? undefined : 128}
           disabled={pending}
           aria-invalid={invalidField === 'password'}
           aria-describedby={invalidField === 'password' ? 'form-feedback' : signingUp ? 'password-hint' : undefined}
         />
         {signingUp && <p id="password-hint" className="field-hint">{messages.passwordHint}</p>}
+        {signingUp && (
+          <>
+            <label htmlFor="confirm-password">{messages.confirmPassword}</label>
+            <PasswordField
+              id="confirm-password" name="confirm-password"
+              autoComplete="new-password"
+              showLabel={messages.showConfirmPassword}
+              hideLabel={messages.hideConfirmPassword}
+              required
+              disabled={pending}
+              aria-invalid={invalidField === 'confirmation'}
+              aria-describedby={invalidField === 'confirmation' ? 'form-feedback' : undefined}
+            />
+          </>
+        )}
         {feedback && (
           <p id="form-feedback" className={isError ? 'form-error' : 'form-status'} role={isError ? 'alert' : 'status'}>
             {messages[feedback.message]}
@@ -125,6 +168,7 @@ export function AuthScreen({ language, onSignedIn }: {
         )}
         <button className="primary-button" type="submit" disabled={pending}>{pending ? messages.working : action}</button>
       </form>
+      <GoogleSignIn language={language} disabled={pending} onCredential={onGoogleCredential} />
     </section>
   )
 }

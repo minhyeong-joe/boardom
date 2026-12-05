@@ -1,6 +1,6 @@
 import express from 'express'
 import { rateLimit } from 'express-rate-limit'
-import { getSession, logout, signIn, signUp } from '../controllers/authController.js'
+import { getGoogleConfig, getSession, logout, setUpUsername, signIn, signInWithGoogle, signUp } from '../controllers/authController.js'
 import { logAuthEvent, logAuthRequest, sendAuthError } from '../auth/logging.js'
 
 export const authRouter = express.Router()
@@ -19,8 +19,11 @@ authRouter.use((req, res, next) => {
   if (req.method === 'POST') {
     const origin = req.get('origin')
     const protocol = process.env.NODE_ENV === 'production' ? 'https' : req.protocol
-    const expectedOrigin = process.env.AUTH_ORIGIN || `${protocol}://${req.get('host')}`
-    if ((origin && origin !== expectedOrigin) || req.get('sec-fetch-site') === 'cross-site') {
+    const requestOrigin = `${protocol}://${req.get('host')}`
+    const forbidden = origin
+      ? origin !== req.app.locals.authOrigin && origin !== requestOrigin
+      : req.get('sec-fetch-site') === 'cross-site'
+    if (forbidden) {
       return sendAuthError(res, 403, 'forbiddenOrigin')
     }
   }
@@ -30,7 +33,10 @@ authRouter.use((req, res, next) => {
 authRouter.use(express.json({ limit: '4kb' }))
 authRouter.post('/signup', limitAuthAttempts, signUp)
 authRouter.post('/signin', limitAuthAttempts, signIn)
+authRouter.get('/google/config', getGoogleConfig)
+authRouter.post('/google', limitAuthAttempts, signInWithGoogle)
 authRouter.get('/session', getSession)
+authRouter.post('/setup-username', limitAuthAttempts, setUpUsername)
 authRouter.post('/logout', logout)
 
 authRouter.use((error, _req, res, next) => {
