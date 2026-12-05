@@ -1,18 +1,25 @@
 import mongoose from 'mongoose'
-import { isValidEmail, isValidUsername } from '../auth/validation.js'
+import { isValidDisplayName, isValidEmail, isValidUsername } from '../auth/validation.js'
 
 export const usernameCollation = { locale: 'en', strength: 2 }
 
 const userSchema = new mongoose.Schema({
   username: {
     type: String,
-    required() {
-      return this.provider === 'Boardom'
-    },
-    trim: true,
+    required: true,
     validate: {
-      validator: (username) => username == null || isValidUsername(username),
-      message: 'Username must be 4 to 16 characters and use only letters, digits, hyphens, or underscores.',
+      validator(username) {
+        return this.provider !== 'Boardom' || isValidUsername(username)
+      },
+      message: 'Username must be 4 to 16 characters and use only letters and digits.',
+    },
+  },
+  displayName: {
+    type: String,
+    default: null,
+    validate: {
+      validator: (displayName) => displayName === null || isValidDisplayName(displayName),
+      message: 'Display name must be 2 to 24 characters and start with a letter or digit. Spaces, hyphens, underscores, and apostrophes are allowed. Spaces cannot be consecutive or at the end.',
     },
   },
   email: {
@@ -67,28 +74,28 @@ userSchema.index({ googleSubject: 1 }, {
 })
 
 userSchema.index({ username: 1 }, {
-  name: 'username_unique_case_insensitive',
+  name: 'boardom_username_unique_case_insensitive',
   unique: true,
-  partialFilterExpression: { username: { $type: 'string' } },
+  partialFilterExpression: { provider: 'Boardom', username: { $type: 'string' } },
   collation: usernameCollation,
 })
 
 const User = mongoose.model('User', userSchema)
 
 export async function ensureUserIndexes() {
-  // Keep uniqueness enforced while replacing the index that allowed only one missing username.
+  // Build the Boardom-only index before removing the older global indexes.
   await User.createIndexes()
   const indexes = await User.collection.indexes()
-  const legacy = indexes.find(({ name, key, unique, sparse, partialFilterExpression }) => (
-    name === 'username_1' && key.username === 1 && Object.keys(key).length === 1
-    && unique && !sparse && !partialFilterExpression
+  const legacy = indexes.filter(({ name, key, unique, sparse }) => (
+    (name === 'username_1' || name === 'username_unique_case_insensitive')
+    && key.username === 1 && Object.keys(key).length === 1 && unique && !sparse
   ))
-  if (!legacy) return
-
-  try {
-    await User.collection.dropIndex(legacy.name)
-  } catch (error) {
-    if (error.code !== 27) throw error
+  for (const { name } of legacy) {
+    try {
+      await User.collection.dropIndex(name)
+    } catch (error) {
+      if (error.code !== 27) throw error
+    }
   }
 }
 

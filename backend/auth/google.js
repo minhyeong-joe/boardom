@@ -1,5 +1,6 @@
 import { OAuth2Client } from 'google-auth-library'
 import User from '../models/User.js'
+import { isValidDisplayName } from './validation.js'
 
 const google = new OAuth2Client()
 
@@ -11,22 +12,53 @@ export async function verifyGoogleIdentity(credential, audience) {
   const ticket = await google.verifyIdToken({ idToken: credential, audience })
   const identity = ticket.getPayload()
   if (!identity?.sub || !identity.email || identity.email_verified !== true) return null
-  return { subject: identity.sub, email: identity.email.trim().toLowerCase() }
+  return {
+    subject: identity.sub,
+    email: identity.email.trim().toLowerCase(),
+    username: identity.name?.trim() || identity.sub,
+  }
 }
 
-export async function findOrCreateGoogleAccount({ subject, email }) {
+export async function findOrCreateGoogleAccount({ subject, email, username }) {
   const filter = { provider: 'Google', googleSubject: subject }
   const existing = await User.findOne(filter)
-  if (existing) return { account: existing, created: false }
+  if (existing) return { account: await syncGoogleUsername(existing, username), created: false }
 
   try {
-    const account = await User.create({ ...filter, email, passwordHash: null })
+    const account = await User.create({ ...filter, email, username, passwordHash: null })
     return { account, created: true }
   } catch (error) {
     if (error.code !== 11000) throw error
     const concurrentAccount = await User.findOne(filter)
-    if (concurrentAccount) return { account: concurrentAccount, created: false }
+    if (concurrentAccount) {
+      return { account: await syncGoogleUsername(concurrentAccount, username), created: false }
+    }
     if (error.keyPattern?.email) return { account: null, created: false }
     throw error
   }
+}
+
+async function syncGoogleUsername(account, username) {
+  if (account.$isDefault('displayName')) {
+    const migrated = await migrateLegacyGoogleAccount(account, username)
+    if (migrated) return migrated
+  } else if (account.username === username) {
+    return account
+  }
+
+  return User.findOneAndUpdate(
+    { _id: account.id, provider: 'Google' },
+    { $set: { username } },
+    { returnDocument: 'after' },
+  )
+}
+
+export function migrateLegacyGoogleAccount(account, username) {
+  // A missing field denotes legacy data. A stored null denotes pending setup.
+  const displayName = isValidDisplayName(account.username ?? '') ? account.username : null
+  return User.findOneAndUpdate(
+    { _id: account.id, provider: 'Google', displayName: { $exists: false } },
+    { $set: { username, displayName } },
+    { returnDocument: 'after' },
+  )
 }

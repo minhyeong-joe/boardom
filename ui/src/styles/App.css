@@ -416,6 +416,11 @@ input + label { margin-top: .35rem; }
 .password-visibility:focus-visible { outline-offset: 0; }
 .field-hint { margin: 0; color: var(--muted); font-size: .86rem; }
 .field-hint + label { margin-top: .35rem; }
+.name-requirements { display: grid; gap: .3rem; padding: 0; list-style: none; }
+.name-requirements li { display: flex; align-items: baseline; gap: .45rem; }
+.requirement-marker { flex: 0 0 1rem; text-align: center; font-weight: 700; }
+.requirement-marker[data-status="passed"] { color: var(--action-green-hover); }
+.requirement-marker[data-status="failed"] { color: var(--danger-red); }
 .form-error, .form-status { margin: .4rem 0; font-size: .9rem; }
 .form-error { color: var(--danger-red); }
 .form-status { color: var(--muted); }

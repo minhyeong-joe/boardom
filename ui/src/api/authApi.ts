@@ -1,6 +1,7 @@
 export type SessionUser = {
   id: string
-  username: string | null
+  username: string
+  displayName: string | null
   email: string
   provider: 'Boardom' | 'Google'
   createdAt: string
@@ -22,8 +23,8 @@ const authErrors = [
   'googleAccountConflict',
   'forbiddenOrigin',
   'invalidUsername',
-  'usernameTaken',
-  'usernameAlreadySet',
+  'invalidDisplayName',
+  'displayNameAlreadySet',
 ] as const
 
 type AuthErrorCode = 'authRequestFailed' | typeof authErrors[number]
@@ -59,7 +60,7 @@ function post(endpoint: string, body?: object) {
   })
 }
 
-export async function signUp(details: Credentials & { email: string }): Promise<SessionUser & { username: string }> {
+export async function signUp(details: Credentials & { email: string }): Promise<SessionUser> {
   const response = await post('signup', details)
   const { user } = await response.json()
   return user
@@ -85,8 +86,8 @@ export async function getSession(signal?: AbortSignal): Promise<SessionUser | nu
   return user
 }
 
-export async function setUpUsername(username: string): Promise<SessionUser> {
-  const response = await post('setup-username', { username })
+export async function setUpDisplayName(displayName: string): Promise<SessionUser> {
+  const response = await post('setup-display-name', { displayName })
   const { user } = await response.json()
   return user
 }

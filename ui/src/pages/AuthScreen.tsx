@@ -111,6 +111,7 @@ export function AuthScreen({ language, onSignedIn }: {
         <label htmlFor="username">{messages.username}</label>
         <input
           id="username" name="username" type="text" autoComplete="username" required
+          autoCapitalize="none" spellCheck={false}
           maxLength={signingUp ? undefined : 64}
           defaultValue={signingUp ? '' : registeredUsername}
           disabled={pending}

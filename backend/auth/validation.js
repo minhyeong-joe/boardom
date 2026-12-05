@@ -1,8 +1,15 @@
-const usernamePattern = /^[\p{L}\p{Nd}_-]{4,16}$/u
+const usernamePattern = /^[\p{L}\p{Nd}]{4,16}$/u
+const displayNamePattern = /^[\p{L}\p{Nd}][\p{L}\p{Nd} _'-]*$/u
 const emailPattern = /^[a-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\.[a-z0-9!#$%&'*+/=?^_`{|}~-]+)*@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i
 
 export function isValidUsername(value) {
-  return usernamePattern.test(value.trim())
+  return usernamePattern.test(value)
+}
+
+export function isValidDisplayName(value) {
+  const length = [...value].length
+  return length >= 2 && length <= 24 && displayNamePattern.test(value)
+    && !value.endsWith(' ') && !value.includes('  ')
 }
 
 export function isValidPassword(value) {

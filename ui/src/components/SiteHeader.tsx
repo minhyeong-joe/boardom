@@ -10,14 +10,14 @@ import logo from '../assets/logo.png'
 type HeaderProps = {
   language: Language
   home: string
-  username?: string | null
+  displayName?: string | null
   onLogout: () => void
   loggingOut: boolean
   logoutError: ReturnType<typeof authErrorMessage> | null
 }
 
-function AccountMenu({ language, username, onLogout, loggingOut, logoutError }: Omit<HeaderProps, 'home' | 'username'> & {
-  username: string
+function AccountMenu({ language, displayName, onLogout, loggingOut, logoutError }: Omit<HeaderProps, 'home' | 'displayName'> & {
+  displayName: string
 }) {
   const [open, setOpen] = useState(false)
   const account = useRef<HTMLDivElement>(null)
@@ -56,10 +56,10 @@ function AccountMenu({ language, username, onLogout, loggingOut, logoutError }: 
         ref={trigger}
         aria-expanded={open}
         aria-controls="header-account-options"
-        aria-label={`${username} · ${messages.accountMenu}`}
+        aria-label={`${displayName} · ${messages.accountMenu}`}
         onClick={() => setOpen((wasOpen) => !wasOpen)}
       >
-        <span>{username}</span>
+        <span>{displayName}</span>
         <img src={avatar} alt="" width="36" height="36" />
         <ChevronDown size={16} aria-hidden="true" />
       </button>
@@ -79,13 +79,13 @@ function AccountMenu({ language, username, onLogout, loggingOut, logoutError }: 
   )
 }
 
-export function SiteHeader({ home, username, ...accountProps }: HeaderProps) {
+export function SiteHeader({ home, displayName, ...accountProps }: HeaderProps) {
   const { pathname } = useLocation()
 
   return (
     <header className="site-header flex items-center justify-between gap-4 bg-paper">
       <Link className="header-logo" to={home}><img src={logo} alt="Boardom" /></Link>
-      {username && <AccountMenu key={pathname} username={username} {...accountProps} />}
+      {displayName && <AccountMenu key={pathname} displayName={displayName} {...accountProps} />}
     </header>
   )
 }

@@ -4,8 +4,8 @@ import AuthSession from '../models/AuthSession.js'
 import User, { usernameCollation } from '../models/User.js'
 import { hashPassword, verifyPassword } from '../auth/passwords.js'
 import { logAuthEvent, sendAuthError } from '../auth/logging.js'
-import { findOrCreateGoogleAccount, googleClientId, verifyGoogleIdentity } from '../auth/google.js'
-import { isValidEmail, isValidPassword, isValidUsername } from '../auth/validation.js'
+import { findOrCreateGoogleAccount, googleClientId, migrateLegacyGoogleAccount, verifyGoogleIdentity } from '../auth/google.js'
+import { isValidDisplayName, isValidEmail, isValidPassword, isValidUsername } from '../auth/validation.js'
 
 const cookieName = 'boardom_session'
 const sessionLifetime = 7 * 24 * 60 * 60 * 1000
@@ -28,16 +28,12 @@ function requestSessionId(req) {
   return token ? tokenHash(token) : undefined
 }
 
-function userResponse({ id, username, email, provider, createdAt, lastSignIn }) {
-  return { id, username: username ?? null, email, provider, createdAt, lastSignIn }
-}
-
-function readUsername(value) {
-  return typeof value === 'string' ? value.trim() : ''
+function userResponse({ id, username, displayName, email, provider, createdAt, lastSignIn }) {
+  return { id, username, displayName: displayName ?? null, email, provider, createdAt, lastSignIn }
 }
 
 function readCredentials(body) {
-  const username = readUsername(body?.username)
+  const username = typeof body?.username === 'string' ? body.username : ''
   const password = typeof body?.password === 'string' ? body.password : ''
   return { username, password }
 }
@@ -64,7 +60,9 @@ export async function signUp(req, res) {
 }
 
 export async function signIn(req, res) {
-  const { username, password } = readCredentials(req.body)
+  const credentials = readCredentials(req.body)
+  const { password } = credentials
+  const username = credentials.username.trim()
   if (!username || username.length > 64 || !password || password.length > 128) {
     return sendAuthError(res, 401, 'invalidCredentials')
   }
@@ -141,7 +139,12 @@ async function establishSession(req, res, accountFilter) {
 async function findSessionUser(req) {
   const id = requestSessionId(req)
   const session = id && await AuthSession.findOne({ _id: id, expiresAt: { $gt: new Date() } })
-  return session ? User.findById(session.userId) : null
+  const user = session ? await User.findById(session.userId).select('+googleSubject') : null
+  if (user?.provider === 'Google' && user.$isDefault('displayName')) {
+    const migrated = await migrateLegacyGoogleAccount(user, user.googleSubject)
+    return migrated ?? await User.findById(user.id)
+  }
+  return user
 }
 
 export async function getSession(req, res) {
@@ -150,30 +153,24 @@ export async function getSession(req, res) {
   return res.json({ user: user ? userResponse(user) : null })
 }
 
-export async function setUpUsername(req, res) {
+export async function setUpDisplayName(req, res) {
   const user = await findSessionUser(req)
   if (!user) return sendAuthError(res, 401, 'sessionUnavailable')
-  if (user.provider !== 'Google') return sendAuthError(res, 403, 'usernameSetupUnavailable')
-  const username = readUsername(req.body?.username)
-  if (!isValidUsername(username)) return sendAuthError(res, 400, 'invalidUsername')
+  const displayName = typeof req.body?.displayName === 'string' ? req.body.displayName : ''
+  if (!isValidDisplayName(displayName)) return sendAuthError(res, 400, 'invalidDisplayName')
 
-  try {
-    const updated = await User.findOneAndUpdate(
-      { _id: user.id, provider: 'Google', username: null },
-      { $set: { username } },
-      { returnDocument: 'after', runValidators: true },
-    )
-    if (updated) {
-      logAuthEvent(res, 'info', 'auth.user.username_set', { userId: updated.id, provider: updated.provider })
-      return res.json({ user: userResponse(updated) })
-    }
-    const current = await User.findById(user.id)
-    if (current?.username === username) return res.json({ user: userResponse(current) })
-    return sendAuthError(res, 409, 'usernameAlreadySet')
-  } catch (error) {
-    if (error.code === 11000) return sendAuthError(res, 409, 'usernameTaken')
-    throw error
+  const updated = await User.findOneAndUpdate(
+    { _id: user.id, displayName: null },
+    { $set: { displayName } },
+    { returnDocument: 'after', runValidators: true },
+  )
+  if (updated) {
+    logAuthEvent(res, 'info', 'auth.user.display_name_set', { userId: updated.id, provider: updated.provider })
+    return res.json({ user: userResponse(updated) })
   }
+  const current = await User.findById(user.id)
+  if (current?.displayName === displayName) return res.json({ user: userResponse(current) })
+  return sendAuthError(res, 409, 'displayNameAlreadySet')
 }
 
 export async function logout(req, res) {

@@ -5,7 +5,7 @@ import type { SessionUser } from './api/authApi'
 import { AuthScreen } from './pages/AuthScreen'
 import { GameCatalog, GameDetail } from './pages/GameCatalog'
 import { SiteHeader } from './components/SiteHeader'
-import { UsernameSetup } from './pages/UsernameSetup'
+import { DisplayNameSetup } from './pages/DisplayNameSetup'
 import { translations } from './i18n/translations'
 import type { Language } from './i18n/translations'
 import './styles/App.css'
@@ -20,7 +20,8 @@ function App() {
   const [loggingOut, setLoggingOut] = useState(false)
   const [logoutError, setLogoutError] = useState<ReturnType<typeof authErrorMessage> | null>(null)
   const messages = translations[language]
-  const home = user ? (user.username ? '/catalog' : '/setup-username') : '/'
+  const displayName = user?.displayName
+  const home = user ? (displayName ? '/catalog' : '/setup-display-name') : '/'
   const catalogRedirect = <Navigate to={home} replace />
 
   useEffect(() => {
@@ -63,7 +64,7 @@ function App() {
       <div className="app-shell">
         <SiteHeader
           home={home}
-          username={user?.username}
+          displayName={displayName}
           language={language}
           onLogout={onLogout}
           loggingOut={loggingOut}
@@ -89,17 +90,17 @@ function App() {
                 ? <Navigate to={home} replace />
                 : <AuthScreen language={language} onSignedIn={onSignedIn} />}
               />
-              <Route path="/setup-username" element={user && !user.username ? (
-                <UsernameSetup
+              <Route path="/setup-display-name" element={user && !displayName ? (
+                <DisplayNameSetup
                   language={language} onComplete={setUser} onLogout={onLogout}
                   loggingOut={loggingOut} logoutError={logoutError}
                 />
               ) : <Navigate to={home} replace />}
               />
-              <Route path="/catalog" element={user?.username ? <GameCatalog language={language} /> : catalogRedirect} />
-              <Route path="/catalog/:gameId" element={user?.username ? <GameDetail language={language} /> : catalogRedirect} />
-              <Route path="/catalog/:gameId/rules" element={user?.username ? <GameDetail language={language} view="rules" /> : catalogRedirect} />
-              <Route path="/catalog/:gameId/room" element={user?.username ? <GameDetail language={language} view="room" /> : catalogRedirect} />
+              <Route path="/catalog" element={displayName ? <GameCatalog language={language} /> : catalogRedirect} />
+              <Route path="/catalog/:gameId" element={displayName ? <GameDetail language={language} /> : catalogRedirect} />
+              <Route path="/catalog/:gameId/rules" element={displayName ? <GameDetail language={language} view="rules" /> : catalogRedirect} />
+              <Route path="/catalog/:gameId/room" element={displayName ? <GameDetail language={language} view="room" /> : catalogRedirect} />
               <Route path="*" element={<Navigate to={home} replace />} />
             </Routes>
           )}
