@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
-import { AuthError, authErrorMessage, getSession, logout } from './authApi'
-import type { SessionUser } from './authApi'
-import { AuthScreen } from './AuthScreen'
-import { GameCatalog, GameDetail } from './GameCatalog'
-import { SiteHeader } from './SiteHeader'
-import { UsernameSetup } from './UsernameSetup'
-import { translations } from './i18n'
-import type { Language } from './i18n'
-import './App.css'
+import { AuthError, authErrorMessage, getSession, logout } from './api/authApi'
+import type { SessionUser } from './api/authApi'
+import { AuthScreen } from './pages/AuthScreen'
+import { GameCatalog, GameDetail } from './pages/GameCatalog'
+import { SiteHeader } from './components/SiteHeader'
+import { UsernameSetup } from './pages/UsernameSetup'
+import { translations } from './i18n/translations'
+import type { Language } from './i18n/translations'
+import './styles/App.css'
 
 function App() {
   const [language, setLanguage] = useState<Language>(() => (

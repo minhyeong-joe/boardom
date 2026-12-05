@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { getGoogleClientId } from './authApi'
-import { translations } from './i18n'
-import type { Language } from './i18n'
+import { getGoogleClientId } from '../api/authApi'
+import { translations } from '../i18n/translations'
+import type { Language } from '../i18n/translations'
 
 type CredentialCallback = (result: { credential: string }) => void
 

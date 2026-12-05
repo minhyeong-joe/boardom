@@ -1,6 +1,14 @@
-import type { Language } from './i18n'
-import valeBanner from './assets/vale-of-eternity/banner.webp'
-import valeCover from './assets/vale-of-eternity/cover.jpg'
+import type { Language } from '../i18n/translations'
+import valeBanner from '../assets/vale-of-eternity/banner.jpg'
+import valeCover from '../assets/vale-of-eternity/cover.jpg'
+import splendorBanner from '../assets/splendor/banner.jpg'
+import splendorCover from '../assets/splendor/cover.jpg'
+import codenamesBanner from '../assets/codenames/banner.jpg'
+import codenamesCover from '../assets/codenames/cover.jpg'
+import coupBanner from '../assets/coup/banner.png'
+import coupCover from '../assets/coup/cover.jfif'
+import explodingKittensBanner from '../assets/exploding-kittens/banner.jpg'
+import explodingKittensCover from '../assets/exploding-kittens/cover.webp'
 
 export const playTimeCategories = ['short', 'medium', 'long'] as const
 export const complexityTiers = ['casual', 'intermediate', 'advanced'] as const
@@ -19,8 +27,6 @@ export type Game = {
   designer: string
   artist?: string
   developer?: string
-  sourceUrl: string
-  creditsUrl?: string
   banner?: string
   cover?: string
   rulebook?: { url: string; phases: LocalizedText[] }
@@ -41,7 +47,6 @@ export const games: readonly Game[] = [
     publisher: 'Mandoo Games',
     designer: 'Eric Hong',
     artist: 'Jiahui Eva Gao, Gautier Maïa, Stefano Martinuz, Erica Tormen, Jens Wiese',
-    sourceUrl: 'https://boardgamegeek.com/boardgame/385529',
     banner: valeBanner,
     cover: valeCover,
     rulebook: {
@@ -76,7 +81,8 @@ export const games: readonly Game[] = [
     publisher: 'Space Cowboys',
     designer: 'Marc André',
     artist: 'Pascal Quidault',
-    sourceUrl: 'https://boardgamegeek.com/boardgame/148228/splendor',
+    banner: splendorBanner,
+    cover: splendorCover,
   },
   {
     id: 'codenames',
@@ -93,8 +99,8 @@ export const games: readonly Game[] = [
     designer: 'Vlaada Chvátil',
     artist: 'Tomáš Kučerovský, Filip Murmak',
     developer: 'Czech Games Edition',
-    sourceUrl: 'https://boardgamegeek.com/boardgame/178900/codenames/credits',
-    creditsUrl: 'https://www.czechgames.com/for-press-games/codenames-2015',
+    banner: codenamesBanner,
+    cover: codenamesCover,
   },
   {
     id: 'coup',
@@ -109,7 +115,8 @@ export const games: readonly Game[] = [
     publishedAt: 2012,
     publisher: 'La Mame Games',
     designer: 'Rikki Tahta',
-    sourceUrl: 'https://boardgamegeek.com/boardgame/131357/coup',
+    banner: coupBanner,
+    cover: coupCover,
   },
   {
     id: 'exploding-kittens',
@@ -125,6 +132,7 @@ export const games: readonly Game[] = [
     publisher: 'Exploding Kittens',
     designer: 'Matthew Inman, Elan Lee, Shane Small',
     artist: 'Matthew Inman',
-    sourceUrl: 'https://boardgamegeek.com/boardgame/172225',
+    banner: explodingKittensBanner,
+    cover: explodingKittensCover,
   },
 ]

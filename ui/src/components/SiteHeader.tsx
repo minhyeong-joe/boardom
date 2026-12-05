@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { ChevronDown, History, LogOut, UserRound } from 'lucide-react'
 import { Link, useLocation } from 'react-router'
-import type { authErrorMessage } from './authApi'
-import { translations } from './i18n'
-import type { Language } from './i18n'
-import avatar from './assets/avatar_1.png'
-import logo from './assets/logo.png'
+import type { authErrorMessage } from '../api/authApi'
+import { translations } from '../i18n/translations'
+import type { Language } from '../i18n/translations'
+import avatar from '../assets/avatar_1.png'
+import logo from '../assets/logo.png'
 
 type HeaderProps = {
   language: Language

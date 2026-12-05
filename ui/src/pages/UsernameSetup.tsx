@@ -4,11 +4,11 @@ import {
 	authErrorMessage,
 	getSession,
 	setUpUsername,
-} from "./authApi";
-import type { SessionUser } from "./authApi";
-import { isValidUsername } from "./authValidation";
-import { translations } from "./i18n";
-import type { Language } from "./i18n";
+} from "../api/authApi";
+import type { SessionUser } from "../api/authApi";
+import { isValidUsername } from "../validation/authValidation";
+import { translations } from "../i18n/translations";
+import type { Language } from "../i18n/translations";
 
 export function UsernameSetup({
 	language,

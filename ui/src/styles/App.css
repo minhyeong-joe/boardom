@@ -1,6 +1,6 @@
 @layer theme, base, components, utilities;
 @import "tailwindcss/theme.css" layer(theme);
-@import "tailwindcss/utilities.css" layer(utilities) source(".");
+@import "tailwindcss/utilities.css" layer(utilities) source("..");
 
 @theme inline {
   --color-canvas: var(--canvas);
@@ -161,10 +161,8 @@ button:disabled { cursor: wait; opacity: .65; }
 }
 
 .game-detail-cover {
-  position: relative;
   display: grid;
   place-items: center;
-  aspect-ratio: 1;
   overflow: hidden;
   border: 1px solid var(--line);
   border-radius: 1.2rem;
@@ -173,7 +171,6 @@ button:disabled { cursor: wait; opacity: .65; }
   box-shadow: 0 .65rem 1.7rem #302b211a;
 }
 
-.game-detail-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .game-detail-content h1 {
   margin: 0 0 .85rem;
   font-size: clamp(2rem, 4vw, 3.8rem);
@@ -264,7 +261,7 @@ button:disabled { cursor: wait; opacity: .65; }
   position: relative;
   display: grid;
   place-items: center;
-  aspect-ratio: 4 / 1;
+  aspect-ratio: 2 / 1;
   overflow: hidden;
   color: var(--action-green-hover);
   background: #e8ecdf;
@@ -277,6 +274,12 @@ button:disabled { cursor: wait; opacity: .65; }
 .game-metadata dt { display: flex; align-items: center; gap: .3rem; font-size: .8rem; color: var(--muted); }
 .game-metadata dd, .game-credits dd { margin: .25rem 0 0; }
 .game-metadata dd { font-weight: 650; }
+.game-card .game-metadata {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(max-content, 1fr));
+  gap: .5rem;
+  font-size: .875rem;
+}
 .game-credits {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));

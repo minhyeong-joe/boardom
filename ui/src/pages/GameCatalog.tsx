@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { ArrowLeft, BookOpen, Clock3, Dices, Gauge, Play, Users } from "lucide-react";
 import { Link, useParams } from "react-router";
-import { CatalogFilter } from "./CatalogFilter";
-import { complexityTiers, games, playTimeCategories } from "./games";
-import type { Game } from "./games";
-import { translations } from "./i18n";
-import type { Language } from "./i18n";
+import { CatalogFilter } from "../components/CatalogFilter";
+import { complexityTiers, games, playTimeCategories } from "../data/games";
+import type { Game } from "../data/games";
+import { translations } from "../i18n/translations";
+import type { Language } from "../i18n/translations";
 
 function range(min: number, max: number) {
 	return min === max ? String(min) : `${min}–${max}`;
@@ -207,8 +207,8 @@ export function GameDetail({
 		<article className="game-detail">
 			<GameBackLink to="/catalog" label={messages.backToCatalog} />
 			<div className="game-detail-layout">
-				<div className="game-detail-cover" aria-hidden="true">
-					{game.cover ? <img src={game.cover} alt="" /> : <Dices size={72} />}
+				<div className={game.cover ? "game-detail-cover" : "game-detail-cover aspect-square"} aria-hidden="true">
+					{game.cover ? <img className="h-auto w-full" src={game.cover} alt="" /> : <Dices size={72} />}
 				</div>
 				<div className="game-detail-content">
 					<h1>{title}</h1>
@@ -239,7 +239,6 @@ export function GameDetail({
 								),
 						)}
 					</dl>
-					{game.creditsUrl && <a className="game-credit-link" href={game.creditsUrl}>{messages.creditsSource}</a>}
 				</div>
 			</div>
 		</article>

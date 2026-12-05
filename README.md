@@ -27,9 +27,3 @@ cd ui
 npm ci
 npm run dev
 ```
-
-## Game metadata
-
-The catalog and game details share the typed records in `ui/src/games.ts`. Each record links to its data source. Publication years describe the original releases, and complexity tiers are Boardom labels.
-
-The project registers the `boardgames` MCP server in `.codex/config.toml`. Pipeworx currently returns `Unknown pack "boardgames"` for that endpoint. The app reads the checked-in records so the catalog and game details are available independently of the MCP service.
