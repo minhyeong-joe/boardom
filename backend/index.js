@@ -10,6 +10,8 @@ loadEnv({ path: fileURLToPath(new URL('.env', import.meta.url)), quiet: true })
 const app = express()
 const port = Number(process.env.PORT || 3000)
 
+if (process.env.RENDER === 'true') app.set('trust proxy', 1)
+
 function configuredUiOrigin(value) {
   if (!value?.trim()) return null
   const url = new URL(value.trim())

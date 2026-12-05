@@ -10,6 +10,7 @@ type GoogleIdentity = {
     client_id: string
     callback: CredentialCallback
     auto_select: boolean
+    use_fedcm_for_button: boolean
   }): void
   renderButton(container: HTMLElement, options: {
     theme: 'outline'
@@ -87,6 +88,7 @@ export function GoogleSignIn({ language, disabled, onCredential }: {
         identity.initialize({
           client_id: clientId,
           auto_select: false,
+          use_fedcm_for_button: true,
           callback: (result) => receiveCredential?.(result),
         })
         initializedClientId = clientId

@@ -20,6 +20,7 @@ const authErrors = [
   'googleUnavailable',
   'googleSignInFailed',
   'googleAccountConflict',
+  'forbiddenOrigin',
   'invalidUsername',
   'usernameTaken',
   'usernameAlreadySet',

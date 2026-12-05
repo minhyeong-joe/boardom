@@ -10,6 +10,8 @@ const limitAuthAttempts = rateLimit({
   limit: 20,
   standardHeaders: 'draft-8',
   legacyHeaders: false,
+  // Use Express's trusted X-Forwarded-For path and ignore the separate Forwarded header.
+  validate: { forwardedHeader: false },
   handler: (_req, res) => sendAuthError(res, 429, 'rateLimited'),
 })
 
