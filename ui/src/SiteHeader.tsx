@@ -83,7 +83,7 @@ export function SiteHeader({ home, username, ...accountProps }: HeaderProps) {
   const { pathname } = useLocation()
 
   return (
-    <header className="site-header">
+    <header className="site-header flex items-center justify-between gap-4 bg-paper">
       <Link className="header-logo" to={home}><img src={logo} alt="Boardom" /></Link>
       {username && <AccountMenu key={pathname} username={username} {...accountProps} />}
     </header>

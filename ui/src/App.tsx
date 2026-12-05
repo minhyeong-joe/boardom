@@ -70,7 +70,7 @@ function App() {
           logoutError={logoutError}
         />
 
-        <main className="page-content">
+        <main className="page-content grid place-items-center p-4">
           {user === undefined ? (
             <div className="panel session-panel">
               {loadFailed ? (
@@ -104,7 +104,7 @@ function App() {
             </Routes>
           )}
         </main>
-        <footer className="site-footer">
+        <footer className="site-footer flex">
           <div className="language-switch" role="group" aria-label={messages.language}>
             <button type="button" lang="en" aria-pressed={language === 'en'} onClick={() => setLanguage('en')}>
               English

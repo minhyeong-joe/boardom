@@ -78,7 +78,7 @@ export function GameCatalog({ language }: { language: Language }) {
 
 	return (
 		<section className="game-catalog" aria-label={messages.catalog}>
-			<div className="catalog-filters">
+			<div className="catalog-filters mb-6 flex flex-wrap items-end gap-3">
 				<label>
 					{messages.searchGames}
 					<input
@@ -117,14 +117,14 @@ export function GameCatalog({ language }: { language: Language }) {
 				</button>
 			</div>
 			{matchingGames.length ? (
-				<ul className="game-grid">
+				<ul className="game-grid m-0 grid list-none gap-4 p-0">
 					{matchingGames.map((game) => (
 						<li key={game.id}>
 							<Link className="game-card" to={`/catalog/${game.id}`}>
 								<div className="game-banner" aria-hidden="true">
 									{game.banner ? <img src={game.banner} alt="" /> : <Dices size={44} />}
 								</div>
-								<div className="game-card-body">
+								<div className="p-4">
 									<h2>{game.title[language]}</h2>
 									<GameMetadata game={game} language={language} />
 								</div>

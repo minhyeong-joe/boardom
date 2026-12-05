@@ -1,3 +1,21 @@
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities) source(".");
+
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-paper: var(--paper);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-action-green: var(--action-green);
+  --color-action-green-hover: var(--action-green-hover);
+  --color-focus-blue: var(--focus-blue);
+  --color-selected: var(--selected);
+  --color-danger-red: var(--danger-red);
+}
+
 :root {
   font-family: system-ui, "Malgun Gothic", sans-serif;
   color: var(--ink);
@@ -39,18 +57,12 @@ button:disabled { cursor: wait; opacity: .65; }
 .site-header {
   grid-area: header;
   min-height: 4.5rem;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
   padding: .75rem clamp(1rem, 4vw, 3rem);
   border-bottom: 1px solid var(--line);
-  background: var(--paper);
 }
 
 .site-footer {
   grid-area: footer;
-  display: flex;
   padding: .75rem clamp(1rem, 4vw, 3rem) max(.75rem, env(safe-area-inset-bottom));
 }
 
@@ -170,14 +182,6 @@ button:disabled { cursor: wait; opacity: .65; }
 .game-detail-content { min-width: 0; }
 .game-description { margin-block: 1.25rem; max-width: 58ch; line-height: 1.6; }
 
-.catalog-filters {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: end;
-  gap: .75rem;
-  margin-bottom: 1.5rem;
-}
-
 .catalog-filters > label, .catalog-filter { display: grid; gap: .35rem; min-width: 0; }
 .catalog-filters > label { flex: 2 1 14rem; }
 .catalog-filter { position: relative; flex: 1 1 10rem; }
@@ -239,12 +243,7 @@ button:disabled { cursor: wait; opacity: .65; }
 }
 
 .game-grid {
-  display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
-  gap: 1rem;
-  list-style: none;
-  margin: 0;
-  padding: 0;
 }
 
 .game-card {
@@ -271,7 +270,6 @@ button:disabled { cursor: wait; opacity: .65; }
   background: #e8ecdf;
 }
 .game-banner img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.game-card-body { padding: 1rem; }
 .game-card h2 { margin: 0 0 .8rem; font-size: 1.15rem; }
 
 .game-metadata, .game-credits { margin: 0; }
@@ -354,9 +352,6 @@ button:disabled { cursor: wait; opacity: .65; }
 
 .page-content {
   grid-area: main;
-  display: grid;
-  place-items: center;
-  padding: 1rem;
 }
 
 .panel {
