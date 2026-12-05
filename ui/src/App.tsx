@@ -1,124 +1,110 @@
 import { useEffect, useState } from 'react'
-import type { FormEvent } from 'react'
+import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router'
+import { AuthError, authErrorMessage, getSession, logout } from './authApi'
+import type { SessionUser } from './authApi'
+import { AuthScreen } from './AuthScreen'
 import { translations } from './i18n'
 import type { Language } from './i18n'
 import logo from './assets/logo.png'
 import './App.css'
 
-type Mode = 'signin' | 'signup'
-type Field = 'username' | 'email' | 'password'
-type Feedback =
-  | { field: Field; message: 'usernameRequired' | 'invalidEmail' | 'passwordRequired' | 'passwordTooShort' }
-  | { message: 'signInPreview' | 'signUpPreview' }
-
 function App() {
   const [language, setLanguage] = useState<Language>(() => (
     localStorage.getItem('boardom_language') === 'ko' ? 'ko' : 'en'
   ))
-  const [mode, setMode] = useState<Mode>('signin')
-  const [feedback, setFeedback] = useState<Feedback | null>(null)
+  const [user, setUser] = useState<SessionUser | null>()
+  const [loadFailed, setLoadFailed] = useState(false)
+  const [sessionAttempt, setSessionAttempt] = useState(0)
+  const [loggingOut, setLoggingOut] = useState(false)
+  const [logoutError, setLogoutError] = useState<ReturnType<typeof authErrorMessage> | null>(null)
   const messages = translations[language]
-  const signingUp = mode === 'signup'
 
   useEffect(() => {
     document.documentElement.lang = language
     localStorage.setItem('boardom_language', language)
   }, [language])
 
-  function switchMode(nextMode: Mode) {
-    if (nextMode === mode) return
-    setFeedback(null)
-    setMode(nextMode)
+  useEffect(() => {
+    const controller = new AbortController()
+    void getSession(controller.signal).then((sessionUser) => {
+      if (!controller.signal.aborted) setUser(sessionUser)
+    }).catch(() => {
+      if (!controller.signal.aborted) setLoadFailed(true)
+    })
+    return () => controller.abort()
+  }, [sessionAttempt])
+
+  async function onSignedIn() {
+    const sessionUser = await getSession()
+    if (!sessionUser) throw new AuthError('sessionUnavailable')
+    setUser(sessionUser)
   }
 
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const form = event.currentTarget
-    const username = form.querySelector<HTMLInputElement>('#username')
-    const email = form.querySelector<HTMLInputElement>('#email')
-    const password = form.querySelector<HTMLInputElement>('#password')
-
-    if (username && !username.value.trim()) {
-      setFeedback({ field: 'username', message: 'usernameRequired' })
-      username.focus()
-    } else if (email && !email.validity.valid) {
-      setFeedback({ field: 'email', message: 'invalidEmail' })
-      email.focus()
-    } else if (password && (!password.value || (signingUp && password.value.length < 8))) {
-      setFeedback({ field: 'password', message: password.value ? 'passwordTooShort' : 'passwordRequired' })
-      password.focus()
-    } else {
-      form.reset()
-      setFeedback({ message: signingUp ? 'signUpPreview' : 'signInPreview' })
+  async function onLogout() {
+    if (loggingOut) return
+    setLoggingOut(true)
+    setLogoutError(null)
+    try {
+      await logout()
+      setUser(null)
+    } catch (error) {
+      setLogoutError(authErrorMessage(error))
+    } finally {
+      setLoggingOut(false)
     }
   }
 
-  const invalidField = feedback && 'field' in feedback ? feedback.field : null
-  const action = signingUp ? messages.signUp : messages.signIn
-
   return (
-    <div className="app-shell">
-      <header className="site-header">
-        <div className="language-switch" role="group" aria-label={messages.language}>
-          <button type="button" lang="en" aria-pressed={language === 'en'} onClick={() => setLanguage('en')}>
-            English
-          </button>
-          <button type="button" lang="ko" aria-pressed={language === 'ko'} onClick={() => setLanguage('ko')}>
-            한국어
-          </button>
-        </div>
-      </header>
-
-      <main className="page-content">
-        <section className="panel" aria-labelledby="page-title">
-          <img className="login-logo" src={logo} alt="Boardom" />
-          <h1 id="page-title">{signingUp ? messages.createAccount : messages.signIn}</h1>
-          <div className="mode-switch" role="group" aria-label={messages.accountAction}>
-            <button type="button" aria-pressed={!signingUp} onClick={() => switchMode('signin')}>
-              {messages.signIn}
+    <BrowserRouter>
+      <div className="app-shell">
+        <header className="site-header">
+          {user && <Link className="header-logo" to="/catalog"><img src={logo} alt="Boardom" /></Link>}
+          <div className="language-switch" role="group" aria-label={messages.language}>
+            <button type="button" lang="en" aria-pressed={language === 'en'} onClick={() => setLanguage('en')}>
+              English
             </button>
-            <button type="button" aria-pressed={signingUp} onClick={() => switchMode('signup')}>
-              {messages.signUp}
+            <button type="button" lang="ko" aria-pressed={language === 'ko'} onClick={() => setLanguage('ko')}>
+              한국어
             </button>
           </div>
+        </header>
 
-          <form key={mode} onSubmit={submit} onChange={() => setFeedback(null)} noValidate>
-            <label htmlFor="username">{messages.username}</label>
-            <input
-              id="username" name="username" type="text" autoComplete="username" required
-              aria-invalid={invalidField === 'username'}
-              aria-describedby={invalidField === 'username' ? 'form-feedback' : undefined}
-            />
-            {signingUp && (
-              <>
-                <label htmlFor="email">{messages.email}</label>
-                <input
-                  id="email" name="email" type="email" autoComplete="email" required
-                  aria-invalid={invalidField === 'email'}
-                  aria-describedby={invalidField === 'email' ? 'form-feedback' : undefined}
-                />
-              </>
-            )}
-            <label htmlFor="password">{messages.password}</label>
-            <input
-              id="password" name="password" type="password"
-              autoComplete={signingUp ? 'new-password' : 'current-password'}
-              required
-              minLength={signingUp ? 8 : undefined}
-              aria-invalid={invalidField === 'password'}
-              aria-describedby={invalidField === 'password' ? 'form-feedback' : signingUp ? 'password-hint' : undefined}
-            />
-            {signingUp && <p id="password-hint" className="field-hint">{messages.passwordHint}</p>}
-            {feedback && (
-              <p id="form-feedback" className={invalidField ? 'form-error' : 'form-status'} role={invalidField ? 'alert' : 'status'}>
-                {messages[feedback.message]}
-              </p>
-            )}
-            <button className="primary-button" type="submit">{action}</button>
-          </form>
-        </section>
-      </main>
-    </div>
+        <main className="page-content">
+          {user === undefined ? (
+            <div className="panel session-panel">
+              {loadFailed ? (
+                <>
+                  <p className="form-error" role="alert">{messages.authRequestFailed}</p>
+                  <button className="primary-button" type="button" onClick={() => {
+                    setLoadFailed(false)
+                    setSessionAttempt((attempt) => attempt + 1)
+                  }}>{messages.retry}</button>
+                </>
+              ) : <p role="status">{messages.loading}</p>}
+            </div>
+          ) : (
+            <Routes>
+              <Route path="/" element={user
+                ? <Navigate to="/catalog" replace />
+                : <AuthScreen language={language} onSignedIn={onSignedIn} />}
+              />
+              <Route path="/catalog" element={user ? (
+                <section className="panel session-panel" aria-labelledby="catalog-title">
+                  <h1 id="catalog-title">{messages.catalog}</h1>
+                  <p>{messages.signedInAs} <strong>{user.username}</strong></p>
+                  {logoutError && <p className="form-error" role="alert">{messages[logoutError]}</p>}
+                  <button className="primary-button" type="button" disabled={loggingOut} onClick={onLogout}>
+                    {loggingOut ? messages.working : messages.logout}
+                  </button>
+                </section>
+              ) : <Navigate to="/" replace />}
+              />
+              <Route path="*" element={<Navigate to={user ? '/catalog' : '/'} replace />} />
+            </Routes>
+          )}
+        </main>
+      </div>
+    </BrowserRouter>
   )
 }
 

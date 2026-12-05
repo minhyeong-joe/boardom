@@ -15,6 +15,7 @@
 body { margin: 0; min-width: 280px; }
 button, input { font: inherit; }
 button { cursor: pointer; }
+button:disabled { cursor: wait; opacity: .65; }
 :focus-visible { outline: 3px solid #9365b8; outline-offset: 3px; }
 
 .app-shell {
@@ -34,6 +35,9 @@ button { cursor: pointer; }
   gap: 1rem;
   padding: .75rem clamp(1rem, 4vw, 3rem);
 }
+
+.header-logo { display: inline-flex; width: min(9rem, 36vw); }
+.header-logo img { width: 100%; height: auto; }
 
 .language-switch {
   margin-left: auto;
@@ -72,6 +76,8 @@ button { cursor: pointer; }
 
 .login-logo { display: block; width: min(100%, 17rem); height: auto; margin: 0 auto 1.55rem; }
 h1 { margin: 0 0 1.5rem; text-align: center; font-size: clamp(1.7rem, 5vw, 2.2rem); line-height: 1.15; }
+.session-panel { text-align: center; }
+.session-panel p { overflow-wrap: anywhere; }
 
 .mode-switch {
   display: grid;
@@ -116,4 +122,4 @@ input + label { margin-top: .35rem; }
 }
 
 form .primary-button { margin-top: .5rem; }
-.primary-button:hover { background: #553171; }
+.primary-button:hover:enabled { background: #553171; }

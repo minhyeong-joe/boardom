@@ -1,4 +1,5 @@
 import mongoose from 'mongoose'
+import AuthSession from '../models/AuthSession.js'
 import User from '../models/User.js'
 
 const cluster = 'mongodb+srv://main.hjuuh70.mongodb.net/'
@@ -25,7 +26,10 @@ export async function initializeUserDatabase() {
       { name: User.collection.name, type: 'collection' },
       { nameOnly: true, authorizedCollections: true },
     ).hasNext()
-    if (hasUsersCollection) await User.createIndexes()
+    if (hasUsersCollection) {
+      await User.createIndexes()
+      await AuthSession.createIndexes()
+    }
   } catch (error) {
     await mongoose.disconnect()
     throw new Error(`Could not initialize the MongoDB user database (${error.name}).`)

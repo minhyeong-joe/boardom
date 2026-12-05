@@ -14,8 +14,19 @@ const english = {
   invalidEmail: 'Enter a valid email address.',
   passwordRequired: 'Enter your password.',
   passwordTooShort: 'Use at least 8 characters for your password.',
-  signInPreview: 'Sign-in preview complete. Authentication will be connected later.',
-  signUpPreview: 'Sign-up preview complete. Account creation will be connected later.',
+  signUpComplete: 'Your account is ready. Sign in with your username and password.',
+  accountExists: 'That username or email is already in use.',
+  invalidCredentials: 'The username or password is incorrect.',
+  invalidRegistration: 'Check your username, email address, and password.',
+  rateLimited: 'Too many attempts. Please try again later.',
+  authRequestFailed: 'Something went wrong. Please try again.',
+  sessionUnavailable: 'Your session could not be started. Please try signing in again.',
+  catalog: 'Game catalog',
+  signedInAs: 'Signed in as',
+  logout: 'Log out',
+  loading: 'Checking your session…',
+  working: 'Please wait…',
+  retry: 'Try again',
 }
 
 const korean: typeof english = {
@@ -32,8 +43,19 @@ const korean: typeof english = {
   invalidEmail: '올바른 이메일 주소를 입력하세요.',
   passwordRequired: '비밀번호를 입력하세요.',
   passwordTooShort: '비밀번호를 8자 이상 입력하세요.',
-  signInPreview: '로그인 화면 미리보기입니다. 로그인 기능은 추후 연결됩니다.',
-  signUpPreview: '회원가입 화면 미리보기입니다. 계정 생성 기능은 추후 연결됩니다.',
+  signUpComplete: '계정이 생성되었습니다. 사용자 이름과 비밀번호로 로그인하세요.',
+  accountExists: '이미 사용 중인 사용자 이름 또는 이메일입니다.',
+  invalidCredentials: '사용자 이름 또는 비밀번호가 올바르지 않습니다.',
+  invalidRegistration: '사용자 이름, 이메일 주소, 비밀번호를 확인하세요.',
+  rateLimited: '시도 횟수가 너무 많습니다. 잠시 후 다시 시도해 주세요.',
+  authRequestFailed: '문제가 발생했습니다. 다시 시도해 주세요.',
+  sessionUnavailable: '세션을 시작할 수 없습니다. 다시 로그인해 주세요.',
+  catalog: '게임 목록',
+  signedInAs: '로그인 계정:',
+  logout: '로그아웃',
+  loading: '세션 확인 중…',
+  working: '잠시만 기다려 주세요…',
+  retry: '다시 시도',
 }
 
 export const translations = { en: english, ko: korean }
