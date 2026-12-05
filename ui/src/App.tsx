@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react'
-import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router'
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
 import { AuthError, authErrorMessage, getSession, logout } from './authApi'
 import type { SessionUser } from './authApi'
 import { AuthScreen } from './AuthScreen'
+import { GameCatalog, GameDetail } from './GameCatalog'
+import { SiteHeader } from './SiteHeader'
 import { UsernameSetup } from './UsernameSetup'
 import { translations } from './i18n'
 import type { Language } from './i18n'
-import logo from './assets/logo.png'
 import './App.css'
 
 function App() {
@@ -20,6 +21,7 @@ function App() {
   const [logoutError, setLogoutError] = useState<ReturnType<typeof authErrorMessage> | null>(null)
   const messages = translations[language]
   const home = user ? (user.username ? '/catalog' : '/setup-username') : '/'
+  const catalogRedirect = <Navigate to={home} replace />
 
   useEffect(() => {
     document.documentElement.lang = language
@@ -59,11 +61,14 @@ function App() {
   return (
     <BrowserRouter>
       <div className="app-shell">
-        {user && (
-          <header className="site-header">
-            <Link className="header-logo" to={home}><img src={logo} alt="Boardom" /></Link>
-          </header>
-        )}
+        <SiteHeader
+          home={home}
+          username={user?.username}
+          language={language}
+          onLogout={onLogout}
+          loggingOut={loggingOut}
+          logoutError={logoutError}
+        />
 
         <main className="page-content">
           {user === undefined ? (
@@ -91,17 +96,10 @@ function App() {
                 />
               ) : <Navigate to={home} replace />}
               />
-              <Route path="/catalog" element={user?.username ? (
-                <section className="panel session-panel" aria-labelledby="catalog-title">
-                  <h1 id="catalog-title">{messages.catalog}</h1>
-                  <p>{messages.signedInAs} <strong>{user.username}</strong></p>
-                  {logoutError && <p className="form-error" role="alert">{messages[logoutError]}</p>}
-                  <button className="danger-button" type="button" disabled={loggingOut} onClick={onLogout}>
-                    {loggingOut ? messages.working : messages.logout}
-                  </button>
-                </section>
-              ) : <Navigate to={home} replace />}
-              />
+              <Route path="/catalog" element={user?.username ? <GameCatalog language={language} /> : catalogRedirect} />
+              <Route path="/catalog/:gameId" element={user?.username ? <GameDetail language={language} /> : catalogRedirect} />
+              <Route path="/catalog/:gameId/rules" element={user?.username ? <GameDetail language={language} view="rules" /> : catalogRedirect} />
+              <Route path="/catalog/:gameId/room" element={user?.username ? <GameDetail language={language} view="room" /> : catalogRedirect} />
               <Route path="*" element={<Navigate to={home} replace />} />
             </Routes>
           )}

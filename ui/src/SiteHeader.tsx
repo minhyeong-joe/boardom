@@ -1,0 +1,91 @@
+import { useEffect, useRef, useState } from 'react'
+import { ChevronDown, History, LogOut, UserRound } from 'lucide-react'
+import { Link, useLocation } from 'react-router'
+import type { authErrorMessage } from './authApi'
+import { translations } from './i18n'
+import type { Language } from './i18n'
+import avatar from './assets/avatar_1.png'
+import logo from './assets/logo.png'
+
+type HeaderProps = {
+  language: Language
+  home: string
+  username?: string | null
+  onLogout: () => void
+  loggingOut: boolean
+  logoutError: ReturnType<typeof authErrorMessage> | null
+}
+
+function AccountMenu({ language, username, onLogout, loggingOut, logoutError }: Omit<HeaderProps, 'home' | 'username'> & {
+  username: string
+}) {
+  const [open, setOpen] = useState(false)
+  const account = useRef<HTMLDivElement>(null)
+  const trigger = useRef<HTMLButtonElement>(null)
+  const messages = translations[language]
+
+  useEffect(() => {
+    if (!open) return
+
+    function closeOnOutsidePress(event: PointerEvent) {
+      if (event.target instanceof Node && !account.current?.contains(event.target)) setOpen(false)
+    }
+
+    document.addEventListener('pointerdown', closeOnOutsidePress)
+    return () => document.removeEventListener('pointerdown', closeOnOutsidePress)
+  }, [open])
+
+  return (
+    <div
+      className="header-account"
+      ref={account}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false)
+      }}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape' && open) {
+          event.stopPropagation()
+          setOpen(false)
+          trigger.current?.focus()
+        }
+      }}
+    >
+      <button
+        className="account-toggle"
+        type="button"
+        ref={trigger}
+        aria-expanded={open}
+        aria-controls="header-account-options"
+        aria-label={`${username} · ${messages.accountMenu}`}
+        onClick={() => setOpen((wasOpen) => !wasOpen)}
+      >
+        <span>{username}</span>
+        <img src={avatar} alt="" width="36" height="36" />
+        <ChevronDown size={16} aria-hidden="true" />
+      </button>
+      <div className="account-options" id="header-account-options" hidden={!open}>
+        <ul>
+          <li><button type="button" disabled><UserRound size={16} aria-hidden="true" />{messages.profile}</button></li>
+          <li><button type="button" disabled><History size={16} aria-hidden="true" />{messages.matchHistory}</button></li>
+          <li>
+            <button className="account-logout" type="button" aria-disabled={loggingOut} onClick={onLogout}>
+              <LogOut size={16} aria-hidden="true" />{loggingOut ? messages.working : messages.logout}
+            </button>
+          </li>
+        </ul>
+        {logoutError && <p className="form-error" role="alert">{messages[logoutError]}</p>}
+      </div>
+    </div>
+  )
+}
+
+export function SiteHeader({ home, username, ...accountProps }: HeaderProps) {
+  const { pathname } = useLocation()
+
+  return (
+    <header className="site-header">
+      <Link className="header-logo" to={home}><img src={logo} alt="Boardom" /></Link>
+      {username && <AccountMenu key={pathname} username={username} {...accountProps} />}
+    </header>
+  )
+}

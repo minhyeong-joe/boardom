@@ -4,8 +4,8 @@ Boardom is a web app for friends to browse board games, create or join rooms, an
 
 ## Project layout
 
-- `ui/` contains the default Vite starter page for React and TypeScript.
-- `backend/` contains an Express server with a single `GET /` route.
+- `ui/` contains the React and TypeScript app, including sign-in and the game catalog.
+- `backend/` contains the Express server and account APIs.
 - `shared/` is reserved for contracts used by both packages.
 
 ## Local development
@@ -27,3 +27,9 @@ cd ui
 npm ci
 npm run dev
 ```
+
+## Game metadata
+
+The catalog and game details share the typed records in `ui/src/games.ts`. Each record links to its data source. Publication years describe the original releases, and complexity tiers are Boardom labels.
+
+The project registers the `boardgames` MCP server in `.codex/config.toml`. Pipeworx currently returns `Unknown pack "boardgames"` for that endpoint. The app reads the checked-in records so the catalog and game details are available independently of the MCP service.

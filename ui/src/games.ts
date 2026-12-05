@@ -1,0 +1,130 @@
+import type { Language } from './i18n'
+import valeBanner from './assets/vale-of-eternity/banner.webp'
+import valeCover from './assets/vale-of-eternity/cover.jpg'
+
+export const playTimeCategories = ['short', 'medium', 'long'] as const
+export const complexityTiers = ['casual', 'intermediate', 'advanced'] as const
+
+type LocalizedText = Record<Language, string>
+
+export type Game = {
+  id: string
+  title: LocalizedText
+  description: LocalizedText
+  players: { min: number; max: number }
+  playTime: { min: number; max: number; category: typeof playTimeCategories[number] }
+  complexity: typeof complexityTiers[number]
+  publishedAt: number
+  publisher: string
+  designer: string
+  artist?: string
+  developer?: string
+  sourceUrl: string
+  creditsUrl?: string
+  banner?: string
+  cover?: string
+  rulebook?: { url: string; phases: LocalizedText[] }
+}
+
+export const games: readonly Game[] = [
+  {
+    id: 'vale-of-eternity',
+    title: { en: 'The Vale of Eternity', ko: '베일 오브 이터니티' },
+    description: {
+      en: 'Draft mythical creatures and combine their abilities. Trade cards for magic stones or spend your stones to summon creatures and score points.',
+      ko: '신화 속 생물을 골라 능력을 조합하세요. 카드를 마법석으로 바꾸거나, 마법석을 써서 생물을 소환하고 점수를 얻을 수 있습니다.',
+    },
+    players: { min: 2, max: 4 },
+    playTime: { min: 30, max: 45, category: 'medium' },
+    complexity: 'intermediate',
+    publishedAt: 2023,
+    publisher: 'Mandoo Games',
+    designer: 'Eric Hong',
+    artist: 'Jiahui Eva Gao, Gautier Maïa, Stefano Martinuz, Erica Tormen, Jens Wiese',
+    sourceUrl: 'https://boardgamegeek.com/boardgame/385529',
+    banner: valeBanner,
+    cover: valeCover,
+    rulebook: {
+      url: 'https://renegadegamestudios.com/content/File%20Storage%20for%20site/Rulebooks/Vale%20of%20Eternity/VoE_Rulebook_WEB.pdf',
+      phases: [
+        {
+          en: 'Hunting. Choose one creature in turn order, then choose a second in reverse order.',
+          ko: '사냥 단계. 차례대로 생물을 한 장씩 고른 다음, 역순으로 한 장씩 더 고릅니다.',
+        },
+        {
+          en: 'Action. Sell your chosen creatures for stones or take them into your hand. Spend stones to summon creatures from your hand.',
+          ko: '행동 단계. 고른 생물을 팔아 마법석을 얻거나 손으로 가져옵니다. 마법석을 써서 손에 있는 생물을 소환합니다.',
+        },
+        {
+          en: 'Resolution. Use your summoned creatures’ active abilities. After round ten, or any round that ends with a player on at least 60 points, the highest score wins. Break ties by counting summoned creatures.',
+          ko: '해결 단계. 소환한 생물의 활성 효과를 사용합니다. 10라운드가 끝나거나 라운드 종료 시 60점 이상인 플레이어가 있으면, 가장 높은 점수를 얻은 플레이어가 승리합니다. 동점이면 소환한 생물이 더 많은 플레이어가 이깁니다.',
+        },
+      ],
+    },
+  },
+  {
+    id: 'splendor',
+    title: { en: 'Splendor', ko: '스플렌더' },
+    description: {
+      en: 'Collect gems and buy development cards that make later purchases cheaper. Build a portfolio that earns prestige and attracts nobles.',
+      ko: '보석을 모아 개발 카드를 사세요. 카드가 늘어날수록 구매 비용을 줄이고 귀족의 방문을 받아 명성 점수를 얻을 수 있습니다.',
+    },
+    players: { min: 2, max: 4 },
+    playTime: { min: 30, max: 30, category: 'medium' },
+    complexity: 'casual',
+    publishedAt: 2014,
+    publisher: 'Space Cowboys',
+    designer: 'Marc André',
+    artist: 'Pascal Quidault',
+    sourceUrl: 'https://boardgamegeek.com/boardgame/148228/splendor',
+  },
+  {
+    id: 'codenames',
+    title: { en: 'Codenames', ko: '코드네임' },
+    description: {
+      en: 'Use one-word clues to help your teammates pick out your agents from a grid of words. Avoid the other team’s agents and the assassin.',
+      ko: '한 단어로 힌트를 주어 팀원이 단어 카드 사이에서 아군 요원을 찾도록 도우세요. 상대 팀 요원과 암살자는 피해야 합니다.',
+    },
+    players: { min: 2, max: 8 },
+    playTime: { min: 15, max: 15, category: 'short' },
+    complexity: 'casual',
+    publishedAt: 2015,
+    publisher: 'Czech Games Edition',
+    designer: 'Vlaada Chvátil',
+    artist: 'Tomáš Kučerovský, Filip Murmak',
+    developer: 'Czech Games Edition',
+    sourceUrl: 'https://boardgamegeek.com/boardgame/178900/codenames/credits',
+    creditsUrl: 'https://www.czechgames.com/for-press-games/codenames-2015',
+  },
+  {
+    id: 'coup',
+    title: { en: 'Coup', ko: '쿠' },
+    description: {
+      en: 'Claim secret roles to gain coins and influence. Decide when to challenge someone else’s claim as you try to be the last player with influence.',
+      ko: '숨겨진 역할을 내세워 동전과 영향력을 얻으세요. 상대의 주장을 언제 의심할지 판단하며 끝까지 영향력을 지켜야 합니다.',
+    },
+    players: { min: 2, max: 6 },
+    playTime: { min: 15, max: 15, category: 'short' },
+    complexity: 'casual',
+    publishedAt: 2012,
+    publisher: 'La Mame Games',
+    designer: 'Rikki Tahta',
+    sourceUrl: 'https://boardgamegeek.com/boardgame/131357/coup',
+  },
+  {
+    id: 'exploding-kittens',
+    title: { en: 'Exploding Kittens', ko: '익스플로딩 키튼' },
+    description: {
+      en: 'Draw cards and use tricks to avoid an Exploding Kitten. Save a Defuse for when you need it and try to outlast everyone else.',
+      ko: '카드를 뽑고 여러 효과를 이용해 폭발하는 고양이를 피하세요. 위기에 대비해 해체 카드를 아껴 두고 최후까지 살아남으세요.',
+    },
+    players: { min: 2, max: 5 },
+    playTime: { min: 15, max: 15, category: 'short' },
+    complexity: 'casual',
+    publishedAt: 2015,
+    publisher: 'Exploding Kittens',
+    designer: 'Matthew Inman, Elan Lee, Shane Small',
+    artist: 'Matthew Inman',
+    sourceUrl: 'https://boardgamegeek.com/boardgame/172225',
+  },
+]

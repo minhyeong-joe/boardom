@@ -6,7 +6,6 @@ import { GoogleSignIn } from './GoogleSignIn'
 import { PasswordField } from './PasswordField'
 import { translations } from './i18n'
 import type { Language } from './i18n'
-import logo from './assets/logo.png'
 
 type Mode = 'signin' | 'signup'
 type Field = 'username' | 'email' | 'password' | 'confirmation'
@@ -98,7 +97,6 @@ export function AuthScreen({ language, onSignedIn }: {
 
   return (
     <section className="panel" aria-labelledby="page-title">
-      <img className="login-logo" src={logo} alt="Boardom" />
       <h1 id="page-title">{signingUp ? messages.createAccount : messages.signIn}</h1>
       <div className="mode-switch" role="group" aria-label={messages.accountAction}>
         <button type="button" disabled={pending} aria-pressed={!signingUp} onClick={() => switchMode('signin')}>
