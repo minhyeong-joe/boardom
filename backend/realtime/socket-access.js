@@ -6,7 +6,7 @@ const TICKET_LIFETIME_MS = 30_000
 
 export function createSocketAccess({
   findSession = findActiveSessionById,
-  findUser = (userId) => User.findById(userId).select('displayName avatarId'),
+  findUser = (userId) => User.findById(userId).select('username displayName avatarId'),
   now = Date.now,
 } = {}) {
   const tickets = new Map()
@@ -85,7 +85,7 @@ export function createSocketAccess({
           return null
         }
         expiryTimer = setTimeout(binding.disconnect, remaining).unref()
-        return { userId, displayName: user.displayName, avatarId: user.avatarId }
+        return { userId, username: user.username, displayName: user.displayName, avatarId: user.avatarId }
       } catch (error) {
         cleanup()
         throw error

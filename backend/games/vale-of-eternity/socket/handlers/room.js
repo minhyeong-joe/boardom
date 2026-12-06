@@ -205,7 +205,15 @@ export function removeRoomMember(io, roomId, socketId, userId, username, { recor
 	if (!room) return;
 	const release = member?.membership?.release();
 	cancelDisconnect(userId, roomId, socketId);
-	logSocketEvent(RoomEvents.LEAVE, { roomId, userId });
+	const game = wasPlayer || deleted ? getGame(roomId) : null;
+	logSocketEvent(RoomEvents.LEAVE, {
+		roomId,
+		userId,
+		displayName: member?.username,
+		game,
+		outcome: game ? "ended" : "processed",
+		reason: game ? "player_left" : undefined,
+	});
 
 	if (deleted) {
 		deleteGame(roomId);
@@ -214,7 +222,6 @@ export function removeRoomMember(io, roomId, socketId, userId, username, { recor
 	}
 
 	if (recordDeparture) publishChatEntry(io, room, { userId, username }, { kind: "leave" });
-	const game = getGame(roomId);
 	if (game && wasPlayer) {
 		deleteGame(roomId);
 		room.status = "waiting";

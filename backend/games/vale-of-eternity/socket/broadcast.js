@@ -2,6 +2,11 @@ import { GameEvents } from "./contracts.js";
 import { toClientState } from "./store/game.js";
 import { getRoom } from "./store/rooms.js";
 
+export function emitGameAction(io, roomId, action, details) {
+	if (io.emitGameAction) return io.emitGameAction(roomId, action, details);
+	io.to(roomId).emit(GameEvents.ACTION, action);
+}
+
 export function spectatorState(game, member) {
 	const selected = game.players.find((player) => player.userId === member.viewedPlayerId)
 		?? game.players[game.firstPlayerIndex];

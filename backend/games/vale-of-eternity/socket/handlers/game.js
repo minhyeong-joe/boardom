@@ -1,4 +1,5 @@
-import { broadcastGameState } from "../broadcast.js";
+import { broadcastGameState, emitGameAction } from "../broadcast.js";
+import { describeResponse, logStoneCounts } from "../logging.js";
 import { runTransaction } from "./transactions.js";
 import { getTransaction } from "../store/transactions.js";
 /**
@@ -100,7 +101,7 @@ export function handleGameStart(io, socket) {
 	broadcastGameState(io, gs);
 	io.to(room.id).emit(RoomEvents.UPDATED, { roomDetail: toRoomDetail(room) });
 	io.to("lobby").emit(LobbyEvents.ROOM_UPDATED, toRoomInfo(room));
-	io.to(room.id).emit(GameEvents.ACTION, {
+	emitGameAction(io, room.id, {
 		action: "start",
 		userId,
 		username: getPlayer(gs, userId)?.username ?? "",
@@ -141,7 +142,7 @@ export function handleHuntPick(io, socket, payload) {
 	}
 
 	broadcastDelta(io, gs);
-	io.to(gs.roomId).emit(GameEvents.ACTION, {
+	emitGameAction(io, gs.roomId, {
 		action: "hunt-pick",
 		userId,
 		username: getPlayer(gs, userId)?.username ?? "",
@@ -190,7 +191,7 @@ function executeSell(io, socket, payload, draft) {
 
 	checkStoneOverflow(gs, userId);
 	broadcastDelta(io, gs);
-	io.to(gs.roomId).emit(GameEvents.ACTION, {
+	emitGameAction(io, gs.roomId, {
 		action: "sell",
 		userId,
 		username: player.username,
@@ -240,7 +241,7 @@ export function handleTame(io, socket, payload) {
 	fireOnTameTriggers(gs, player, cardId);
 
 	broadcastDelta(io, gs);
-	io.to(gs.roomId).emit(GameEvents.ACTION, {
+	emitGameAction(io, gs.roomId, {
 		action: "tame",
 		userId,
 		username: player.username,
@@ -304,12 +305,12 @@ function executeSummon(io, socket, payload, draft) {
 
 	checkStoneOverflow(gs, userId);
 	broadcastDelta(io, gs);
-	io.to(gs.roomId).emit(GameEvents.ACTION, {
+	emitGameAction(io, gs.roomId, {
 		action: "summon",
 		userId,
 		username: player.username,
 		cardId,
-	});
+	}, { payment: logStoneCounts(payment) });
 	emitInteractionIfPending(io, gs);
 }
 
@@ -359,12 +360,12 @@ export function handleRemove(io, socket, payload) {
 	recomputePermanents(player);
 
 	broadcastDelta(io, gs);
-	io.to(gs.roomId).emit(GameEvents.ACTION, {
+	emitGameAction(io, gs.roomId, {
 		action: "remove",
 		userId,
 		username: player.username,
 		cardId,
-	});
+	}, { payment: logStoneCounts(payment) });
 }
 
 // ─── game:activate ─────────────────────────────────────────────────────────
@@ -403,7 +404,7 @@ function executeActivate(io, socket, payload, draft) {
 
 	checkStoneOverflow(gs, userId);
 	broadcastDelta(io, gs);
-	io.to(gs.roomId).emit(GameEvents.ACTION, {
+	emitGameAction(io, gs.roomId, {
 		action: "activate",
 		userId,
 		username: player.username,
@@ -438,6 +439,7 @@ function executeRespond(io, socket, payload, draft) {
 		cardId,
 		interactionType,
 	};
+	const responseDetails = { selection: describeResponse(gs, interactionType, value, pCtx) };
 
 	// Stone overflow: player sends kept stone counts { red, blue, purple } summing to cap
 	if (gs.pendingInteraction.type === "stoneOverflow") {
@@ -470,7 +472,7 @@ function executeRespond(io, socket, payload, draft) {
 		gs.pendingInteraction = null;
 		resumeGenieSequence(gs);
 		broadcastDelta(io, gs);
-		io.to(gs.roomId).emit(GameEvents.ACTION, respondAction);
+		emitGameAction(io, gs.roomId, respondAction, responseDetails);
 		emitInteractionIfPending(io, gs);
 		return;
 	}
@@ -533,7 +535,7 @@ function executeRespond(io, socket, payload, draft) {
 	if (!result.needsInteraction) resumeGenieSequence(gs);
 
 	broadcastDelta(io, gs);
-	io.to(gs.roomId).emit(GameEvents.ACTION, respondAction);
+	emitGameAction(io, gs.roomId, respondAction, responseDetails);
 	emitInteractionIfPending(io, gs);
 }
 
@@ -627,7 +629,7 @@ export function handleEndTurn(io, socket) {
 		}
 
 		broadcastDelta(io, gs);
-		io.to(gs.roomId).emit(GameEvents.ACTION, endTurnAction);
+		emitGameAction(io, gs.roomId, endTurnAction);
 		return;
 	}
 
@@ -663,7 +665,7 @@ export function handleEndTurn(io, socket) {
 			broadcastDelta(io, gs);
 		}
 		// The UI ends resolution turns automatically once the player has no effects left.
-		io.to(gs.roomId).emit(GameEvents.ACTION, { ...endTurnAction, automatic: true, skippedPlayers });
+		emitGameAction(io, gs.roomId, { ...endTurnAction, automatic: true, skippedPlayers });
 		return;
 	}
 
