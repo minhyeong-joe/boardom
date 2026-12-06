@@ -1,50 +1,66 @@
 .page-content:has(> .vale-play) {
-  display: flex;
-  align-items: stretch;
-  padding: 0;
+	display: flex;
+	align-items: stretch;
+	padding: 0;
 }
 
 .app-shell:has(.vale-play) > .site-header {
-  position: relative;
-  z-index: 45;
+	position: relative;
+	z-index: 45;
 }
 
 .app-shell:has(.vale-play) > .site-footer {
-  min-height: 0;
+	min-height: 0;
 }
 
 .vale-play {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-width: 0;
-  background: #182739;
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-width: 0;
+	background: var(--canvas);
 }
 
 .vale-play-board {
-  flex: 1;
-  background: linear-gradient(rgb(12 20 32 / 57%), rgb(12 20 32 / 75%)),
-    url('../../assets/vale-of-eternity/cover.jpg') center 10% / cover no-repeat #182739;
+	flex: 1;
+	background:
+		linear-gradient(
+			color-mix(in srgb, var(--canvas) 40%, transparent),
+			var(--canvas)
+		),
+		url("../../assets/vale-of-eternity/cover.jpg") center 10% / cover no-repeat
+			var(--canvas);
+}
+
+:root[data-theme="dark"] .vale-play-board {
+	background-image:
+		linear-gradient(rgb(12 20 32 / 57%), rgb(12 20 32 / 75%)),
+		url("../../assets/vale-of-eternity/cover.jpg");
 }
 
 .vale-play-table th {
-  white-space: nowrap;
+	white-space: nowrap;
 }
 
 .vale-play-table td {
-  overflow-wrap: anywhere;
+	overflow-wrap: anywhere;
 }
 
-.vale-play .title-glow {
-  text-shadow: 0 0 15px rgb(212 165 116 / 50%), 0 0 25px rgb(201 146 46 / 35%);
+:root[data-theme="dark"] .vale-play .title-glow {
+	text-shadow:
+		0 0 15px rgb(212 165 116 / 50%),
+		0 0 25px rgb(201 146 46 / 35%);
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .vale-play .highlight-flash {
-    animation: vale-highlight-flash 1.5s ease-out;
-  }
+	.vale-play .highlight-flash {
+		animation: vale-highlight-flash 1.5s ease-out;
+	}
 }
 
 @keyframes vale-highlight-flash {
-  40% { background-color: #fde68a; color: #182739; }
+	40% {
+		background-color: var(--selected);
+		color: var(--selected-ink);
+	}
 }

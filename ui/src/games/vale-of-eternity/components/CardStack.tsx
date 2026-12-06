@@ -9,11 +9,11 @@ import "../game-ui.css";
 // ─── Family accent colors (used for tooltip border) ────────────────────────
 
 const ACCENT: Record<Family, string> = {
-	fire: "#f87171",
-	water: "#60a5fa",
-	earth: "#4ade80",
-	wind: "#e879f9",
-	dragon: "#818cf8",
+	fire: "var(--vale-family-fire)",
+	water: "var(--vale-family-water)",
+	earth: "var(--vale-family-earth)",
+	wind: "var(--vale-family-wind)",
+	dragon: "var(--vale-family-dragon)",
 };
 
 export function DescSprite({ name }: { name: string }) {
@@ -65,15 +65,15 @@ function TooltipPanel({ card, id, left, top }: TooltipPanelProps) {
 			style={{ left, top: fittedTop, width: "min(250px, calc(100vw - 12px))" }}
 		>
 			<div
-				className="bg-slate-900/98 rounded-lg shadow-2xl p-4"
-				style={{ border: `1px solid ${accent}66` }}
+				className="bg-paper/98 rounded-lg shadow-2xl p-4"
+				style={{ border: `1px solid color-mix(in srgb, ${accent} 40%, var(--line))` }}
 			>
 				{/* Header row: family | cost */}
 				<div className="flex items-center gap-2 mb-2.5">
 					<DescSprite name={familySprite} />
 					<div className="ml-auto flex items-center gap-2">
-						<span className="text-slate-400 text-[13px]">
-							{t("cost")} <span className="text-white font-bold">{card.cost}</span>
+						<span className="text-muted text-[13px]">
+							{t("cost")} <span className="text-ink font-bold">{card.cost}</span>
 						</span>
 					</div>
 				</div>
@@ -86,7 +86,7 @@ function TooltipPanel({ card, id, left, top }: TooltipPanelProps) {
 					{displayName}
 				</div>
 
-				<div className="border-t border-slate-700/80 mb-2.5" />
+				<div className="border-t border-line/80 mb-2.5" />
 
 				{/* One row per effect: [type icon] [description tokens] */}
 				<div className="flex flex-col gap-2">
@@ -107,7 +107,7 @@ function TooltipPanel({ card, id, left, top }: TooltipPanelProps) {
 									typeof token === "string" ? (
 										<span
 											key={i}
-											className="text-slate-300"
+											className="text-muted"
 											style={{ fontSize: 13 }}
 										>
 											{token}
@@ -292,10 +292,10 @@ export function CardStack({
 	if (cards.length === 0) {
 		return (
 			<div
-				className={`flex items-center justify-center rounded border border-dashed border-slate-600 flex-shrink-0 ${className}`}
+				className={`flex items-center justify-center rounded border border-dashed border-line flex-shrink-0 ${className}`}
 				style={{ width: CARD_W, height: CARD_H }}
 			>
-				<span className="text-slate-400 text-[10px] text-center px-1 leading-tight">
+				<span className="text-muted text-[10px] text-center px-1 leading-tight">
 					{emptyText}
 				</span>
 			</div>
@@ -372,7 +372,7 @@ export function CardStack({
 
 			{/* Count badge — top-right of the rightmost card */}
 			<div
-				className="absolute bg-slate-800 border border-slate-500 text-white font-bold rounded-full flex items-center justify-center"
+				className="absolute bg-surface border border-field-line text-ink font-bold rounded-full flex items-center justify-center"
 				style={{
 					top: -7,
 					right: -9,
@@ -418,20 +418,20 @@ export function CardStack({
 				>
 					<div className="absolute inset-0 bg-black/70 backdrop-blur-sm" />
 					<div
-						className="relative flex max-h-[90dvh] w-full max-w-screen-2xl flex-col rounded-xl border border-slate-600/80 bg-slate-800/95 p-5 shadow-2xl"
+						className="relative flex max-h-[90dvh] w-full max-w-screen-2xl flex-col rounded-xl border border-line/80 bg-surface/95 p-5 shadow-2xl"
 						onClick={(e) => e.stopPropagation()}
 					>
 						<div className="mb-4 flex shrink-0 items-center justify-between">
-							<h3 className="text-white font-bold text-sm">
+							<h3 className="text-ink font-bold text-sm">
 								{label}
-								<span className="text-slate-400 font-normal ml-1.5 text-xs">
+								<span className="text-muted font-normal ml-1.5 text-xs">
 									({cards.length})
 								</span>
 							</h3>
 							<button
 								aria-label={t("close")}
 								onClick={() => setExpanded(false)}
-								className="text-slate-400 hover:text-white transition-colors cursor-pointer"
+								className="text-muted hover:text-ink transition-colors cursor-pointer"
 							>
 								<X aria-hidden="true" size={18} />
 							</button>
@@ -444,7 +444,7 @@ export function CardStack({
 						</div>
 
 						{!faceDown && (
-							<p className="text-slate-600 text-[10px] mt-3">
+							<p className="text-muted text-[10px] mt-3">
 								<Info aria-hidden="true" size={14} className="inline-block mr-1" />
 								{t("hoverCardHelp")}
 							</p>

@@ -42,35 +42,35 @@ export function RuleBookContent() {
 						<img
 							src={salamander}
 							alt={text("cards", "카드")}
-							className="rounded-lg border border-slate-500 shadow-xl w-[320px] max-w-full"
+							className="rounded-lg border border-field-line shadow-xl w-[320px] max-w-full"
 						/>
 						<a
-							className="vale-card-callout absolute left-[10%] top-[57%] flex items-center justify-center w-10 h-10 bg-stone-400 font-bold text-lg rounded-full border border-slate-500 text-slate-800 shadow-xl cursor-pointer"
+							className="vale-card-callout absolute left-[10%] top-[57%] flex items-center justify-center w-10 h-10 bg-paper font-bold text-lg rounded-full border border-field-line text-ink shadow-xl cursor-pointer"
 							href="#card-name" aria-label={text("Name of the card", "카드 이름")}
 						>
 							1
 						</a>
 						<a
-							className="vale-card-callout absolute left-[-6%] top-[15%] flex items-center justify-center w-10 h-10 bg-stone-400 font-bold text-lg rounded-full border border-slate-500 text-slate-800 shadow-xl cursor-pointer"
+							className="vale-card-callout absolute left-[-6%] top-[15%] flex items-center justify-center w-10 h-10 bg-paper font-bold text-lg rounded-full border border-field-line text-ink shadow-xl cursor-pointer"
 							href="#card-summon-cost" aria-label={text("Summoning cost", "소환 비용")}
 						>
 							2
 						</a>
 						<a
-							className="vale-card-callout absolute left-[-6%] top-[3%] flex items-center justify-center w-10 h-10 bg-stone-400 font-bold text-lg rounded-full border border-slate-500 text-slate-800 shadow-xl cursor-pointer"
+							className="vale-card-callout absolute left-[-6%] top-[3%] flex items-center justify-center w-10 h-10 bg-paper font-bold text-lg rounded-full border border-field-line text-ink shadow-xl cursor-pointer"
 							href="#card-family" aria-label={text("Card family", "카드 속성")}
 						>
 							3
 						</a>
 						<a
-							className="vale-card-callout absolute left-[60%] top-[73%] flex items-center justify-center w-10 h-10 bg-stone-400 font-bold text-lg rounded-full border border-slate-500 text-slate-800 shadow-xl cursor-pointer"
+							className="vale-card-callout absolute left-[60%] top-[73%] flex items-center justify-center w-10 h-10 bg-paper font-bold text-lg rounded-full border border-field-line text-ink shadow-xl cursor-pointer"
 							href="#card-effect" aria-label={text("Card effect", "카드 효과")}
 						>
 							4
 						</a>
 
 						<a
-							className="vale-card-callout absolute left-[-6%] top-[73%] flex items-center justify-center w-10 h-10 bg-stone-400 font-bold text-lg rounded-full border border-slate-500 text-slate-800 shadow-xl cursor-pointer"
+							className="vale-card-callout absolute left-[-6%] top-[73%] flex items-center justify-center w-10 h-10 bg-paper font-bold text-lg rounded-full border border-field-line text-ink shadow-xl cursor-pointer"
 							href="#card-effect-type" aria-label={text("Effect type", "효과 유형")}
 						>
 							5
@@ -86,7 +86,7 @@ export function RuleBookContent() {
 						)}
 					</p>
 					<div className="flex items-center gap-1 mb-2">
-						<span className="flex items-center justify-center w-10 h-10 aspect-square bg-stone-400 font-bold text-lg rounded-full border border-slate-500 text-slate-800 shadow-xl mr-2">
+						<span className="flex items-center justify-center w-10 h-10 aspect-square bg-paper font-bold text-lg rounded-full border border-field-line text-ink shadow-xl mr-2">
 							1
 						</span>
 						<p className="text-ink" id="card-name">
@@ -94,7 +94,7 @@ export function RuleBookContent() {
 						</p>
 					</div>
 					<div className="flex items-center gap-1 mb-2">
-						<span className="flex items-center justify-center w-10 h-10 aspect-square bg-stone-400 font-bold text-lg rounded-full border border-slate-500 text-slate-800 shadow-xl mr-2">
+						<span className="flex items-center justify-center w-10 h-10 aspect-square bg-paper font-bold text-lg rounded-full border border-field-line text-ink shadow-xl mr-2">
 							2
 						</span>
 						<a
@@ -106,7 +106,7 @@ export function RuleBookContent() {
 						</a>
 					</div>
 					<div className="flex items-center gap-1 mb-2">
-						<span className="flex items-center justify-center w-10 h-10 aspect-square bg-stone-400 font-bold text-lg rounded-full border border-slate-500 text-slate-800 shadow-xl mr-2">
+						<span className="flex items-center justify-center w-10 h-10 aspect-square bg-paper font-bold text-lg rounded-full border border-field-line text-ink shadow-xl mr-2">
 							3
 						</span>
 						<p className="text-ink" id="card-family">
@@ -118,17 +118,17 @@ export function RuleBookContent() {
 							"There are 5 families in the game:",
 							"게임에는 5가지 속성이 있습니다:",
 						)}{" "}
-						<span className="text-blue-400 font-bold">
+						<span className="text-info font-bold">
 							<span className="vale-sprite description-water inline-block align-middle" />
 							{text("Water", "물")}
 						</span>
 						,{" "}
-						<span className="text-red-500 font-bold">
+						<span className="text-danger-red font-bold">
 							<span className="vale-sprite description-fire inline-block align-middle" />
 							{text("Fire", "불")}
 						</span>
 						,{" "}
-						<span className="text-green-500 font-bold">
+						<span className="text-positive font-bold">
 							<span className="vale-sprite description-earth inline-block align-middle" />
 							{text("Earth", "대지")}
 						</span>
@@ -138,7 +138,7 @@ export function RuleBookContent() {
 							{text("Wind", "바람")}
 						</span>
 						, {text("and", "그리고")}{" "}
-						<span className="text-purple-400 font-bold">
+						<span className="text-[color:var(--vale-family-wind)] font-bold">
 							<span className="vale-sprite description-dragon inline-block align-middle" />
 							{text("Dragon", "용")}
 						</span>
@@ -149,7 +149,7 @@ export function RuleBookContent() {
 						)}
 					</p>
 					<div className="flex items-center gap-1 mb-2">
-						<span className="flex items-center justify-center w-10 h-10 aspect-square bg-stone-400 font-bold text-lg rounded-full border border-slate-500 text-slate-800 shadow-xl mr-2">
+						<span className="flex items-center justify-center w-10 h-10 aspect-square bg-paper font-bold text-lg rounded-full border border-field-line text-ink shadow-xl mr-2">
 							4
 						</span>
 						<p className="text-ink" id="card-effect">
@@ -170,7 +170,7 @@ export function RuleBookContent() {
 						)}
 					</p>
 					<div className="flex items-center gap-1 mb-2">
-						<span className="flex items-center justify-center w-10 h-10 aspect-square bg-stone-400 font-bold text-lg rounded-full border border-slate-500 text-slate-800 shadow-xl mr-2">
+						<span className="flex items-center justify-center w-10 h-10 aspect-square bg-paper font-bold text-lg rounded-full border border-field-line text-ink shadow-xl mr-2">
 							5
 						</span>
 						<p className="text-ink" id="card-effect-type">
@@ -229,7 +229,7 @@ export function RuleBookContent() {
 			</div>
 			{/* End of Card Section */}
 
-			<hr className="border-slate-400/80 my-6" />
+			<hr className="border-field-line/80 my-6" />
 
 			{/* Magic Stone Section */}
 			<h2
@@ -333,7 +333,7 @@ export function RuleBookContent() {
 					<img
 						src={hestia}
 						alt={text("cards", "카드")}
-						className="rounded-lg border border-slate-500 shadow-xl max-w-full ml-3 my-3"
+						className="rounded-lg border border-field-line shadow-xl max-w-full ml-3 my-3"
 					/>
 				</li>
 				<li className="mb-2">
@@ -351,7 +351,7 @@ export function RuleBookContent() {
 				{/* End of Magic Stone Section */}
 
 				<li className="list-none">
-					<hr className="border-slate-400/80 my-6" />
+					<hr className="border-field-line/80 my-6" />
 				</li>
 
 				{/* Area Section */}
@@ -401,7 +401,7 @@ export function RuleBookContent() {
 				</li>
 			</ul>
 
-			<div className="min-w-0 overflow-x-auto rounded-lg bg-slate-900">
+			<div className="min-w-0 overflow-x-auto rounded-lg bg-paper">
 				<PlayerArea
 					player={player}
 					isSelf={true}
@@ -478,7 +478,7 @@ export function RuleBookContent() {
 			</ul>
 			{/* End of Area Section */}
 
-			<hr className="border-slate-400/80 my-6" />
+			<hr className="border-field-line/80 my-6" />
 
 			{/* How to Play Section */}
 			<h2 className="text-xl font-semibold text-ink my-8">
@@ -580,7 +580,7 @@ export function RuleBookContent() {
 							"Then, from the last player, each player chooses a second card and places their player marker on it.",
 							"그다음 마지막 플레이어부터 각 플레이어가 두 번째 카드를 선택해 마커를 놓습니다.",
 						)}{" "}
-						<span className="text-action-green-hover">
+						<span className="text-positive">
 							{text("The order is", "순서는")}{" "}
 							<b>{text("snake-draft", "스네이크 드래프트")}</b>
 							{text(
@@ -668,7 +668,7 @@ export function RuleBookContent() {
 							"행동을 마친 플레이어는 플레이어 구역 아래쪽의",
 						)}{" "}
 						<span className="vale-game-surface">
-							<button type="button" className="text-xs py-1.5 px-4 rounded-lg bg-amber-600/80 hover:bg-amber-600 border border-amber-500/70 text-white font-semibold transition-colors cursor-pointer mx-1">
+							<button type="button" className="text-xs py-1.5 px-4 rounded-lg bg-action-gold hover:bg-action-gold-hover border border-amber-500/70 text-white font-semibold transition-colors cursor-pointer mx-1">
 								{text("End Turn", "턴 종료")}
 							</button>
 						</span>
@@ -795,7 +795,7 @@ export function RuleBookContent() {
 					"행동 단계의 플레이어 구역 예시",
 				)}
 			</p>
-			<div className="min-w-0 overflow-x-auto rounded-lg bg-slate-900">
+			<div className="min-w-0 overflow-x-auto rounded-lg bg-paper">
 				<PlayerArea
 					player={player}
 					isSelf={true}
@@ -982,7 +982,7 @@ export function RuleBookContent() {
 					"환기 단계의 플레이어 구역 예시",
 				)}
 			</p>
-			<div className="min-w-0 overflow-x-auto rounded-lg bg-slate-900">
+			<div className="min-w-0 overflow-x-auto rounded-lg bg-paper">
 				<PlayerArea
 					player={player}
 					isSelf={true}
@@ -995,7 +995,7 @@ export function RuleBookContent() {
 				/>
 			</div>
 
-			<hr className="border-slate-400/80 my-6" />
+			<hr className="border-field-line/80 my-6" />
 
 			{/* Game End Section */}
 			<h2 className="text-xl font-semibold text-ink my-8">
@@ -1028,10 +1028,10 @@ export function RuleBookContent() {
 			</ul>
 
 			{/* Gameover Modal example */}
-			<div className="vale-game-surface relative bg-slate-900 border border-slate-600/80 rounded-xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+			<div className="vale-game-surface relative bg-paper border border-line/80 rounded-xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
 				{/* Header */}
-				<div className="px-6 py-4 border-b border-slate-700/60 flex items-center justify-between">
-					<h2 className="text-white font-bold text-lg">
+				<div className="px-6 py-4 border-b border-line/60 flex items-center justify-between">
+					<h2 className="text-ink font-bold text-lg">
 						{text("Game Over", "게임 종료")}
 					</h2>
 
@@ -1054,25 +1054,25 @@ export function RuleBookContent() {
 						return (
 							<div
 								key={p.id}
-								className="bg-slate-800/60 border border-slate-700/50 rounded-lg p-4"
+								className="bg-surface/60 border border-line/50 rounded-lg p-4"
 							>
 								{/* Top row: rank + avatar + name + score */}
 								<div className="flex items-center gap-3 mb-3">
 									<span className="text-xl w-5 text-center flex-shrink-0">
 										{medal}
 									</span>
-									<span className="text-slate-300 text-xs uppercase tracking-wider flex-shrink-0">
+									<span className="text-muted text-xs uppercase tracking-wider flex-shrink-0">
 										{rankLabel}
 									</span>
 									<PlayerAvatar color={p.color} size={28} />
-									<span className="text-white font-semibold text-sm flex-1 truncate">
+									<span className="text-ink font-semibold text-sm flex-1 truncate">
 										{p.username}
 									</span>
 									<div className="text-right flex-shrink-0">
-										<span className="text-yellow-300 font-bold text-lg">
+										<span className="text-warning font-bold text-lg">
 											{p.score}
 										</span>
-										<span className="text-slate-400 text-xs ml-1">
+										<span className="text-muted text-xs ml-1">
 											{text("pts", "점")}
 										</span>
 									</div>
@@ -1080,12 +1080,12 @@ export function RuleBookContent() {
 
 								{/* Summoned cards */}
 								<div>
-									<span className="text-slate-500 text-[10px] uppercase tracking-wider block mb-2">
+									<span className="text-muted text-[10px] uppercase tracking-wider block mb-2">
 										{text("Summoned", "소환 카드")} (
 										{p.summonedCards.length})
 									</span>
 									{p.summonedCards.length === 0 ? (
-										<span className="text-slate-600 text-xs">
+										<span className="text-muted text-xs">
 											{text("None", "없음")}
 										</span>
 									) : (

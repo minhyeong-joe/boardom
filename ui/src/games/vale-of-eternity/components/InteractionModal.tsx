@@ -90,7 +90,7 @@ function PlayerBtn({
 	return (
 		<button
 			onClick={onClick}
-			className="flex items-center gap-2 w-full px-3 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 border border-slate-600 hover:border-slate-500 text-slate-200 hover:text-white text-xs font-medium transition-colors cursor-pointer"
+			className="flex items-center gap-2 w-full px-3 py-2 rounded-lg bg-raised hover:bg-interactive border border-line hover:border-field-line text-ink hover:text-ink text-xs font-medium transition-colors cursor-pointer"
 		>
 			<div
 				className={`w-3 h-3 rounded-full flex-shrink-0 ${
@@ -140,7 +140,7 @@ export function InteractionModal({
 	const [stoneAdj, setStoneAdj] = useState<Partial<StoneCount>>({});
 	const cancelButton = interaction.canCancel && onCancel ? (
 		<button type="button" onClick={onCancel}
-			className="px-4 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-xs font-semibold cursor-pointer">
+			className="px-4 py-2 rounded-lg bg-raised hover:bg-interactive text-ink text-xs font-semibold cursor-pointer">
 			{t("cancel")}
 		</button>
 	) : null;
@@ -149,8 +149,8 @@ export function InteractionModal({
 	if (interaction.forUserId !== myUserId) {
 		return createPortal(
 			<div className="vale-game-surface fixed inset-0 z-50 flex items-center justify-center pointer-events-none">
-				<div className="bg-slate-800/90 border border-slate-600/80 rounded-xl shadow-2xl px-8 py-5 text-center">
-					<p className="text-slate-300 text-lg animate-pulse">
+				<div className="bg-surface/90 border border-line/80 rounded-xl shadow-2xl px-8 py-5 text-center">
+					<p className="text-muted text-lg animate-pulse">
 						{t("waitingForPlayer")}
 					</p>
 				</div>
@@ -169,8 +169,8 @@ export function InteractionModal({
 		(ctx.source !== "discardPile" && /\bdiscard\b/i.test(String(ctx.prompt ?? "")) &&
 			!/\bfrom (?:the )?discard pile\b/i.test(String(ctx.prompt ?? ""))));
 	const discardIcon = <Trash2 size={14} aria-hidden="true" className="inline-block mr-2" />;
-	const promptClass = `${isDiscard ? "text-red-400" : "text-white"} font-bold text-sm text-center`;
-	const confirmClass = `px-6 py-2 rounded-lg ${isDiscard ? "bg-red-700 hover:bg-red-600" : "bg-amber-600 hover:bg-amber-500"} disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-semibold transition-colors cursor-pointer`;
+	const promptClass = `${isDiscard ? "text-danger-red" : "text-ink"} font-bold text-sm text-center`;
+	const confirmClass = `px-6 py-2 rounded-lg ${isDiscard ? "bg-danger-fill hover:bg-danger-fill-hover" : "bg-action-gold hover:bg-action-gold-hover"} disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-semibold transition-colors cursor-pointer`;
 	const me = players.find((p) => p.id === myUserId);
 	if (type === "genieActivation") {
 		return cancelButton ? createPortal(
@@ -219,23 +219,23 @@ export function InteractionModal({
 		return createPortal(
 			<div className="vale-game-surface fixed inset-0 z-50 flex items-center justify-center p-4">
 				<div className="absolute inset-0 bg-black/70 backdrop-blur-sm" />
-				<div className="relative bg-slate-800/98 border border-amber-500/60 rounded-xl shadow-2xl p-5 flex flex-col items-center gap-4 min-w-[240px]">
-					<h3 className="text-amber-300 font-bold text-sm text-center">
+				<div className="relative bg-surface/98 border border-amber-500/60 rounded-xl shadow-2xl p-5 flex flex-col items-center gap-4 min-w-[240px]">
+					<h3 className="text-warning font-bold text-sm text-center">
 						{t("stoneLimitReached", { cap })}
 					</h3>
-					<p className="text-red-400 font-bold text-sm text-center">
+					<p className="text-danger-red font-bold text-sm text-center">
 						{t("discardStonesKeep", {
 							count: excess,
 							plural: excess !== 1 ? "s" : "",
 						})}
 					</p>
 					<p
-						className={`text-[12px] font-bold ${overCap ? "text-rose-400" : underCap ? "text-rose-400" : "text-green-400"}`}
+						className={`text-[12px] font-bold ${overCap ? "text-danger-red" : underCap ? "text-danger-red" : "text-positive"}`}
 					>
 						{t("total")}: {keptTotal} / {cap}
 					</p>
 					{underCap && (
-						<p className="text-rose-400 text-[10px]">
+						<p className="text-danger-red text-[10px]">
 							{t("tooManyStones")}
 						</p>
 					)}
@@ -246,17 +246,17 @@ export function InteractionModal({
 								<button
 									onClick={() => onInc(t)}
 									disabled={kept[t] >= stones[t]}
-									className="w-6 h-6 rounded bg-slate-600 hover:bg-slate-500 disabled:opacity-30 disabled:cursor-not-allowed text-xs font-bold transition-colors cursor-pointer"
+									className="w-6 h-6 rounded bg-interactive hover:bg-raised disabled:opacity-30 disabled:cursor-not-allowed text-xs font-bold transition-colors cursor-pointer"
 								>
 									+
 								</button>
-								<span className="text-sm font-bold text-white min-w-[16px] text-center">
+								<span className="text-sm font-bold text-ink min-w-[16px] text-center">
 									{kept[t]}
 								</span>
 								<button
 									onClick={() => onDec(t)}
 									disabled={kept[t] <= 0}
-									className="w-6 h-6 rounded bg-slate-600 hover:bg-slate-500 disabled:opacity-30 disabled:cursor-not-allowed text-xs font-bold transition-colors cursor-pointer"
+									className="w-6 h-6 rounded bg-interactive hover:bg-raised disabled:opacity-30 disabled:cursor-not-allowed text-xs font-bold transition-colors cursor-pointer"
 								>
 									−
 								</button>
@@ -285,7 +285,7 @@ export function InteractionModal({
 		return createPortal(
 			<div className="vale-game-surface fixed inset-0 z-50 flex items-center justify-center p-4">
 				<div className="absolute inset-0 bg-black/70 backdrop-blur-sm" />
-				<div className="relative bg-slate-800/98 border border-slate-600/80 rounded-xl shadow-2xl p-5 flex flex-col gap-3 min-w-[220px]">
+				<div className="relative bg-surface/98 border border-line/80 rounded-xl shadow-2xl p-5 flex flex-col gap-3 min-w-[220px]">
 					<h3 className={promptClass}>
 						{isDiscard && discardIcon}
 						{t("chooseTarget")}
@@ -322,23 +322,23 @@ export function InteractionModal({
 
 		const optionBtnClass = (opt: string) => {
 			const selected = isMulti && selectedOptions.includes(opt);
-			return `w-full px-3 py-2 rounded-lg border text-slate-200 text-xs font-medium transition-colors cursor-pointer ${
+			return `w-full px-3 py-2 rounded-lg border text-ink text-xs font-medium transition-colors cursor-pointer ${
 				selected
-					? "bg-slate-600 border-amber-400 text-white"
-					: "bg-slate-700 hover:bg-slate-600 border-slate-600 hover:border-amber-500 hover:text-white"
+					? "bg-interactive border-amber-400 text-ink"
+					: "bg-raised hover:bg-interactive border-line hover:border-amber-500 hover:text-ink"
 			}`;
 		};
 
 		return createPortal(
 			<div className="vale-game-surface fixed inset-0 z-50 flex items-center justify-center p-4">
 				<div className="absolute inset-0 bg-black/70 backdrop-blur-sm" />
-				<div className="relative bg-slate-800/98 border border-slate-600/80 rounded-xl shadow-2xl p-5 flex flex-col gap-3 min-w-[220px]">
+				<div className="relative bg-surface/98 border border-line/80 rounded-xl shadow-2xl p-5 flex flex-col gap-3 min-w-[220px]">
 					<h3 className={promptClass}>
 						{isDiscard && discardIcon}
 						{isMulti ? t("chooseOptions", { count: pickCount }) : t("chooseOption")}
 					</h3>
 					{isMulti && (
-						<p className="text-slate-500 text-[10px] text-center">
+						<p className="text-muted text-[10px] text-center">
 							{selectedOptions.length} / {pickCount} {t("selected")}
 						</p>
 					)}
@@ -352,7 +352,7 @@ export function InteractionModal({
 									<button
 										key={opt}
 										onClick={() => handleOptionClick(opt)}
-										className="w-full flex items-center gap-2 px-3 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 border border-slate-600 hover:border-amber-500 text-slate-200 hover:text-white text-xs font-medium transition-colors cursor-pointer group"
+										className="w-full flex items-center gap-2 px-3 py-2 rounded-lg bg-raised hover:bg-interactive border border-line hover:border-amber-500 text-ink hover:text-ink text-xs font-medium transition-colors cursor-pointer group"
 										title={cardName(card)}
 									>
 										<CardImage card={card} width={108} height={165} />
@@ -369,7 +369,7 @@ export function InteractionModal({
 									<button
 										key={opt}
 										onClick={() => handleOptionClick(opt)}
-										className="w-full flex items-center gap-2 px-3 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 border border-slate-600 hover:border-emerald-500 text-slate-200 hover:text-white text-xs font-medium transition-colors cursor-pointer"
+										className="w-full flex items-center gap-2 px-3 py-2 rounded-lg bg-raised hover:bg-interactive border border-line hover:border-emerald-500 text-ink hover:text-ink text-xs font-medium transition-colors cursor-pointer"
 									>
 										<div
 											className={`w-6 h-6 rounded-full bg-${player.color}-500`}
@@ -489,7 +489,7 @@ export function InteractionModal({
 		return createPortal(
 			<div className="vale-game-surface fixed inset-0 z-50 flex items-center justify-center p-4">
 				<div className="absolute inset-0 bg-black/70 backdrop-blur-sm" />
-				<div className="relative bg-slate-800/98 border border-slate-600/80 rounded-xl shadow-2xl p-5 flex flex-col items-center gap-3 max-w-sm">
+				<div className="relative bg-surface/98 border border-line/80 rounded-xl shadow-2xl p-5 flex flex-col items-center gap-3 max-w-sm">
 					<h3 className={promptClass}>
 						{isDiscard && discardIcon}
 						{String(ctx.prompt ?? t("chooseCard"))}
@@ -529,12 +529,12 @@ export function InteractionModal({
 		return createPortal(
 			<div className="vale-game-surface fixed inset-0 z-50 flex items-center justify-center p-4">
 				<div className="absolute inset-0 bg-black/70 backdrop-blur-sm" />
-				<div className="relative bg-slate-800/98 border border-slate-600/80 rounded-xl shadow-2xl p-5 flex flex-col items-center gap-3 max-w-sm">
+				<div className="relative bg-surface/98 border border-line/80 rounded-xl shadow-2xl p-5 flex flex-col items-center gap-3 max-w-sm">
 					<h3 className={promptClass}>
 						{isDiscard && discardIcon}
 						{String(ctx.prompt ?? t("chooseCard"))}
 					</h3>
-					<p className="text-slate-500 text-[10px]">
+					<p className="text-muted text-[10px]">
 						{selectedCards.length} / {maxCount} {t("selected")}
 					</p>
 					<div className="flex flex-wrap gap-2 justify-center">

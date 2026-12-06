@@ -13,7 +13,7 @@ type GoogleIdentity = {
     use_fedcm_for_button: boolean
   }): void
   renderButton(container: HTMLElement, options: {
-    theme: 'outline'
+    theme: 'outline' | 'filled_black'
     size: 'large'
     text: 'continue_with'
     locale: Language
@@ -52,8 +52,9 @@ function loadGoogleIdentity(): Promise<GoogleIdentity> {
   return sdkPromise
 }
 
-export function GoogleSignIn({ language, disabled, onCredential }: {
+export function GoogleSignIn({ language, darkMode, disabled, onCredential }: {
   language: Language
+  darkMode: boolean
   disabled: boolean
   onCredential: (credential: string) => void
 }) {
@@ -95,7 +96,7 @@ export function GoogleSignIn({ language, disabled, onCredential }: {
       }
       receiveCredential = callback
       identity.renderButton(element, {
-        theme: 'outline',
+        theme: darkMode ? 'filled_black' : 'outline',
         size: 'large',
         text: 'continue_with',
         locale: language,
@@ -110,7 +111,7 @@ export function GoogleSignIn({ language, disabled, onCredential }: {
       if (receiveCredential === callback) receiveCredential = undefined
       element.replaceChildren()
     }
-  }, [clientId, language])
+  }, [clientId, darkMode, language])
 
   if (failed) return <p className="google-status" role="status">{translations[language].googleUnavailable}</p>
   if (!clientId) return null

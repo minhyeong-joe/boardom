@@ -14,8 +14,9 @@ type Feedback =
     | 'invalidPassword' | 'confirmPasswordRequired' | 'passwordMismatch' }
   | { message: 'signUpComplete' | ReturnType<typeof authErrorMessage>; error?: boolean }
 
-export function AuthScreen({ language, onSignedIn }: {
+export function AuthScreen({ language, darkMode, onSignedIn }: {
   language: Language
+  darkMode: boolean
   onSignedIn: () => Promise<void>
 }) {
   const [mode, setMode] = useState<Mode>('signin')
@@ -167,7 +168,7 @@ export function AuthScreen({ language, onSignedIn }: {
         )}
         <button className="primary-button" type="submit" disabled={pending}>{pending ? messages.working : action}</button>
       </form>
-      <GoogleSignIn language={language} disabled={pending} onCredential={onGoogleCredential} />
+      <GoogleSignIn language={language} darkMode={darkMode} disabled={pending} onCredential={onGoogleCredential} />
     </section>
   )
 }

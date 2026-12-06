@@ -126,13 +126,13 @@ export function RoomSettingsModal({
 			/>
 
 			{/* Modal card */}
-			<div className="relative max-h-full w-full max-w-md overflow-y-auto bg-slate-700/90 backdrop-blur-sm rounded-lg shadow-2xl border border-slate-600/50">
+			<div className="relative max-h-full w-full max-w-md overflow-y-auto bg-raised/90 backdrop-blur-sm rounded-lg shadow-2xl border border-line/50">
 				{/* Header */}
-				<div className="flex items-center justify-between px-6 py-4 border-b border-slate-600/50">
-					<h2 className="text-lg font-bold text-white flex items-center gap-2">
+				<div className="flex items-center justify-between px-6 py-4 border-b border-line/50">
+					<h2 className="text-lg font-bold text-ink flex items-center gap-2">
 						{currentSettings ? (
 							<>
-								<Settings size={14} aria-hidden="true" className="inline-block text-slate-400 text-base" />
+								<Settings size={14} aria-hidden="true" className="inline-block text-muted text-base" />
 								{t("roomSettings")}
 							</>
 						) : (
@@ -142,7 +142,7 @@ export function RoomSettingsModal({
 					<button
 						type="button"
 						onClick={onClose}
-						className="text-slate-400 hover:text-white transition-colors duration-150 cursor-pointer"
+						className="text-muted hover:text-ink transition-colors duration-150 cursor-pointer"
 						aria-label={t("close")}
 					>
 						<X size={14} aria-hidden="true" className="inline-block text-lg" />
@@ -167,56 +167,56 @@ export function RoomSettingsModal({
 				>
 					{/* Room Name */}
 					<div>
-						<label htmlFor={roomNameId} className="block text-sm font-medium text-slate-300 mb-2">
+						<label htmlFor={roomNameId} className="block text-sm font-medium text-muted mb-2">
 							{t("roomName")}
 						</label>
 						<input
 							id={roomNameId}
 							{...register("name")}
 							type="text"
-							className="w-full px-4 py-2 bg-slate-800 border border-slate-600 rounded-lg text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 text-sm"
+							className="w-full px-4 py-2 bg-field border border-field-line rounded-lg text-ink placeholder-muted focus:outline-none focus:border-focus-blue focus:ring-1 focus:ring-focus-blue text-sm"
 						/>
 						{errors.name && (
-							<p className="text-red-400 text-xs mt-1">{errors.name.message}</p>
+							<p className="text-danger-red text-xs mt-1">{errors.name.message}</p>
 						)}
 					</div>
 
 					{/* Password */}
 					{currentSettings && (
-						<div className="flex items-center justify-between gap-3 text-sm text-slate-300">
+						<div className="flex items-center justify-between gap-3 text-sm text-muted">
 							<span>{t(isPrivate ? "private" : "public")}</span>
 							<label className="flex cursor-pointer items-center gap-2">
-								<input type="checkbox" checked={editPassword} onChange={(event) => setEditPassword(event.target.checked)} />
+								<input className="accent-action-green" type="checkbox" checked={editPassword} onChange={(event) => setEditPassword(event.target.checked)} />
 								{t("changeRoomPassword")}
 							</label>
 						</div>
 					)}
 					{showPasswordInput && <div>
-						<label htmlFor={passwordId} className="block text-sm font-medium text-slate-300 mb-2">
+						<label htmlFor={passwordId} className="block text-sm font-medium text-muted mb-2">
 							{t("password")}
-							<span className="ml-2 text-xs text-slate-400 font-normal">
+							<span className="ml-2 text-xs text-muted font-normal">
 								{t("publicRoomHint")}
 							</span>
 						</label>
 						<div className="relative">
-							<Lock size={14} aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+							<Lock size={14} aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
 							<input
 								id={passwordId}
 								{...register("password")}
 								type="password"
 								autoComplete="new-password"
 								placeholder={t("optionalPassword")}
-								className="w-full pl-9 pr-4 py-2 bg-slate-800 border border-slate-600 rounded-lg text-white placeholder-slate-400 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 text-sm"
+								className="w-full pl-9 pr-4 py-2 bg-field border border-field-line rounded-lg text-ink placeholder-muted focus:outline-none focus:border-focus-blue focus:ring-1 focus:ring-focus-blue text-sm"
 							/>
 						</div>
 					</div>}
 
 					{/* Max Players */}
 					<div>
-						<label className="block text-sm font-medium text-slate-300 mb-2">
+						<label className="block text-sm font-medium text-muted mb-2">
 							{t("maxPlayers")}
 							{minPlayers && minPlayers > 2 && (
-								<span className="ml-2 text-xs text-slate-500 font-normal">
+								<span className="ml-2 text-xs text-muted font-normal">
 									(min {minPlayers} — room is occupied)
 								</span>
 							)}
@@ -237,10 +237,10 @@ export function RoomSettingsModal({
 												onClick={() => !disabled && field.onChange(n)}
 												className={`flex-1 py-2 rounded-lg text-sm font-semibold border transition-colors duration-150 ${
 													disabled
-														? "bg-slate-900/60 border-slate-700 text-slate-600 cursor-not-allowed"
+														? "bg-paper/60 border-line text-muted cursor-not-allowed"
 														: field.value === n
-															? "bg-blue-600 border-blue-500 text-white cursor-pointer"
-															: "bg-slate-800 border-slate-600 text-slate-300 hover:border-slate-500 cursor-pointer"
+															? "bg-action-blue border-blue-500 text-white cursor-pointer"
+															: "bg-surface border-line text-muted hover:border-field-line cursor-pointer"
 												}`}
 											>
 												{n}
@@ -253,7 +253,7 @@ export function RoomSettingsModal({
 					</div>
 
 					<fieldset className="min-w-0">
-						<legend className="mb-2 text-sm font-medium text-slate-300">
+						<legend className="mb-2 text-sm font-medium text-muted">
 							<span className="inline-flex items-center gap-2">
 								{t("firstPlayerMode")}
 								<span className="group relative inline-flex">
@@ -261,14 +261,14 @@ export function RoomSettingsModal({
 										type="button"
 										aria-label={t("firstPlayerModeHelp")}
 										aria-describedby={firstPlayerHelpId}
-										className="cursor-help rounded-full text-slate-300 hover:text-white focus-visible:outline-2 focus-visible:outline-blue-400"
+										className="cursor-help rounded-full text-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-focus-blue"
 									>
 										<Info size={14} aria-hidden="true" className="inline-block" />
 									</button>
 									<span
 										id={firstPlayerHelpId}
 										role="tooltip"
-										className="pointer-events-none invisible absolute top-full -left-16 z-10 mt-2 grid w-64 max-w-[calc(100vw-5rem)] gap-2 rounded-lg border border-slate-600 bg-slate-900 p-3 text-xs font-normal text-slate-200 shadow-lg group-hover:visible group-focus-within:visible"
+										className="pointer-events-none invisible absolute top-full -left-16 z-10 mt-2 grid w-64 max-w-[calc(100vw-5rem)] gap-2 rounded-lg border border-line bg-paper p-3 text-xs font-normal text-ink shadow-lg group-hover:visible group-focus-within:visible"
 									>
 										<span><strong>{t("rotating")}</strong> · {t("rotatingOrderHelp")}</span>
 										<span><strong>{t("randomized")}</strong> · {t("randomizedOrderHelp")}</span>
@@ -278,8 +278,8 @@ export function RoomSettingsModal({
 						</legend>
 						<div className="grid grid-cols-2 gap-2">
 							{(["rotating", "randomized"] as const).map((mode) => (
-								<label key={mode} className="flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-slate-600 bg-slate-800 px-2 py-2 text-center text-sm font-semibold text-slate-300 has-checked:border-blue-500 has-checked:bg-blue-600 has-checked:text-white">
-									<input className="size-4 shrink-0 accent-white" type="radio" value={mode} {...register("firstPlayerMode")} />
+								<label key={mode} className="flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-line bg-surface px-2 py-2 text-center text-sm font-semibold text-muted has-checked:border-positive-line has-checked:bg-positive-surface has-checked:text-positive">
+									<input className="size-4 shrink-0 accent-action-green" type="radio" value={mode} {...register("firstPlayerMode")} />
 									{t(mode)}
 								</label>
 							))}
@@ -290,7 +290,7 @@ export function RoomSettingsModal({
 						<div className="flex items-center justify-between gap-3">
 							<span
 								id={switchLabelId}
-								className="text-sm font-medium text-slate-300"
+								className="text-sm font-medium text-muted"
 							>
 								{t("allowSpectators")}
 							</span>
@@ -311,14 +311,14 @@ export function RoomSettingsModal({
 											if (!enabled && spectators.length > 0)
 												setConfirmation("toggle");
 										}}
-										className="flex cursor-pointer items-center gap-2 rounded text-xs font-semibold text-slate-200 disabled:cursor-not-allowed disabled:opacity-50"
+										className="flex cursor-pointer items-center gap-2 rounded text-xs font-semibold text-ink disabled:cursor-not-allowed disabled:opacity-50"
 									>
 										<span
 											aria-hidden="true"
-											className={`relative h-6 w-11 rounded-full border border-white/20 transition-colors ${field.value ? "bg-blue-600" : "bg-slate-900"}`}
+											className={`relative h-6 w-11 rounded-full border border-field-line transition-colors ${field.value ? "bg-action-green" : "bg-raised"}`}
 										>
 											<span
-												className={`absolute left-0.5 top-0.75 h-4 w-4 rounded-full bg-white transition-transform ${field.value ? "translate-x-5" : ""}`}
+												className={`absolute left-0.5 top-0.75 h-4 w-4 rounded-full transition-transform ${field.value ? "translate-x-5 bg-white" : "bg-muted"}`}
 											/>
 										</span>
 									</button>
@@ -326,7 +326,7 @@ export function RoomSettingsModal({
 							/>
 						</div>
 						{isSpectator && (
-							<p className="mt-1 text-xs text-slate-300">{t("hostMustPlay")}</p>
+							<p className="mt-1 text-xs text-muted">{t("hostMustPlay")}</p>
 						)}
 					</div>
 
@@ -338,12 +338,12 @@ export function RoomSettingsModal({
 								event.preventDefault();
 								cancelRemoval();
 							}}
-							className="m-auto w-[min(24rem,calc(100vw-2rem))] rounded-xl border border-slate-600 bg-slate-900 p-6 text-white backdrop:bg-black/60"
+							className="m-auto w-[min(24rem,calc(100vw-2rem))] rounded-xl border border-line bg-paper p-6 text-ink backdrop:bg-black/60"
 						>
 							<p id={confirmationTitleId} className="font-semibold">
 								{t("removeSpectatorsConfirm")}
 							</p>
-							<ul className="my-4 max-h-40 overflow-y-auto text-sm text-slate-300">
+							<ul className="my-4 max-h-40 overflow-y-auto text-sm text-muted">
 								{spectators.map((member) => (
 									<li key={member.userId} className="flex items-center gap-2 break-all">
 										<MemberAvatar avatarId={member.avatarId} size={20} />{member.displayName}
@@ -355,14 +355,14 @@ export function RoomSettingsModal({
 									type="button"
 									autoFocus
 									onClick={cancelRemoval}
-									className="cursor-pointer rounded bg-slate-700 px-4 py-2 text-sm"
+									className="cursor-pointer rounded bg-raised px-4 py-2 text-sm"
 								>
 									{t("cancel")}
 								</button>
 								<button
 									type="button"
 									onClick={confirmRemoval}
-									className="cursor-pointer rounded bg-red-700 px-4 py-2 text-sm"
+									className="cursor-pointer rounded bg-danger-fill px-4 py-2 text-sm"
 								>
 									{t("confirm")}
 								</button>
@@ -375,13 +375,13 @@ export function RoomSettingsModal({
 						<button
 							type="button"
 							onClick={onClose}
-							className="flex-1 py-2 px-4 bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-300 font-semibold rounded-lg transition-colors duration-150 cursor-pointer text-sm"
+							className="flex-1 py-2 px-4 bg-surface hover:bg-raised border border-line text-muted font-semibold rounded-lg transition-colors duration-150 cursor-pointer text-sm"
 						>
 							{t("cancel")}
 						</button>
 						<button
 							type="submit"
-							className="flex-1 py-2 px-4 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-lg transition-colors duration-150 cursor-pointer text-sm"
+							className="flex-1 py-2 px-4 bg-action-blue hover:bg-action-blue-hover text-white font-semibold rounded-lg transition-colors duration-150 cursor-pointer text-sm"
 						>
 							{currentSettings ? t("save") : t("create")}
 						</button>

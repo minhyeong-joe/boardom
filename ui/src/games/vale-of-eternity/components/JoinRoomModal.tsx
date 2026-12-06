@@ -54,17 +54,17 @@ export function JoinRoomModal({ roomName, onClose, onJoin }: JoinRoomModalProps)
             />
 
             {/* Modal Card */}
-            <div className="relative max-h-full w-full max-w-sm overflow-y-auto bg-slate-700/90 backdrop-blur-sm rounded-lg shadow-2xl border border-slate-600/50">
+            <div className="relative max-h-full w-full max-w-sm overflow-y-auto bg-raised/90 backdrop-blur-sm rounded-lg shadow-2xl border border-line/50">
                 {/* Header */}
-                <div className="flex items-center justify-between px-6 py-4 border-b border-slate-600/50">
+                <div className="flex items-center justify-between px-6 py-4 border-b border-line/50">
                     <div>
-                        <h2 className="text-lg font-bold text-white">{t("privateRoom")}</h2>
-                        <p className="text-slate-400 text-xs mt-0.5 truncate max-w-56">{roomName}</p>
+                        <h2 className="text-lg font-bold text-ink">{t("privateRoom")}</h2>
+                        <p className="text-muted text-xs mt-0.5 truncate max-w-56">{roomName}</p>
                     </div>
                     <button
                         type="button"
                         onClick={onClose}
-                        className="text-slate-400 hover:text-white transition-colors duration-150 cursor-pointer"
+                        className="text-muted hover:text-ink transition-colors duration-150 cursor-pointer"
                         aria-label={t("close")}
                     >
                         <X size={14} aria-hidden="true" className="inline-block text-lg" />
@@ -74,21 +74,21 @@ export function JoinRoomModal({ roomName, onClose, onJoin }: JoinRoomModalProps)
                 {/* Form */}
                 <form onSubmit={handleSubmit(({ password }) => onJoin(password))} className="px-6 py-5 space-y-4">
                     <div>
-                        <label htmlFor={passwordId} className="block text-sm font-medium text-slate-300 mb-2">
+                        <label htmlFor={passwordId} className="block text-sm font-medium text-muted mb-2">
                             {t("password")}
                         </label>
                         <div className="relative">
-                            <Lock size={14} aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                            <Lock size={14} aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
                             <input
                                 id={passwordId}
                                 {...register("password")}
                                 type="password"
                                 placeholder={t("enterRoomPassword")}
-                                className="w-full pl-9 pr-4 py-2 bg-slate-800 border border-slate-600 rounded-lg text-white placeholder-slate-400 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 text-sm"
+                                className="w-full pl-9 pr-4 py-2 bg-field border border-field-line rounded-lg text-ink placeholder-muted focus:outline-none focus:border-focus-blue focus:ring-1 focus:ring-focus-blue text-sm"
                             />
                         </div>
                         {errors.password && (
-                            <p className="text-red-400 text-xs mt-1">{errors.password.message}</p>
+                            <p className="text-danger-red text-xs mt-1">{errors.password.message}</p>
                         )}
                     </div>
 
@@ -96,13 +96,13 @@ export function JoinRoomModal({ roomName, onClose, onJoin }: JoinRoomModalProps)
                         <button
                             type="button"
                             onClick={onClose}
-                            className="flex-1 py-2 px-4 bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-300 font-semibold rounded-lg transition-colors duration-150 cursor-pointer text-sm"
+                            className="flex-1 py-2 px-4 bg-surface hover:bg-raised border border-line text-muted font-semibold rounded-lg transition-colors duration-150 cursor-pointer text-sm"
                         >
                             {t("cancel")}
                         </button>
                         <button
                             type="submit"
-                            className="flex-1 py-2 px-4 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-lg transition-colors duration-150 cursor-pointer text-sm"
+                            className="flex-1 py-2 px-4 bg-action-blue hover:bg-action-blue-hover text-white font-semibold rounded-lg transition-colors duration-150 cursor-pointer text-sm"
                         >
                             {t("joinRoom")}
                         </button>

@@ -53,8 +53,15 @@ const COLOR_DOT: Record<PlayerColor, string> = {
 
 const FAMILIES: Family[] = ["fire", "water", "earth", "wind", "dragon"];
 
-function reconnectSeconds(clock: number, disconnectedAt: number, reconnectGraceMs: number) {
-	return Math.max(0, Math.ceil((disconnectedAt + reconnectGraceMs - clock) / 1000));
+function reconnectSeconds(
+	clock: number,
+	disconnectedAt: number,
+	reconnectGraceMs: number,
+) {
+	return Math.max(
+		0,
+		Math.ceil((disconnectedAt + reconnectGraceMs - clock) / 1000),
+	);
 }
 
 // ── GameState factories / transformers ───────────────────────────────────────
@@ -105,9 +112,7 @@ function buildWaitingState(roomDetail: RoomDetail | null): GameState {
  * Converts the server's authoritative state into the UI GameState,
  * resolving card IDs into full Card objects via CardRepo.
  */
-function transformServerState(
-	ss: ServerGameState,
-): GameState {
+function transformServerState(ss: ServerGameState): GameState {
 	// huntPickOrder may contain player indices (numbers) or userIds (strings).
 	// Normalise to userId strings so the UI can compare against myUserId.
 	const huntPickOrder: string[] = (ss.huntPickOrder ?? []).map((entry) =>
@@ -318,19 +323,31 @@ type GameRoomRouteProps = {
 	roomNavigationGuardRef: RefObject<((destination: string) => void) | null>;
 };
 
-export default function GameRoomRoute({ roomNavigationGuardRef }: GameRoomRouteProps) {
+export default function GameRoomRoute({
+	roomNavigationGuardRef,
+}: GameRoomRouteProps) {
 	const { roomId } = useParams();
-	return roomId ? <GameRoom key={roomId} roomId={roomId} roomNavigationGuardRef={roomNavigationGuardRef} /> : null;
+	return roomId ? (
+		<GameRoom
+			key={roomId}
+			roomId={roomId}
+			roomNavigationGuardRef={roomNavigationGuardRef}
+		/>
+	) : null;
 }
 
-function GameRoom({ roomId, roomNavigationGuardRef }: GameRoomRouteProps & { roomId: string }) {
+function GameRoom({
+	roomId,
+	roomNavigationGuardRef,
+}: GameRoomRouteProps & { roomId: string }) {
 	const location = useLocation();
 	const navigate = useNavigate();
 	const { socket, member: user, connection } = useValePlay();
 	const { t, cardName } = useI18n();
 
 	const [roomInfo, setRoomInfo] = useState<RoomDetail | null>(() => {
-		const detail = (location.state as { roomDetail?: RoomDetail } | null)?.roomDetail;
+		const detail = (location.state as { roomDetail?: RoomDetail } | null)
+			?.roomDetail;
 		return detail?.id === roomId ? detail : null;
 	});
 	const [gameStatus, setGameStatus] = useState<GameStatus>(
@@ -352,7 +369,9 @@ function GameRoom({ roomId, roomNavigationGuardRef }: GameRoomRouteProps & { roo
 	useEffect(() => {
 		if (!hasRoom) return;
 		roomNavigationGuardRef.current = setLeaveDestination;
-		return () => { roomNavigationGuardRef.current = null; };
+		return () => {
+			roomNavigationGuardRef.current = null;
+		};
 	}, [hasRoom, roomNavigationGuardRef]);
 	useEffect(() => {
 		if (leaveDestination) leaveDialog.current?.showModal();
@@ -403,9 +422,15 @@ function GameRoom({ roomId, roomNavigationGuardRef }: GameRoomRouteProps & { roo
 		const applyRoom = (detail: RoomDetail) => {
 			roomInfoRef.current = detail;
 			setRoomInfo(detail);
-			setPlayerDisconnectTimes((prev) => Object.fromEntries(Object.entries(prev).filter(([id]) =>
-				detail.players.some((player) => player.userId === id && !player.isConnected),
-			)));
+			setPlayerDisconnectTimes((prev) =>
+				Object.fromEntries(
+					Object.entries(prev).filter(([id]) =>
+						detail.players.some(
+							(player) => player.userId === id && !player.isConnected,
+						),
+					),
+				),
+			);
 			if (detail.status === "waiting") {
 				setGameStatus("waiting");
 				setGameState(buildWaitingState(detail));
@@ -420,7 +445,9 @@ function GameRoom({ roomId, roomNavigationGuardRef }: GameRoomRouteProps & { roo
 			);
 			applyRoom(payload.roomDetail);
 			if (joined && joined.userId !== user.userId) {
-				toast.success(t("roomPlayerJoined", { name: joined.displayName }));
+				toast.success(t("roomPlayerJoined", { name: joined.displayName }), {
+					position: "top-right",
+				});
 			}
 		};
 
@@ -432,7 +459,10 @@ function GameRoom({ roomId, roomNavigationGuardRef }: GameRoomRouteProps & { roo
 					!payload.roomDetail!.players.some((pp) => pp.userId === p.userId),
 			);
 			applyRoom(payload.roomDetail);
-			if (left) toast.warning(t("roomPlayerLeft", { name: left.displayName }));
+			if (left)
+				toast.warning(t("roomPlayerLeft", { name: left.displayName }), {
+					position: "top-right",
+				});
 		};
 
 		const onUpdated = (payload: RoomUpdatedPayload) => {
@@ -449,9 +479,13 @@ function GameRoom({ roomId, roomNavigationGuardRef }: GameRoomRouteProps & { roo
 					!gameStarting
 				) {
 					if (newP.isReady)
-						toast.success(t("roomPlayerReady", { name: newP.displayName }));
+						toast.success(t("roomPlayerReady", { name: newP.displayName }), {
+							position: "top-right",
+						});
 					else
-						toast.warning(t("roomPlayerNotReady", { name: newP.displayName }));
+						toast.warning(t("roomPlayerNotReady", { name: newP.displayName }), {
+							position: "top-right",
+						});
 				}
 			}
 			if (
@@ -461,7 +495,9 @@ function GameRoom({ roomId, roomNavigationGuardRef }: GameRoomRouteProps & { roo
 					prev.maxPlayers !== payload.roomDetail.maxPlayers ||
 					prev.isPrivate !== payload.roomDetail.isPrivate)
 			) {
-				toast.success(t("roomSettingsUpdated"));
+				toast.success(t("roomSettingsUpdated"), {
+					position: "top-right",
+				});
 			}
 			applyRoom(payload.roomDetail);
 		};
@@ -482,7 +518,9 @@ function GameRoom({ roomId, roomNavigationGuardRef }: GameRoomRouteProps & { roo
 			const now = Date.now();
 			setClock(now);
 			setPlayerDisconnectTimes((prev) => ({ ...prev, [dcUserId]: now }));
-			toast.warning(t("roomPlayerDisconnected", { name: dcUsername }));
+			toast.warning(t("roomPlayerDisconnected", { name: dcUsername }), {
+				position: "top-right",
+			});
 		};
 
 		socket.on(RoomEvents.JOINED, onJoined);
@@ -492,14 +530,24 @@ function GameRoom({ roomId, roomNavigationGuardRef }: GameRoomRouteProps & { roo
 
 		const onReplaced = (payload: { roomId: string }) => {
 			if (payload.roomId !== roomId) return;
-			toast.warning(t("roomConnectionReplaced"));
-			navigate(VALE_LOBBY_PATH, { replace: true, state: { skipAutoResume: true } });
+			toast.warning(t("roomConnectionReplaced"), {
+				position: "top-right",
+			});
+			navigate(VALE_LOBBY_PATH, {
+				replace: true,
+				state: { skipAutoResume: true },
+			});
 		};
 		socket.on(RoomEvents.REPLACED, onReplaced);
 		const onSpectatingDisabled = (payload: { roomId: string }) => {
 			if (payload.roomId !== roomId) return;
-			toast.info(t("spectatingDisabled"));
-			navigate(VALE_LOBBY_PATH, { replace: true, state: { skipAutoResume: true } });
+			toast.info(t("spectatingDisabled"), {
+				position: "top-right",
+			});
+			navigate(VALE_LOBBY_PATH, {
+				replace: true,
+				state: { skipAutoResume: true },
+			});
 		};
 		const onRoomError = ({ message }: { message: string }) => {
 			toast.error(message);
@@ -513,7 +561,8 @@ function GameRoom({ roomId, roomNavigationGuardRef }: GameRoomRouteProps & { roo
 			if (ss.roomId !== roomId) return;
 			const newState = transformServerState(ss);
 			if (newState.phase === "finished") {
-				if (gameStatusRef.current === "in-progress") playAudio(valeAudio.gameEnd);
+				if (gameStatusRef.current === "in-progress")
+					playAudio(valeAudio.gameEnd);
 				setGameResult(newState.players);
 				return;
 			}
@@ -523,7 +572,9 @@ function GameRoom({ roomId, roomNavigationGuardRef }: GameRoomRouteProps & { roo
 			viewedPlayerRef.current = ss.viewedPlayerId;
 			setViewedPlayerId(ss.viewedPlayerId);
 			if (viewpointChanged) setAnims([]);
-			const newAnims = viewpointChanged ? [] : computeAnimations(prevState, newState, capturePositions());
+			const newAnims = viewpointChanged
+				? []
+				: computeAnimations(prevState, newState, capturePositions());
 			if (gameStatusRef.current === "in-progress") {
 				const anyScoreUp = newState.players.some((np) => {
 					const pp = prevState.players.find((p) => p.id === np.id);
@@ -554,7 +605,10 @@ function GameRoom({ roomId, roomNavigationGuardRef }: GameRoomRouteProps & { roo
 			const { reason } = payload;
 			if (reason === "session_expired") {
 				// Another tab may own the room now; do not reclaim it automatically.
-				navigate(VALE_LOBBY_PATH, { replace: true, state: { skipAutoResume: true } });
+				navigate(VALE_LOBBY_PATH, {
+					replace: true,
+					state: { skipAutoResume: true },
+				});
 				return;
 			}
 			setGameStatus("waiting");
@@ -579,7 +633,7 @@ function GameRoom({ roomId, roomNavigationGuardRef }: GameRoomRouteProps & { roo
 				playAudio(valeAudio.card);
 			}
 			const displayCardName =
-				cardId != null ? (cardName(C[cardId]) || `#${cardId}`) : "";
+				cardId != null ? cardName(C[cardId]) || `#${cardId}` : "";
 
 			const stoneNodes = (stones: typeof stonesGained) => {
 				if (!stones) return null;
@@ -674,7 +728,11 @@ function GameRoom({ roomId, roomNavigationGuardRef }: GameRoomRouteProps & { roo
 				// 	);
 				// 	break;
 				case "end-turn":
-					msg = <span>{username} {t("endedTurn")}</span>;
+					msg = (
+						<span>
+							{username} {t("endedTurn")}
+						</span>
+					);
 					break;
 				case "interaction":
 					msg = interactionType ? (
@@ -691,12 +749,17 @@ function GameRoom({ roomId, roomNavigationGuardRef }: GameRoomRouteProps & { roo
 							)}
 						</span>
 					) : (
-						<span>{username} {t("isResponding")}</span>
+						<span>
+							{username} {t("isResponding")}
+						</span>
 					);
 					break;
 			}
 
-			if (msg) toast(msg);
+			if (msg)
+				toast(msg, {
+					position: "bottom-right",
+				});
 		};
 
 		const onGameInteraction = (payload: InteractionPayload) => {
@@ -709,6 +772,9 @@ function GameRoom({ roomId, roomNavigationGuardRef }: GameRoomRouteProps & { roo
 				<span>
 					{username} {t("must")} {label}.
 				</span>,
+				{
+					position: "bottom-right",
+				},
 			);
 		};
 
@@ -799,7 +865,11 @@ function GameRoom({ roomId, roomNavigationGuardRef }: GameRoomRouteProps & { roo
 	useEffect(() => {
 		if (!openPanel) return;
 		const onOutsidePress = (event: PointerEvent) => {
-			if (event.target instanceof Node && !roomPanels.current?.contains(event.target)) setOpenPanel(null);
+			if (
+				event.target instanceof Node &&
+				!roomPanels.current?.contains(event.target)
+			)
+				setOpenPanel(null);
 		};
 		document.addEventListener("pointerdown", onOutsidePress);
 		return () => document.removeEventListener("pointerdown", onOutsidePress);
@@ -810,7 +880,7 @@ function GameRoom({ roomId, roomNavigationGuardRef }: GameRoomRouteProps & { roo
 	if (!roomInfo) {
 		return (
 			<div className="vale-play-board vale-game-surface flex min-h-48 items-center justify-center">
-				<p className="text-slate-300 text-sm animate-pulse">
+				<p className="text-muted text-sm animate-pulse">
 					{t("roomConnecting")}
 				</p>
 			</div>
@@ -825,12 +895,18 @@ function GameRoom({ roomId, roomNavigationGuardRef }: GameRoomRouteProps & { roo
 	const spectators = roomInfo?.spectators ?? [];
 	const isSpectator = spectators.some((member) => member.userId === myPlayerId);
 	const canChooseView = isSpectator && gameStatus === "in-progress";
-	const displayedPlayerId = isSpectator ? (canChooseView ? viewedPlayerId : undefined) : myPlayerId;
+	const displayedPlayerId = isSpectator
+		? canChooseView
+			? viewedPlayerId
+			: undefined
+		: myPlayerId;
 	const myPlayer = gameState.players.find((p) => p.id === displayedPlayerId);
 	const opponents = gameState.players.filter((p) => p.id !== displayedPlayerId);
 	const isMyTurn = !isSpectator && gameState.activePlayerId === myPlayerId;
 	const isHost = roomInfo?.hostUserId === myPlayerId;
-	const roomHostName = isHost ? user.displayName : (roomInfo?.hostUsername ?? "");
+	const roomHostName = isHost
+		? user.displayName
+		: (roomInfo?.hostUsername ?? "");
 
 	/** userId of whose turn it is to pick during hunting (now derived from activePlayerId) */
 	const activeHunterUserId =
@@ -857,8 +933,8 @@ function GameRoom({ roomId, roomNavigationGuardRef }: GameRoomRouteProps & { roo
 		}
 		leavePending.current = true;
 		try {
-			const result: RoomCommandResult<Pick<RoomLeftPayload, "roomId">> = await socket
-				.timeout(5000).emitWithAck(RoomEvents.LEAVE, { roomId });
+			const result: RoomCommandResult<Pick<RoomLeftPayload, "roomId">> =
+				await socket.timeout(5000).emitWithAck(RoomEvents.LEAVE, { roomId });
 			if (result.ok) {
 				navigate(leaveDestination, { replace: true });
 				return;
@@ -882,7 +958,10 @@ function GameRoom({ roomId, roomNavigationGuardRef }: GameRoomRouteProps & { roo
 		socket.emit(GameEvents.START);
 	};
 
-	const handleUpdateRoom = (data: RoomSettingsFormData, confirmRemoveSpectators = false) => {
+	const handleUpdateRoom = (
+		data: RoomSettingsFormData,
+		confirmRemoveSpectators = false,
+	) => {
 		if (!roomInfo) return;
 		const payload: RoomUpdatePayload = {
 			roomId: roomInfo.id,
@@ -927,7 +1006,10 @@ function GameRoom({ roomId, roomNavigationGuardRef }: GameRoomRouteProps & { roo
 			gameState.pendingInteraction?.type === "genieActivation" &&
 			gameState.pendingInteraction?.forUserId === myPlayerId
 		) {
-			socket.emit(GameEvents.RESPOND, { value: cardId, interactionId: gameState.pendingInteraction.interactionId });
+			socket.emit(GameEvents.RESPOND, {
+				value: cardId,
+				interactionId: gameState.pendingInteraction.interactionId,
+			});
 		} else {
 			socket.emit(GameEvents.ACTIVATE, { cardId });
 		}
@@ -940,16 +1022,35 @@ function GameRoom({ roomId, roomNavigationGuardRef }: GameRoomRouteProps & { roo
 	const handleRespond = (
 		value: string | number | number[] | string[] | Record<string, number>,
 	) => {
-		socket.emit(GameEvents.RESPOND, { value, interactionId: gameState.pendingInteraction?.interactionId });
+		socket.emit(GameEvents.RESPOND, {
+			value,
+			interactionId: gameState.pendingInteraction?.interactionId,
+		});
 	};
 
 	// ── Render ───────────────────────────────────────────────────────────────
 
 	return (
 		<div className="vale-play-board vale-game-surface relative min-w-0 pb-16">
-			<div ref={roomPanels} className="fixed bottom-[calc(4rem+env(safe-area-inset-bottom))] right-3 z-40 flex items-center gap-2 sm:bottom-3">
-				<GameEventHistory roomId={roomId} open={openPanel === "history"} onToggle={() => setOpenPanel((panel) => panel === "history" ? null : "history")} />
-				<RoomChat roomId={roomId} userId={myPlayerId} open={openPanel === "chat"} onToggle={() => setOpenPanel((panel) => panel === "chat" ? null : "chat")} />
+			<div
+				ref={roomPanels}
+				className="fixed bottom-[calc(4rem+env(safe-area-inset-bottom))] right-3 z-40 flex items-center gap-2 sm:bottom-3"
+			>
+				<GameEventHistory
+					roomId={roomId}
+					open={openPanel === "history"}
+					onToggle={() =>
+						setOpenPanel((panel) => (panel === "history" ? null : "history"))
+					}
+				/>
+				<RoomChat
+					roomId={roomId}
+					userId={myPlayerId}
+					open={openPanel === "chat"}
+					onToggle={() =>
+						setOpenPanel((panel) => (panel === "chat" ? null : "chat"))
+					}
+				/>
 			</div>
 
 			<div className="relative flex min-w-0 flex-col">
@@ -969,9 +1070,15 @@ function GameRoom({ roomId, roomNavigationGuardRef }: GameRoomRouteProps & { roo
 					isSpectator={isSpectator}
 					spectators={roomInfo.allowSpectators ? spectators : undefined}
 					canPlay={roomInfo.currentPlayers < roomInfo.maxPlayers}
-					onSwitchRole={roomInfo.allowSpectators ? () => socket.emit(RoomEvents.SET_ROLE, {
-						roomId, role: isSpectator ? "player" : "spectator",
-					}) : undefined}
+					onSwitchRole={
+						roomInfo.allowSpectators
+							? () =>
+									socket.emit(RoomEvents.SET_ROLE, {
+										roomId,
+										role: isSpectator ? "player" : "spectator",
+									})
+							: undefined
+					}
 					roomSettings={{
 						name: roomInfo?.name ?? "",
 						maxPlayers: roomInfo?.maxPlayers ?? 4,
@@ -998,31 +1105,56 @@ function GameRoom({ roomId, roomNavigationGuardRef }: GameRoomRouteProps & { roo
 								const opponentIsHost = roomInfo.hostUserId === p.id;
 								const opponentIsReady = roomPlayer?.isReady ?? false;
 								return (
-									<div key={p.id} className={`flex-1 min-w-0 relative ${canChooseView ? "cursor-pointer rounded-lg hover:ring-1 hover:ring-amber-400" : ""}`}
-										onClick={canChooseView ? () => socket.emit(GameEvents.VIEW_PLAYER, { roomId, playerId: p.id }) : undefined}>
+									<div
+										key={p.id}
+										className={`flex-1 min-w-0 relative ${canChooseView ? "cursor-pointer rounded-lg hover:ring-1 hover:ring-amber-400" : ""}`}
+										onClick={
+											canChooseView
+												? () =>
+														socket.emit(GameEvents.VIEW_PLAYER, {
+															roomId,
+															playerId: p.id,
+														})
+												: undefined
+										}
+									>
 										{canChooseView && (
-											<button type="button" className="sr-only focus:not-sr-only focus:absolute focus:z-20 focus:rounded focus:bg-slate-900 focus:px-2 focus:py-1">
+											<button
+												type="button"
+												className="sr-only focus:not-sr-only focus:absolute focus:z-20 focus:rounded focus:bg-paper focus:px-2 focus:py-1"
+											>
 												{t("viewPlayer", { name: p.username })}
 											</button>
 										)}
 										{!isConnected && (
 											<div className="absolute inset-0 bg-black/50 z-10 flex items-center justify-center rounded-lg backdrop-blur-sm">
-												<span className="text-slate-300 text-xs font-medium animate-pulse">
+												<span className="rounded-full bg-paper px-3 py-1 text-ink text-xs font-medium animate-pulse">
 													{t("reconnecting")}
-												{disconnectedAt !== undefined && ` (${reconnectSeconds(clock, disconnectedAt, reconnectGraceMs)}s)`}
+													{disconnectedAt !== undefined &&
+														` (${reconnectSeconds(clock, disconnectedAt, reconnectGraceMs)}s)`}
 												</span>
 											</div>
 										)}
 										<PlayerArea
 											player={p}
-										disableCardExpansion={canChooseView}
+											disableCardExpansion={canChooseView}
 											isSelf={false}
 											isActive={p.id === gameState.activePlayerId}
 											gameStatus={gameStatus}
 											isHost={opponentIsHost}
 											isReady={opponentIsReady}
 											round={gameState.round}
-											turnNumber={gameState.round !== null ? ((gameState.players.findIndex((x) => x.id === p.id) - gameState.firstPlayerIndex + gameState.players.length) % gameState.players.length) + 1 : undefined}
+											turnNumber={
+												gameState.round !== null
+													? ((gameState.players.findIndex(
+															(x) => x.id === p.id,
+														) -
+															gameState.firstPlayerIndex +
+															gameState.players.length) %
+															gameState.players.length) +
+														1
+													: undefined
+											}
 										/>
 									</div>
 								);
@@ -1048,8 +1180,8 @@ function GameRoom({ roomId, roomNavigationGuardRef }: GameRoomRouteProps & { roo
 					/>
 
 					{/* Score strip */}
-					<div className="bg-slate-800/50 backdrop-blur-sm rounded-lg border border-slate-700/50 px-3 py-2 flex items-center gap-3 flex-wrap">
-						<span className="text-slate-500 text-[10px] uppercase tracking-widest flex-shrink-0">
+					<div className="bg-surface/50 backdrop-blur-sm rounded-lg border border-line/50 px-3 py-2 flex items-center gap-3 flex-wrap">
+						<span className="text-muted text-[10px] uppercase tracking-widest flex-shrink-0">
 							{t("scores")}
 						</span>
 						<div className="flex items-center gap-4 flex-wrap flex-1">
@@ -1058,22 +1190,20 @@ function GameRoom({ roomId, roomNavigationGuardRef }: GameRoomRouteProps & { roo
 									<div
 										className={`w-2 h-2 rounded-full ${COLOR_DOT[p.color]}`}
 									/>
-									<span className="text-slate-300 text-xs">{p.username}</span>
-									<span className="text-white text-xs font-bold">
-										{p.score}
-									</span>
+									<span className="text-muted text-xs">{p.username}</span>
+									<span className="text-ink text-xs font-bold">{p.score}</span>
 									{/* {p.isFirstPlayer && (
-										<span className="text-yellow-400 text-[9px]">★</span>
+										<span className="text-warning text-[9px]">★</span>
 									)} */}
 									{p.score >= 60 && (
-										<span className="text-yellow-300 text-[10px] font-bold">
+										<span className="text-warning text-[10px] font-bold">
 											60+
 										</span>
 									)}
 								</div>
 							))}
 						</div>
-						<span className="text-slate-600 text-[10px] flex-shrink-0">
+						<span className="text-muted text-[10px] flex-shrink-0">
 							ends at 60 pts or round 10
 						</span>
 					</div>
@@ -1087,7 +1217,15 @@ function GameRoom({ roomId, roomNavigationGuardRef }: GameRoomRouteProps & { roo
 							phase={gameState.phase}
 							round={gameState.round}
 							gameStatus={gameStatus}
-							turnNumber={gameState.round !== null ? ((gameState.players.findIndex((x) => x.id === myPlayer.id) - gameState.firstPlayerIndex + gameState.players.length) % gameState.players.length) + 1 : undefined}
+							turnNumber={
+								gameState.round !== null
+									? ((gameState.players.findIndex((x) => x.id === myPlayer.id) -
+											gameState.firstPlayerIndex +
+											gameState.players.length) %
+											gameState.players.length) +
+										1
+									: undefined
+							}
 							isHost={isHost}
 							isReady={
 								roomInfo.players.find((p) => p.userId === myPlayerId)
@@ -1120,14 +1258,20 @@ function GameRoom({ roomId, roomNavigationGuardRef }: GameRoomRouteProps & { roo
 
 			{/* Leave confirmation modal */}
 			{leaveDestination && (
-				<dialog ref={leaveDialog} aria-labelledby={leaveMessageId}
-					className="vale-game-surface m-auto w-72 max-w-[calc(100%-2rem)] rounded-xl border border-slate-700 bg-slate-800 p-6 shadow-xl backdrop:bg-black/70 backdrop:backdrop-blur-sm"
+				<dialog
+					ref={leaveDialog}
+					aria-labelledby={leaveMessageId}
+					className="vale-game-surface m-auto w-72 max-w-[calc(100%-2rem)] rounded-xl border border-line bg-surface p-6 shadow-xl backdrop:bg-black/70 backdrop:backdrop-blur-sm"
 					onCancel={(event) => {
 						event.preventDefault();
 						if (!leavePending.current) setLeaveDestination(null);
-					}}>
+					}}
+				>
 					<div className="flex flex-col gap-4">
-						<p id={leaveMessageId} className="text-white text-sm font-medium text-center">
+						<p
+							id={leaveMessageId}
+							className="text-ink text-sm font-medium text-center"
+						>
 							{openingProfile
 								? t("openProfileWarning", { seconds: reconnectGraceMs / 1000 })
 								: t("leaveConfirm")}
@@ -1136,15 +1280,17 @@ function GameRoom({ roomId, roomNavigationGuardRef }: GameRoomRouteProps & { roo
 							<button
 								type="button"
 								onClick={confirmLeave}
-								className={`flex-1 px-2 py-2 text-sm font-medium text-white rounded-lg transition-colors cursor-pointer ${openingProfile ? "bg-blue-700 hover:bg-blue-600" : "bg-red-600 hover:bg-red-500"}`}
+								className={`flex-1 px-2 py-2 text-sm font-medium text-white rounded-lg transition-colors cursor-pointer ${openingProfile ? "bg-action-blue hover:bg-action-blue-hover" : "bg-danger-fill hover:bg-danger-fill-hover"}`}
 							>
 								{openingProfile ? t("openProfile") : t("leave")}
 							</button>
 							<button
 								type="button"
 								autoFocus
-								onClick={() => { if (!leavePending.current) setLeaveDestination(null); }}
-								className="flex-1 bg-slate-700 hover:bg-slate-600 text-slate-200 text-sm font-medium py-2 rounded-lg transition-colors cursor-pointer"
+								onClick={() => {
+									if (!leavePending.current) setLeaveDestination(null);
+								}}
+								className="flex-1 bg-raised hover:bg-interactive text-ink text-sm font-medium py-2 rounded-lg transition-colors cursor-pointer"
 							>
 								{t("cancel")}
 							</button>
@@ -1164,22 +1310,35 @@ function GameRoom({ roomId, roomNavigationGuardRef }: GameRoomRouteProps & { roo
 			{/* Interaction modal (card effect requires player input) */}
 			{gameState.pendingInteraction && (
 				<InteractionModal
-					key={gameState.pendingInteraction.interactionId ?? `${gameState.pendingInteraction.cardId}-${gameState.pendingInteraction.type}`}
+					key={
+						gameState.pendingInteraction.interactionId ??
+						`${gameState.pendingInteraction.cardId}-${gameState.pendingInteraction.type}`
+					}
 					interaction={gameState.pendingInteraction}
 					myUserId={myPlayerId}
 					players={gameState.players}
 					onRespond={handleRespond}
-					onCancel={() => socket.emit(GameEvents.CANCEL, { interactionId: gameState.pendingInteraction?.interactionId })}
+					onCancel={() =>
+						socket.emit(GameEvents.CANCEL, {
+							interactionId: gameState.pendingInteraction?.interactionId,
+						})
+					}
 				/>
 			)}
 
 			{/* Reconnecting overlay */}
 			{selfReconnectStart !== null && connection !== "unavailable" && (
-				<div className="vale-game-surface fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex flex-col items-center justify-center gap-3">
-					<div className="w-8 h-8 border-2 border-slate-400 border-t-white rounded-full animate-spin" />
-					<p className="text-white text-sm font-medium">{t("reconnecting")}</p>
-					<p className="text-slate-400 text-xs">
-						{t("roomHeld", { seconds: reconnectSeconds(clock, selfReconnectStart, reconnectGraceMs) })}
+				<div className="vale-game-surface fixed inset-0 z-50 bg-canvas/95 backdrop-blur-sm flex flex-col items-center justify-center gap-3">
+					<div className="w-8 h-8 border-2 border-line border-t-positive rounded-full animate-spin" />
+					<p className="text-ink text-sm font-medium">{t("reconnecting")}</p>
+					<p className="text-muted text-xs">
+						{t("roomHeld", {
+							seconds: reconnectSeconds(
+								clock,
+								selfReconnectStart,
+								reconnectGraceMs,
+							),
+						})}
 					</p>
 				</div>
 			)}

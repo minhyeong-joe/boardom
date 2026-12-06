@@ -2,6 +2,9 @@ export type Language = 'en' | 'ko'
 
 const english = {
   language: 'Language',
+  darkMode: 'Dark mode',
+  switchToLightMode: 'Switch to light mode',
+  switchToDarkMode: 'Switch to dark mode',
   accountAction: 'Account action',
   signIn: 'Sign in',
   signUp: 'Sign up',
@@ -123,6 +126,9 @@ const english = {
 
 const korean: typeof english = {
   language: '언어',
+  darkMode: '다크 모드',
+  switchToLightMode: '라이트 모드로 전환',
+  switchToDarkMode: '다크 모드로 전환',
   accountAction: '계정 메뉴',
   signIn: '로그인',
   signUp: '회원가입',
@@ -235,7 +241,7 @@ const korean: typeof english = {
   deletePermanently: '영구 삭제',
   accountDeletionConfirmationRequired: '계정을 영구적으로 삭제하려면 확인해 주세요.',
   cancel: '취소',
-  matchHistory: '경기 기록',
+  matchHistory: '게임 기록',
   logout: '로그아웃',
   loading: '서버를 시작하는 중...',
   working: '잠시만 기다려 주세요…',

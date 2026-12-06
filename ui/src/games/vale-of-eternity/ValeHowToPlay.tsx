@@ -99,7 +99,7 @@ export default function ValeHowToPlay({
 										href={rulebookUrl}
 										target="_blank"
 										rel="noopener noreferrer"
-										className="text-sm font-semibold text-action-green-hover"
+										className="text-sm font-semibold text-positive"
 									>
 										{messages.officialRulebook}
 									</a>

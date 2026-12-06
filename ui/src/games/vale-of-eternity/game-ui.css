@@ -6,16 +6,27 @@
   font-display: swap;
 }
 
-:root:has(.vale-how-to-play, .vale-play), .vale-game-surface {
-  scrollbar-color: var(--color-slate-500) var(--color-slate-900);
+:root {
+  --vale-family-fire: #a1302e;
+  --vale-family-water: #235e91;
+  --vale-family-earth: #326239;
+  --vale-family-wind: #883589;
+  --vale-family-dragon: #4a52a0;
+}
+
+:root[data-theme="dark"] {
+  --vale-family-fire: #f87171;
+  --vale-family-water: #60a5fa;
+  --vale-family-earth: #4ade80;
+  --vale-family-wind: #e879f9;
+  --vale-family-dragon: #a5b4fc;
 }
 
 @layer base {
   .vale-game-surface {
     font-family: Inter, ui-sans-serif, system-ui, "Malgun Gothic", sans-serif;
     line-height: 1.5;
-    color: var(--color-slate-200);
-    color-scheme: dark;
+    color: var(--ink);
   }
 
   /* The standalone app gets these defaults from Tailwind Preflight. */
@@ -47,7 +58,7 @@
 }
 
 .vale-game-surface :focus-visible {
-  outline-color: white;
+  outline-color: var(--focus-blue);
 }
 
 .vale-rulebook-note {
@@ -58,15 +69,15 @@
 }
 
 .vale-rulebook-note-important {
-  background: #fff3d4;
-  border-color: #b76a1b;
-  color: #713f12;
+  background: var(--warning-surface);
+  border-color: var(--warning-line);
+  color: var(--warning);
 }
 
 .vale-rulebook-note-reminder {
-  background: #eaf3fc;
-  border-color: #4172a3;
-  color: #1e3a5f;
+  background: var(--info-surface);
+  border-color: var(--info-line);
+  color: var(--info);
 }
 
 .vale-rulebook-note.vale-card-note {

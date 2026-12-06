@@ -16,15 +16,15 @@ const PHASE_CFG: Partial<
 	Record<Phase, { colorClass: string; icon: LucideIcon }>
 > = {
 	hunting: {
-		colorClass: "text-emerald-400 bg-emerald-900/40 border-emerald-700/40",
+		colorClass: "text-positive bg-positive-surface border-positive-line",
 		icon: Crosshair,
 	},
 	action: {
-		colorClass: "text-amber-400   bg-amber-900/40   border-amber-700/40",
+		colorClass: "text-warning   bg-warning-surface   border-warning-line",
 		icon: Zap,
 	},
 	resolution: {
-		colorClass: "text-sky-400     bg-sky-900/40     border-sky-700/40",
+		colorClass: "text-info     bg-info-surface     border-info-line",
 		icon: Hourglass,
 	},
 };
@@ -140,14 +140,14 @@ export function GameHeader({
 	const activePlayer = players.find((p) => p.id === activePlayerId);
 	const isMyTurn = activePlayerId === myPlayerId;
 	const spectatorStatus = roomSettings && (
-		<div className="flex items-center gap-2 text-xs text-slate-300">
-			{roomSettings.allowSpectators ? <Eye size={16} className="w-4 shrink-0 text-center text-slate-500" aria-hidden="true" /> : <EyeOff size={16} className="w-4 shrink-0 text-center text-slate-500" aria-hidden="true" />}
+		<div className="flex items-center gap-2 text-xs text-muted">
+			{roomSettings.allowSpectators ? <Eye size={16} className="w-4 shrink-0 text-center text-muted" aria-hidden="true" /> : <EyeOff size={16} className="w-4 shrink-0 text-center text-muted" aria-hidden="true" />}
 			<span>{t(roomSettings.allowSpectators ? "spectatorsAllowed" : "spectatorsNotAllowed")}</span>
 		</div>
 	);
 	const startingOrder = roomSettings && (
-		<div className="flex items-center gap-2 text-xs text-slate-300">
-			<ListOrdered size={14} aria-hidden="true" className="inline-block w-4 shrink-0 text-center text-slate-500" />
+		<div className="flex items-center gap-2 text-xs text-muted">
+			<ListOrdered size={14} aria-hidden="true" className="inline-block w-4 shrink-0 text-center text-muted" />
 			<span>{t("firstPlayerMode")} · {t(roomSettings.firstPlayerMode)}</span>
 		</div>
 	);
@@ -161,10 +161,10 @@ export function GameHeader({
 
 	return (
 		<>
-			<header ref={headerRef} className="relative z-30 bg-slate-900/80 backdrop-blur-sm border-b border-slate-700/50 px-4 py-2.5 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-x-3 gap-y-3">
+			<header ref={headerRef} className="relative z-30 bg-paper/80 backdrop-blur-sm border-b border-line/50 px-4 py-2.5 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-x-3 gap-y-3">
 				<div className="col-span-2 col-start-1 row-start-1 flex min-w-0 items-center gap-3 xl:col-span-1">
 				{/* Title */}
-				<h1 className="title-glow text-base font-bold text-white flex-shrink-0 text-center leading-tight">
+				<h1 className="title-glow text-base font-bold text-ink flex-shrink-0 text-center leading-tight">
 				<span className="whitespace-nowrap">Vale of Eternity</span>
 			</h1>
 
@@ -172,15 +172,15 @@ export function GameHeader({
 				{roomName && (
 					<div
 						ref={triggerRef}
-						className="hidden sm:flex min-w-0 items-center gap-1.5 text-slate-300 text-sm cursor-default select-none"
+						className="hidden sm:flex min-w-0 items-center gap-1.5 text-muted text-sm cursor-default select-none"
 						onMouseEnter={handleRoomInfoEnter}
 						onMouseLeave={handleRoomInfoLeave}
 					>
-						<DoorOpen size={14} aria-hidden="true" className="inline-block text-slate-500 text-xs" />
-						<span className="font-medium text-white/90 max-w-32 truncate">
+						<DoorOpen size={14} aria-hidden="true" className="inline-block text-muted text-xs" />
+						<span className="font-medium text-ink/90 max-w-32 truncate">
 							{roomName}
 						</span>
-						<Info size={14} aria-hidden="true" className="inline-block text-slate-500 text-xs" />
+						<Info size={14} aria-hidden="true" className="inline-block text-muted text-xs" />
 					</div>
 				)}
 
@@ -189,7 +189,7 @@ export function GameHeader({
 				{/* Game info cluster — changes based on game status */}
 				<div className="col-span-3 col-start-1 row-start-2 flex min-w-0 flex-wrap items-center justify-center gap-3 xl:col-span-1 xl:col-start-2 xl:row-start-1 xl:max-w-lg">
 					{spectators && (
-						<div className="group relative z-50 text-sm text-slate-300">
+						<div className="group relative z-50 text-sm text-muted">
 							<div
 								role="group"
 								className="peer flex items-center gap-1.5 rounded px-2 py-1"
@@ -200,7 +200,7 @@ export function GameHeader({
 								<span aria-hidden="true">{spectators.length}</span>
 							</div>
 							{spectators.length > 0 && (
-								<ul className="absolute left-1/2 top-full hidden max-h-48 w-max max-w-56 -translate-x-1/2 overflow-y-auto rounded border border-slate-600 bg-slate-900 p-2 group-hover:block peer-focus-visible:block">
+								<ul className="absolute left-1/2 top-full hidden max-h-48 w-max max-w-56 -translate-x-1/2 overflow-y-auto rounded border border-line bg-paper p-2 group-hover:block peer-focus-visible:block">
 									{spectators.map((viewer) => (
 										<li key={viewer.userId} className="flex items-center gap-2 px-1 py-0.5 break-all">
 											<MemberAvatar avatarId={viewer.avatarId} size={20} />{viewer.displayName}
@@ -210,10 +210,10 @@ export function GameHeader({
 							)}
 						</div>
 					)}
-					{isSpectator && <span className="text-xs font-semibold text-amber-300">{t("spectating")}</span>}
+					{isSpectator && <span className="text-xs font-semibold text-warning">{t("spectating")}</span>}
 					{status === "waiting" && onSwitchRole && (
 						<button type="button" onClick={onSwitchRole} disabled={isSpectator && !canPlay}
-							className="cursor-pointer rounded-lg border border-slate-600 px-3 py-1.5 text-sm font-semibold text-slate-200 hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-50">
+							className="cursor-pointer rounded-lg border border-line px-3 py-1.5 text-sm font-semibold text-ink hover:bg-raised disabled:cursor-not-allowed disabled:opacity-50">
 							{t(isSpectator ? "play" : "spectate")}
 						</button>
 					)}
@@ -222,7 +222,7 @@ export function GameHeader({
 						isHost ? (
 							<button
 								onClick={onStartGame}
-								className={`flex items-center gap-2 px-5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 border border-emerald-500/70 text-white font-bold text-sm transition-colors ${canStartGame ? "cursor-pointer" : "opacity-50 cursor-not-allowed"}`}
+								className={`flex items-center gap-2 px-5 py-1.5 rounded-lg bg-action-green hover:bg-action-green-hover border border-emerald-500/70 text-white font-bold text-sm transition-colors ${canStartGame ? "cursor-pointer" : "opacity-50 cursor-not-allowed"}`}
 								disabled={!canStartGame}
 							>
 								<Play size={14} aria-hidden="true" className="inline-block text-[11px]" />
@@ -234,7 +234,7 @@ export function GameHeader({
 								className={`flex items-center gap-2 px-5 py-1.5 rounded-lg border text-white font-bold text-sm transition-colors cursor-pointer ${
 									amIReady
 										? "bg-rose-700/80 hover:bg-rose-700 border-rose-600/70"
-										: "bg-emerald-600 hover:bg-emerald-500 border-emerald-500/70"
+										: "bg-action-green hover:bg-action-green-hover border-emerald-500/70"
 								}`}
 							>
 								{amIReady ? <X size={12} aria-hidden="true" /> : <Check size={12} aria-hidden="true" />}
@@ -245,9 +245,9 @@ export function GameHeader({
 						/* ── In-progress: round / phase / turn / dots ── */
 						<>
 							{/* Round */}
-							<div className="flex items-center gap-1.5 text-sm text-slate-300">
-								<CircleDot size={14} aria-hidden="true" className="inline-block text-slate-500 text-xs" />
-								{t("round")} <strong className="text-white">{round}</strong>/10
+							<div className="flex items-center gap-1.5 text-sm text-muted">
+								<CircleDot size={14} aria-hidden="true" className="inline-block text-muted text-xs" />
+								{t("round")} <strong className="text-ink">{round}</strong>/10
 							</div>
 
 							{/* Phase badge */}
@@ -264,12 +264,12 @@ export function GameHeader({
 							{activePlayer && (
 								<div className="flex items-center gap-1.5">
 									{isMyTurn ? (
-										<span className="text-emerald-300 text-xs font-bold animate-pulse">
+										<span className="text-positive text-xs font-bold animate-pulse">
 											<Zap size={14} aria-hidden="true" className="inline-block mr-1 text-[10px]" />
 											{t("yourTurnBang")}
 										</span>
 									) : (
-										<span className="text-slate-400 text-xs">
+										<span className="text-muted text-xs">
 											{t("playerTurn", { name: activePlayer.username })}
 										</span>
 									)}
@@ -307,7 +307,7 @@ export function GameHeader({
 					{isHost && status === "waiting" && roomSettings && onSaveSettings && (
 						<button
 							onClick={() => setShowSettings(true)}
-							className="flex items-center gap-1.5 text-slate-400 hover:text-white text-sm transition-colors cursor-pointer whitespace-nowrap"
+							className="flex items-center gap-1.5 text-muted hover:text-ink text-sm transition-colors cursor-pointer whitespace-nowrap"
 							title={t("roomSettings")}
 						>
 							<Settings size={14} aria-hidden="true" className="inline-block" />
@@ -317,7 +317,7 @@ export function GameHeader({
 
 					<button
 						onClick={onLeave}
-						className="flex items-center gap-1.5 text-slate-400 hover:text-white text-sm transition-colors cursor-pointer whitespace-nowrap"
+						className="flex items-center gap-1.5 text-muted hover:text-ink text-sm transition-colors cursor-pointer whitespace-nowrap"
 					>
 						<LogOut size={14} aria-hidden="true" className="inline-block" />
 						<span>{t("leave")}</span>
@@ -326,7 +326,7 @@ export function GameHeader({
 
 				<button
 					onClick={handleMenuToggle}
-					className="col-start-3 row-start-1 justify-self-end sm:hidden flex items-center justify-center w-8 h-8 text-slate-400 hover:text-white transition-colors duration-200 cursor-pointer flex-shrink-0"
+					className="col-start-3 row-start-1 justify-self-end sm:hidden flex items-center justify-center w-8 h-8 text-muted hover:text-ink transition-colors duration-200 cursor-pointer flex-shrink-0"
 					aria-label={menuOpen ? t("closeMenu") : t("openMenu")}
 					aria-expanded={menuOpen}
 				>
@@ -355,7 +355,7 @@ export function GameHeader({
 				createPortal(
 					<div
 						ref={dropdownRef}
-						className="vale-game-surface fixed left-0 right-0 z-[9998] bg-slate-900/95 backdrop-blur-sm border-b border-slate-700/50"
+						className="vale-game-surface fixed left-0 right-0 z-[9998] bg-paper/95 backdrop-blur-sm border-b border-line/50"
 						style={{ top: dropdownTop }}
 					>
 						<div className="flex flex-col px-4 py-3 gap-1">
@@ -363,25 +363,25 @@ export function GameHeader({
 							{roomName && (
 								<>
 									<div className="px-3 py-2 space-y-1.5">
-										<div className="flex items-center gap-2 text-sm text-white/90">
-											<DoorOpen size={14} aria-hidden="true" className="inline-block text-slate-500 w-4 text-center text-xs" />
+										<div className="flex items-center gap-2 text-sm text-ink/90">
+											<DoorOpen size={14} aria-hidden="true" className="inline-block text-muted w-4 text-center text-xs" />
 											<span className="font-medium">{roomName}</span>
 										</div>
 										{roomHost && (
-											<div className="flex items-center gap-2 text-xs text-slate-300">
-												<UserRound size={14} aria-hidden="true" className="inline-block text-slate-500 w-4 text-center" />
-												<span>{t("host")}: <span className="text-white font-medium">{roomHost}</span></span>
+											<div className="flex items-center gap-2 text-xs text-muted">
+												<UserRound size={14} aria-hidden="true" className="inline-block text-muted w-4 text-center" />
+												<span>{t("host")}: <span className="text-ink font-medium">{roomHost}</span></span>
 											</div>
 										)}
-										<div className="flex items-center gap-2 text-xs text-slate-300">
+										<div className="flex items-center gap-2 text-xs text-muted">
 											{isPrivate ? (
 												<>
-													<Lock size={14} aria-hidden="true" className="inline-block text-amber-500/80 w-4 text-center" />
-													<span className="text-amber-400/90">{t("private")}</span>
+													<Lock size={14} aria-hidden="true" className="inline-block text-warning w-4 text-center" />
+													<span className="text-warning">{t("private")}</span>
 												</>
 											) : (
 												<>
-													<LockOpen size={14} aria-hidden="true" className="inline-block text-slate-500 w-4 text-center" />
+													<LockOpen size={14} aria-hidden="true" className="inline-block text-muted w-4 text-center" />
 													<span>{t("public")}</span>
 												</>
 											)}
@@ -389,7 +389,7 @@ export function GameHeader({
 										{startingOrder}
 										{spectatorStatus}
 									</div>
-									<div className="my-1 border-t border-slate-700/50" />
+									<div className="my-1 border-t border-line/50" />
 								</>
 							)}
 
@@ -398,7 +398,7 @@ export function GameHeader({
 							{isHost && status === "waiting" && roomSettings && onSaveSettings && (
 								<button
 									onClick={() => { setShowSettings(true); closeMenu(); }}
-									className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-slate-400 hover:text-white hover:bg-slate-700/30 transition-colors duration-200 cursor-pointer text-left"
+									className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-muted hover:text-ink hover:bg-raised/30 transition-colors duration-200 cursor-pointer text-left"
 								>
 									<Settings size={14} aria-hidden="true" className="inline-block w-4 text-center" />
 									{t("settings")}
@@ -408,7 +408,7 @@ export function GameHeader({
 							{/* Leave */}
 							<button
 								onClick={() => { onLeave(); closeMenu(); }}
-								className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-slate-400 hover:text-white hover:bg-slate-700/30 transition-colors duration-200 cursor-pointer text-left"
+								className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-muted hover:text-ink hover:bg-raised/30 transition-colors duration-200 cursor-pointer text-left"
 							>
 								<LogOut size={14} aria-hidden="true" className="inline-block w-4 text-center" />
 								{t("leave")}
@@ -425,33 +425,33 @@ export function GameHeader({
 						className="vale-game-surface fixed z-[9999] pointer-events-none"
 						style={{ left: tooltipPos.left, top: tooltipPos.top }}
 					>
-						<div className="bg-slate-900 border border-slate-600/70 rounded-lg shadow-xl p-3 w-52 space-y-2">
+						<div className="bg-paper border border-line/70 rounded-lg shadow-xl p-3 w-52 space-y-2">
 							{roomName && (
-								<div className="flex items-center gap-2 text-sm text-slate-300">
-									<DoorOpen size={14} aria-hidden="true" className="inline-block text-slate-500 text-xs" />
-									<span className="font-medium text-white/90 truncate">
+								<div className="flex items-center gap-2 text-sm text-muted">
+									<DoorOpen size={14} aria-hidden="true" className="inline-block text-muted text-xs" />
+									<span className="font-medium text-ink/90 truncate">
 										{roomName}
 									</span>
 								</div>
 							)}
 							{roomHost && (
-								<div className="flex items-center gap-2 text-xs text-slate-300">
-									<UserRound size={14} aria-hidden="true" className="inline-block text-slate-500 w-3 text-center" />
+								<div className="flex items-center gap-2 text-xs text-muted">
+									<UserRound size={14} aria-hidden="true" className="inline-block text-muted w-3 text-center" />
 									<span>
 										{t("host")}:{" "}
-										<span className="text-white font-medium">{roomHost}</span>
+										<span className="text-ink font-medium">{roomHost}</span>
 									</span>
 								</div>
 							)}
-							<div className="flex items-center gap-2 text-xs text-slate-300">
+							<div className="flex items-center gap-2 text-xs text-muted">
 								{isPrivate ? (
 									<>
-										<Lock size={14} aria-hidden="true" className="inline-block text-amber-500/80 w-3 text-center" />
-										<span className="text-amber-400/90">{t("private")}</span>
+										<Lock size={14} aria-hidden="true" className="inline-block text-warning w-3 text-center" />
+										<span className="text-warning">{t("private")}</span>
 									</>
 								) : (
 									<>
-										<LockOpen size={14} aria-hidden="true" className="inline-block text-slate-500 w-3 text-center" />
+										<LockOpen size={14} aria-hidden="true" className="inline-block text-muted w-3 text-center" />
 										<span>{t("public")}</span>
 									</>
 								)}
