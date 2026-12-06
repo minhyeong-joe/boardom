@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { ArrowLeft, Check, Pencil } from "lucide-react";
 import { Link } from "react-router";
+import { toast } from "sonner";
 import {
 	authErrorMessage,
 	changePassword,
@@ -36,10 +37,9 @@ type PasswordError =
 	| "confirmPasswordRequired"
 	| "passwordMismatch";
 type Feedback =
-	| { action: Action; error: true; key: ReturnType<typeof authErrorMessage> }
-	| { action: "name"; error: true; key: "displayNameRequired" }
-	| { action: "password"; error: true; key: PasswordError }
-	| { action: Action; error: false; key: SuccessKey };
+	| { action: Action; key: ReturnType<typeof authErrorMessage> }
+	| { action: "name"; key: "displayNameRequired" }
+	| { action: "password"; key: PasswordError };
 
 export function ProfileScreen({
 	user,
@@ -64,7 +64,7 @@ export function ProfileScreen({
 	const avatarChanged = avatarId !== currentAvatar.id;
 	const nameTitle = user.displayName ?? messages.chooseDisplayName;
 	const nameError =
-		feedback?.action === "name" && feedback.error ? feedback.key : null;
+		feedback?.action === "name" ? feedback.key : null;
 
 	const details = [
 		[
@@ -77,10 +77,7 @@ export function ProfileScreen({
 	function messageFor(action: Action) {
 		if (feedback?.action !== action) return null;
 		return (
-			<p
-				className={feedback.error ? "form-error" : "form-status"}
-				role={feedback.error ? "alert" : "status"}
-			>
+			<p className="form-error" role="alert">
 				{messages[feedback.key]}
 			</p>
 		);
@@ -95,11 +92,11 @@ export function ProfileScreen({
 		setFeedback(null);
 		try {
 			await request();
-			if (success) setFeedback({ action, key: success, error: false });
+			if (success) toast.success(messages[success]);
 		} catch (error) {
 			const key = authErrorMessage(error);
 			if (key === "sessionUnavailable") onSessionEnd();
-			else setFeedback({ action, key, error: true });
+			else setFeedback({ action, key });
 		} finally {
 			setPending(null);
 		}
@@ -112,7 +109,6 @@ export function ProfileScreen({
 			setFeedback({
 				action: "name",
 				key: displayName ? "invalidDisplayName" : "displayNameRequired",
-				error: true,
 			});
 			event.currentTarget
 				.querySelector<HTMLInputElement>("#profile-display-name")
@@ -156,7 +152,7 @@ export function ProfileScreen({
 		else if (!confirmation) error = "confirmPasswordRequired";
 		else if (newPassword !== confirmation) error = "passwordMismatch";
 		if (error) {
-			setFeedback({ action: "password", key: error, error: true });
+			setFeedback({ action: "password", key: error });
 			return;
 		}
 		void run(
@@ -248,8 +244,6 @@ export function ProfileScreen({
 							)}
 						</div>
 					</div>
-					{!feedback?.error && messageFor("avatar")}
-					{!feedback?.error && messageFor("name")}
 					<dl className="m-0 grid gap-3">
 						{details.map(
 							([label, value]) =>
@@ -448,7 +442,7 @@ export function ProfileScreen({
 							))}
 						</div>
 					</fieldset>
-					{feedback?.error && messageFor("avatar")}
+					{messageFor("avatar")}
 					<div className="flex flex-wrap justify-end gap-2 pt-2">
 						<button
 							className="secondary-button"
