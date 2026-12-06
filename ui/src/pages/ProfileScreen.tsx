@@ -210,7 +210,7 @@ export function ProfileScreen({
 			{returnToPrevious ? (
 				<button className="game-back-link cursor-pointer" type="button" onClick={() => navigate(-1)}>
 					<ArrowLeft size={16} aria-hidden="true" />
-					{roomReconnectDeadline === undefined ? messages.profileBack : messages.profileBackToRoom}
+					{roomReconnectDeadline === undefined ? messages.back : messages.profileBackToRoom}
 				</button>
 			) : (
 				<Link className="game-back-link" to={home}>

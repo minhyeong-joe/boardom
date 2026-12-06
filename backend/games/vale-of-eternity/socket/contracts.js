@@ -35,7 +35,7 @@ export const GameEvents = Object.freeze({
 	INTERACTION: "game:interaction",
 	/** server -> client | payload: { message }            | Invalid action error */
 	ERROR: "game:error",
-	/** server -> client | payload: { reason, username }   | Game ended mid-match (e.g. player permanently left) */
+	/** server -> client | payload: { reason, username, roomId, finalStandings? } | Interrupted match or expired room access */
 	ENDED: "game:ended",
 	/** server -> client | payload: GameActionPayload      | Broadcast to all room sockets after any player takes an action */
 	ACTION: "game:action",
@@ -171,6 +171,7 @@ export const RoomEvents = Object.freeze({
  * @typedef {object} RoomLeftPayload
  * @property {string}      roomId
  * @property {RoomDetail}  [roomDetail]   - present only on remaining-member broadcasts
+ * @property {object[]} [finalStandings] - present for a departing player who forfeited
  */
 
 /**

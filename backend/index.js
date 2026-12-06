@@ -4,6 +4,7 @@ import cors from 'cors'
 import { config as loadEnv } from 'dotenv'
 import express from 'express'
 import { initializeUserDatabase } from './config/db.js'
+import { saveCompletedMatch } from './matches/persistence.js'
 import { authRouter } from './routes/authRoutes.js'
 import { attachGameSockets, removeGameAccount } from './realtime/index.js'
 import { createSocketAccess } from './realtime/socket-access.js'
@@ -43,8 +44,8 @@ try {
 
   await initializeUserDatabase()
   const server = createServer(app)
-  const io = attachGameSockets(server, { uiOrigin, resolveIdentity: socketAccess.resolveIdentity })
-  app.locals.removeGameAccount = (userId) => removeGameAccount(io, userId)
+  const io = attachGameSockets(server, { uiOrigin, resolveIdentity: socketAccess.resolveIdentity, saveMatch: saveCompletedMatch })
+  app.locals.removeGameAccount = (userId) => removeGameAccount(io, userId, saveCompletedMatch)
   server.listen(port, () => {
     console.log(`Server listening on port ${server.address().port}`)
   })

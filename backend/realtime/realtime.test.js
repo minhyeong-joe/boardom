@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { randomBytes } from 'node:crypto'
+import { randomBytes, randomUUID } from 'node:crypto'
 import { once } from 'node:events'
 import { createServer } from 'node:http'
 import test from 'node:test'
@@ -10,8 +10,12 @@ import { hashPassword } from '../auth/passwords.js'
 import { tokenHash } from '../auth/sessions.js'
 import { ChatEvents, GameEvents, LobbyEvents, RoomEvents } from '../games/vale-of-eternity/socket/contracts.js'
 import { VALE_GAME_ID } from '../games/vale-of-eternity/socket/game-id.js'
+import { createGame, getGame } from '../games/vale-of-eternity/socket/store/game.js'
+import { getRoom } from '../games/vale-of-eternity/socket/store/rooms.js'
 import { RECONNECT_GRACE_MS } from '../games/vale-of-eternity/socket/store/sessions.js'
+import { beginTransaction, getTransaction } from '../games/vale-of-eternity/socket/store/transactions.js'
 import AuthSession from '../models/AuthSession.js'
+import CompletedMatch from '../models/CompletedMatch.js'
 import User from '../models/User.js'
 import { authRouter } from '../routes/authRoutes.js'
 import { attachGameSockets, removeGameAccount } from './index.js'
@@ -380,8 +384,177 @@ test('shared room membership blocks renames and room entry refreshes older lobby
   assert.ok((await request(viewerSocket, RoomEvents.LEAVE, { roomId })).ok)
 })
 
+test('leaving an active match saves committed standings and shares them with both players', { timeout: 8_000 }, async (t) => {
+  const createSession = testAccounts(t)
+  const hostAccount = createSession({ id: 'host', displayName: 'Host' })
+  const guestAccount = createSession({ id: 'guest', displayName: 'Guest' })
+  const spectatorAccount = createSession({ id: 'spectator', displayName: 'Spectator' })
+  const saved = []
+  const { origin, newClient } = await startServer(t, {
+    socketAccess: createSocketAccess(), saveMatch: async (match) => { saved.push(match) },
+  })
+  const namespace = `/${VALE_GAME_ID}`
+  const host = await connect(newClient(namespace, { auth: { ticket: await getTicket(origin, hostAccount) } }))
+  const guest = await connect(newClient(namespace, { auth: { ticket: await getTicket(origin, guestAccount) } }))
+  const spectator = await connect(newClient(namespace, { auth: { ticket: await getTicket(origin, spectatorAccount) } }))
+  const { roomDetail: { id: roomId } } = await request(host, RoomEvents.CREATE, {
+    name: 'Interrupted match', maxPlayers: 2, allowSpectators: true,
+  })
+  assert.ok((await request(guest, RoomEvents.JOIN, { roomId })).ok)
+  assert.ok((await request(spectator, RoomEvents.JOIN, { roomId })).ok)
+  const room = getRoom(roomId)
+  room.status = 'in-progress'
+  const game = createGame(roomId, room.players)
+  game.players[0].score = 27
+  game.players[0].area = [1, 5]
+  game.players[0].hand = [7]
+  game.players[1].score = 31
+  game.players[1].area = [8]
+  const { draft } = beginTransaction(game, 'host')
+  draft.players[0].score = 40
+  draft.players[0].area.push(7)
+
+  const spectatorLeft = await request(spectator, RoomEvents.LEAVE, { roomId })
+  assert.equal(spectatorLeft.finalStandings, undefined)
+  assert.equal(getGame(roomId), game)
+  assert.equal(saved.length, 0)
+
+  const guestResult = receive(guest, GameEvents.ENDED)
+  const hostResult = await request(host, RoomEvents.LEAVE, { roomId })
+  assert.ok(hostResult.ok)
+  assert.deepEqual(hostResult.finalStandings, (await guestResult).finalStandings)
+  assert.deepEqual(hostResult.finalStandings.map(({ status, details }) => [status, details.score, details.summonedCardIds]),
+    [['forfeited', 27, [1, 5]], ['abandoned', 31, [8]]])
+  assert.ok(hostResult.finalStandings.every((standing) => !('rank' in standing) && !('userId' in standing)))
+  assert.equal(saved.length, 1)
+  assert.equal(saved[0]._id, game.matchId)
+  assert.deepEqual(saved[0].players.map(({ userId, status }) => [userId, status]), [['host', 'forfeited'], ['guest', 'abandoned']])
+  assert.equal(getGame(roomId), null)
+  assert.equal(getTransaction(roomId), undefined)
+  assert.equal(room.status, 'waiting')
+  assert.ok((await request(guest, RoomEvents.LEAVE, { roomId })).ok)
+  assert.equal(saved.length, 1)
+})
+
+test('match history limits the latest results by game and applies the signed-in player’s outcomes', async (t) => {
+  const createSession = testAccounts(t)
+  const player = createSession({ id: 'player' })
+  const spectator = createSession({ id: 'spectator' })
+  const completedAt = new Date('2026-01-01T00:00:00Z')
+  const players = [
+    { userId: 'other', displayName: 'Other', rank: 1, details: { score: 50, summonedCardIds: [1] } },
+    { userId: 'player', displayName: 'Player', rank: 2, details: { score: 40, summonedCardIds: [5] } },
+  ]
+  const abandoned = [
+    { userId: 'other', displayName: 'Other', status: 'forfeited', details: { score: 5, summonedCardIds: [] } },
+    { userId: 'player', displayName: 'Player', status: 'abandoned', details: { score: 6, summonedCardIds: [5] } },
+  ]
+  const forfeited = [
+    { ...abandoned[0], status: 'abandoned' },
+    { ...abandoned[1], status: 'forfeited', details: { score: 5, summonedCardIds: [5] } },
+  ]
+  const makeMatches = (gameId, count, offset) => Array.from({ length: count }, (_, index) => ({
+    _id: randomUUID(), gameId, completedAt: new Date(completedAt.getTime() + index * 2 + offset), players,
+  }))
+  const valeMatches = makeMatches(VALE_GAME_ID, 20, 0)
+  const splendorMatches = makeMatches('splendor', 15, 1)
+  const matches = [...valeMatches, ...splendorMatches]
+  valeMatches.at(-2).players = forfeited
+  valeMatches.at(-3).players = abandoned
+  t.mock.method(CompletedMatch, 'find', (filter, projection) => {
+    assert.equal(filter['players.userId'], 'player')
+    assert.deepEqual(projection.players, { $elemMatch: { userId: 'player' } })
+    return { sort: (sort) => {
+      assert.deepEqual(sort, { completedAt: -1, _id: -1 })
+      return { limit: (limit) => {
+        assert.equal(limit, 20)
+        return { lean: async () => matches
+          .filter((match) => filter.gameId === undefined || match.gameId === filter.gameId)
+          .sort((a, b) => b.completedAt - a.completedAt)
+          .slice(0, limit)
+          .map((match) => ({ ...match, players: [match.players[1]] })) }
+      } }
+    } }
+  })
+  t.mock.method(CompletedMatch, 'aggregate', async (pipeline) => {
+    assert.deepEqual(pipeline[2], { $match: { 'players.userId': 'player', 'players.status': { $ne: 'abandoned' } } })
+    assert.ok(!pipeline.some((stage) => '$limit' in stage))
+    if (pipeline[0].$match.gameId === 'splendor') {
+      assert.deepEqual(pipeline[3].$group.averagePrestige, { $avg: '$players.details.prestigePoints' })
+      return [{ gamesPlayed: 15, averageRank: 2, averagePrestige: 13 }]
+    }
+    assert.equal(pipeline[0].$match.gameId, VALE_GAME_ID)
+    assert.deepEqual(pipeline[3].$group.averageRank, {
+      $avg: { $cond: [{ $eq: ['$players.status', 'forfeited'] }, 4, '$players.rank'] },
+    })
+    assert.deepEqual(pipeline[3].$group.averageScore, { $avg: '$players.details.score' })
+    return [{ gamesPlayed: 19, averageRank: 40 / 19, averageScore: 725 / 19 }]
+  })
+  t.mock.method(CompletedMatch, 'findOne', ({ _id, 'players.userId': userId }) => ({
+    lean: async () => {
+      const match = matches.find((entry) => entry._id === _id && entry.players.some((standing) => standing.userId === userId))
+      return match && { ...match, resultVersion: 1 }
+    },
+  }))
+
+  const { origin } = await startServer(t, {})
+  const get = (suffix, account) => fetch(`${origin}/api/auth/match-history${suffix}`, {
+    headers: account ? { Cookie: account.cookie } : {},
+  })
+  assert.equal((await get('')).status, 401)
+  assert.equal((await get('?game=invalid%20game', player)).status, 400)
+  const all = await (await get('', player)).json()
+  assert.equal(all.matches.length, 20)
+  assert.deepEqual(all.matches.map(({ id }) => id),
+    matches.toSorted((a, b) => b.completedAt - a.completedAt).slice(0, 20).map(({ _id }) => _id))
+  assert.equal(all.nextCursor, undefined)
+  assert.equal(all.stats, null)
+
+  const vale = await (await get(`?game=${VALE_GAME_ID}`, player)).json()
+  assert.deepEqual(vale.matches.map(({ id, gameId }) => [id, gameId]),
+    valeMatches.toReversed().map(({ _id }) => [_id, VALE_GAME_ID]))
+  assert.equal(vale.matches[0].rank, 2)
+  assert.equal(vale.matches[1].status, 'forfeited')
+  assert.equal(vale.matches[2].status, 'abandoned')
+  assert.equal(vale.matches[2].rank, undefined)
+  assert.deepEqual(vale.stats, { gamesPlayed: 19, averageRank: 40 / 19, averageScore: 725 / 19 })
+  const splendor = await (await get('?game=splendor', player)).json()
+  assert.deepEqual(splendor.matches.map(({ id, gameId }) => [id, gameId]),
+    splendorMatches.toReversed().map(({ _id }) => [_id, 'splendor']))
+  assert.deepEqual(splendor.stats, { gamesPlayed: 15, averageRank: 2, averagePrestige: 13 })
+  const matchPath = `/${vale.matches[0].id}`
+  assert.equal((await get(matchPath, spectator)).status, 404)
+  const details = await (await get(matchPath, player)).json()
+  assert.deepEqual(details.players, players.map(({ userId: _userId, ...standing }) => standing))
+  const interruptedDetails = await (await get(`/${vale.matches[2].id}`, player)).json()
+  assert.deepEqual(interruptedDetails.players, abandoned.map(({ userId: _userId, ...standing }) => standing))
+})
+
 test('account deletion clears Vale connections, room membership and chat while other accounts retain access', { timeout: 8_000 }, async (t) => {
   const createSession = testAccounts(t)
+  const sharedMatch = { players: [{ userId: 'host', displayName: 'Host', avatarId: 'avatar_1', rank: 1 }, { userId: 'guest', rank: 2 }] }
+  const singleAccountMatch = { players: [{ userId: 'host', displayName: 'Host', rank: 1 }, { rank: 2 }] }
+  const otherMatch = { players: [{ userId: 'guest', rank: 1 }] }
+  const matches = new Set([sharedMatch, singleAccountMatch, otherMatch])
+  const deleteMatches = t.mock.method(CompletedMatch, 'deleteMany', async (filter, { session }) => {
+    assert.ok(session)
+    const userId = filter['players.userId']
+    assert.deepEqual(filter.players.$not.$elemMatch, { userId: { $exists: true, $ne: userId } })
+    for (const match of matches) {
+      if (match.players.some((player) => player.userId === userId)
+          && match.players.every((player) => !player.userId || player.userId === userId)) matches.delete(match)
+    }
+  })
+  const anonymizeMatches = t.mock.method(CompletedMatch, 'updateMany', async (filter, update, { session, arrayFilters }) => {
+    assert.ok(session)
+    const userId = filter['players.userId']
+    assert.deepEqual(arrayFilters, [{ 'player.userId': userId }])
+    for (const match of matches) {
+      for (const player of match.players.filter((entry) => entry.userId === userId)) {
+        for (const path of Object.keys(update.$unset)) delete player[path.split('.').at(-1)]
+      }
+    }
+  })
   const hostAccount = createSession({ id: 'host', displayName: 'Host' })
   const guestAccount = createSession({ id: 'guest', displayName: 'Guest' })
   const { origin, newClient } = await startServer(t, { socketAccess: createSocketAccess() })
@@ -399,6 +572,11 @@ test('account deletion clears Vale connections, room membership and chat while o
     body: JSON.stringify({ confirmed: true }),
   })
   assert.equal(deleted.status, 204)
+  assert.equal(deleteMatches.mock.callCount(), 1)
+  assert.equal(anonymizeMatches.mock.callCount(), 1)
+  assert.deepEqual([...matches], [sharedMatch, otherMatch])
+  assert.deepEqual(sharedMatch.players, [{ rank: 1 }, { userId: 'guest', rank: 2 }])
+  assert.deepEqual(otherMatch.players, [{ userId: 'guest', rank: 1 }])
   assert.equal(await disconnected, 'io server disconnect')
   assert.deepEqual((await left).roomDetail.players.map(({ userId }) => userId), ['guest'])
   const history = await request(guest, ChatEvents.HISTORY, { roomId })

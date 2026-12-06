@@ -51,6 +51,7 @@ export function registerSocketHandlers(
 	io,
 	resolveIdentity = () => null,
 	acquireMembership,
+	saveMatch,
 ) {
 	io.use(async (socket, next) => {
 		try {
@@ -92,6 +93,7 @@ export function registerSocketHandlers(
 						acknowledge,
 						handler,
 						acquireMembership,
+						saveMatch,
 					)
 				: handler(io, socket, payload, acknowledge);
 		socket.on(LobbyEvents.GET_ROOMS, () => handleLobbyRooms(io, socket));
@@ -102,7 +104,7 @@ export function registerSocketHandlers(
 			enter(handleRoomJoin, payload, acknowledge),
 		);
 		socket.on(RoomEvents.LEAVE, (payload, acknowledge) =>
-			handleRoomLeave(io, socket, payload, acknowledge),
+		handleRoomLeave(io, socket, payload, acknowledge, saveMatch),
 		);
 		socket.on(RoomEvents.UPDATE, (payload) =>
 			handleRoomUpdate(io, socket, payload),
@@ -151,7 +153,7 @@ export function registerSocketHandlers(
 		onGame(GameEvents.ACTIVATE, handleActivate);
 		onGame(GameEvents.RESPOND, handleRespond);
 		onGame(GameEvents.CANCEL, handleCancelAction);
-		onGame(GameEvents.END_TURN, handleEndTurn);
+		onGame(GameEvents.END_TURN, (io, socket) => handleEndTurn(io, socket, saveMatch));
 
 		socket.on(RoomEvents.RESUME, (payload, acknowledge) => {
 			if (typeof acknowledge !== "function") return;
@@ -178,6 +180,7 @@ export function registerSocketHandlers(
 			const game = getGame(room.id);
 			if (
 				!member ||
+				game?.phase === "finished" ||
 				!game?.players.some((player) => player.userId === payload.playerId)
 			)
 				return;
@@ -201,7 +204,7 @@ export function registerSocketHandlers(
 
 				socket.emit(RoomEvents.JOINED, { roomDetail: toRoomDetail(room) });
 				const game = getGame(room.id);
-				if (game) {
+				if (game && game.phase !== "finished") {
 					const member = room.spectators.find(
 						(spectator) => spectator.socketId === socket.id,
 					);
@@ -241,7 +244,7 @@ export function registerSocketHandlers(
 					currentRoom &&
 					roomMembers(currentRoom).find((p) => p.userId === userId);
 				if (currentRoom?.id !== roomId || !player || player.isConnected) return;
-				removeRoomMember(io, roomId, socketId, userId, username);
+				removeRoomMember(io, roomId, socketId, userId, username, { saveMatch });
 			});
 		});
 	});

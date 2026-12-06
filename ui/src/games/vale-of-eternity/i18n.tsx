@@ -293,6 +293,7 @@ const TEXT = {
 		interactionDiscardThenSummon: "discard then summon",
 		interactionStoneOverflow: "discard excess stones",
 		leaveConfirm: "Are you sure you want to leave?",
+		leaveForfeitConfirm: "Leave and forfeit this match?",
 	},
 	ko: {
 		lobby: "로비",
@@ -494,6 +495,7 @@ const TEXT = {
 		interactionDiscardThenSummon: "버린 뒤 소환",
 		interactionStoneOverflow: "초과 마법석 버리기",
 		leaveConfirm: "정말 방을 나가시겠습니까?",
+		leaveForfeitConfirm: "경기에서 나가면 탈주로 기록됩니다. 나가시겠습니까?",
 	},
 } as const;
 

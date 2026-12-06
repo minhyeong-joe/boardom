@@ -15,11 +15,14 @@ export function spectatorState(game, member) {
 	return toClientState(game, selected?.userId, { spectator: true });
 }
 
-export function broadcastGameState(io, game) {
+export function broadcastGameState(io, game, finalStandings) {
+	const room = getRoom(game.roomId);
+	const standings = finalStandings ? { finalStandings } : {};
 	for (const player of game.players) {
-		io.to(player.socketId).emit(GameEvents.STATE, toClientState(game, player.userId));
+		if (finalStandings && !room?.players.some((member) => member.socketId === player.socketId)) continue;
+		io.to(player.socketId).emit(GameEvents.STATE, { ...toClientState(game, player.userId), ...standings });
 	}
-	for (const spectator of getRoom(game.roomId)?.spectators ?? []) {
-		io.to(spectator.socketId).emit(GameEvents.STATE, spectatorState(game, spectator));
+	for (const spectator of room?.spectators ?? []) {
+		io.to(spectator.socketId).emit(GameEvents.STATE, { ...spectatorState(game, spectator), ...standings });
 	}
 }

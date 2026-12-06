@@ -15,6 +15,7 @@ import {
 	type RoomPlayerReconnectingPayload,
 	type ServerGameState,
 	type GameActionPayload,
+	type GameEndedPayload,
 } from "../sockets/contract";
 import type { InteractionPayload } from "../types/game";
 import { GameHeader } from "../components/GameHeader";
@@ -360,7 +361,8 @@ function GameRoom({
 	const [anims, setAnims] = useState<AnimSpec[]>([]);
 	const [viewedPlayerId, setViewedPlayerId] = useState<string>();
 	const viewedPlayerRef = useRef<string | undefined>(undefined);
-	const [gameResult, setGameResult] = useState<Player[] | null>(null);
+	const [gameResult, setGameResult] = useState<ServerGameState["finalStandings"]>();
+	const exitAfterResult = useRef<string | null>(null);
 	const leavePending = useRef(false);
 	const [leaveDestination, setLeaveDestination] = useState<string | null>(null);
 	const leaveDialog = useRef<HTMLDialogElement>(null);
@@ -559,14 +561,14 @@ function GameRoom({
 
 		const onGameState = (ss: ServerGameState) => {
 			if (ss.roomId !== roomId) return;
-			const newState = transformServerState(ss);
-			if (newState.phase === "finished") {
+			if (ss.phase === "finished") {
 				if (gameStatusRef.current === "in-progress")
 					playAudio(valeAudio.gameEnd);
-				setGameResult(newState.players);
+				setGameResult(ss.finalStandings);
 				return;
 			}
 
+			const newState = transformServerState(ss);
 			const prevState = gameStateRef.current;
 			const viewpointChanged = viewedPlayerRef.current !== ss.viewedPlayerId;
 			viewedPlayerRef.current = ss.viewedPlayerId;
@@ -582,7 +584,7 @@ function GameRoom({
 				});
 				if (anyScoreUp) playAudio(valeAudio.ding);
 			}
-			setGameResult(null);
+			setGameResult(undefined);
 			setGameStatus("in-progress");
 			setGameState(newState);
 			if (newAnims.length > 0) setAnims((prev) => [...prev, ...newAnims]);
@@ -600,10 +602,15 @@ function GameRoom({
 			toast.error(message);
 		};
 
-		const onGameEnded = (payload: { reason: string; roomId?: string }) => {
+		const onGameEnded = (payload: GameEndedPayload) => {
 			if (payload.roomId && payload.roomId !== roomId) return;
-			const { reason } = payload;
-			if (reason === "session_expired") {
+			const { reason, finalStandings } = payload;
+			if (finalStandings) {
+				if (reason === "session_expired") exitAfterResult.current = VALE_LOBBY_PATH;
+				playAudio(valeAudio.gameEnd);
+				setGameResult(finalStandings);
+			} else if (reason === "session_expired") {
+				if (exitAfterResult.current) return;
 				// Another tab may own the room now; do not reclaim it automatically.
 				navigate(VALE_LOBBY_PATH, {
 					replace: true,
@@ -611,6 +618,7 @@ function GameRoom({
 				});
 				return;
 			}
+			setAnims([]);
 			setGameStatus("waiting");
 			setGameState(buildWaitingState(roomInfoRef.current));
 		};
@@ -933,10 +941,19 @@ function GameRoom({
 		}
 		leavePending.current = true;
 		try {
-			const result: RoomCommandResult<Pick<RoomLeftPayload, "roomId">> =
+			const result: RoomCommandResult<RoomLeftPayload> =
 				await socket.timeout(5000).emitWithAck(RoomEvents.LEAVE, { roomId });
 			if (result.ok) {
-				navigate(leaveDestination, { replace: true });
+				if (result.finalStandings) {
+					exitAfterResult.current = leaveDestination;
+					playAudio(valeAudio.gameEnd);
+					setAnims([]);
+					setGameStatus("waiting");
+					setGameState(buildWaitingState(roomInfoRef.current));
+					setGameResult(result.finalStandings);
+				} else {
+					navigate(leaveDestination, { replace: true });
+				}
 				return;
 			}
 			toast.error(result.message);
@@ -1274,7 +1291,7 @@ function GameRoom({
 						>
 							{openingProfile
 								? t("openProfileWarning", { seconds: reconnectGraceMs / 1000 })
-								: t("leaveConfirm")}
+								: t(gameStatus === "in-progress" && !isSpectator ? "leaveForfeitConfirm" : "leaveConfirm")}
 						</p>
 						<div className="flex gap-3">
 							<button
@@ -1303,7 +1320,12 @@ function GameRoom({
 			{gameResult && (
 				<GameOverModal
 					players={gameResult}
-					onClose={() => setGameResult(null)}
+					onClose={() => {
+						setGameResult(undefined);
+						const destination = exitAfterResult.current;
+						exitAfterResult.current = null;
+						if (destination) navigate(destination, { replace: true, state: { skipAutoResume: true } });
+					}}
 				/>
 			)}
 

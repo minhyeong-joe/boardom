@@ -18,6 +18,8 @@ import { getGame, deleteGame } from "../store/game.js";
 import { cancelDisconnect } from "../store/sessions.js";
 import { publishChatEntry, removeAccountChat } from "./chat.js";
 import { logSocketEvent } from "../logging.js";
+import { interruptedValeMatch, persistValeMatch } from "../../results.js";
+import { publicStandings } from "../../../../matches/standings.js";
 
 function reply(socket, acknowledge, event, payload) {
 	if (typeof acknowledge === "function") {
@@ -40,7 +42,7 @@ function rejectExistingRoom(socket, acknowledge) {
 	return false;
 }
 
-export async function handleRoomEntry(io, socket, payload, acknowledge, enter, acquireMembership) {
+export async function handleRoomEntry(io, socket, payload, acknowledge, enter, acquireMembership, saveMatch) {
 	if (rejectExistingRoom(socket, acknowledge)) return;
 	const { userId } = socket.data;
 	let membership;
@@ -52,8 +54,11 @@ export async function handleRoomEntry(io, socket, payload, acknowledge, enter, a
 			const connected = io.sockets.get(member.socketId);
 			connected?.leave(room.id);
 			connected?.join("lobby");
-			connected?.emit(GameEvents.ENDED, { reason: "session_expired", username: member.username, roomId: room.id });
-			removeRoomMember(io, room.id, member.socketId, userId, member.username);
+			const departure = removeRoomMember(io, room.id, member.socketId, userId, member.username, { saveMatch });
+			connected?.emit(GameEvents.ENDED, {
+				reason: "session_expired", username: member.username, roomId: room.id,
+				finalStandings: departure?.finalStandings,
+			});
 		});
 	} catch {
 		// Preserve the room error response when the membership store is unavailable.
@@ -181,7 +186,7 @@ export function handleRoomJoin(io, socket, payload, acknowledge) {
 	logSocketEvent(RoomEvents.JOIN, { roomId, userId });
 }
 
-export async function handleRoomLeave(io, socket, payload, acknowledge) {
+export async function handleRoomLeave(io, socket, payload, acknowledge, saveMatch) {
 	const { roomId } = payload ?? {};
 	const { userId, username } = socket.data;
 	const currentRoom = getRoomBySocketId(socket.id);
@@ -194,18 +199,20 @@ export async function handleRoomLeave(io, socket, payload, acknowledge) {
 
 	socket.leave(roomId);
 	socket.join("lobby");
-	await removeRoomMember(io, roomId, socket.id, userId, username);
-	reply(socket, acknowledge, RoomEvents.LEFT, { roomId });
+	const departure = removeRoomMember(io, roomId, socket.id, userId, username, { saveMatch });
+	await departure?.release;
+	reply(socket, acknowledge, RoomEvents.LEFT, { roomId, finalStandings: departure?.finalStandings });
 }
 
-export function removeRoomMember(io, roomId, socketId, userId, username, { recordDeparture = true } = {}) {
+export function removeRoomMember(io, roomId, socketId, userId, username, { recordDeparture = true, saveMatch } = {}) {
 	const currentRoom = getRoom(roomId);
 	const member = currentRoom && roomMembers(currentRoom).find((entry) => entry.socketId === socketId);
 	const { room, deleted, wasPlayer } = removePlayer(roomId, socketId);
 	if (!room) return;
 	const release = member?.membership?.release();
 	cancelDisconnect(userId, roomId, socketId);
-	const game = wasPlayer || deleted ? getGame(roomId) : null;
+	const activeGame = wasPlayer ? getGame(roomId) : null;
+	const game = activeGame?.phase !== "finished" ? activeGame : null;
 	logSocketEvent(RoomEvents.LEAVE, {
 		roomId,
 		userId,
@@ -215,31 +222,38 @@ export function removeRoomMember(io, roomId, socketId, userId, username, { recor
 		reason: game ? "player_left" : undefined,
 	});
 
+	let finalStandings;
+	if (game) {
+		const match = interruptedValeMatch(game, userId);
+		deleteGame(roomId);
+		room.status = "waiting";
+		finalStandings = publicStandings(match.players);
+		void persistValeMatch(saveMatch, match);
+	}
+
 	if (deleted) {
 		deleteGame(roomId);
 		io.to("lobby").emit(LobbyEvents.ROOM_REMOVED, roomId);
-		return release;
+		return { release, finalStandings };
 	}
 
 	if (recordDeparture) publishChatEntry(io, room, { userId, username }, { kind: "leave" });
-	if (game && wasPlayer) {
-		deleteGame(roomId);
-		room.status = "waiting";
-		io.to(roomId).emit(GameEvents.ENDED, { reason: "player_left", username, roomId });
+	if (finalStandings) {
+		io.to(roomId).emit(GameEvents.ENDED, { reason: "player_left", username, roomId, finalStandings });
 	}
 	io.to(roomId).emit(RoomEvents.LEFT, {
 		roomId,
 		roomDetail: toRoomDetail(room),
 	});
 	io.to("lobby").emit(LobbyEvents.ROOM_UPDATED, toRoomInfo(room));
-	return release;
+	return { release, finalStandings };
 }
 
-export function removeAccountFromVale(io, userId) {
+export function removeAccountFromVale(io, userId, saveMatch) {
 	for (const room of getAllRooms()) {
 		removeAccountChat(room, userId);
 		const member = roomMembers(room).find((entry) => entry.userId === userId);
-		if (member) removeRoomMember(io, room.id, member.socketId, userId, member.username, { recordDeparture: false });
+		if (member) removeRoomMember(io, room.id, member.socketId, userId, member.username, { recordDeparture: false, saveMatch });
 	}
 }
 

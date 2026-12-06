@@ -15,6 +15,7 @@ import './styles/App.css'
 const ValePlay = lazy(() => import('./games/vale-of-eternity/ValePlay'))
 const ValeLobby = lazy(() => import('./games/vale-of-eternity/routes/lobby'))
 const ValeGameRoom = lazy(() => import('./games/vale-of-eternity/routes/gameRoom'))
+const MatchHistory = lazy(() => import('./pages/MatchHistory'))
 
 function App() {
   const [darkMode, setDarkMode] = useState(() => document.documentElement.dataset.theme === 'dark')
@@ -121,6 +122,11 @@ function App() {
               ) : <Navigate to={home} replace />}
               />
               <Route path="/catalog" element={displayName ? <GameCatalog language={language} /> : catalogRedirect} />
+              <Route path="/match-history" element={user && displayName ? (
+                <Suspense fallback={<p role="status">{messages.historyLoading}</p>}>
+                  <MatchHistory key={user.id} language={language} />
+                </Suspense>
+              ) : catalogRedirect} />
               <Route path="/profile" element={user ? (
                 <ProfileScreen
                   key={user.id}

@@ -78,29 +78,28 @@ function AccountMenu({ language, displayName, avatarId, onLogout, loggingOut, lo
       </button>
       <div className="account-options" id="header-account-options" hidden={!open}>
         <ul>
-          <li>
-            <Link
-              to="/profile"
-              state={{ returnToPrevious: true }}
-              aria-current={pathname === '/profile' ? 'page' : undefined}
-              onClick={(event) => {
-                setOpen(false)
-                if (!isSameTabClick(event)) return
-                if (pathname === '/profile') {
-                  event.preventDefault()
-                  trigger.current?.focus()
-                  return
-                }
-                const guard = roomNavigationGuardRef.current
-                if (guard) {
-                  event.preventDefault()
-                  trigger.current?.focus()
-                  guard('/profile')
-                }
-              }}
-            ><UserRound size={16} aria-hidden="true" />{messages.profile}</Link>
-          </li>
-          <li><button type="button" disabled><History size={16} aria-hidden="true" />{messages.matchHistory}</button></li>
+          {[
+            { to: '/profile', label: messages.profile, Icon: UserRound },
+            { to: '/match-history', label: messages.matchHistory, Icon: History },
+          ].map(({ to, label, Icon }) => (
+            <li key={to}>
+              <Link
+                to={to}
+                state={{ returnToPrevious: true }}
+                aria-current={pathname === to ? 'page' : undefined}
+                onClick={(event) => {
+                  setOpen(false)
+                  if (!isSameTabClick(event)) return
+                  const guard = roomNavigationGuardRef.current
+                  if (pathname === to || guard) {
+                    event.preventDefault()
+                    trigger.current?.focus()
+                    if (pathname !== to) guard?.(to)
+                  }
+                }}
+              ><Icon size={16} aria-hidden="true" />{label}</Link>
+            </li>
+          ))}
           <li>
             <button className="account-logout" type="button" aria-disabled={loggingOut} onClick={onLogout}>
               <LogOut size={16} aria-hidden="true" />{loggingOut ? messages.working : messages.logout}

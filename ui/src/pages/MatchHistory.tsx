@@ -1,0 +1,211 @@
+import { lazy, Suspense, useEffect, useState } from 'react'
+import { ArrowLeft, ChevronDown, Dices } from 'lucide-react'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
+import type { MatchDetail, MatchHistoryResult, MatchRow, ValeStanding } from '../../../shared/match-history'
+import type { SplendorStanding } from '../../../shared/splendor-match'
+import { getMatchDetail, listMatchHistory } from '../api/matchHistoryApi'
+import { games } from '../data/games'
+import { ValeLanguageContext } from '../games/vale-of-eternity/i18n'
+import { VALE_GAME_ID } from '../games/vale-of-eternity/playContext'
+import { formatMatchOutcome } from '../i18n/formatMatchOutcome'
+import { translations, type Language } from '../i18n/translations'
+
+const ValeStandings = lazy(() => import('../games/vale-of-eternity/components/ValeStandings')
+  .then(({ ValeStandings }) => ({ default: ValeStandings })))
+const SplendorStandings = lazy(() => import('../games/splendor/SplendorStandings'))
+
+function HistoryError({ message, retryLabel, onRetry }: { message: string; retryLabel: string; onRetry: () => void }) {
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <p className="form-error m-0" role="alert">{message}</p>
+      <button className="secondary-button" type="button" onClick={onRetry}>{retryLabel}</button>
+    </div>
+  )
+}
+
+function MatchDetails({ matchId, language }: { matchId: string; language: Language }) {
+  const messages = translations[language]
+  const [match, setMatch] = useState<MatchDetail>()
+  const [failed, setFailed] = useState(false)
+  const [attempt, setAttempt] = useState(0)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    void getMatchDetail(matchId, controller.signal).then((detail) => {
+      if (!controller.signal.aborted) setMatch(detail)
+    }).catch(() => {
+      if (!controller.signal.aborted) setFailed(true)
+    })
+    return () => controller.abort()
+  }, [matchId, attempt])
+
+  const loading = <p className="m-0 text-sm text-muted" role="status">{messages.historyDetailsLoading}</p>
+  if (failed) {
+    return <HistoryError message={messages.historyDetailsError} retryLabel={messages.retry} onRetry={() => {
+      setFailed(false)
+      setAttempt((current) => current + 1)
+    }} />
+  }
+  if (!match) return loading
+  if (match.gameId === VALE_GAME_ID && match.resultVersion === 1) {
+    return (
+      <Suspense fallback={loading}>
+        <ValeLanguageContext.Provider value={language}>
+          <ValeStandings players={match.players as ValeStanding[]} />
+        </ValeLanguageContext.Provider>
+      </Suspense>
+    )
+  }
+  if (match.gameId === 'splendor' && match.resultVersion === 1) {
+    return (
+      <Suspense fallback={loading}>
+        <SplendorStandings players={match.players as SplendorStanding[]} language={language} />
+      </Suspense>
+    )
+  }
+  return <p className="m-0 text-sm text-muted">{messages.historyDetailsUnavailable}</p>
+}
+
+function HistoryRow({ match, language }: { match: MatchRow; language: Language }) {
+  const [open, setOpen] = useState(false)
+  const game = games.find(({ id }) => id === match.gameId)
+  const art = game?.banner ?? game?.cover
+  const date = new Intl.DateTimeFormat(language, { dateStyle: 'medium', timeStyle: 'short' })
+    .format(new Date(match.completedAt))
+  const forfeited = match.status === 'forfeited'
+  const abandoned = match.status === 'abandoned'
+  const outcomeTone = forfeited ? 'border-danger-red/50 bg-danger-fill text-white'
+    : abandoned ? 'border-line bg-surface text-muted'
+    : match.rank === 1 ? 'border-warning-line bg-warning-surface text-warning'
+    : 'border-line bg-raised text-ink'
+
+  return (
+    <details
+      onToggle={(event) => setOpen(event.currentTarget.open)}
+      className={`group rounded-xl border-l-4 border-y border-r ${
+        forfeited ? 'border-danger-red/60 bg-danger-red/8' : abandoned ? 'border-line bg-surface' : 'border-line bg-paper'
+      }`}
+    >
+      <summary className={`grid cursor-pointer list-none grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-2.5 rounded-xl p-2.5 marker:content-none sm:gap-4 sm:p-3 [&::-webkit-details-marker]:hidden ${
+        forfeited ? 'hover:bg-danger-red/10' : 'hover:bg-interactive/50'
+      }`}>
+        <span className={`flex h-12 w-15 items-center justify-center overflow-hidden rounded-lg bg-surface text-muted sm:h-16 sm:w-28 ${abandoned ? 'opacity-50 grayscale' : ''}`}>
+          {art ? <img src={art} alt="" className="h-full w-full object-cover" /> : <Dices size={20} aria-hidden="true" />}
+        </span>
+        <span className="flex min-w-0 flex-col gap-1">
+          <strong className={`wrap-anywhere text-sm leading-tight sm:text-base ${abandoned ? 'text-muted' : ''}`}>{game?.title[language] ?? match.gameId}</strong>
+          <time className="text-xs leading-tight text-muted sm:text-sm" dateTime={match.completedAt}>{date}</time>
+        </span>
+        <span className={`flex min-h-11 min-w-12 items-center justify-center rounded-lg border px-2 font-extrabold tabular-nums sm:min-h-13 sm:min-w-16 sm:px-3 ${outcomeTone} ${
+          match.status ? 'text-xs sm:text-sm' : 'text-xl sm:text-2xl'
+        }`}>{formatMatchOutcome(match, language)}</span>
+        <ChevronDown size={16} aria-hidden="true" className="text-muted motion-safe:transition-transform group-open:rotate-180" />
+      </summary>
+      {open && (
+        <div className="border-t border-line p-3 sm:p-4">
+          <MatchDetails matchId={match.id} language={language} />
+        </div>
+      )}
+    </details>
+  )
+}
+
+function HistoryOverview({ stats, game, language }: { stats: NonNullable<MatchHistoryResult['stats']>; game: string; language: Language }) {
+  const messages = translations[language]
+  const format = new Intl.NumberFormat(language, { maximumFractionDigits: 1 })
+  const metrics: { label: string; value: number | null }[] = [{ label: messages.historyGamesPlayed, value: stats.gamesPlayed }]
+  if (game === VALE_GAME_ID || game === 'splendor') {
+    metrics.push({ label: messages.historyAverageRank, value: stats.averageRank })
+  }
+  if (game === VALE_GAME_ID) metrics.push({ label: messages.historyAverageScore, value: stats.averageScore })
+  if (game === 'splendor') metrics.push({ label: messages.historyAveragePrestige, value: stats.averagePrestige })
+  return (
+    <dl className="m-0 grid grid-cols-[repeat(auto-fit,minmax(7.5rem,1fr))] gap-2.5 sm:gap-3">
+      {metrics.map(({ label, value }) => (
+        <div key={label} className="rounded-xl border border-line bg-paper p-3 sm:p-4">
+          <dt className="text-sm text-muted">{label}</dt>
+          <dd className="m-0 mt-1 text-2xl font-bold tabular-nums">{value == null ? '—' : format.format(value)}</dd>
+        </div>
+      ))}
+    </dl>
+  )
+}
+
+function HistoryResults({ game, language }: { game: string; language: Language }) {
+  const messages = translations[language]
+  const [history, setHistory] = useState<MatchHistoryResult>()
+  const [attempt, setAttempt] = useState(0)
+  const [failed, setFailed] = useState(false)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    void listMatchHistory(game, controller.signal).then((result) => {
+      if (!controller.signal.aborted) setHistory(result)
+    }).catch(() => {
+      if (!controller.signal.aborted) setFailed(true)
+    })
+    return () => controller.abort()
+  }, [game, attempt])
+
+  if (failed) {
+    return <HistoryError message={messages.historyLoadError} retryLabel={messages.retry} onRetry={() => {
+      setFailed(false)
+      setAttempt((current) => current + 1)
+    }} />
+  }
+  if (!history) return <p className="m-0 text-sm text-muted" role="status">{messages.historyLoading}</p>
+  return (
+    <div className="flex flex-col gap-4">
+      {history.stats && <HistoryOverview stats={history.stats} game={game} language={language} />}
+      {history.matches.length
+        ? <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
+          {history.matches.map((match) => <li key={match.id}><HistoryRow match={match} language={language} /></li>)}
+        </ul>
+        : <p className="m-0 rounded-xl border border-line bg-paper p-6 text-center text-muted">
+          {game ? messages.historyFilteredEmpty : messages.historyEmpty}
+        </p>}
+    </div>
+  )
+}
+
+export default function MatchHistory({ language }: { language: Language }) {
+  const [params, setParams] = useSearchParams()
+  const navigate = useNavigate()
+  const { state } = useLocation()
+  const messages = translations[language]
+  const game = games.find(({ id }) => id === params.get('game'))?.id ?? ''
+
+  return (
+    <section className="match-history mx-auto w-full max-w-3xl self-start py-4 sm:px-2 sm:py-8" aria-labelledby="match-history-title">
+      {state?.returnToPrevious ? (
+        <button type="button" className="game-back-link cursor-pointer" onClick={() => navigate(-1)}>
+          <ArrowLeft size={16} aria-hidden="true" />
+          {messages.back}
+        </button>
+      ) : (
+        <Link to="/catalog" className="game-back-link">
+          <ArrowLeft size={16} aria-hidden="true" />
+          {messages.backToCatalog}
+        </Link>
+      )}
+      <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 id="match-history-title">{messages.matchHistory}</h1>
+          <p className="m-0 mt-1 text-sm text-muted">{messages.matchHistoryDescription}</p>
+        </div>
+        <label className="flex w-full flex-col gap-1.5 text-sm font-semibold sm:w-auto">
+          {messages.historyGameFilter}
+          <select
+            value={game}
+            className="min-h-10 rounded-lg border border-field-line bg-field px-3 py-1.5 font-normal text-ink sm:min-w-52"
+            onChange={(event) => setParams(event.target.value ? { game: event.target.value } : {}, { replace: true, state })}
+          >
+            <option value="">{messages.historyAllGames}</option>
+            {games.map(({ id, title }) => <option value={id} key={id}>{title[language]}</option>)}
+          </select>
+        </label>
+      </div>
+      <HistoryResults key={game} game={game} language={language} />
+    </section>
+  )
+}

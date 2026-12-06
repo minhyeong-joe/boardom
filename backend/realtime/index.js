@@ -4,7 +4,7 @@ import { removeAccountFromVale } from '../games/vale-of-eternity/socket/handlers
 import { registerSocketHandlers } from '../games/vale-of-eternity/socket/index.js'
 import { acquireRoomMembership } from './room-membership.js'
 
-export function attachGameSockets(httpServer, { uiOrigin, resolveIdentity, acquireMembership = acquireRoomMembership } = {}) {
+export function attachGameSockets(httpServer, { uiOrigin, resolveIdentity, acquireMembership = acquireRoomMembership, saveMatch } = {}) {
   const io = new Server(httpServer, {
     cors: { origin: uiOrigin || false },
     allowRequest: (request, callback) => {
@@ -18,10 +18,10 @@ export function attachGameSockets(httpServer, { uiOrigin, resolveIdentity, acqui
     pingTimeout: 30_000,
   })
 
-  registerSocketHandlers(io.of(`/${VALE_GAME_ID}`), resolveIdentity, acquireMembership)
+  registerSocketHandlers(io.of(`/${VALE_GAME_ID}`), resolveIdentity, acquireMembership, saveMatch)
   return io
 }
 
-export function removeGameAccount(io, userId) {
-  removeAccountFromVale(io.of(`/${VALE_GAME_ID}`), userId)
+export function removeGameAccount(io, userId, saveMatch) {
+  removeAccountFromVale(io.of(`/${VALE_GAME_ID}`), userId, saveMatch)
 }
