@@ -11,7 +11,6 @@ import {
 	togglePlayerReady,
 	getRoomBySocketId,
 	getRoomByUserId,
-	isDisplayNameChangePending,
 	roomMembers,
 } from "../store/rooms.js";
 import { LobbyEvents, RoomEvents, GameEvents } from "../contracts.js";
@@ -28,7 +27,7 @@ function reply(socket, acknowledge, event, payload) {
 	}
 }
 
-function rejectRoomEntry(socket, acknowledge) {
+function rejectExistingRoom(socket, acknowledge) {
 	const room = getRoomByUserId(socket.data.userId);
 	if (room) {
 		reply(socket, acknowledge, RoomEvents.ERROR, {
@@ -38,14 +37,53 @@ function rejectRoomEntry(socket, acknowledge) {
 		});
 		return true;
 	}
-	if (isDisplayNameChangePending(socket.data.userId)) {
-		reply(socket, acknowledge, RoomEvents.ERROR, {
-			code: "DISPLAY_NAME_CHANGE_PENDING",
-			message: "Wait for your display name change to finish, then try again.",
-		});
-		return true;
-	}
 	return false;
+}
+
+export async function handleRoomEntry(io, socket, payload, acknowledge, enter, acquireMembership) {
+	if (rejectExistingRoom(socket, acknowledge)) return;
+	const { userId } = socket.data;
+	let membership;
+	try {
+		membership = await acquireMembership(userId, () => {
+			const room = getRoomByUserId(userId);
+			const member = room && roomMembers(room).find((entry) => entry.userId === userId);
+			if (!member || member.membership !== membership) return;
+			const connected = io.sockets.get(member.socketId);
+			connected?.leave(room.id);
+			connected?.join("lobby");
+			connected?.emit(GameEvents.ENDED, { reason: "session_expired", username: member.username, roomId: room.id });
+			removeRoomMember(io, room.id, member.socketId, userId, member.username);
+		});
+	} catch {
+		// Preserve the room error response when the membership store is unavailable.
+	}
+	if (!membership?.isActive() || !socket.connected) {
+		void membership?.release();
+		return reply(socket, acknowledge, RoomEvents.ERROR, {
+			code: "ROOM_MEMBERSHIP_UNAVAILABLE",
+			message: "Could not reserve a room place. If you have an existing room, return to it before joining another.",
+		});
+	}
+
+	const { displayName, avatarId } = membership.user;
+	Object.assign(socket.data, { displayName, username: displayName, avatarId });
+	let result;
+	try {
+		enter(io, socket, payload, (response) => { result = response; });
+	} catch (error) {
+		logSocketEvent("room:entry_failed", { userId, outcome: "failed", reason: error.name });
+		result = { ok: false, code: "ROOM_ENTRY_FAILED", message: "Could not enter the room." };
+	} finally {
+		const room = getRoomBySocketId(socket.id);
+		const member = room && roomMembers(room).find((entry) => entry.userId === userId);
+		if (member) member.membership = membership;
+		else await membership.release();
+	}
+	if (result) {
+		const { ok, ...response } = result;
+		reply(socket, acknowledge, ok ? RoomEvents.JOINED : RoomEvents.ERROR, response);
+	}
 }
 
 /**
@@ -54,7 +92,7 @@ function rejectRoomEntry(socket, acknowledge) {
  * @param {import("../contracts.js").RoomCreatePayload} payload
  */
 export function handleRoomCreate(io, socket, payload, acknowledge) {
-	if (rejectRoomEntry(socket, acknowledge)) return;
+	if (rejectExistingRoom(socket, acknowledge)) return;
 	const { name, pace, firstPlayerMode, isPrivate, password, maxPlayers, allowSpectators } = payload ?? {};
 	const { userId, username, avatarId } = socket.data;
 
@@ -92,7 +130,7 @@ export function handleRoomCreate(io, socket, payload, acknowledge) {
  * @param {import("../contracts.js").RoomJoinPayload} payload
  */
 export function handleRoomJoin(io, socket, payload, acknowledge) {
-	if (rejectRoomEntry(socket, acknowledge)) return;
+	if (rejectExistingRoom(socket, acknowledge)) return;
 	const { roomId, password } = payload ?? {};
 	const { userId, username, avatarId } = socket.data;
 
@@ -143,7 +181,7 @@ export function handleRoomJoin(io, socket, payload, acknowledge) {
 	logSocketEvent(RoomEvents.JOIN, { roomId, userId });
 }
 
-export function handleRoomLeave(io, socket, payload, acknowledge) {
+export async function handleRoomLeave(io, socket, payload, acknowledge) {
 	const { roomId } = payload ?? {};
 	const { userId, username } = socket.data;
 	const currentRoom = getRoomBySocketId(socket.id);
@@ -156,20 +194,23 @@ export function handleRoomLeave(io, socket, payload, acknowledge) {
 
 	socket.leave(roomId);
 	socket.join("lobby");
-	removeRoomMember(io, roomId, socket.id, userId, username);
+	await removeRoomMember(io, roomId, socket.id, userId, username);
 	reply(socket, acknowledge, RoomEvents.LEFT, { roomId });
 }
 
 export function removeRoomMember(io, roomId, socketId, userId, username, { recordDeparture = true } = {}) {
+	const currentRoom = getRoom(roomId);
+	const member = currentRoom && roomMembers(currentRoom).find((entry) => entry.socketId === socketId);
 	const { room, deleted, wasPlayer } = removePlayer(roomId, socketId);
 	if (!room) return;
+	const release = member?.membership?.release();
 	cancelDisconnect(userId, roomId, socketId);
 	logSocketEvent(RoomEvents.LEAVE, { roomId, userId });
 
 	if (deleted) {
 		deleteGame(roomId);
 		io.to("lobby").emit(LobbyEvents.ROOM_REMOVED, roomId);
-		return;
+		return release;
 	}
 
 	if (recordDeparture) publishChatEntry(io, room, { userId, username }, { kind: "leave" });
@@ -184,6 +225,7 @@ export function removeRoomMember(io, roomId, socketId, userId, username, { recor
 		roomDetail: toRoomDetail(room),
 	});
 	io.to("lobby").emit(LobbyEvents.ROOM_UPDATED, toRoomInfo(room));
+	return release;
 }
 
 export function removeAccountFromVale(io, userId) {
@@ -248,6 +290,7 @@ export function handleRoomUpdate(io, socket, payload) {
 		}
 		room.spectators = [];
 		for (const spectator of removedSpectators) {
+			void spectator.membership?.release();
 			publishChatEntry(io, room, spectator, { kind: "leave" });
 		}
 	}

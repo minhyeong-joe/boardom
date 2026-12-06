@@ -5,6 +5,7 @@ import { handleCancelAction } from "./handlers/transactions.js";
 
 import {
 	handleRoomCreate,
+	handleRoomEntry,
 	handleRoomJoin,
 	handleRoomLeave,
 	handleRoomReady,
@@ -41,7 +42,7 @@ import {
 	updateGamePlayerSocketId,
 } from "./store/game.js";
 
-export function registerSocketHandlers(io, resolveIdentity = () => null) {
+export function registerSocketHandlers(io, resolveIdentity = () => null, acquireMembership) {
 	io.use(async (socket, next) => {
 		try {
 			const identity = await resolveIdentity(socket);
@@ -59,12 +60,23 @@ export function registerSocketHandlers(io, resolveIdentity = () => null) {
 		logSocketEvent("socket:connected", { userId });
 		socket.join("lobby");
 
+		if (acquireMembership) {
+			socket.use((_packet, next) => {
+				const room = getRoomByUserId(userId);
+				const membership = room && roomMembers(room).find((member) => member.userId === userId)?.membership;
+				if (membership && !membership.isActive()) membership.expire();
+				next();
+			});
+		}
+		const enter = (handler, payload, acknowledge) => acquireMembership
+			? handleRoomEntry(io, socket, payload, acknowledge, handler, acquireMembership)
+			: handler(io, socket, payload, acknowledge);
 		socket.on(LobbyEvents.GET_ROOMS, () => handleLobbyRooms(io, socket));
 		socket.on(RoomEvents.CREATE, (payload, acknowledge) =>
-			handleRoomCreate(io, socket, payload, acknowledge),
+			enter(handleRoomCreate, payload, acknowledge),
 		);
 		socket.on(RoomEvents.JOIN, (payload, acknowledge) =>
-			handleRoomJoin(io, socket, payload, acknowledge),
+			enter(handleRoomJoin, payload, acknowledge),
 		);
 		socket.on(RoomEvents.LEAVE, (payload, acknowledge) =>
 			handleRoomLeave(io, socket, payload, acknowledge),

@@ -21,24 +21,6 @@ import { RECONNECT_GRACE_MS } from "./sessions.js";
 
 /** @type {Map<string, object>} */
 const rooms = new Map();
-const pendingDisplayNameChanges = new Map();
-
-export function isDisplayNameChangePending(userId) {
-	return pendingDisplayNameChanges.has(userId);
-}
-
-export async function changeDisplayNameOutsideRoom(userId, update) {
-	if (getRoomByUserId(userId)) return { blocked: true };
-
-	pendingDisplayNameChanges.set(userId, (pendingDisplayNameChanges.get(userId) ?? 0) + 1);
-	try {
-		return { user: await update() };
-	} finally {
-		const remaining = pendingDisplayNameChanges.get(userId) - 1;
-		if (remaining) pendingDisplayNameChanges.set(userId, remaining);
-		else pendingDisplayNameChanges.delete(userId);
-	}
-}
 
 /**
  * @param {string} hostSocketId
