@@ -114,6 +114,7 @@ export function createGame(roomId, players, { startIndex = 0, randomized = false
 		huntPicksDone: 0,
 
 		drawDeck: deck,
+		revealedDraws: [],
 		discardPile: [],
 		boardZones: { fire: [], water: [], earth: [], wind: [], dragon: [] },
 		boardMarkers: {}, // cardId(string) → userId
@@ -179,6 +180,7 @@ export function startRound(gs) {
 	for (let i = 0; i < cardsNeeded; i++) {
 		ensureDeck(gs);
 		const cardId = gs.drawDeck.shift();
+		gs.revealedDraws.push({ cardId });
 		// Sort by family
 		const card = CardData[cardId];
 		if (card) {
@@ -388,6 +390,7 @@ export function drawCards(gs, player, count) {
 		ensureDeck(gs);
 		if (gs.drawDeck.length === 0) break;
 		const cardId = gs.drawDeck.shift();
+		gs.revealedDraws.push({ cardId, userId: player.userId });
 		markHiddenInformationRevealed(gs);
 		player.hand.push(cardId);
 	}

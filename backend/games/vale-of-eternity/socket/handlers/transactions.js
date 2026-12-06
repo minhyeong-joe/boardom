@@ -1,4 +1,4 @@
-import { broadcastGameState } from "../broadcast.js";
+import { broadcastGameState, emitGameAction } from "../broadcast.js";
 import { GameEvents } from "../contracts.js";
 import { getRoomBySocketId } from "../store/rooms.js";
 import { getGame, toClientState } from "../store/game.js";
@@ -38,9 +38,8 @@ export function runTransaction(io, socket, payload, action, responding = false) 
 	const bufferedActions = [];
 	let failure;
 	const bufferedIo = {
-		to: (target) => ({ emit: (event, data) => {
-			if (event === GameEvents.ACTION && data.action !== "interaction") bufferedActions.push({ target, data });
-		} }),
+		to: () => ({ emit() {} }),
+		emitGameAction: (target, data, details) => bufferedActions.push({ target, data, details }),
 	};
 	const bufferedSocket = {
 		id: socket.id, data: socket.data,
@@ -77,7 +76,7 @@ export function runTransaction(io, socket, payload, action, responding = false) 
 	Object.assign(game, transaction.draft);
 	clearTransaction(room.id);
 	broadcastGameState(io, game);
-	for (const { target, data } of transaction.actions) io.to(target).emit(GameEvents.ACTION, data);
+	for (const { target, data, details } of transaction.actions) emitGameAction(io, target, data, details);
 }
 
 export function handleCancelAction(io, socket, payload) {

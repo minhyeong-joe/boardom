@@ -133,7 +133,7 @@ function CompactPlayerArea({
 		>
 			{/* Top row: avatar + name + score */}
 			<div className="flex items-center gap-2">
-				<ValePlayerAvatar player={player} size={34} />
+				<ValePlayerAvatar player={player} size={44} />
 				<div className="flex flex-col min-w-0 flex-1">
 					<div className="flex items-center gap-1.5 flex-wrap">
 						<span className="text-ink text-xs font-semibold truncate">

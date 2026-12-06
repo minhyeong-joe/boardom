@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import mongoose from "mongoose";
+import { outsideRoomFilter } from "../realtime/room-membership.js";
 import AuthSession from "../models/AuthSession.js";
 import User, {
 	claimDisplayName,
@@ -271,11 +272,16 @@ export async function updateProfile(req, res) {
 
 	let user;
 	try {
-		user = changes.displayName !== undefined
-			? await claimDisplayName({ _id: session.userId }, changes)
-			: await User.findByIdAndUpdate(session.userId, { $set: changes }, {
+		if (changes.displayName !== undefined) {
+			user = await claimDisplayName({ _id: session.userId, ...outsideRoomFilter }, changes);
+			if (!user && await User.exists({ _id: session.userId })) {
+				return sendAuthError(res, 409, "displayNameChangeUnavailable");
+			}
+		} else {
+			user = await User.findByIdAndUpdate(session.userId, { $set: changes }, {
 				returnDocument: "after", runValidators: true,
 			});
+		}
 	} catch (error) {
 		if (error instanceof DisplayNameTakenError) return sendAuthError(res, 409, "displayNameTaken");
 		throw error;

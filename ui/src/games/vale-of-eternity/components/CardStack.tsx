@@ -187,7 +187,7 @@ export function CardImage({ card, width, height, lazy = false, onClick }: CardIm
 				src={card.imagePath}
 				alt={cardName(card)}
 				loading={lazy ? "lazy" : undefined}
-				className="rounded select-none pointer-events-none w-full h-full"
+				className="vale-card-art rounded select-none pointer-events-none w-full h-full"
 				style={{ objectFit: "cover", objectPosition: "center top" }}
 				draggable={false}
 				onError={(e) => {
@@ -216,7 +216,7 @@ export function CardBack({
 	const scale = width / 125;
 	return (
 		<div
-			className="rounded overflow-hidden flex-shrink-0"
+			className="vale-card-art rounded overflow-hidden flex-shrink-0"
 			style={{ width, height, position: "relative" }}
 		>
 			<div

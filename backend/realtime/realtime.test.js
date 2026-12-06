@@ -15,9 +15,10 @@ import AuthSession from '../models/AuthSession.js'
 import User from '../models/User.js'
 import { authRouter } from '../routes/authRoutes.js'
 import { attachGameSockets, removeGameAccount } from './index.js'
+import { acquireRoomMembership, outsideRoomFilter } from './room-membership.js'
 import { createSocketAccess } from './socket-access.js'
 
-async function startServer(t, { socketAccess, ...options }) {
+async function startServer(t, { socketAccess, acquireMembership = null, ...options }) {
   const app = express()
   app.get('/', (_request, response) => response.send('Boardom'))
   app.locals.authOrigin = options.uiOrigin
@@ -26,6 +27,7 @@ async function startServer(t, { socketAccess, ...options }) {
   const httpServer = createServer(app)
   const io = attachGameSockets(httpServer, {
     resolveIdentity: socketAccess?.resolveIdentity,
+    acquireMembership,
     ...options,
   })
   app.locals.removeGameAccount = (userId) => removeGameAccount(io, userId)
@@ -204,10 +206,10 @@ test('Vale uses resolved member identity in isolated lobby, room, and match traf
   newHost.emit(GameEvents.REQUEST_STATE, { roomId })
   const game = await updatedState
   assert.equal(game.phase, 'hunting')
-  assert.equal(game.players[0].displayName, 'Updated Host')
+  assert.equal(game.players[0].displayName, 'Host')
   assert.equal(game.players[0].avatarId, 'avatar_5')
   const { players: updatedPlayers } = (await guestRoomUpdate).roomDetail
-  assert.equal(updatedPlayers[0].displayName, 'Updated Host')
+  assert.equal(updatedPlayers[0].displayName, 'Host')
   assert.equal(updatedPlayers[0].avatarId, 'avatar_5')
   assert.deepEqual(rootEvents, [])
 
@@ -249,7 +251,6 @@ test('Boardom cookies issue single-use tickets and logout revokes that session a
   assert.equal((await postAuth(origin, 'socket-ticket', first.cookie)).status, 401)
   await assert.rejects(connect(newClient(namespace, { auth: { ticket: unusedTicket } })), { message: 'UNAUTHORIZED' })
 
-  user.displayName = 'Updated Host'
   user.avatarId = 'avatar_5'
   let ticketRequests = 0
   const reconnected = await connect(newClient(namespace, {
@@ -259,7 +260,7 @@ test('Boardom cookies issue single-use tickets and logout revokes that session a
     },
   }))
   const resumed = await request(reconnected, RoomEvents.RESUME, { roomId: roomDetail.id })
-  assert.equal(resumed.roomDetail.players[0].displayName, 'Updated Host')
+  assert.equal(resumed.roomDetail.players[0].displayName, 'Host')
   assert.equal(resumed.roomDetail.players[0].avatarId, 'avatar_5')
   reconnected.disconnect()
   await connect(reconnected)
@@ -287,6 +288,96 @@ test('expired tickets are rejected and established sockets close when their acco
   const socket = await connect(newClient(namespace, { auth: { ticket: shortTicket } }))
   assert.equal(await receive(socket, 'disconnect'), 'io server disconnect')
   assert.equal((await postAuth(origin, 'socket-ticket', expiring.cookie)).status, 401)
+})
+
+test('shared room membership blocks renames and room entry refreshes older lobby identities', { timeout: 8_000 }, async (t) => {
+  const createSession = testAccounts(t)
+  const host = { id: 'name-host', displayName: 'Host' }
+  const viewer = { id: 'name-viewer', displayName: 'Viewer' }
+  const spectator = { id: 'name-spectator', displayName: 'Spectator' }
+  const users = new Map([host, viewer, spectator].map((user) => [user.id, user]))
+  const memberships = new Map()
+  const hostAccount = createSession(host)
+  const otherHostSession = createSession(host)
+  const viewerAccount = createSession(viewer)
+  const spectatorAccount = createSession(spectator)
+  t.mock.method(User, 'exists', ({ _id }) => typeof _id === 'string'
+    ? Promise.resolve(users.has(_id))
+    : { collation: async () => null })
+  t.mock.method(User, 'findOneAndUpdate', async ({ _id, $expr }, update) => {
+    assert.deepEqual($expr, outsideRoomFilter.$expr)
+    if (memberships.has(_id)) return null
+    const user = users.get(_id)
+    if (Array.isArray(update)) {
+      memberships.set(_id, update[0].$set.roomMembership.token)
+      return { ...user }
+    }
+    return Object.assign(user, update.$set)
+  })
+  t.mock.method(User, 'updateOne', async ({ _id, 'roomMembership.token': token }, { $unset }) => {
+    assert.equal($unset.roomMembership, 1)
+    if (memberships.get(_id) === token) memberships.delete(_id)
+  })
+  t.mock.method(User, 'findByIdAndUpdate', async (_id, { $set }) => Object.assign(host, $set))
+  const { origin, newClient } = await startServer(t, { socketAccess: createSocketAccess(), acquireMembership: acquireRoomMembership })
+  const profileWorker = await startServer(t, {})
+  const namespace = `/${VALE_GAME_ID}`
+  const hostSocket = await connect(newClient(namespace, { auth: { ticket: await getTicket(origin, hostAccount) } }))
+  const viewerSocket = await connect(newClient(namespace, { auth: { ticket: await getTicket(origin, viewerAccount) } }))
+
+  function edit(account, changes) {
+    return postAuth(profileWorker.origin, 'profile', account.cookie, {
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(changes),
+    })
+  }
+
+  memberships.set(host.id, 'room-on-another-worker')
+  const remoteRename = await edit(otherHostSession, { displayName: 'New Name' })
+  assert.equal(remoteRename.status, 409)
+  assert.deepEqual(await remoteRename.json(), { error: 'displayNameChangeUnavailable' })
+  const remoteRoom = await request(hostSocket, RoomEvents.CREATE, { name: 'Remote membership check' })
+  assert.equal(remoteRoom.code, 'ROOM_MEMBERSHIP_UNAVAILABLE')
+  memberships.delete(host.id)
+
+  const { roomDetail: { id: roomId } } = await request(hostSocket, RoomEvents.CREATE, {
+    name: 'Display names', maxPlayers: 2, allowSpectators: true,
+  })
+  assert.ok((await request(viewerSocket, RoomEvents.JOIN, { roomId })).ok)
+  const spectatorSocket = await connect(newClient(namespace, { auth: { ticket: await getTicket(origin, spectatorAccount) } }))
+  const joined = await request(spectatorSocket, RoomEvents.JOIN, { roomId })
+  assert.equal(joined.roomDetail.spectators[0].userId, spectator.id)
+
+  for (const account of [otherHostSession, viewerAccount, spectatorAccount]) {
+    const response = await edit(account, { displayName: 'New Name' })
+    assert.equal(response.status, 409)
+    assert.deepEqual(await response.json(), { error: 'displayNameChangeUnavailable' })
+  }
+  const avatar = await edit(otherHostSession, { avatarId: 'avatar_5' })
+  assert.equal(avatar.status, 200)
+  assert.equal((await avatar.json()).user.avatarId, 'avatar_5')
+
+  const reconnecting = receive(viewerSocket, RoomEvents.PLAYER_RECONNECTING)
+  hostSocket.disconnect()
+  await reconnecting
+  const duringReconnect = await edit(otherHostSession, { displayName: 'New Name' })
+  assert.equal(duringReconnect.status, 409)
+  assert.deepEqual(await duringReconnect.json(), { error: 'displayNameChangeUnavailable' })
+  assert.equal(host.displayName, 'Host')
+
+  hostSocket.auth = { ticket: await getTicket(origin, hostAccount) }
+  await connect(hostSocket)
+  assert.ok((await request(hostSocket, RoomEvents.RESUME, { roomId })).ok)
+  assert.ok((await request(hostSocket, RoomEvents.LEAVE, { roomId })).ok)
+
+  const renamed = await edit(otherHostSession, { displayName: 'New Name' })
+  assert.equal(renamed.status, 200)
+  assert.equal((await renamed.json()).user.displayName, 'New Name')
+  const rejoined = await request(hostSocket, RoomEvents.JOIN, { roomId })
+  assert.equal(rejoined.roomDetail.players.find(({ userId }) => userId === host.id).displayName, 'New Name')
+  assert.ok((await request(hostSocket, RoomEvents.LEAVE, { roomId })).ok)
+  assert.ok((await request(spectatorSocket, RoomEvents.LEAVE, { roomId })).ok)
+  assert.ok((await request(viewerSocket, RoomEvents.LEAVE, { roomId })).ok)
 })
 
 test('account deletion clears Vale connections, room membership and chat while other accounts retain access', { timeout: 8_000 }, async (t) => {

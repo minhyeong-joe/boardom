@@ -879,6 +879,14 @@ form .primary-button {
 .profile-name-trigger[aria-disabled="true"] {
 	cursor: wait;
 }
+.profile-name-trigger[data-locked="true"] {
+	cursor: not-allowed;
+	background: transparent;
+	color: var(--muted);
+}
+.profile-name-trigger[data-locked="true"] svg {
+	color: inherit;
+}
 .profile-avatar {
 	display: block;
 	flex-shrink: 0;

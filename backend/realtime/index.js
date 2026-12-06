@@ -2,8 +2,9 @@ import { Server } from 'socket.io'
 import { VALE_GAME_ID } from '../games/vale-of-eternity/socket/game-id.js'
 import { removeAccountFromVale } from '../games/vale-of-eternity/socket/handlers/room.js'
 import { registerSocketHandlers } from '../games/vale-of-eternity/socket/index.js'
+import { acquireRoomMembership } from './room-membership.js'
 
-export function attachGameSockets(httpServer, { uiOrigin, resolveIdentity } = {}) {
+export function attachGameSockets(httpServer, { uiOrigin, resolveIdentity, acquireMembership = acquireRoomMembership } = {}) {
   const io = new Server(httpServer, {
     cors: { origin: uiOrigin || false },
     allowRequest: (request, callback) => {
@@ -17,7 +18,7 @@ export function attachGameSockets(httpServer, { uiOrigin, resolveIdentity } = {}
     pingTimeout: 30_000,
   })
 
-  registerSocketHandlers(io.of(`/${VALE_GAME_ID}`), resolveIdentity)
+  registerSocketHandlers(io.of(`/${VALE_GAME_ID}`), resolveIdentity, acquireMembership)
   return io
 }
 
