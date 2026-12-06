@@ -61,6 +61,7 @@ export function ProfileScreen({
 	const reconnectSeconds = roomReconnectDeadline === undefined
 		? null
 		: Math.max(0, Math.ceil((roomReconnectDeadline - clock) / 1000));
+	const nameLocked = reconnectSeconds !== null && reconnectSeconds > 0;
 	const reconnectNotice = reconnectSeconds === null ? null : (
 		<p className="mb-3 rounded-lg border border-warning-line bg-warning-surface px-3 py-2 text-sm text-warning"
 			role={reconnectSeconds ? "timer" : "status"}>
@@ -134,7 +135,7 @@ export function ProfileScreen({
 
 	function saveDisplayName(event: FormEvent<HTMLFormElement>) {
 		event.preventDefault();
-		if (busy || !displayNameChanged) return;
+		if (busy || nameLocked || !displayNameChanged) return;
 		if (!Object.values(getDisplayNameChecks(displayName)).every(Boolean)) {
 			setFeedback({
 				action: "name",
@@ -259,10 +260,17 @@ export function ProfileScreen({
 									className="profile-name-trigger"
 									type="button"
 									aria-label={`${nameTitle} · ${messages.editDisplayName}`}
-									title={messages.editDisplayName}
-									aria-haspopup="dialog"
-									aria-disabled={busy}
+									title={nameLocked ? undefined : messages.editDisplayName}
+									aria-haspopup={nameLocked ? undefined : "dialog"}
+									aria-disabled={busy || nameLocked}
+									data-locked={nameLocked || undefined}
 									onClick={() => {
+										if (nameLocked) {
+											toast.warning(messages.displayNameChangeUnavailable, {
+												id: "display-name-locked",
+											});
+											return;
+										}
 										if (busy) return;
 										setDisplayName(user.displayName ?? "");
 										setFeedback(null);

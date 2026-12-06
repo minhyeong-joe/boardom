@@ -55,7 +55,7 @@ export function registerSocketHandlers(io, resolveIdentity = () => null) {
 		}
 	});
 	io.on("connection", (socket) => {
-		const { userId, username } = socket.data;
+		const { userId } = socket.data;
 		logSocketEvent("socket:connected", { userId });
 		socket.join("lobby");
 
@@ -134,7 +134,7 @@ export function registerSocketHandlers(io, resolveIdentity = () => null) {
 			const roomId = payload?.roomId;
 			const room = restoreRoom(io, socket, roomId, false);
 			if (!room) {
-				socket.emit(GameEvents.ENDED, { reason: "session_expired", username, roomId });
+				socket.emit(GameEvents.ENDED, { reason: "session_expired", username: socket.data.username, roomId });
 				return;
 			}
 
@@ -147,6 +147,7 @@ export function registerSocketHandlers(io, resolveIdentity = () => null) {
 		}, true);
 
 		socket.on("disconnect", () => {
+			const { username } = socket.data;
 			const room = getRoomBySocketId(socket.id);
 			logSocketEvent("socket:disconnected", { userId, roomId: room?.id });
 			// Player was only in the lobby — no grace period needed
@@ -184,8 +185,8 @@ function restoreRoom(io, socket, roomId, allowTakeover) {
 		const previousSocketId = player.socketId;
 		const previousSocket = io.sockets.get(previousSocketId);
 
-		const { username, avatarId } = socket.data;
-		const profile = { username, avatarId };
+		const profile = { username: player.username, avatarId: socket.data.avatarId };
+		Object.assign(socket.data, { username: player.username, displayName: player.username });
 		updatePlayerSocketId(room.id, userId, socket.id, profile);
 		updateGamePlayerSocketId(room.id, userId, socket.id, profile);
 		cancelDisconnect(userId, room.id, previousSocketId);

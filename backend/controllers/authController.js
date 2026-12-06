@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import mongoose from "mongoose";
+import { changeDisplayNameOutsideRoom } from "../games/vale-of-eternity/socket/store/rooms.js";
 import AuthSession from "../models/AuthSession.js";
 import User, {
 	claimDisplayName,
@@ -271,11 +272,17 @@ export async function updateProfile(req, res) {
 
 	let user;
 	try {
-		user = changes.displayName !== undefined
-			? await claimDisplayName({ _id: session.userId }, changes)
-			: await User.findByIdAndUpdate(session.userId, { $set: changes }, {
+		if (changes.displayName !== undefined) {
+			const result = await changeDisplayNameOutsideRoom(session.userId.toString(), () =>
+				claimDisplayName({ _id: session.userId }, changes),
+			);
+			if (result.blocked) return sendAuthError(res, 409, "displayNameChangeUnavailable");
+			user = result.user;
+		} else {
+			user = await User.findByIdAndUpdate(session.userId, { $set: changes }, {
 				returnDocument: "after", runValidators: true,
 			});
+		}
 	} catch (error) {
 		if (error instanceof DisplayNameTakenError) return sendAuthError(res, 409, "displayNameTaken");
 		throw error;

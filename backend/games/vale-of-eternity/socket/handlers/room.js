@@ -11,6 +11,7 @@ import {
 	togglePlayerReady,
 	getRoomBySocketId,
 	getRoomByUserId,
+	isDisplayNameChangePending,
 	roomMembers,
 } from "../store/rooms.js";
 import { LobbyEvents, RoomEvents, GameEvents } from "../contracts.js";
@@ -27,15 +28,24 @@ function reply(socket, acknowledge, event, payload) {
 	}
 }
 
-function rejectExistingRoom(socket, acknowledge) {
+function rejectRoomEntry(socket, acknowledge) {
 	const room = getRoomByUserId(socket.data.userId);
-	if (!room) return false;
-	reply(socket, acknowledge, RoomEvents.ERROR, {
-		code: "ALREADY_IN_ROOM",
-		message: "You already have a room. Return to it before joining another.",
-		roomId: room.id,
-	});
-	return true;
+	if (room) {
+		reply(socket, acknowledge, RoomEvents.ERROR, {
+			code: "ALREADY_IN_ROOM",
+			message: "You already have a room. Return to it before joining another.",
+			roomId: room.id,
+		});
+		return true;
+	}
+	if (isDisplayNameChangePending(socket.data.userId)) {
+		reply(socket, acknowledge, RoomEvents.ERROR, {
+			code: "DISPLAY_NAME_CHANGE_PENDING",
+			message: "Wait for your display name change to finish, then try again.",
+		});
+		return true;
+	}
+	return false;
 }
 
 /**
@@ -44,7 +54,7 @@ function rejectExistingRoom(socket, acknowledge) {
  * @param {import("../contracts.js").RoomCreatePayload} payload
  */
 export function handleRoomCreate(io, socket, payload, acknowledge) {
-	if (rejectExistingRoom(socket, acknowledge)) return;
+	if (rejectRoomEntry(socket, acknowledge)) return;
 	const { name, pace, firstPlayerMode, isPrivate, password, maxPlayers, allowSpectators } = payload ?? {};
 	const { userId, username, avatarId } = socket.data;
 
@@ -82,7 +92,7 @@ export function handleRoomCreate(io, socket, payload, acknowledge) {
  * @param {import("../contracts.js").RoomJoinPayload} payload
  */
 export function handleRoomJoin(io, socket, payload, acknowledge) {
-	if (rejectExistingRoom(socket, acknowledge)) return;
+	if (rejectRoomEntry(socket, acknowledge)) return;
 	const { roomId, password } = payload ?? {};
 	const { userId, username, avatarId } = socket.data;
 

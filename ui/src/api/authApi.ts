@@ -25,6 +25,7 @@ const authErrors = [
   'invalidDisplayName',
   'displayNameAlreadySet',
   'displayNameTaken',
+  'displayNameChangeUnavailable',
   'invalidAvatar',
   'invalidProfile',
   'incorrectCurrentPassword',
