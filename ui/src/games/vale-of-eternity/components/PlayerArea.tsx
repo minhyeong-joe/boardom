@@ -127,7 +127,7 @@ function CompactPlayerArea({
                 ${
 									isActive
 										? "border-amber-500/60 ring-1 ring-amber-500/30"
-										: "border-line/50"
+										: "vale-board-area border-line/50"
 								}
             `}
 		>
@@ -404,7 +404,7 @@ function FullPlayerArea({
                 ${
 									isMyTurn
 										? "border-amber-500/50 ring-1 ring-amber-500/20"
-										: "border-line/50"
+										: "vale-board-area border-line/50"
 								}
             `}
 		>

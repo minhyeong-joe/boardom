@@ -245,7 +245,7 @@ export function GameBoard({
 
 	return (
 		<>
-			<div className="vale-game-board vale-game-surface min-w-0 max-w-full bg-surface/50 backdrop-blur-sm rounded-lg border border-line/50 px-2.5 py-3">
+			<div className="vale-game-board vale-board-area vale-game-surface min-w-0 max-w-full bg-surface/50 backdrop-blur-sm rounded-lg border border-line/50 px-2.5 py-3">
 				<div
 					className="flex min-w-0 items-stretch gap-1.5 overflow-x-auto pr-2 focus-visible:outline-offset-[-2px]"
 					role="region"

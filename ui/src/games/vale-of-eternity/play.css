@@ -26,10 +26,14 @@
 	background:
 		linear-gradient(
 			color-mix(in srgb, var(--canvas) 40%, transparent),
-			var(--canvas)
+			color-mix(in srgb, var(--canvas) 62%, transparent)
 		),
 		url("../../assets/vale-of-eternity/cover.jpg") center 10% / cover no-repeat
 			var(--canvas);
+}
+
+:root:not([data-theme="dark"]) .vale-play-board .vale-board-area {
+	border-color: var(--input-border);
 }
 
 :root[data-theme="dark"] .vale-play-board {

@@ -1180,7 +1180,7 @@ function GameRoom({
 					/>
 
 					{/* Score strip */}
-					<div className="bg-surface/50 backdrop-blur-sm rounded-lg border border-line/50 px-3 py-2 flex items-center gap-3 flex-wrap">
+					<div className="vale-board-area bg-surface/50 backdrop-blur-sm rounded-lg border border-line/50 px-3 py-2 flex items-center gap-3 flex-wrap">
 						<span className="text-muted text-[10px] uppercase tracking-widest flex-shrink-0">
 							{t("scores")}
 						</span>
