@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
+import { Toaster } from 'sonner'
 import { AuthError, authErrorMessage, getSession, logout } from './api/authApi'
 import type { SessionUser } from './api/authApi'
 import { AuthScreen } from './pages/AuthScreen'
@@ -129,6 +130,7 @@ function App() {
           </div>
         </footer>
       </div>
+      <Toaster position="top-left" richColors duration={1500} />
     </BrowserRouter>
   )
 }
