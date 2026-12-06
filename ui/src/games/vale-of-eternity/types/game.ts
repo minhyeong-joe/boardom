@@ -21,7 +21,7 @@ export interface Card {
     cost: number;
     effects: CardEffect[];
     imagePath: string;
-    ruleNotes?: readonly RuleNote[];
+    ruleNote?: CardRuleNote;
 }
 
 export interface StoneCount {
@@ -41,6 +41,7 @@ export function totalStoneValue(s: StoneCount) {
 export interface Player {
     id: string;
     username: string;
+    avatarId?: string;
     color: PlayerColor;
     score: number;
     stones: StoneCount;
@@ -98,5 +99,5 @@ export interface GameState {
     /** Non-null when a card effect is waiting for player input */
     pendingInteraction: InteractionPayload | null;
 }
-import type { RuleNote } from '../data/ruleNotes';
+import type { CardRuleNote } from '../data/ruleNotes';
 

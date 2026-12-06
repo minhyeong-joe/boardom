@@ -3,7 +3,7 @@ import { useState, useEffect, useId, useRef } from "react";
 import { createPortal } from "react-dom";
 import type { Card, Family } from "../types/game";
 import { useI18n } from "../i18n";
-import { ruleNoteLabels, ruleNotes } from "../data/ruleNotes";
+import { cardRuleNotes } from "../data/ruleNotes";
 import "../game-ui.css";
 
 // ─── Family accent colors (used for tooltip border) ────────────────────────
@@ -120,25 +120,10 @@ function TooltipPanel({ card, id, left, top }: TooltipPanelProps) {
 						</div>
 					))}
 				</div>
-				{card.ruleNotes && (
-					<div className="mt-3 grid gap-2">
-						{card.ruleNotes.map((noteId) => {
-							const note = ruleNotes[noteId];
-							if ("cardText" in note) {
-								return (
-									<p key={noteId} className="vale-rulebook-note vale-rulebook-note-important vale-card-note m-0 text-xs leading-snug">
-										{note.cardText[lang]}
-									</p>
-								);
-							}
-							const { kind, text } = note;
-							return (
-								<p key={noteId} className={`vale-rulebook-note vale-rulebook-note-${kind} vale-card-note m-0 text-xs leading-snug`}>
-									<strong>{ruleNoteLabels[kind][lang]}</strong>{" "}{text[lang]}
-								</p>
-							);
-						})}
-					</div>
+				{card.ruleNote && (
+					<p className="vale-rulebook-note vale-rulebook-note-important vale-card-note mt-3 mb-0 text-xs leading-snug">
+						{cardRuleNotes[card.ruleNote][lang]}
+					</p>
 				)}
 			</div>
 		</div>

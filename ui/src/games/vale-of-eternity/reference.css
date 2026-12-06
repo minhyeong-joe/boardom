@@ -1,3 +1,18 @@
+.vale-reference-dark {
+  --paper: var(--color-slate-800);
+  --surface: var(--color-slate-700);
+  --ink: var(--color-slate-100);
+  --muted: var(--color-slate-300);
+  --line: var(--color-slate-600);
+  --selected: var(--color-slate-700);
+  --action-green: var(--color-emerald-400);
+  --action-green-hover: var(--color-emerald-300);
+}
+
+.vale-reference-dark .vale-rulebook .vale-card-callout {
+  color: var(--color-slate-900);
+}
+
 .vale-reference-banner {
   min-height: clamp(8rem, 14vw, 12rem);
   background: #162923;

@@ -241,7 +241,7 @@ export const CardRepo: Record<number, Card> = {
     20: {
         id: 20, name: 'Leviathan', family: 'water', cost: 4,
         imagePath: cardImage('water/Leviathan.png'),
-        ruleNotes: ['choosePlayer'],
+        ruleNote: 'choosePlayer',
         effects: [
             {
                 type: 'instant',
@@ -441,7 +441,6 @@ export const CardRepo: Record<number, Card> = {
     37: {
         id: 37, name: 'Goblin Soldier', family: 'earth', cost: 4,
         imagePath: cardImage('earth/Goblinsoldier.webp'),
-        ruleNotes: ['activeRequired'],
         effects: [
             {
                 type: 'active',
@@ -453,7 +452,6 @@ export const CardRepo: Record<number, Card> = {
     38: {
         id: 38, name: 'Medusa', family: 'earth', cost: 4,
         imagePath: cardImage('earth/Medusa.png'),
-        ruleNotes: ['medusa'],
         effects: [
             {
                 type: 'active',
@@ -745,7 +743,7 @@ export const CardRepo: Record<number, Card> = {
     62: {
         id: 62, name: 'Boulder', family: 'dragon', cost: 8,
         imagePath: cardImage('dragon/Boulder.webp'),
-        ruleNotes: ['choosePlayer'],
+        ruleNote: 'choosePlayer',
         effects: [
             {
                 type: 'instant',
@@ -768,7 +766,7 @@ export const CardRepo: Record<number, Card> = {
     64: {
         id: 64, name: 'Ember', family: 'dragon', cost: 7,
         imagePath: cardImage('dragon/Ember.png'),
-        ruleNotes: ['choosePlayer'],
+        ruleNote: 'choosePlayer',
         effects: [
             {
                 type: 'instant',
@@ -791,7 +789,7 @@ export const CardRepo: Record<number, Card> = {
     66: {
         id: 66, name: 'Gust', family: 'dragon', cost: 8,
         imagePath: cardImage('dragon/Gust.png'),
-        ruleNotes: ['choosePlayer'],
+        ruleNote: 'choosePlayer',
         effects: [
             {
                 type: 'instant',
@@ -803,7 +801,7 @@ export const CardRepo: Record<number, Card> = {
     67: {
         id: 67, name: 'Marina', family: 'dragon', cost: 7,
         imagePath: cardImage('dragon/Marina.png'),
-        ruleNotes: ['choosePlayer'],
+        ruleNote: 'choosePlayer',
         effects: [
             {
                 type: 'instant',

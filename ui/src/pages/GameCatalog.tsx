@@ -1,6 +1,6 @@
 import { lazy, Suspense, useState } from "react";
 import { ArrowLeft, BookOpen, Clock3, Dices, Gauge, Play, Users } from "lucide-react";
-import { Link, useParams } from "react-router";
+import { Link, Navigate, useParams } from "react-router";
 import { CatalogFilter } from "../components/CatalogFilter";
 import { complexityTiers, games, playTimeCategories } from "../data/games";
 import type { Game } from "../data/games";
@@ -171,6 +171,9 @@ export function GameDetail({
 	}
 
 	const title = game.title[language];
+	if (view === "room" && game.id === "vale-of-eternity") {
+		return <Navigate to="/vale-of-eternity/lobby" replace />;
+	}
 	if (view === "rules" && game.id === "vale-of-eternity" && game.rulebook) {
 		return (
 			<section className="game-detail vale-how-to-play">
@@ -229,7 +232,7 @@ export function GameDetail({
 					<p className="game-description">{game.description[language]}</p>
 					{game.rulebook ? (
 						<div className="game-actions">
-							<Link className="game-action game-action-play" to="room">
+							<Link className="game-action game-action-play" to={game.id === "vale-of-eternity" ? "/vale-of-eternity/lobby" : "room"}>
 								<Play size={23} aria-hidden="true" />
 								{messages.play}
 							</Link>

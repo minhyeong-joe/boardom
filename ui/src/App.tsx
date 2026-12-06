@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
 import { Toaster } from 'sonner'
 import { AuthError, authErrorMessage, getSession, logout } from './api/authApi'
@@ -12,6 +12,10 @@ import { translations } from './i18n/translations'
 import type { Language } from './i18n/translations'
 import './styles/App.css'
 
+const ValePlay = lazy(() => import('./games/vale-of-eternity/ValePlay'))
+const ValeLobby = lazy(() => import('./games/vale-of-eternity/routes/lobby'))
+const ValeGameRoom = lazy(() => import('./games/vale-of-eternity/routes/gameRoom'))
+
 function App() {
   const [language, setLanguage] = useState<Language>(() => (
     localStorage.getItem('boardom_language') === 'ko' ? 'ko' : 'en'
@@ -21,6 +25,7 @@ function App() {
   const [sessionAttempt, setSessionAttempt] = useState(0)
   const [loggingOut, setLoggingOut] = useState(false)
   const [logoutError, setLogoutError] = useState<ReturnType<typeof authErrorMessage> | null>(null)
+  const homeNavigationGuardRef = useRef<((destination: string) => void) | null>(null)
   const messages = translations[language]
   const displayName = user?.displayName
   const home = user ? (displayName ? '/catalog' : '/setup-display-name') : '/'
@@ -66,6 +71,7 @@ function App() {
       <div className="app-shell">
         <SiteHeader
           home={home}
+          homeNavigationGuardRef={homeNavigationGuardRef}
           displayName={displayName ?? user?.username}
           avatarId={user?.avatarId}
           language={language}
@@ -115,6 +121,15 @@ function App() {
               <Route path="/catalog/:gameId" element={displayName ? <GameDetail language={language} /> : catalogRedirect} />
               <Route path="/catalog/:gameId/rules" element={displayName ? <GameDetail language={language} view="rules" /> : catalogRedirect} />
               <Route path="/catalog/:gameId/room" element={displayName ? <GameDetail language={language} view="room" /> : catalogRedirect} />
+              <Route path="/vale-of-eternity" element={user && displayName ? (
+                <Suspense fallback={<p role="status">{messages.loading}</p>}>
+                  <ValePlay key={user.id} user={user} language={language} />
+                </Suspense>
+              ) : catalogRedirect}>
+                <Route index element={<Navigate to="lobby" replace />} />
+                <Route path="lobby" element={<ValeLobby />} />
+                <Route path="game-room/:roomId" element={<ValeGameRoom homeNavigationGuardRef={homeNavigationGuardRef} />} />
+              </Route>
               <Route path="*" element={<Navigate to={home} replace />} />
             </Routes>
           )}

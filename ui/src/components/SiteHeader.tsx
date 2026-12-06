@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import type { RefObject } from 'react'
 import { ChevronDown, History, LogOut, UserRound } from 'lucide-react'
 import { Link, useLocation } from 'react-router'
 import type { authErrorMessage } from '../api/authApi'
@@ -10,6 +11,7 @@ import logo from '../assets/logo.png'
 type HeaderProps = {
   language: Language
   home: string
+  homeNavigationGuardRef: RefObject<((destination: string) => void) | null>
   displayName?: string | null
   avatarId?: string
   onLogout: () => void
@@ -17,7 +19,7 @@ type HeaderProps = {
   logoutError: ReturnType<typeof authErrorMessage> | null
 }
 
-function AccountMenu({ language, displayName, avatarId, onLogout, loggingOut, logoutError }: Omit<HeaderProps, 'home' | 'displayName'> & {
+function AccountMenu({ language, displayName, avatarId, onLogout, loggingOut, logoutError }: Omit<HeaderProps, 'home' | 'homeNavigationGuardRef' | 'displayName'> & {
   displayName: string
 }) {
   const [open, setOpen] = useState(false)
@@ -80,12 +82,17 @@ function AccountMenu({ language, displayName, avatarId, onLogout, loggingOut, lo
   )
 }
 
-export function SiteHeader({ home, displayName, ...accountProps }: HeaderProps) {
+export function SiteHeader({ home, homeNavigationGuardRef, displayName, ...accountProps }: HeaderProps) {
   const { pathname } = useLocation()
 
   return (
     <header className="site-header flex items-center justify-between gap-4 bg-paper">
-      <Link className="header-logo" to={home}><img src={logo} alt="Boardom" /></Link>
+      <Link className="header-logo" to={home} onClick={(event) => {
+        const guard = homeNavigationGuardRef.current
+        if (!guard || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+        event.preventDefault()
+        guard(home)
+      }}><img src={logo} alt="Boardom" /></Link>
       {displayName && <AccountMenu key={pathname} displayName={displayName} {...accountProps} />}
     </header>
   )

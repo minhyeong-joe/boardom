@@ -12,6 +12,7 @@ import { CardStack, CardImage } from "./CardStack";
 import { StoneRow } from "./StoneRow";
 import { PaymentModal } from "./PaymentModal";
 import { useI18n } from "../i18n";
+import { MemberAvatar } from "../../../components/MemberAvatar";
 
 function ordinal(n: number) {
 	if (n === 1) return "1st";
@@ -74,6 +75,18 @@ interface PlayerAreaProps {
 
 // ─── Compact opponent card ────────────────────────────────────────────────
 
+export function ValePlayerAvatar({ player, size }: { player: Pick<Player, "avatarId" | "color">; size: number }) {
+	if (!player.avatarId) return <PlayerAvatar color={player.color} size={size} />;
+	return (
+		<span className="relative inline-flex shrink-0">
+			<MemberAvatar avatarId={player.avatarId} size={size} />
+			<span className="absolute -right-0.5 -bottom-0.5 rounded-full ring-1 ring-slate-900">
+				<PlayerAvatar color={player.color} size={Math.round(size / 2)} />
+			</span>
+		</span>
+	);
+}
+
 function CompactPlayerArea({
 	player,
 	disableCardExpansion,
@@ -120,7 +133,7 @@ function CompactPlayerArea({
 		>
 			{/* Top row: avatar + name + score */}
 			<div className="flex items-center gap-2">
-				<PlayerAvatar color={player.color} size={34} />
+				<ValePlayerAvatar player={player} size={34} />
 				<div className="flex flex-col min-w-0 flex-1">
 					<div className="flex items-center gap-1.5 flex-wrap">
 						<span className="text-white text-xs font-semibold truncate">
@@ -397,7 +410,7 @@ function FullPlayerArea({
 		>
 			{/* Header */}
 			<div className="flex items-center gap-3">
-				<PlayerAvatar color={player.color} size={46} />
+				<ValePlayerAvatar player={player} size={46} />
 				<div className="flex flex-col gap-0.5">
 					<div className="flex items-center gap-2 flex-wrap">
 						<span className="text-white font-bold">{player.username}</span>

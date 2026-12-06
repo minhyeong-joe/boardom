@@ -6,7 +6,7 @@
   font-display: swap;
 }
 
-:root:has(.vale-how-to-play), .vale-game-surface {
+:root:has(.vale-how-to-play, .vale-play), .vale-game-surface {
   scrollbar-color: var(--color-slate-500) var(--color-slate-900);
 }
 
@@ -18,19 +18,32 @@
     color-scheme: dark;
   }
 
-  :where(.vale-game-surface) button {
-    appearance: none;
+  /* The standalone app gets these defaults from Tailwind Preflight. */
+  :where(.vale-game-surface, .vale-game-surface *) {
     border: 0 solid;
+    margin: 0;
     padding: 0;
-    background: transparent;
+  }
+
+  :where(.vale-game-surface) :where(button, input) {
+    background-color: transparent;
     color: inherit;
     font: inherit;
   }
-}
 
-.vale-game-surface button {
-  /* Restore Vale's utility styles below Boardom's unlayered button reset. */
-  font: revert-layer;
+  :where(.vale-game-surface) :where(h1, h2, h3) {
+    font-size: inherit;
+    font-weight: inherit;
+  }
+
+  :where(.vale-game-surface) :where(ul, ol) {
+    list-style: none;
+  }
+
+  :where(.vale-game-surface) table {
+    border-collapse: collapse;
+    border-color: inherit;
+  }
 }
 
 .vale-game-surface :focus-visible {
