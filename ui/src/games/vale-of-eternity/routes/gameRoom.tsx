@@ -1,11 +1,14 @@
 import { useState, useEffect, useEffectEvent, useId, useRef, type RefObject } from "react";
 import { useNavigate, useLocation, useParams } from "react-router";
 import { toast } from "sonner";
+import { MIN_PLAYERS_FOR_KICK_VOTE } from "../../../../../shared/room-votes.mjs";
 import { VALE_LOBBY_PATH, useValePlay } from "../playContext";
 import { valeAudio } from "../data/audio";
 import {
 	RoomEvents,
 	GameEvents,
+	ChatEvents,
+	type ChatEntryPayload,
 	type RoomDetail,
 	type RoomCommandResult,
 	type RoomJoinedPayload,
@@ -16,12 +19,15 @@ import {
 	type ServerGameState,
 	type GameActionPayload,
 	type GameEndedPayload,
+	type RoomVoteRequest,
+	type RoomVoteState,
 } from "../sockets/contract";
 import type { InteractionPayload } from "../types/game";
 import { GameHeader } from "../components/GameHeader";
 import { GameEventHistory } from "../components/GameEventHistory";
 import { RoomChat } from "../components/RoomChat";
 import { PlayerProfileDialog } from "../components/PlayerProfileDialog";
+import { RoomVoteDialog, VoteCountdown } from "../components/RoomVoteDialog";
 import { GameBoard } from "../components/GameBoard";
 import { PlayerArea } from "../components/PlayerArea";
 import { InteractionModal } from "../components/InteractionModal";
@@ -38,13 +44,14 @@ import type {
 } from "../types/game";
 import { CardRepo as C } from "../data/CardRepo";
 import type { RoomSettingsFormData } from "../components/RoomSettingsModal";
-import { useI18n } from "../i18n";
+import { endEarlyVoteMessages, useI18n } from "../i18n";
 
 function playAudio(src: string) {
 	new Audio(src).play().catch(() => {});
 }
 
 const PLAYER_COLORS: PlayerColor[] = ["purple", "green", "black", "gray"];
+const VOTE_BUTTON = "flex-1 cursor-pointer rounded-lg px-3 py-2 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50";
 
 const COLOR_DOT: Record<PlayerColor, string> = {
 	purple: "bg-purple-500",
@@ -371,9 +378,14 @@ function GameRoom({
 	const [exitAfterResult, setExitAfterResult] = useState<string | null>(null);
 	const leavePending = useRef(false);
 	const [leaveDestination, setLeaveDestination] = useState<string | null>(null);
+	const [kicked, setKicked] = useState(false);
+	const [roomVote, setRoomVote] = useState<(NonNullable<RoomVoteState["vote"]> & { deadline: number }) | null>(null);
+	const [endEarlyPrompt, setEndEarlyPrompt] = useState(false);
+	const [dismissedVoteId, setDismissedVoteId] = useState<string>();
+	const [votePending, setVotePending] = useState(false);
 	const leaveDialog = useRef<HTMLDialogElement>(null);
 	const leaveMessageId = useId();
-	const hasRoom = roomInfo !== null;
+	const hasRoom = roomInfo !== null && !kicked;
 	const syncIdle = useEffectEvent(() => {
 		if (socket.connected) socket.emit(RoomEvents.SET_IDLE, { roomId, isIdle: accountPageOpen });
 	});
@@ -465,6 +477,7 @@ function GameRoom({
 				),
 			);
 			if (detail.status === "waiting") {
+				setEndEarlyPrompt(false);
 				setGameStatus("waiting");
 				setGameState(buildWaitingState(detail));
 			}
@@ -492,7 +505,7 @@ function GameRoom({
 					!payload.roomDetail!.players.some((pp) => pp.userId === p.userId),
 			);
 			applyRoom(payload.roomDetail);
-			if (left)
+			if (left && !payload.kicked)
 				toast.warning(t("roomPlayerLeft", { name: left.displayName }), {
 					position: "top-right",
 				});
@@ -585,6 +598,31 @@ function GameRoom({
 		const onRoomError = ({ message }: { message: string }) => {
 			toast.error(message);
 		};
+		const onRoomVote = (payload: RoomVoteState) => {
+			if (payload.roomId !== roomId) return;
+			const { vote } = payload;
+			setRoomVote(vote ? { ...vote, deadline: performance.now() + vote.remainingMs } : null);
+			if (vote) setEndEarlyPrompt(false);
+		};
+		const onEndEarlyVoteStarted = (payload: { roomId: string }) => {
+			if (payload.roomId === roomId) toast.info(t("endEarlyVoteStarted"), { position: "top-right" });
+		};
+		const onVoteChat = (payload: ChatEntryPayload) => {
+			if (payload.roomId !== roomId) return;
+			const { entry } = payload;
+			if (entry.kind === "end-early-vote") {
+				toast.info(t(endEarlyVoteMessages[entry.outcome]), { position: "top-right" });
+			} else if (entry.kind === "kicked") {
+				toast.warning(t("chatKicked", { name: entry.username }), { position: "top-right" });
+			}
+		};
+		const onKicked = (payload: { roomId: string }) => {
+			if (payload.roomId === roomId) setKicked(true);
+		};
+		socket.on(RoomEvents.VOTE_STATE, onRoomVote);
+		socket.on(RoomEvents.END_EARLY_VOTE_STARTED, onEndEarlyVoteStarted);
+		socket.on(ChatEvents.ENTRY, onVoteChat);
+		socket.on(RoomEvents.KICKED, onKicked);
 		socket.on(RoomEvents.SPECTATING_DISABLED, onSpectatingDisabled);
 		socket.on(RoomEvents.ERROR, onRoomError);
 
@@ -820,6 +858,8 @@ function GameRoom({
 		}
 
 		const onOwnDisconnect = (reason: string) => {
+			setRoomVote(null);
+			setEndEarlyPrompt(false);
 			if (reason === "io server disconnect") return;
 			const now = Date.now();
 			setClock(now);
@@ -835,6 +875,10 @@ function GameRoom({
 			socket.off(RoomEvents.REPLACED, onReplaced);
 			socket.off(RoomEvents.SPECTATING_DISABLED, onSpectatingDisabled);
 			socket.off(RoomEvents.ERROR, onRoomError);
+			socket.off(RoomEvents.VOTE_STATE, onRoomVote);
+			socket.off(RoomEvents.END_EARLY_VOTE_STARTED, onEndEarlyVoteStarted);
+			socket.off(ChatEvents.ENTRY, onVoteChat);
+			socket.off(RoomEvents.KICKED, onKicked);
 			socket.off(GameEvents.STATE, onGameState);
 			socket.off(GameEvents.STATE_DELTA, onGameStateDelta);
 			socket.off(GameEvents.ERROR, onGameError);
@@ -901,6 +945,16 @@ function GameRoom({
 	}, [openPanel]);
 
 	if (!user) return null;
+	if (kicked) {
+		const returnToLobby = () => navigate(VALE_LOBBY_PATH, { replace: true, state: { skipAutoResume: true } });
+		return (
+			<RoomVoteDialog title={t("kickedTitle")} description={t("kickedDescription")} onDismiss={returnToLobby}>
+				<button type="button" autoFocus onClick={returnToLobby} className="primary-button mt-4 w-full">
+					{t("kickedContinue")}
+				</button>
+			</RoomVoteDialog>
+		);
+	}
 
 	if (!roomInfo) {
 		return accountPageOpen ? null : (
@@ -920,6 +974,15 @@ function GameRoom({
 	const profileMembers = [...roomInfo.players, ...spectators].filter((member) => member.userId !== myPlayerId);
 	const profileMember = profileMembers.find((member) => member.userId === profileMemberId);
 	const isSpectator = spectators.some((member) => member.userId === myPlayerId);
+	const canVote = roomInfo.players.some((player) => player.userId === myPlayerId);
+	const canKickVote = canVote && roomInfo.players.length >= MIN_PLAYERS_FOR_KICK_VOTE &&
+		roomInfo.players.some((player) => player.userId === profileMember?.userId);
+	const voteDialogBlocked = accountPageOpen || Boolean(leaveDestination || profileMember || gameResult) ||
+		selfReconnectStart !== null || gameState.pendingInteraction?.forUserId === myPlayerId;
+	const voteTitle = t(roomVote?.kind === "kick" ? "kickVote" : "endEarly");
+	const voteDescription = roomVote?.kind === "kick"
+		? t(gameStatus === "in-progress" ? "kickVoteInGameQuestion" : "kickVoteQuestion", { name: roomVote.targetName ?? t("aPlayer") })
+		: t("endEarlyQuestion");
 	const canChooseView = isSpectator && gameStatus === "in-progress";
 	const displayedPlayerId = isSpectator
 		? canChooseView
@@ -942,6 +1005,23 @@ function GameRoom({
 
 	const handleRoomLeave = () => {
 		setLeaveDestination(VALE_LOBBY_PATH);
+	};
+
+	const sendVoteCommand = async (event: typeof RoomEvents.VOTE_START | typeof RoomEvents.VOTE_CAST,
+		payload: RoomVoteRequest | { voteId: string; yes: boolean }) => {
+		if (votePending) return;
+		const isEndEarly = ("kind" in payload ? payload.kind : roomVote?.kind) === "end-early";
+		setVotePending(true);
+		try {
+			const result: { ok: boolean; code?: string } =
+				await socket.timeout(5000).emitWithAck(event, { roomId, ...payload });
+			if (!result.ok && isEndEarly) toast.error(t(result.code === "VOTE_ACTIVE" ? "voteActive" : "voteUnavailable"));
+		} catch {
+			if (isEndEarly) toast.error(t("roomRequestTimeout"));
+			if (socket.connected) socket.emit(GameEvents.REQUEST_STATE, { roomId });
+		} finally {
+			setVotePending(false);
+		}
 	};
 
 	const confirmLeave = async () => {
@@ -1064,6 +1144,10 @@ function GameRoom({
 					activePlayerId={gameState.activePlayerId}
 					myPlayerId={myPlayerId}
 					onLeave={handleRoomLeave}
+					onEndEarly={canVote && gameStatus === "in-progress" ? () => {
+						if (roomVote) toast.info(t("voteActive"), { position: "top-right" });
+						else setEndEarlyPrompt(true);
+					} : undefined}
 					onStartGame={handleStartGame}
 					roomName={roomInfo?.name ?? ""}
 					roomHost={roomHostName}
@@ -1094,6 +1178,15 @@ function GameRoom({
 					onReady={handleReady}
 					roomPlayers={roomInfo?.players ?? []}
 				/>
+				{roomVote && (
+					<div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-b border-line bg-paper px-3 py-2 text-sm">
+						{roomVote.hasVoted ? <span role="status">{t("voteWaiting")}</span> : (
+							<button type="button" aria-haspopup="dialog" onClick={() => setDismissedVoteId(undefined)}
+								className="cursor-pointer font-semibold text-ink hover:underline">{voteTitle}</button>
+						)}
+						<div className="w-40 max-w-full"><VoteCountdown deadline={roomVote.deadline} /></div>
+					</div>
+				)}
 
 				<div className="flex w-full min-w-0 flex-col gap-3 p-3">
 					{/* Opponents row */}
@@ -1301,7 +1394,35 @@ function GameRoom({
 					member={profileMember}
 					roomPath={location.pathname}
 					onClose={() => setProfileMemberId(undefined)}
+					onKickVote={canKickVote ? () => {
+						setProfileMemberId(undefined);
+						void sendVoteCommand(RoomEvents.VOTE_START, { kind: "kick", targetUserId: profileMember.userId });
+					} : undefined}
 				/>
+			)}
+			{endEarlyPrompt && !roomVote && gameStatus === "in-progress" && (
+				<RoomVoteDialog title={t("endEarly")} description={t("endEarlyQuestion")} blocked={voteDialogBlocked}
+					onDismiss={() => setEndEarlyPrompt(false)}>
+					<div className="mt-4 flex gap-2">
+						<button type="button" className={`${VOTE_BUTTON} bg-action-green text-white hover:bg-action-green-hover`} disabled={votePending}
+							onClick={() => void sendVoteCommand(RoomEvents.VOTE_START, { kind: "end-early" })}>{t("startVote")}</button>
+						<button type="button" autoFocus className={`${VOTE_BUTTON} bg-raised hover:bg-interactive`}
+							onClick={() => setEndEarlyPrompt(false)}>{t("cancel")}</button>
+					</div>
+				</RoomVoteDialog>
+			)}
+			{roomVote && !roomVote.hasVoted && dismissedVoteId !== roomVote.id && (
+				<RoomVoteDialog title={voteTitle} blocked={voteDialogBlocked}
+					description={voteDescription}
+					onDismiss={() => setDismissedVoteId(roomVote.id)}>
+					<div className="mt-4"><VoteCountdown deadline={roomVote.deadline} /></div>
+					<div className="mt-3 flex gap-2">
+						<button type="button" className={`${VOTE_BUTTON} bg-action-green text-white hover:bg-action-green-hover`} disabled={votePending}
+							onClick={() => void sendVoteCommand(RoomEvents.VOTE_CAST, { voteId: roomVote.id, yes: true })}>{t("voteYes")}</button>
+						<button type="button" autoFocus className={`${VOTE_BUTTON} bg-raised hover:bg-interactive`} disabled={votePending}
+							onClick={() => void sendVoteCommand(RoomEvents.VOTE_CAST, { voteId: roomVote.id, yes: false })}>{t("voteNo")}</button>
+					</div>
+				</RoomVoteDialog>
 			)}
 			{!accountPageOpen && (
 				<AnimationLayer

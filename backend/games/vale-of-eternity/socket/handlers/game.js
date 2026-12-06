@@ -2,6 +2,7 @@ import { broadcastGameState, emitGameAction } from "../broadcast.js";
 import { describeResponse, logStoneCounts } from "../logging.js";
 import { runTransaction } from "./transactions.js";
 import { getTransaction } from "../store/transactions.js";
+import { closeRoomVote } from "../store/votes.js";
 import { completedValeMatch, persistValeMatch } from "../../results.js";
 import { publicStandings } from "../../../../matches/standings.js";
 /**
@@ -88,6 +89,7 @@ export function handleGameStart(io, socket) {
 	if (room.players.some((p) => !p.isReady))
 		return gameError(socket, "Not all players are ready");
 
+	closeRoomVote(io, room);
 	room.status = "in-progress";
 	room.players.forEach((p) => {
 		if (p.userId !== room.hostUserId) {
@@ -677,6 +679,8 @@ export function handleEndTurn(io, socket, saveMatch) {
 function endRound(io, gs, saveMatch) {
 	if (checkEndGame(gs)) {
 		gs.phase = "finished";
+		const room = getRoom(gs.roomId);
+		if (room) closeRoomVote(io, room);
 		const match = completedValeMatch(gs);
 		const saved = persistValeMatch(saveMatch, match);
 		if (saved) void saved.then(() => finishGame(io, gs, match));

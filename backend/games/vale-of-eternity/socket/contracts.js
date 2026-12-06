@@ -67,6 +67,11 @@ export const ChatEvents = Object.freeze({
 
 /** @readonly */
 export const RoomEvents = Object.freeze({
+	VOTE_START: "room:vote-start",
+	VOTE_CAST: "room:vote-cast",
+	VOTE_STATE: "room:vote-state",
+	END_EARLY_VOTE_STARTED: "room:end-early-vote-started",
+	KICKED: "room:kicked",
 	/** client -> server | payload: RoomCreatePayload  | Create a new room */
 	CREATE: "room:create",
 	/** client -> server | payload: RoomJoinPayload    | Join an existing room */

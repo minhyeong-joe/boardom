@@ -13,6 +13,7 @@ const gameStats = new Map([
   [VALE_GAME_ID, valeHistoryStats],
   [SPLENDOR_GAME_ID, splendorHistoryStats],
 ])
+const averageRank = { $avg: { $cond: [{ $eq: ['$players.status', 'forfeited'] }, '$playerCount', '$players.rank'] } }
 
 export async function listMatchHistory(req, res) {
   const session = await findActiveSession(req)
@@ -33,9 +34,10 @@ export async function listMatchHistory(req, res) {
       .sort({ completedAt: -1, _id: -1 }).limit(historyLimit).lean(),
     game ? CompletedMatch.aggregate([
       { $match: filter },
+      ...(customStats ? [{ $set: { playerCount: { $size: '$players' } } }] : []),
       { $unwind: '$players' },
       { $match: { 'players.userId': userId, 'players.status': { $ne: 'abandoned' } } },
-      { $group: { _id: null, gamesPlayed: { $sum: 1 }, ...customStats } },
+      { $group: { _id: null, gamesPlayed: { $sum: 1 }, ...(customStats && { averageRank, ...customStats }) } },
       { $project: { _id: 0 } },
     ]) : [],
   ])

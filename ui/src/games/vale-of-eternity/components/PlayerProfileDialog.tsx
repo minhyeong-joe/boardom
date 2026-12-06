@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "react-router";
-import { History, X } from "lucide-react";
+import { History, UserX, X } from "lucide-react";
 import type { RoomMemberIdentity } from "../../../../../shared/room-member";
 import { MemberAvatar } from "../../../components/MemberAvatar";
 import { translations } from "../../../i18n/translations";
@@ -11,12 +11,14 @@ export function PlayerProfileDialog({
 	member,
 	roomPath,
 	onClose,
+	onKickVote,
 }: {
 	member: RoomMemberIdentity;
 	roomPath: string;
 	onClose: () => void;
+	onKickVote?: () => void;
 }) {
-	const { lang } = useI18n();
+	const { lang, t } = useI18n();
 	const messages = translations[lang];
 	const dialog = useRef<HTMLDialogElement>(null);
 	useEffect(() => {
@@ -64,6 +66,13 @@ export function PlayerProfileDialog({
 				<History size={16} aria-hidden="true" />
 				{messages.matchHistory}
 			</Link>
+			{onKickVote && (
+				<button type="button" onClick={onKickVote} aria-haspopup="dialog"
+					className="mt-2 flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg border border-danger-red/40 px-3 py-2 text-sm font-semibold text-danger-red hover:bg-danger-red/10">
+					<UserX size={16} aria-hidden="true" />
+					{t("kickVote")}
+				</button>
+			)}
 		</dialog>,
 		document.body,
 	);

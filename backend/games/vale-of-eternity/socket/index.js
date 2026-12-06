@@ -2,6 +2,8 @@ import { spectatorState } from "./broadcast.js";
 import { logSocketEvent, withGameEventLogging } from "./logging.js";
 import { roomMemberIdentity } from "../../../realtime/room-member.js";
 import { handleCancelAction } from "./handlers/transactions.js";
+import { handleVoteCast, handleVoteStart } from "./handlers/votes.js";
+import { sendRoomVote } from "./store/votes.js";
 
 import {
 	handleRoomCreate,
@@ -16,6 +18,7 @@ import {
 import { handleLobbyRooms } from "./handlers/lobby.js";
 import { handleChatHistory, handleChatSend } from "./handlers/chat.js";
 import {
+	getRoom,
 	getRoomBySocketId,
 	getRoomByUserId,
 	updatePlayerSocketId,
@@ -105,6 +108,12 @@ export function registerSocketHandlers(
 		);
 		socket.on(RoomEvents.LEAVE, (payload, acknowledge) =>
 		handleRoomLeave(io, socket, payload, acknowledge, saveMatch),
+		);
+		socket.on(RoomEvents.VOTE_START, (payload, acknowledge) =>
+			handleVoteStart(io, socket, payload, acknowledge),
+		);
+		socket.on(RoomEvents.VOTE_CAST, (payload, acknowledge) =>
+			handleVoteCast(io, socket, payload, acknowledge),
 		);
 		socket.on(RoomEvents.UPDATE, (payload) =>
 			handleRoomUpdate(io, socket, payload),
@@ -203,6 +212,10 @@ export function registerSocketHandlers(
 				const roomId = payload?.roomId;
 				const room = restoreRoom(io, socket, roomId, false);
 				if (!room) {
+					if (getRoom(roomId)?.kickedPlayers.has(userId)) {
+						socket.emit(RoomEvents.KICKED, { roomId });
+						return;
+					}
 					socket.emit(GameEvents.ENDED, {
 						reason: "session_expired",
 						username: socket.data.username,
@@ -212,6 +225,8 @@ export function registerSocketHandlers(
 				}
 
 				socket.emit(RoomEvents.JOINED, { roomDetail: toRoomDetail(room) });
+				const player = room.players.find((player) => player.userId === userId);
+				if (player) sendRoomVote(io, room, player);
 				const game = getGame(room.id);
 				if (game && game.phase !== "finished") {
 					const member = room.spectators.find(

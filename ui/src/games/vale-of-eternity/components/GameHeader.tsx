@@ -40,6 +40,7 @@ interface GameHeaderProps {
 	activePlayerId: string | null;
 	myPlayerId: string | null;
 	onLeave: () => void;
+	onEndEarly?: () => void;
 	onStartGame?: () => void;
 	/** Room metadata for the info chip + settings */
 	roomName?: string;
@@ -71,6 +72,7 @@ export function GameHeader({
 	activePlayerId,
 	myPlayerId,
 	onLeave,
+	onEndEarly,
 	onStartGame,
 	roomName,
 	roomHost,
@@ -330,6 +332,12 @@ export function GameHeader({
 						</button>
 					)}
 
+					{onEndEarly && (
+						<button type="button" onClick={onEndEarly} aria-haspopup="dialog"
+							className="cursor-pointer whitespace-nowrap text-sm text-muted transition-colors hover:text-ink">
+							{t("endEarly")}
+						</button>
+					)}
 					<button
 						onClick={onLeave}
 						className="flex items-center gap-1.5 text-muted hover:text-ink text-sm transition-colors cursor-pointer whitespace-nowrap"
@@ -420,6 +428,12 @@ export function GameHeader({
 								</button>
 							)}
 
+							{onEndEarly && (
+								<button type="button" onClick={() => { onEndEarly(); closeMenu(); }} aria-haspopup="dialog"
+									className="cursor-pointer rounded-lg px-3 py-2.5 text-left text-sm text-muted transition-colors hover:bg-raised/30 hover:text-ink">
+									{t("endEarly")}
+								</button>
+							)}
 							{/* Leave */}
 							<button
 								onClick={() => { onLeave(); closeMenu(); }}

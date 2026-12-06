@@ -43,6 +43,5 @@ export function persistValeMatch(saveMatch, match) {
 }
 
 export const valeHistoryStats = {
-  averageRank: { $avg: { $cond: [{ $eq: ['$players.status', 'forfeited'] }, 4, '$players.rank'] } },
   averageScore: { $avg: '$players.details.score' },
 }

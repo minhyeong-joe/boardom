@@ -24,6 +24,5 @@ export function completedSplendorMatch(state, completedAt = new Date()) {
 }
 
 export const splendorHistoryStats = {
-  averageRank: { $avg: { $cond: [{ $eq: ['$players.status', 'forfeited'] }, 4, '$players.rank'] } },
   averagePrestige: { $avg: '$players.details.prestigePoints' },
 }
