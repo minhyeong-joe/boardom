@@ -53,8 +53,8 @@ const COLOR_DOT: Record<PlayerColor, string> = {
 
 const FAMILIES: Family[] = ["fire", "water", "earth", "wind", "dragon"];
 
-function reconnectSeconds(clock: number, disconnectedAt: number) {
-	return Math.max(0, 60 - Math.floor((clock - disconnectedAt) / 1000));
+function reconnectSeconds(clock: number, disconnectedAt: number, reconnectGraceMs: number) {
+	return Math.max(0, Math.ceil((disconnectedAt + reconnectGraceMs - clock) / 1000));
 }
 
 // ── GameState factories / transformers ───────────────────────────────────────
@@ -315,15 +315,15 @@ function computeAnimations(
 }
 
 type GameRoomRouteProps = {
-	homeNavigationGuardRef: RefObject<((destination: string) => void) | null>;
+	roomNavigationGuardRef: RefObject<((destination: string) => void) | null>;
 };
 
-export default function GameRoomRoute({ homeNavigationGuardRef }: GameRoomRouteProps) {
+export default function GameRoomRoute({ roomNavigationGuardRef }: GameRoomRouteProps) {
 	const { roomId } = useParams();
-	return roomId ? <GameRoom key={roomId} roomId={roomId} homeNavigationGuardRef={homeNavigationGuardRef} /> : null;
+	return roomId ? <GameRoom key={roomId} roomId={roomId} roomNavigationGuardRef={roomNavigationGuardRef} /> : null;
 }
 
-function GameRoom({ roomId, homeNavigationGuardRef }: GameRoomRouteProps & { roomId: string }) {
+function GameRoom({ roomId, roomNavigationGuardRef }: GameRoomRouteProps & { roomId: string }) {
 	const location = useLocation();
 	const navigate = useNavigate();
 	const { socket, member: user, connection } = useValePlay();
@@ -351,9 +351,9 @@ function GameRoom({ roomId, homeNavigationGuardRef }: GameRoomRouteProps & { roo
 	const hasRoom = roomInfo !== null;
 	useEffect(() => {
 		if (!hasRoom) return;
-		homeNavigationGuardRef.current = setLeaveDestination;
-		return () => { homeNavigationGuardRef.current = null; };
-	}, [hasRoom, homeNavigationGuardRef]);
+		roomNavigationGuardRef.current = setLeaveDestination;
+		return () => { roomNavigationGuardRef.current = null; };
+	}, [hasRoom, roomNavigationGuardRef]);
 	useEffect(() => {
 		if (leaveDestination) leaveDialog.current?.showModal();
 	}, [leaveDestination]);
@@ -820,6 +820,8 @@ function GameRoom({ roomId, homeNavigationGuardRef }: GameRoomRouteProps & { roo
 	// ── Derived values ───────────────────────────────────────────────────────
 
 	const myPlayerId = user.userId;
+	const openingProfile = leaveDestination === "/profile";
+	const reconnectGraceMs = roomInfo.reconnectGraceMs ?? 60_000;
 	const spectators = roomInfo?.spectators ?? [];
 	const isSpectator = spectators.some((member) => member.userId === myPlayerId);
 	const canChooseView = isSpectator && gameStatus === "in-progress";
@@ -842,6 +844,17 @@ function GameRoom({ roomId, homeNavigationGuardRef }: GameRoomRouteProps & { roo
 
 	const confirmLeave = async () => {
 		if (!leaveDestination || leavePending.current) return;
+		if (openingProfile) {
+			const disconnectedAt = selfReconnectStart ?? Date.now();
+			socket.disconnect();
+			navigate(leaveDestination, {
+				state: {
+					returnToPrevious: true,
+					roomReconnectDeadline: disconnectedAt + reconnectGraceMs,
+				},
+			});
+			return;
+		}
 		leavePending.current = true;
 		try {
 			const result: RoomCommandResult<Pick<RoomLeftPayload, "roomId">> = await socket
@@ -996,7 +1009,7 @@ function GameRoom({ roomId, homeNavigationGuardRef }: GameRoomRouteProps & { roo
 											<div className="absolute inset-0 bg-black/50 z-10 flex items-center justify-center rounded-lg backdrop-blur-sm">
 												<span className="text-slate-300 text-xs font-medium animate-pulse">
 													{t("reconnecting")}
-													{disconnectedAt !== undefined && ` (${reconnectSeconds(clock, disconnectedAt)}s)`}
+												{disconnectedAt !== undefined && ` (${reconnectSeconds(clock, disconnectedAt, reconnectGraceMs)}s)`}
 												</span>
 											</div>
 										)}
@@ -1115,15 +1128,17 @@ function GameRoom({ roomId, homeNavigationGuardRef }: GameRoomRouteProps & { roo
 					}}>
 					<div className="flex flex-col gap-4">
 						<p id={leaveMessageId} className="text-white text-sm font-medium text-center">
-							{t("leaveConfirm")}
+							{openingProfile
+								? t("openProfileWarning", { seconds: reconnectGraceMs / 1000 })
+								: t("leaveConfirm")}
 						</p>
 						<div className="flex gap-3">
 							<button
 								type="button"
 								onClick={confirmLeave}
-								className="flex-1 bg-red-600 hover:bg-red-500 text-white text-sm font-medium py-2 rounded-lg transition-colors cursor-pointer"
+								className={`flex-1 px-2 py-2 text-sm font-medium text-white rounded-lg transition-colors cursor-pointer ${openingProfile ? "bg-blue-700 hover:bg-blue-600" : "bg-red-600 hover:bg-red-500"}`}
 							>
-								{t("leave")}
+								{openingProfile ? t("openProfile") : t("leave")}
 							</button>
 							<button
 								type="button"
@@ -1164,7 +1179,7 @@ function GameRoom({ roomId, homeNavigationGuardRef }: GameRoomRouteProps & { roo
 					<div className="w-8 h-8 border-2 border-slate-400 border-t-white rounded-full animate-spin" />
 					<p className="text-white text-sm font-medium">{t("reconnecting")}</p>
 					<p className="text-slate-400 text-xs">
-						{t("roomHeld", { seconds: reconnectSeconds(clock, selfReconnectStart) })}
+						{t("roomHeld", { seconds: reconnectSeconds(clock, selfReconnectStart, reconnectGraceMs) })}
 					</p>
 				</div>
 			)}

@@ -1,6 +1,6 @@
 const pendingDisconnects = new Map();
 
-const GRACE_PERIOD_MS = 60_000;
+export const RECONNECT_GRACE_MS = 60_000;
 
 export function scheduleDisconnect(userId, roomId, socketId, onExpire) {
 	cancelDisconnect(userId); // clear stale timer if any
@@ -9,7 +9,7 @@ export function scheduleDisconnect(userId, roomId, socketId, onExpire) {
 		if (pendingDisconnects.get(userId) !== entry) return;
 		pendingDisconnects.delete(userId);
 		onExpire();
-	}, GRACE_PERIOD_MS);
+	}, RECONNECT_GRACE_MS);
 	entry.timer.unref();
 	pendingDisconnects.set(userId, entry);
 }

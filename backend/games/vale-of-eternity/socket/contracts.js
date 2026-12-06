@@ -122,7 +122,7 @@ export const RoomEvents = Object.freeze({
  */
 
 /**
- * @typedef {RoomInfo & { players: RoomPlayer[] }} RoomDetail
+ * @typedef {RoomInfo & { players: RoomPlayer[], reconnectGraceMs: number }} RoomDetail
  */
 
 // ─── Payload types ─────────────────────────────────────────────────────────

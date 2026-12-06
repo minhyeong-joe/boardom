@@ -1,5 +1,6 @@
 import { randomUUID } from "crypto";
 import { roomMemberIdentity } from "../../../../realtime/room-member.js";
+import { RECONNECT_GRACE_MS } from "./sessions.js";
 
 /**
  * Internal room shape:
@@ -218,6 +219,7 @@ export function toRoomInfo(room) {
 export function toRoomDetail(room) {
 	return {
 		...toRoomInfo(room),
+		reconnectGraceMs: RECONNECT_GRACE_MS,
 		password: room.password ?? "",
 		spectators: room.spectators.map(toValeMember),
 		players: room.players.map(({ isConnected, isReady, ...member }) => ({

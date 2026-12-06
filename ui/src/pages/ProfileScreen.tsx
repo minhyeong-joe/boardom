@@ -1,7 +1,7 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { ArrowLeft, Check, Pencil } from "lucide-react";
-import { Link } from "react-router";
+import { Link, useLocation, useNavigate } from "react-router";
 import { toast } from "sonner";
 import {
 	authErrorMessage,
@@ -30,6 +30,10 @@ type ProfileProps = {
 };
 
 type Action = "name" | "avatar" | "password" | "delete";
+type ProfileLocationState = {
+	returnToPrevious?: boolean;
+	roomReconnectDeadline?: number;
+};
 type SuccessKey = "displayNameSaved" | "avatarSaved" | "passwordChanged";
 type PasswordError =
 	| "passwordRequired"
@@ -49,7 +53,33 @@ export function ProfileScreen({
 	onUpdate,
 	onSessionEnd,
 }: ProfileProps) {
+	const navigate = useNavigate();
+	const { state } = useLocation();
+	const { returnToPrevious, roomReconnectDeadline } = (state as ProfileLocationState | null) ?? {};
 	const messages = translations[language];
+	const [clock, setClock] = useState(Date.now);
+	const reconnectSeconds = roomReconnectDeadline === undefined
+		? null
+		: Math.max(0, Math.ceil((roomReconnectDeadline - clock) / 1000));
+	const reconnectNotice = reconnectSeconds === null ? null : (
+		<p className="mb-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950"
+			role={reconnectSeconds ? "timer" : "status"}>
+			{reconnectSeconds
+				? messages.profileReconnectCountdown.replace("{seconds}", String(reconnectSeconds))
+				: messages.profileReconnectExpired}
+		</p>
+	);
+
+	useEffect(() => {
+		if (roomReconnectDeadline === undefined) return;
+		const timer = window.setInterval(() => {
+			const now = Date.now();
+			setClock(now);
+			if (now >= roomReconnectDeadline) window.clearInterval(timer);
+		}, 1000);
+		return () => window.clearInterval(timer);
+	}, [roomReconnectDeadline]);
+
 	const currentAvatar = getAvatar(user.avatarId);
 	const [displayName, setDisplayName] = useState(user.displayName ?? "");
 	const [avatarId, setAvatarId] = useState<string>(currentAvatar.id);
@@ -176,13 +206,19 @@ export function ProfileScreen({
 
 	return (
 		<div className="profile-page w-full max-w-5xl self-start">
-			<Link className="game-back-link" to={home}>
-				<ArrowLeft size={16} aria-hidden="true" />
-				{user.displayName
-					? messages.backToCatalog
-					: messages.backToDisplayNameSetup}
-			</Link>
+			{returnToPrevious ? (
+				<button className="game-back-link cursor-pointer" type="button" onClick={() => navigate(-1)}>
+					<ArrowLeft size={16} aria-hidden="true" />
+					{roomReconnectDeadline === undefined ? messages.profileBack : messages.profileBackToRoom}
+				</button>
+			) : (
+				<Link className="game-back-link" to={home}>
+					<ArrowLeft size={16} aria-hidden="true" />
+					{user.displayName ? messages.backToCatalog : messages.backToDisplayNameSetup}
+				</Link>
+			)}
 			<h1>{messages.profile}</h1>
+			{reconnectNotice}
 
 			<div className="profile-layout grid items-start gap-4">
 				<section
@@ -361,6 +397,7 @@ export function ProfileScreen({
 				}}
 			>
 				<h2 id="name-dialog-title">{messages.editDisplayName}</h2>
+				{reconnectNotice}
 				<form
 					onSubmit={saveDisplayName}
 					aria-busy={pending === "name"}
@@ -406,6 +443,7 @@ export function ProfileScreen({
 				}}
 			>
 				<h2 id="avatar-dialog-title">{messages.chooseAvatar}</h2>
+				{reconnectNotice}
 				<form onSubmit={saveAvatar} aria-busy={pending === "avatar"}>
 					<fieldset className="profile-avatar-fieldset" disabled={busy}>
 						<legend className="sr-only">{messages.avatar}</legend>

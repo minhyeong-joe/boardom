@@ -98,6 +98,7 @@ export interface RoomInfo {
 }
 
 export interface RoomDetail extends RoomInfo {
+    reconnectGraceMs?: number;
     spectators?: (RoomMemberIdentity & { username: string })[];
     players: (RoomMemberIdentity & { username: string; isConnected: boolean; isReady: boolean })[];
 }

@@ -138,6 +138,8 @@ const TEXT = {
 		roomSettingsUpdated: "Room settings updated",
 		roomPlayerDisconnected: "{name} lost connection. Waiting to reconnect…",
 		roomHeld: "Your game is held for up to {seconds} seconds",
+		openProfile: "Open Profile",
+		openProfileWarning: "Opening Profile temporarily disconnects you. The room holds your place for up to {seconds} seconds.",
 		roomsAvailable: "{count} room{plural} available",
 		searchRooms: "Search rooms...",
 		createRoom: "Create Room",
@@ -336,6 +338,8 @@ const TEXT = {
 		roomPlayerDisconnected:
 			"{name}님의 연결이 끊겼습니다. 다시 연결하기를 기다리는 중입니다…",
 		roomHeld: "게임이 최대 {seconds}초 동안 유지됩니다",
+		openProfile: "프로필 열기",
+		openProfileWarning: "프로필을 열면 방 연결이 일시적으로 끊깁니다. 방에서 최대 {seconds}초 동안 자리를 유지합니다.",
 		roomsAvailable: "이용 가능한 방 {count}개",
 		searchRooms: "방 검색...",
 		createRoom: "방 만들기",

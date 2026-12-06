@@ -25,7 +25,7 @@ function App() {
   const [sessionAttempt, setSessionAttempt] = useState(0)
   const [loggingOut, setLoggingOut] = useState(false)
   const [logoutError, setLogoutError] = useState<ReturnType<typeof authErrorMessage> | null>(null)
-  const homeNavigationGuardRef = useRef<((destination: string) => void) | null>(null)
+  const roomNavigationGuardRef = useRef<((destination: string) => void) | null>(null)
   const messages = translations[language]
   const displayName = user?.displayName
   const home = user ? (displayName ? '/catalog' : '/setup-display-name') : '/'
@@ -71,7 +71,7 @@ function App() {
       <div className="app-shell">
         <SiteHeader
           home={home}
-          homeNavigationGuardRef={homeNavigationGuardRef}
+          roomNavigationGuardRef={roomNavigationGuardRef}
           displayName={displayName ?? user?.username}
           avatarId={user?.avatarId}
           language={language}
@@ -128,7 +128,7 @@ function App() {
               ) : catalogRedirect}>
                 <Route index element={<Navigate to="lobby" replace />} />
                 <Route path="lobby" element={<ValeLobby />} />
-                <Route path="game-room/:roomId" element={<ValeGameRoom homeNavigationGuardRef={homeNavigationGuardRef} />} />
+                <Route path="game-room/:roomId" element={<ValeGameRoom roomNavigationGuardRef={roomNavigationGuardRef} />} />
               </Route>
               <Route path="*" element={<Navigate to={home} replace />} />
             </Routes>

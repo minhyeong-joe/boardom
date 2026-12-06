@@ -10,6 +10,7 @@ import { hashPassword } from '../auth/passwords.js'
 import { tokenHash } from '../auth/sessions.js'
 import { ChatEvents, GameEvents, LobbyEvents, RoomEvents } from '../games/vale-of-eternity/socket/contracts.js'
 import { VALE_GAME_ID } from '../games/vale-of-eternity/socket/game-id.js'
+import { RECONNECT_GRACE_MS } from '../games/vale-of-eternity/socket/store/sessions.js'
 import AuthSession from '../models/AuthSession.js'
 import User from '../models/User.js'
 import { authRouter } from '../routes/authRoutes.js'
@@ -162,6 +163,7 @@ test('Vale uses resolved member identity in isolated lobby, room, and match traf
   const created = await request(host, RoomEvents.CREATE, { name: 'Vale room', maxPlayers: 2, allowSpectators: true })
   assert.equal(created.ok, true)
   const { id: roomId, players } = created.roomDetail
+  assert.equal(created.roomDetail.reconnectGraceMs, RECONNECT_GRACE_MS)
   assert.deepEqual(players[0], {
     userId: 'host', displayName: 'Host', username: 'Host', avatarId: 'avatar_4', isConnected: true, isReady: true,
   })
@@ -191,6 +193,22 @@ test('Vale uses resolved member identity in isolated lobby, room, and match traf
   const resumedState = receive(newHost, GameEvents.STATE)
   newHost.emit(GameEvents.REQUEST_STATE, { roomId })
   assert.equal((await resumedState).players[0].displayName, 'Host')
+
+  const reconnecting = receive(guest, RoomEvents.PLAYER_RECONNECTING)
+  newHost.disconnect()
+  assert.equal((await reconnecting).userId, 'host')
+  members.set('host-ticket', { userId: 'host', displayName: 'Updated Host', avatarId: 'avatar_5' })
+  await connect(newHost)
+  const updatedState = receive(newHost, GameEvents.STATE)
+  const guestRoomUpdate = receive(guest, RoomEvents.UPDATED)
+  newHost.emit(GameEvents.REQUEST_STATE, { roomId })
+  const game = await updatedState
+  assert.equal(game.phase, 'hunting')
+  assert.equal(game.players[0].displayName, 'Updated Host')
+  assert.equal(game.players[0].avatarId, 'avatar_5')
+  const { players: updatedPlayers } = (await guestRoomUpdate).roomDetail
+  assert.equal(updatedPlayers[0].displayName, 'Updated Host')
+  assert.equal(updatedPlayers[0].avatarId, 'avatar_5')
   assert.deepEqual(rootEvents, [])
 
   for (const member of [viewer, guest, newHost]) {
