@@ -55,6 +55,7 @@ export function createRoom(
 		chatEntries: [],
 		nextChatEntryId: 1,
 		chatRateLimits: new Map(),
+		kickedPlayers: new Set(),
 		spectators: [],
 		players: [
 			{

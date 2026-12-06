@@ -16,7 +16,8 @@ import {
 import { LobbyEvents, RoomEvents, GameEvents } from "../contracts.js";
 import { getGame, deleteGame } from "../store/game.js";
 import { cancelDisconnect } from "../store/sessions.js";
-import { publishChatEntry, removeAccountChat } from "./chat.js";
+import { closeRoomVote } from "../store/votes.js";
+import { publishChatEntry, removeAccountChat } from "../store/chat.js";
 import { logSocketEvent } from "../logging.js";
 import { interruptedValeMatch, persistValeMatch } from "../../results.js";
 import { publicStandings } from "../../../../matches/standings.js";
@@ -173,6 +174,8 @@ export function handleRoomJoin(io, socket, payload, acknowledge) {
 			message: "Could not join room",
 		});
 	}
+	room.kickedPlayers.delete(userId);
+	if (join === addPlayer) closeRoomVote(io, room);
 
 	socket.leave("lobby");
 	socket.join(roomId);
@@ -204,31 +207,35 @@ export async function handleRoomLeave(io, socket, payload, acknowledge, saveMatc
 	reply(socket, acknowledge, RoomEvents.LEFT, { roomId, finalStandings: departure?.finalStandings });
 }
 
-export function removeRoomMember(io, roomId, socketId, userId, username, { recordDeparture = true, saveMatch } = {}) {
+export function removeRoomMember(io, roomId, socketId, userId, username, { recordDeparture = true, kicked = false, saveMatch } = {}) {
 	const currentRoom = getRoom(roomId);
 	const member = currentRoom && roomMembers(currentRoom).find((entry) => entry.socketId === socketId);
+	if (member && currentRoom.players.includes(member)) closeRoomVote(io, currentRoom);
 	const { room, deleted, wasPlayer } = removePlayer(roomId, socketId);
 	if (!room) return;
 	const release = member?.membership?.release();
 	cancelDisconnect(userId, roomId, socketId);
 	const activeGame = wasPlayer ? getGame(roomId) : null;
 	const game = activeGame?.phase !== "finished" ? activeGame : null;
+	const gameEndReason = kicked ? "ended_early" : "player_left";
 	logSocketEvent(RoomEvents.LEAVE, {
 		roomId,
 		userId,
 		displayName: member?.username,
 		game,
 		outcome: game ? "ended" : "processed",
-		reason: game ? "player_left" : undefined,
+		reason: game ? gameEndReason : undefined,
 	});
 
 	let finalStandings;
 	if (game) {
-		const match = interruptedValeMatch(game, userId);
 		deleteGame(roomId);
 		room.status = "waiting";
-		finalStandings = publicStandings(match.players);
-		void persistValeMatch(saveMatch, match);
+		if (!kicked) {
+			const match = interruptedValeMatch(game, userId);
+			finalStandings = publicStandings(match.players);
+			void persistValeMatch(saveMatch, match);
+		}
 	}
 
 	if (deleted) {
@@ -237,12 +244,13 @@ export function removeRoomMember(io, roomId, socketId, userId, username, { recor
 		return { release, finalStandings };
 	}
 
-	if (recordDeparture) publishChatEntry(io, room, { userId, username }, { kind: "leave" });
-	if (finalStandings) {
-		io.to(roomId).emit(GameEvents.ENDED, { reason: "player_left", username, roomId, finalStandings });
+	if (recordDeparture) publishChatEntry(io, room, { userId, username }, { kind: kicked ? "kicked" : "leave" });
+	if (game) {
+		io.to(roomId).emit(GameEvents.ENDED, { reason: gameEndReason, roomId, ...(finalStandings && { username, finalStandings }) });
 	}
 	io.to(roomId).emit(RoomEvents.LEFT, {
 		roomId,
+		...(kicked && { kicked }),
 		roomDetail: toRoomDetail(room),
 	});
 	io.to("lobby").emit(LobbyEvents.ROOM_UPDATED, toRoomInfo(room));
@@ -251,6 +259,7 @@ export function removeRoomMember(io, roomId, socketId, userId, username, { recor
 
 export function removeAccountFromVale(io, userId, saveMatch) {
 	for (const room of getAllRooms()) {
+		room.kickedPlayers.delete(userId);
 		removeAccountChat(room, userId);
 		const member = roomMembers(room).find((entry) => entry.userId === userId);
 		if (member) removeRoomMember(io, room.id, member.socketId, userId, member.username, { recordDeparture: false, saveMatch });
@@ -380,6 +389,7 @@ export function handleRoomRole(io, socket, payload) {
 		return socket.emit(RoomEvents.ERROR, { code: "ROOM_FULL", message: "No player seats are available." });
 	}
 	if (role === "spectator" && !room.allowSpectators) return;
+	closeRoomVote(io, room);
 	const [member] = from.splice(index, 1);
 	if (role === "player") {
 		room.players.push({ ...member, viewedPlayerId: undefined, isReady: room.hostUserId === member.userId });

@@ -1,35 +1,10 @@
-import { ChatEvents } from "../contracts.js";
 import { getRoomBySocketId, roomMembers } from "../store/rooms.js";
+import { publishChatEntry } from "../store/chat.js";
 
 const MAX_MESSAGE_LENGTH = 500;
 const BURST_LIMIT = 10;
 const BURST_WINDOW_MS = 2_000;
 const COOLDOWN_MS = 10_000;
-
-export function publishChatEntry(io, room, { userId, username }, activity) {
-	const entry = {
-		...activity,
-		id: room.nextChatEntryId++,
-		userId,
-		username,
-		createdAt: Date.now(),
-	};
-	room.chatEntries.push(entry);
-	io.to(room.id).emit(ChatEvents.ENTRY, { roomId: room.id, entry });
-}
-
-export function removeAccountChat(room, userId) {
-	room.chatRateLimits.delete(userId);
-	if (!room.chatEntries.some((entry) => entry.userId === userId)) return;
-	const entries = [];
-	const offsets = [0];
-	for (const entry of room.chatEntries) {
-		if (entry.userId !== userId) entries.push(entry);
-		offsets.push(entries.length);
-	}
-	for (const member of roomMembers(room)) member.chatStartIndex = offsets[member.chatStartIndex];
-	room.chatEntries = entries;
-}
 
 export function handleChatHistory(room, socket, acknowledge) {
 	const member = room && roomMembers(room).find(({ socketId }) => socketId === socket.id);

@@ -19,6 +19,11 @@ export const LobbyEvents = {
 // ********** Room Events **********
 
 export const RoomEvents = {
+    VOTE_START: 'room:vote-start',
+    VOTE_CAST: 'room:vote-cast',
+    VOTE_STATE: 'room:vote-state',
+    END_EARLY_VOTE_STARTED: 'room:end-early-vote-started',
+    KICKED: 'room:kicked',
     /** client -> server | payload: RoomCreatePayload  | Create a new room */
     CREATE:  'room:create',
     /** client -> server | payload: RoomJoinPayload    | Join an existing room */
@@ -49,6 +54,20 @@ export const RoomEvents = {
 } as const;
 
 // ********** Room Payload Types **********
+
+export type RoomVoteRequest = { kind: 'kick'; targetUserId: string } | { kind: 'end-early' };
+export type EndEarlyVoteOutcome = 'passed' | 'rejected' | 'expired' | 'cancelled';
+
+export interface RoomVoteState {
+    roomId: string;
+    vote: {
+        id: string;
+        kind: RoomVoteRequest['kind'];
+        targetName?: string;
+        remainingMs: number;
+        hasVoted: boolean;
+    } | null;
+}
 
 export type FirstPlayerMode = 'rotating' | 'randomized';
 
@@ -113,6 +132,7 @@ export interface RoomJoinedPayload {
 
 export interface RoomLeftPayload {
     roomId: string;
+    kicked?: boolean;
     roomDetail?: RoomDetail;
     finalStandings?: ValeStanding[];
 }
@@ -148,14 +168,15 @@ export const ChatEvents = {
 
 export type ChatEntry = {
     id: number;
-    userId: string;
-    username: string;
     createdAt: number;
 } & (
-    | { kind: 'message'; text: string }
-    | { kind: 'join' | 'leave' }
-    | { kind: 'ready'; isReady: boolean }
-    | { kind: 'role'; role: 'player' | 'spectator' }
+    | { kind: 'end-early-vote'; outcome: EndEarlyVoteOutcome; userId?: never; username?: never }
+    | ({ userId: string; username: string } & (
+        | { kind: 'message'; text: string }
+        | { kind: 'join' | 'leave' | 'kicked' }
+        | { kind: 'ready'; isReady: boolean }
+        | { kind: 'role'; role: 'player' | 'spectator' }
+    ))
 );
 
 export interface ChatEntryPayload {

@@ -1,7 +1,7 @@
 import { MessageSquare, Volume2, VolumeX } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { valeAudio } from "../data/audio";
-import { useI18n } from "../i18n";
+import { endEarlyVoteMessages, useI18n } from "../i18n";
 import { useValePlay } from "../playContext";
 import {
 	ChatEvents,
@@ -234,6 +234,10 @@ export function RoomChat({
 				return t("chatJoined");
 			case "leave":
 				return t("chatLeft");
+			case "kicked":
+				return t("chatKicked");
+			case "end-early-vote":
+				return t(endEarlyVoteMessages[entry.outcome]);
 			case "ready":
 				return t(entry.isReady ? "chatReady" : "chatNotReady");
 			case "role":
@@ -308,8 +312,9 @@ export function RoomChat({
 								const [beforeName, afterName] = isMessage
 									? ["", ` ${entry.text}`]
 									: systemText(entry).split("{name}");
+								const authorId = entry.userId;
 								const nameColor =
-									entry.userId === userId ? "text-warning" : "text-info";
+									authorId === userId ? "text-warning" : "text-info";
 								return (
 									<li key={entry.id} className="flex items-baseline gap-2">
 										<time
@@ -325,16 +330,16 @@ export function RoomChat({
 											className={`min-w-0 wrap-anywhere ${isMessage ? "text-ink" : "text-muted"}`}
 										>
 											{beforeName}
-											{profileMemberIds.has(entry.userId) ? (
+											{authorId && (profileMemberIds.has(authorId) ? (
 												<button
 													type="button"
 													aria-haspopup="dialog"
 													className={`cursor-pointer rounded-sm font-bold hover:underline ${nameColor}`}
-													onClick={() => onOpenProfile(entry.userId)}
+													onClick={() => onOpenProfile(authorId)}
 												>{entry.username}</button>
 											) : (
 												<strong className={nameColor}>{entry.username}</strong>
-											)}
+											))}
 											{afterName}
 										</p>
 									</li>

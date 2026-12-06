@@ -1,6 +1,7 @@
 import { createContext, useContext, useMemo } from "react";
 import type { Card, Family, Phase } from "./types/game";
 import type { Language } from "../../i18n/translations";
+import type { EndEarlyVoteOutcome } from "./sockets/contract";
 
 export const ValeLanguageContext = createContext<Language>("en");
 
@@ -192,6 +193,31 @@ const TEXT = {
 		cancelReady: "Cancel Ready",
 		settings: "Settings",
 		leave: "Leave",
+		endEarly: "End Early",
+		kickVote: "Kick Vote",
+		kickVoteQuestion:
+			"Kick {name} out of the room? Every other player must agree.",
+		kickVoteInGameQuestion:
+			"Kick {name} out of the room? If every other player agrees, the match will be discarded with no match history entry or forfeit penalty.",
+		endEarlyQuestion:
+			"End the game early? If every player agrees, the game will be discarded with no match history entry or forfeit penalty.",
+		startVote: "Start vote",
+		voteYes: "Yes",
+		voteNo: "No",
+		voteWaiting: "Waiting for the other players to vote…",
+		voteTimeRemaining: "Seconds left to vote",
+		endEarlyVoteStarted: "A vote to end the game early has started.",
+		endEarlyVoteRejected: "The vote to end the game early did not pass.",
+		endEarlyVoteExpired:
+			"The vote to end the game early timed out. Unanswered votes counted as No.",
+		endEarlyVoteCancelled: "The vote to end the game early was cancelled.",
+		endEarlyVotePassed:
+			"The vote to end the game early passed. The match was discarded without a result or forfeit.",
+		voteActive: "A vote is already in progress.",
+		voteUnavailable: "This vote is no longer available.",
+		kickedTitle: "You were kicked out",
+		kickedDescription: "The other players voted to remove you from the room.",
+		kickedContinue: "Return to lobby",
 		round: "Round",
 		phase: "{phase} Phase",
 		yourTurn: "Your Turn",
@@ -239,6 +265,7 @@ const TEXT = {
 		chatCooldown: "Too many messages. You can send again in {seconds}s.",
 		chatJoined: "{name} joined the room.",
 		chatLeft: "{name} left the room.",
+		chatKicked: "{name} has been kicked from the room.",
 		chatReady: "{name} is ready.",
 		chatNotReady: "{name} is no longer ready.",
 		chatNowPlaying: "{name} switched to playing.",
@@ -392,6 +419,31 @@ const TEXT = {
 		cancelReady: "준비 취소",
 		settings: "설정",
 		leave: "나가기",
+		endEarly: "조기 종료",
+		kickVote: "강퇴 투표",
+		kickVoteQuestion:
+			"{name} 님을 방에서 내보낼까요? 대상자를 제외한 모든 플레이어가 동의해야 합니다.",
+		kickVoteInGameQuestion:
+			"{name} 님을 방에서 내보낼까요? 다른 모든 플레이어가 동의하면 게임이 폐기되며 경기 기록이나 탈주 페널티가 남지 않습니다.",
+		endEarlyQuestion:
+			"게임을 조기 종료할까요? 모든 플레이어가 동의하면 게임이 폐기되며 경기 기록이나 탈주 페널티가 남지 않습니다.",
+		startVote: "투표 시작",
+		voteYes: "찬성",
+		voteNo: "반대",
+		voteWaiting: "다른 플레이어의 투표를 기다리는 중…",
+		voteTimeRemaining: "투표 남은 시간(초)",
+		endEarlyVoteStarted: "게임 조기 종료 투표가 시작되었습니다.",
+		endEarlyVoteRejected: "게임 조기 종료 투표가 부결되었습니다.",
+		endEarlyVoteExpired:
+			"게임 조기 종료 투표 시간이 끝났습니다. 응답하지 않은 표는 반대로 처리되었습니다.",
+		endEarlyVoteCancelled: "게임 조기 종료 투표가 취소되었습니다.",
+		endEarlyVotePassed:
+			"게임 조기 종료 투표가 가결되었습니다. 경기 기록이나 탈주 기록 없이 게임이 폐기되었습니다.",
+		voteActive: "이미 투표가 진행 중입니다.",
+		voteUnavailable: "이 투표는 더 이상 진행할 수 없습니다.",
+		kickedTitle: "방에서 강퇴되었습니다",
+		kickedDescription: "다른 플레이어의 투표로 방에서 퇴장되었습니다.",
+		kickedContinue: "로비로 돌아가기",
 		round: "라운드",
 		phase: "{phase} 단계",
 		yourTurn: "내 턴",
@@ -440,6 +492,7 @@ const TEXT = {
 			"메시지를 너무 많이 보냈습니다. {seconds}초 후에 다시 보낼 수 있습니다.",
 		chatJoined: "{name}님이 방에 입장했습니다.",
 		chatLeft: "{name}님이 방에서 나갔습니다.",
+		chatKicked: "{name}님이 방에서 강퇴되었습니다.",
 		chatReady: "{name}님이 준비했습니다.",
 		chatNotReady: "{name}님이 준비를 취소했습니다.",
 		chatNowPlaying: "{name}님이 플레이로 전환했습니다.",
@@ -498,6 +551,13 @@ const TEXT = {
 } as const;
 
 export type TextKey = keyof typeof TEXT.en;
+
+export const endEarlyVoteMessages = {
+	passed: "endEarlyVotePassed",
+	rejected: "endEarlyVoteRejected",
+	expired: "endEarlyVoteExpired",
+	cancelled: "endEarlyVoteCancelled",
+} as const satisfies Record<EndEarlyVoteOutcome, TextKey>;
 
 function format(template: string, values?: Record<string, TemplateValue>) {
 	if (!values) return template;
