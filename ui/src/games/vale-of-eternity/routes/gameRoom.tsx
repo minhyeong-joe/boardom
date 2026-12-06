@@ -1,4 +1,4 @@
-import { useState, useEffect, useId, useRef, type RefObject } from "react";
+import { useState, useEffect, useEffectEvent, useId, useRef, type RefObject } from "react";
 import { useNavigate, useLocation, useParams } from "react-router";
 import { toast } from "sonner";
 import { VALE_LOBBY_PATH, useValePlay } from "../playContext";
@@ -322,10 +322,12 @@ function computeAnimations(
 
 type GameRoomRouteProps = {
 	roomNavigationGuardRef: RefObject<((destination: string) => void) | null>;
+	accountPageOpen: boolean;
 };
 
 export default function GameRoomRoute({
 	roomNavigationGuardRef,
+	accountPageOpen,
 }: GameRoomRouteProps) {
 	const { roomId } = useParams();
 	return roomId ? (
@@ -333,6 +335,7 @@ export default function GameRoomRoute({
 			key={roomId}
 			roomId={roomId}
 			roomNavigationGuardRef={roomNavigationGuardRef}
+			accountPageOpen={accountPageOpen}
 		/>
 	) : null;
 }
@@ -340,6 +343,7 @@ export default function GameRoomRoute({
 function GameRoom({
 	roomId,
 	roomNavigationGuardRef,
+	accountPageOpen,
 }: GameRoomRouteProps & { roomId: string }) {
 	const location = useLocation();
 	const navigate = useNavigate();
@@ -359,15 +363,19 @@ function GameRoom({
 	);
 
 	const [anims, setAnims] = useState<AnimSpec[]>([]);
+	if (accountPageOpen && anims.length > 0) setAnims([]);
 	const [viewedPlayerId, setViewedPlayerId] = useState<string>();
 	const viewedPlayerRef = useRef<string | undefined>(undefined);
 	const [gameResult, setGameResult] = useState<ServerGameState["finalStandings"]>();
-	const exitAfterResult = useRef<string | null>(null);
+	const [exitAfterResult, setExitAfterResult] = useState<string | null>(null);
 	const leavePending = useRef(false);
 	const [leaveDestination, setLeaveDestination] = useState<string | null>(null);
 	const leaveDialog = useRef<HTMLDialogElement>(null);
 	const leaveMessageId = useId();
 	const hasRoom = roomInfo !== null;
+	const syncIdle = useEffectEvent(() => {
+		if (socket.connected) socket.emit(RoomEvents.SET_IDLE, { roomId, isIdle: accountPageOpen });
+	});
 	useEffect(() => {
 		if (!hasRoom) return;
 		roomNavigationGuardRef.current = setLeaveDestination;
@@ -411,6 +419,27 @@ function GameRoom({
 		const id = setInterval(() => setClock(Date.now()), 1000);
 		return () => clearInterval(id);
 	}, [selfReconnectStart, playerDisconnectTimes]);
+
+	const handleGameEnded = useEffectEvent((payload: GameEndedPayload) => {
+		if (payload.roomId && payload.roomId !== roomId) return;
+		const { reason, finalStandings } = payload;
+		if (finalStandings) {
+			if (reason === "session_expired") setExitAfterResult(VALE_LOBBY_PATH);
+			playAudio(valeAudio.gameEnd);
+			setGameResult(finalStandings);
+		} else if (reason === "session_expired") {
+			if (exitAfterResult) return;
+			// Another tab may own the room now; do not reclaim it automatically.
+			navigate(VALE_LOBBY_PATH, {
+				replace: true,
+				state: { skipAutoResume: true },
+			});
+			return;
+		}
+		setAnims([]);
+		setGameStatus("waiting");
+		setGameState(buildWaitingState(roomInfoRef.current));
+	});
 
 	useEffect(() => {
 		const interactionLabel: Record<string, string> = {
@@ -513,7 +542,7 @@ function GameRoom({
 				return {
 					...prev,
 					players: prev.players.map((p) =>
-						p.userId === dcUserId ? { ...p, isConnected: false } : p,
+						p.userId === dcUserId ? { ...p, isConnected: false, isIdle: false } : p,
 					),
 				};
 			});
@@ -602,26 +631,7 @@ function GameRoom({
 			toast.error(message);
 		};
 
-		const onGameEnded = (payload: GameEndedPayload) => {
-			if (payload.roomId && payload.roomId !== roomId) return;
-			const { reason, finalStandings } = payload;
-			if (finalStandings) {
-				if (reason === "session_expired") exitAfterResult.current = VALE_LOBBY_PATH;
-				playAudio(valeAudio.gameEnd);
-				setGameResult(finalStandings);
-			} else if (reason === "session_expired") {
-				if (exitAfterResult.current) return;
-				// Another tab may own the room now; do not reclaim it automatically.
-				navigate(VALE_LOBBY_PATH, {
-					replace: true,
-					state: { skipAutoResume: true },
-				});
-				return;
-			}
-			setAnims([]);
-			setGameStatus("waiting");
-			setGameState(buildWaitingState(roomInfoRef.current));
-		};
+		const onGameEnded = (payload: GameEndedPayload) => handleGameEnded(payload);
 
 		const onGameAction = (payload: GameActionPayload) => {
 			const { action, username, cardId, stonesGained, interactionType } =
@@ -800,6 +810,7 @@ function GameRoom({
 		const onConnectRequestState = () => {
 			setSelfReconnectStart(null);
 			socket.emit(GameEvents.REQUEST_STATE, { roomId });
+			syncIdle();
 		};
 		socket.on("connect", onConnectRequestState);
 		if (socket.connected) {
@@ -832,6 +843,10 @@ function GameRoom({
 			socket.off("disconnect", onOwnDisconnect);
 		};
 	}, [user, roomId, socket, t, cardName, navigate]);
+
+	useEffect(() => {
+		if (hasRoom) syncIdle();
+	}, [accountPageOpen, hasRoom]);
 
 	// Auto-end resolution turn when player has no activatable active effects
 	useEffect(() => {
@@ -886,7 +901,7 @@ function GameRoom({
 	if (!user) return null;
 
 	if (!roomInfo) {
-		return (
+		return accountPageOpen ? null : (
 			<div className="vale-play-board vale-game-surface flex min-h-48 items-center justify-center">
 				<p className="text-muted text-sm animate-pulse">
 					{t("roomConnecting")}
@@ -898,7 +913,6 @@ function GameRoom({
 	// ── Derived values ───────────────────────────────────────────────────────
 
 	const myPlayerId = user.userId;
-	const openingProfile = leaveDestination === "/profile";
 	const reconnectGraceMs = roomInfo.reconnectGraceMs ?? 60_000;
 	const spectators = roomInfo?.spectators ?? [];
 	const isSpectator = spectators.some((member) => member.userId === myPlayerId);
@@ -928,24 +942,13 @@ function GameRoom({
 
 	const confirmLeave = async () => {
 		if (!leaveDestination || leavePending.current) return;
-		if (openingProfile) {
-			const disconnectedAt = selfReconnectStart ?? Date.now();
-			socket.disconnect();
-			navigate(leaveDestination, {
-				state: {
-					returnToPrevious: true,
-					roomReconnectDeadline: disconnectedAt + reconnectGraceMs,
-				},
-			});
-			return;
-		}
 		leavePending.current = true;
 		try {
 			const result: RoomCommandResult<RoomLeftPayload> =
 				await socket.timeout(5000).emitWithAck(RoomEvents.LEAVE, { roomId });
 			if (result.ok) {
 				if (result.finalStandings) {
-					exitAfterResult.current = leaveDestination;
+					setExitAfterResult(leaveDestination);
 					playAudio(valeAudio.gameEnd);
 					setAnims([]);
 					setGameStatus("waiting");
@@ -1047,29 +1050,7 @@ function GameRoom({
 
 	// ── Render ───────────────────────────────────────────────────────────────
 
-	return (
-		<div className="vale-play-board vale-game-surface relative min-w-0 pb-16">
-			<div
-				ref={roomPanels}
-				className="fixed bottom-[calc(4rem+env(safe-area-inset-bottom))] right-3 z-40 flex items-center gap-2 sm:bottom-3"
-			>
-				<GameEventHistory
-					roomId={roomId}
-					open={openPanel === "history"}
-					onToggle={() =>
-						setOpenPanel((panel) => (panel === "history" ? null : "history"))
-					}
-				/>
-				<RoomChat
-					roomId={roomId}
-					userId={myPlayerId}
-					open={openPanel === "chat"}
-					onToggle={() =>
-						setOpenPanel((panel) => (panel === "chat" ? null : "chat"))
-					}
-				/>
-			</div>
-
+	const board = accountPageOpen ? null : (
 			<div className="relative flex min-w-0 flex-col">
 				<GameHeader
 					status={gameStatus}
@@ -1160,6 +1141,7 @@ function GameRoom({
 											gameStatus={gameStatus}
 											isHost={opponentIsHost}
 											isReady={opponentIsReady}
+											isIdle={isConnected && roomPlayer?.isIdle}
 											round={gameState.round}
 											turnNumber={
 												gameState.round !== null
@@ -1244,6 +1226,7 @@ function GameRoom({
 									: undefined
 							}
 							isHost={isHost}
+							isIdle={roomInfo.players.find((p) => p.userId === myPlayer.id)?.isIdle}
 							isReady={
 								roomInfo.players.find((p) => p.userId === myPlayerId)
 									?.isReady ?? false
@@ -1266,12 +1249,40 @@ function GameRoom({
 					)}
 				</div>
 			</div>
+	);
 
-			{/* Flying animation overlay */}
-			<AnimationLayer
-				anims={anims}
-				onAnimDone={(id) => setAnims((prev) => prev.filter((a) => a.id !== id))}
-			/>
+	return (
+		<div className={accountPageOpen ? "contents" : "vale-play-board vale-game-surface relative min-w-0 pb-16"}>
+			<div
+				ref={roomPanels}
+				className="vale-game-surface fixed bottom-[calc(4rem+env(safe-area-inset-bottom))] right-3 z-40 flex items-center gap-2 sm:bottom-3"
+			>
+				<div hidden={accountPageOpen}>
+					<GameEventHistory
+						roomId={roomId}
+						open={!accountPageOpen && openPanel === "history"}
+						onToggle={() =>
+							setOpenPanel((panel) => (panel === "history" ? null : "history"))
+						}
+					/>
+				</div>
+				<RoomChat
+					roomId={roomId}
+					userId={myPlayerId}
+					open={openPanel === "chat"}
+					onToggle={() =>
+						setOpenPanel((panel) => (panel === "chat" ? null : "chat"))
+					}
+				/>
+			</div>
+
+			{board}
+			{!accountPageOpen && (
+				<AnimationLayer
+					anims={anims}
+					onAnimDone={(id) => setAnims((prev) => prev.filter((a) => a.id !== id))}
+				/>
+			)}
 
 			{/* Leave confirmation modal */}
 			{leaveDestination && (
@@ -1289,17 +1300,15 @@ function GameRoom({
 							id={leaveMessageId}
 							className="text-ink text-sm font-medium text-center"
 						>
-							{openingProfile
-								? t("openProfileWarning", { seconds: reconnectGraceMs / 1000 })
-								: t(gameStatus === "in-progress" && !isSpectator ? "leaveForfeitConfirm" : "leaveConfirm")}
+							{t(gameStatus === "in-progress" && !isSpectator ? "leaveForfeitConfirm" : "leaveConfirm")}
 						</p>
 						<div className="flex gap-3">
 							<button
 								type="button"
 								onClick={confirmLeave}
-								className={`flex-1 px-2 py-2 text-sm font-medium text-white rounded-lg transition-colors cursor-pointer ${openingProfile ? "bg-action-blue hover:bg-action-blue-hover" : "bg-danger-fill hover:bg-danger-fill-hover"}`}
+								className="flex-1 px-2 py-2 text-sm font-medium text-white rounded-lg transition-colors cursor-pointer bg-danger-fill hover:bg-danger-fill-hover"
 							>
-								{openingProfile ? t("openProfile") : t("leave")}
+								{t("leave")}
 							</button>
 							<button
 								type="button"
@@ -1317,20 +1326,19 @@ function GameRoom({
 			)}
 
 			{/* Game over modal */}
-			{gameResult && (
+			{gameResult && (!accountPageOpen || exitAfterResult) && (
 				<GameOverModal
 					players={gameResult}
 					onClose={() => {
 						setGameResult(undefined);
-						const destination = exitAfterResult.current;
-						exitAfterResult.current = null;
-						if (destination) navigate(destination, { replace: true, state: { skipAutoResume: true } });
+						if (exitAfterResult) navigate(exitAfterResult, { replace: true, state: { skipAutoResume: true } });
+						setExitAfterResult(null);
 					}}
 				/>
 			)}
 
 			{/* Interaction modal (card effect requires player input) */}
-			{gameState.pendingInteraction && (
+			{!accountPageOpen && gameState.pendingInteraction && (
 				<InteractionModal
 					key={
 						gameState.pendingInteraction.interactionId ??
@@ -1349,7 +1357,7 @@ function GameRoom({
 			)}
 
 			{/* Reconnecting overlay */}
-			{selfReconnectStart !== null && connection !== "unavailable" && (
+			{!accountPageOpen && selfReconnectStart !== null && connection !== "unavailable" && (
 				<div className="vale-game-surface fixed inset-0 z-50 bg-canvas/95 backdrop-blur-sm flex flex-col items-center justify-center gap-3">
 					<div className="w-8 h-8 border-2 border-line border-t-positive rounded-full animate-spin" />
 					<p className="text-ink text-sm font-medium">{t("reconnecting")}</p>

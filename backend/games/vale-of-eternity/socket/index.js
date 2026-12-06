@@ -112,6 +112,15 @@ export function registerSocketHandlers(
 		socket.on(RoomEvents.SET_ROLE, (payload) =>
 			handleRoomRole(io, socket, payload),
 		);
+		socket.on(RoomEvents.SET_IDLE, (payload) => {
+			if (typeof payload?.isIdle !== "boolean") return;
+			const room = getRoomBySocketId(socket.id);
+			if (!room || room.id !== payload.roomId) return;
+			const member = roomMembers(room).find((member) => member.socketId === socket.id);
+			if (!member?.isConnected || Boolean(member.isIdle) === payload.isIdle) return;
+			member.isIdle = payload.isIdle;
+			io.to(room.id).emit(RoomEvents.UPDATED, { roomDetail: toRoomDetail(room) });
+		});
 		socket.on(RoomEvents.READY, () => {
 			handleRoomReady(io, socket);
 		});
@@ -226,6 +235,9 @@ export function registerSocketHandlers(
 
 			const roomId = room.id;
 			const socketId = socket.id; // captured for the timer closure
+			const idleSpectator = room.spectators.some(
+				(member) => member.socketId === socketId && member.isIdle,
+			);
 
 			// Mark the player as temporarily disconnected in the store
 			setPlayerConnected(roomId, userId, false);
@@ -236,6 +248,8 @@ export function registerSocketHandlers(
 					userId,
 					username,
 				});
+			} else if (idleSpectator) {
+				io.to(roomId).emit(RoomEvents.UPDATED, { roomDetail: toRoomDetail(room) });
 			}
 
 			scheduleDisconnect(userId, roomId, socketId, () => {

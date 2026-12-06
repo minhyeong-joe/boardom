@@ -6,7 +6,7 @@ import express from 'express'
 import { initializeUserDatabase } from './config/db.js'
 import { saveCompletedMatch } from './matches/persistence.js'
 import { authRouter } from './routes/authRoutes.js'
-import { attachGameSockets, removeGameAccount } from './realtime/index.js'
+import { attachGameSockets, removeGameAccount, updateGameAvatar } from './realtime/index.js'
 import { createSocketAccess } from './realtime/socket-access.js'
 
 loadEnv({ path: fileURLToPath(new URL('.env', import.meta.url)), quiet: true })
@@ -46,6 +46,7 @@ try {
   const server = createServer(app)
   const io = attachGameSockets(server, { uiOrigin, resolveIdentity: socketAccess.resolveIdentity, saveMatch: saveCompletedMatch })
   app.locals.removeGameAccount = (userId) => removeGameAccount(io, userId, saveCompletedMatch)
+  app.locals.updateGameAvatar = (userId, avatarId) => updateGameAvatar(io, userId, avatarId)
   server.listen(port, () => {
     console.log(`Server listening on port ${server.address().port}`)
   })

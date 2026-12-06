@@ -76,6 +76,8 @@ export const RoomEvents = Object.freeze({
 	/** client -> server | payload: RoomUpdatePayload  | Update room settings (host only, waiting status only) */
 	UPDATE: "room:update",
 	SET_ROLE: "room:set-role",
+	/** client -> server | payload: { roomId, isIdle } | Set account-page presence for this room connection */
+	SET_IDLE: "room:set-idle",
 	SPECTATING_DISABLED: "room:spectating-disabled",
 	/** client -> server | payload: none               | Player is ready */
 	READY: "room:ready",

@@ -18,7 +18,7 @@ import AuthSession from '../models/AuthSession.js'
 import CompletedMatch from '../models/CompletedMatch.js'
 import User from '../models/User.js'
 import { authRouter } from '../routes/authRoutes.js'
-import { attachGameSockets, removeGameAccount } from './index.js'
+import { attachGameSockets, removeGameAccount, updateGameAvatar } from './index.js'
 import { acquireRoomMembership, outsideRoomFilter } from './room-membership.js'
 import { createSocketAccess } from './socket-access.js'
 
@@ -35,6 +35,7 @@ async function startServer(t, { socketAccess, acquireMembership = null, ...optio
     ...options,
   })
   app.locals.removeGameAccount = (userId) => removeGameAccount(io, userId)
+  app.locals.updateGameAvatar = (userId, avatarId) => updateGameAvatar(io, userId, avatarId)
   const clients = []
   t.after(async () => {
     for (const client of clients) client.disconnect()
@@ -329,8 +330,8 @@ test('shared room membership blocks renames and room entry refreshes older lobby
   const hostSocket = await connect(newClient(namespace, { auth: { ticket: await getTicket(origin, hostAccount) } }))
   const viewerSocket = await connect(newClient(namespace, { auth: { ticket: await getTicket(origin, viewerAccount) } }))
 
-  function edit(account, changes) {
-    return postAuth(profileWorker.origin, 'profile', account.cookie, {
+  function edit(account, changes, workerOrigin = profileWorker.origin) {
+    return postAuth(workerOrigin, 'profile', account.cookie, {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(changes),
     })
@@ -357,9 +358,11 @@ test('shared room membership blocks renames and room entry refreshes older lobby
     assert.equal(response.status, 409)
     assert.deepEqual(await response.json(), { error: 'displayNameChangeUnavailable' })
   }
-  const avatar = await edit(otherHostSession, { avatarId: 'avatar_5' })
+  const avatarUpdated = receive(viewerSocket, RoomEvents.UPDATED)
+  const avatar = await edit(otherHostSession, { avatarId: 'avatar_5' }, origin)
   assert.equal(avatar.status, 200)
   assert.equal((await avatar.json()).user.avatarId, 'avatar_5')
+  assert.equal((await avatarUpdated).roomDetail.players.find(({ userId }) => userId === host.id).avatarId, 'avatar_5')
 
   const reconnecting = receive(viewerSocket, RoomEvents.PLAYER_RECONNECTING)
   hostSocket.disconnect()

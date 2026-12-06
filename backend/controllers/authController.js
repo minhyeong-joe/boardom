@@ -288,6 +288,7 @@ export async function updateProfile(req, res) {
 		throw error;
 	}
 	if (!user) return sendAuthError(res, 401, "sessionUnavailable");
+	if (changes.avatarId !== undefined) req.app.locals.updateGameAvatar?.(user.id, user.avatarId);
 	return res.json({ user: userResponse(user) });
 }
 

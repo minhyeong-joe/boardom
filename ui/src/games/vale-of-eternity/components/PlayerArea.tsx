@@ -1,6 +1,7 @@
 import { Trash2, Zap } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { IdleIndicator } from "./IdleIndicator";
 import type {
 	Card,
 	Player,
@@ -59,6 +60,7 @@ interface PlayerAreaProps {
 	gameStatus?: GameStatus;
 	isHost?: boolean;
 	isReady?: boolean;
+	isIdle?: boolean;
 	/** 1-based turn order for this player in the current round */
 	turnNumber?: number;
 	/** Called with cardId + payment when player summons a hand card */
@@ -94,6 +96,7 @@ function CompactPlayerArea({
 	gameStatus,
 	isHost,
 	isReady,
+	isIdle,
 	round,
 	turnNumber,
 }: {
@@ -103,6 +106,7 @@ function CompactPlayerArea({
 	gameStatus?: GameStatus;
 	isHost?: boolean;
 	isReady?: boolean;
+	isIdle?: boolean;
 	round: number | null;
 	turnNumber?: number;
 }) {
@@ -139,6 +143,7 @@ function CompactPlayerArea({
 						<span className="text-ink text-xs font-semibold truncate">
 							{player.username}
 						</span>
+						{isIdle && <IdleIndicator />}
 						{gameStatus === "waiting" &&
 							(isHost ? (
 								<span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-positive-surface text-positive border border-positive-line">
@@ -368,6 +373,7 @@ function FullPlayerArea({
 	gameStatus,
 	isHost,
 	isReady,
+	isIdle,
 	turnNumber,
 	genieActivationOptions,
 	onSummon,
@@ -382,6 +388,7 @@ function FullPlayerArea({
 	gameStatus?: GameStatus;
 	isHost?: boolean;
 	isReady?: boolean;
+	isIdle?: boolean;
 	turnNumber?: number;
 	genieActivationOptions?: number[];
 	onSummon?: (cardId: number, payment: StoneCount) => void;
@@ -414,6 +421,7 @@ function FullPlayerArea({
 				<div className="flex flex-col gap-0.5">
 					<div className="flex items-center gap-2 flex-wrap">
 						<span className="text-ink font-bold">{player.username}</span>
+						{isIdle && <IdleIndicator />}
 						{gameStatus === "waiting" &&
 							(isHost ? (
 								<span className="text-xs font-bold px-2 py-0.5 rounded-full bg-positive-surface text-positive border border-positive-line">
@@ -609,6 +617,7 @@ export function PlayerArea({
 	gameStatus,
 	isHost,
 	isReady,
+	isIdle,
 	turnNumber,
 	genieActivationOptions,
 	onSummon,
@@ -626,6 +635,7 @@ export function PlayerArea({
 				gameStatus={gameStatus}
 				isHost={isHost}
 				isReady={isReady}
+				isIdle={isIdle}
 				turnNumber={turnNumber}
 				genieActivationOptions={genieActivationOptions}
 				onSummon={onSummon}
@@ -643,6 +653,7 @@ export function PlayerArea({
 			gameStatus={gameStatus}
 			isHost={isHost}
 			isReady={isReady}
+			isIdle={isIdle}
 			round={round}
 			turnNumber={turnNumber}
 		/>

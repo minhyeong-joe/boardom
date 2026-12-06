@@ -28,6 +28,7 @@ export const RoomEvents = {
     /** client -> server | payload: RoomUpdatePayload  | Update room settings (host only, waiting status only) */
     UPDATE:  'room:update',
     SET_ROLE: 'room:set-role',
+    SET_IDLE: 'room:set-idle',
     SPECTATING_DISABLED: 'room:spectating-disabled',
     /** server -> client | payload: RoomJoinedPayload  | Sent to all room sockets when any player joins */
     JOINED:  'room:joined',
@@ -98,10 +99,12 @@ export interface RoomInfo {
     status: 'waiting' | 'in-progress' | 'finished';
 }
 
+type RoomMember = RoomMemberIdentity & { username: string; isIdle?: boolean };
+
 export interface RoomDetail extends RoomInfo {
     reconnectGraceMs?: number;
-    spectators?: (RoomMemberIdentity & { username: string })[];
-    players: (RoomMemberIdentity & { username: string; isConnected: boolean; isReady: boolean })[];
+    spectators?: RoomMember[];
+    players: (RoomMember & { isConnected: boolean; isReady: boolean })[];
 }
 
 export interface RoomJoinedPayload {

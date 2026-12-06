@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
+import { BrowserRouter, matchPath, Navigate, Route, Routes, useLocation } from 'react-router'
 import { Toaster } from 'sonner'
 import { AuthError, authErrorMessage, getSession, logout } from './api/authApi'
 import type { SessionUser } from './api/authApi'
@@ -10,6 +10,7 @@ import { DisplayNameSetup } from './pages/DisplayNameSetup'
 import { ProfileScreen } from './pages/ProfileScreen'
 import { translations } from './i18n/translations'
 import type { Language } from './i18n/translations'
+import { VALE_ROOM_PATH } from './games/vale-of-eternity/playContext'
 import './styles/App.css'
 
 const ValePlay = lazy(() => import('./games/vale-of-eternity/ValePlay'))
@@ -18,6 +19,11 @@ const ValeGameRoom = lazy(() => import('./games/vale-of-eternity/routes/gameRoom
 const MatchHistory = lazy(() => import('./pages/MatchHistory'))
 
 function App() {
+  return <BrowserRouter><AppShell /></BrowserRouter>
+}
+
+function AppShell() {
+  const location = useLocation()
   const [darkMode, setDarkMode] = useState(() => document.documentElement.dataset.theme === 'dark')
   const [language, setLanguage] = useState<Language>(() => (
     localStorage.getItem('boardom_language') === 'ko' ? 'ko' : 'en'
@@ -32,6 +38,34 @@ function App() {
   const displayName = user?.displayName
   const home = user ? (displayName ? '/catalog' : '/setup-display-name') : '/'
   const catalogRedirect = <Navigate to={home} replace />
+  const onProfilePage = matchPath('/profile', location.pathname) !== null
+  const onAccountPage = onProfilePage || matchPath('/match-history', location.pathname) !== null
+  const [lastRoomLocation, setLastRoomLocation] = useState<typeof location | null>(null)
+  // Keep the room route mounted underneath the account page until we leave either view.
+  const onRoomPage = matchPath(`${VALE_ROOM_PATH}/:roomId`, location.pathname) !== null
+  const roomLocation = !displayName ? null
+    : onRoomPage ? location
+    : onAccountPage ? lastRoomLocation : null
+  if (roomLocation !== lastRoomLocation) setLastRoomLocation(roomLocation)
+  const accountPageOpen = onAccountPage && roomLocation !== null
+  const roomPath = accountPageOpen ? roomLocation.pathname : undefined
+  const historyScreen = user && displayName ? (
+    <Suspense fallback={<p role="status">{messages.historyLoading}</p>}>
+      <MatchHistory key={user.id} language={language} roomPath={roomPath} />
+    </Suspense>
+  ) : catalogRedirect
+  const profileScreen = user ? (
+    <ProfileScreen
+      key={user.id}
+      user={user}
+      language={language}
+      home={home}
+      roomPath={roomPath}
+      loggingOut={loggingOut}
+      onUpdate={(updated) => setUser((current) => current?.id === updated.id ? updated : current)}
+      onSessionEnd={() => setUser((current) => current?.id === user.id ? null : current)}
+    />
+  ) : <Navigate to="/" replace />
 
   useEffect(() => {
     document.documentElement.lang = language
@@ -80,13 +114,14 @@ function App() {
   }
 
   return (
-    <BrowserRouter>
+    <>
       <div className="app-shell">
         <SiteHeader
           home={home}
           darkMode={darkMode}
           onToggleTheme={toggleTheme}
           roomNavigationGuardRef={roomNavigationGuardRef}
+          activeRoomPath={roomLocation?.pathname}
           displayName={displayName ?? user?.username}
           avatarId={user?.avatarId}
           language={language}
@@ -109,7 +144,7 @@ function App() {
               ) : <p role="status">{messages.loading}</p>}
             </div>
           ) : (
-            <Routes>
+            <Routes location={roomLocation ?? location}>
               <Route path="/" element={user
                 ? <Navigate to={home} replace />
                 : <AuthScreen language={language} darkMode={darkMode} onSignedIn={onSignedIn} />}
@@ -122,37 +157,24 @@ function App() {
               ) : <Navigate to={home} replace />}
               />
               <Route path="/catalog" element={displayName ? <GameCatalog language={language} /> : catalogRedirect} />
-              <Route path="/match-history" element={user && displayName ? (
-                <Suspense fallback={<p role="status">{messages.historyLoading}</p>}>
-                  <MatchHistory key={user.id} language={language} />
-                </Suspense>
-              ) : catalogRedirect} />
-              <Route path="/profile" element={user ? (
-                <ProfileScreen
-                  key={user.id}
-                  user={user}
-                  language={language}
-                  home={home}
-                  loggingOut={loggingOut}
-                  onUpdate={(updated) => setUser((current) => current?.id === updated.id ? updated : current)}
-                  onSessionEnd={() => setUser((current) => current?.id === user.id ? null : current)}
-                />
-              ) : <Navigate to="/" replace />} />
+              <Route path="/match-history" element={historyScreen} />
+              <Route path="/profile" element={profileScreen} />
               <Route path="/catalog/:gameId" element={displayName ? <GameDetail language={language} /> : catalogRedirect} />
               <Route path="/catalog/:gameId/rules" element={displayName ? <GameDetail language={language} view="rules" /> : catalogRedirect} />
               <Route path="/catalog/:gameId/room" element={displayName ? <GameDetail language={language} view="room" /> : catalogRedirect} />
               <Route path="/vale-of-eternity" element={user && displayName ? (
                 <Suspense fallback={<p role="status">{messages.loading}</p>}>
-                  <ValePlay key={user.id} user={user} language={language} />
+                  <ValePlay key={user.id} user={user} language={language} accountPageOpen={accountPageOpen} />
                 </Suspense>
               ) : catalogRedirect}>
                 <Route index element={<Navigate to="lobby" replace />} />
                 <Route path="lobby" element={<ValeLobby />} />
-                <Route path="game-room/:roomId" element={<ValeGameRoom roomNavigationGuardRef={roomNavigationGuardRef} />} />
+                <Route path="game-room/:roomId" element={<ValeGameRoom roomNavigationGuardRef={roomNavigationGuardRef} accountPageOpen={accountPageOpen} />} />
               </Route>
               <Route path="*" element={<Navigate to={home} replace />} />
             </Routes>
           )}
+          {accountPageOpen && (onProfilePage ? profileScreen : historyScreen)}
         </main>
         <footer className="site-footer">
           <div className="language-switch" role="group" aria-label={messages.language}>
@@ -166,7 +188,7 @@ function App() {
         </footer>
       </div>
       <Toaster position="top-left" richColors duration={1500} theme={darkMode ? 'dark' : 'light'} />
-    </BrowserRouter>
+    </>
   )
 }
 

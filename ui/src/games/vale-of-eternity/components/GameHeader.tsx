@@ -2,6 +2,7 @@ import { ListOrdered, DoorOpen, Info, Eye, Play, CircleDot, Zap, Settings, LogOu
 import type { LucideIcon } from "lucide-react";
 import { useState, useRef, useCallback, useEffect } from "react";
 import { createPortal } from "react-dom";
+import { IdleIndicator } from "./IdleIndicator";
 import type { Phase, Player, GameStatus } from "../types/game";
 import { RoomSettingsModal } from "./RoomSettingsModal";
 import type { RoomSettingsFormData } from "./RoomSettingsModal";
@@ -204,6 +205,7 @@ export function GameHeader({
 									{spectators.map((viewer) => (
 										<li key={viewer.userId} className="flex items-center gap-2 px-1 py-0.5 break-all">
 											<MemberAvatar avatarId={viewer.avatarId} size={20} />{viewer.displayName}
+											{viewer.isIdle && <IdleIndicator />}
 										</li>
 									))}
 								</ul>

@@ -168,24 +168,25 @@ function HistoryResults({ game, language }: { game: string; language: Language }
   )
 }
 
-export default function MatchHistory({ language }: { language: Language }) {
+export default function MatchHistory({ language, roomPath }: { language: Language; roomPath?: string }) {
   const [params, setParams] = useSearchParams()
   const navigate = useNavigate()
   const { state } = useLocation()
+  const returnToPrevious = state?.returnToPrevious === true && (!roomPath || state.roomPath === roomPath)
   const messages = translations[language]
   const game = games.find(({ id }) => id === params.get('game'))?.id ?? ''
 
   return (
     <section className="match-history mx-auto w-full max-w-3xl self-start py-4 sm:px-2 sm:py-8" aria-labelledby="match-history-title">
-      {state?.returnToPrevious ? (
+      {returnToPrevious ? (
         <button type="button" className="game-back-link cursor-pointer" onClick={() => navigate(-1)}>
           <ArrowLeft size={16} aria-hidden="true" />
-          {messages.back}
+          {roomPath ? messages.backToRoom : messages.back}
         </button>
       ) : (
-        <Link to="/catalog" className="game-back-link">
+        <Link to={roomPath ?? '/catalog'} replace={!!roomPath} className="game-back-link">
           <ArrowLeft size={16} aria-hidden="true" />
-          {messages.backToCatalog}
+          {roomPath ? messages.backToRoom : messages.backToCatalog}
         </Link>
       )}
       <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
