@@ -4,6 +4,7 @@ import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
 import type { MatchDetail, MatchHistoryResult, MatchRow, ValeStanding } from '../../../shared/match-history'
 import type { SplendorStanding } from '../../../shared/splendor-match'
 import { getMatchDetail, listMatchHistory } from '../api/matchHistoryApi'
+import { MemberAvatar } from '../components/MemberAvatar'
 import { games } from '../data/games'
 import { ValeLanguageContext } from '../games/vale-of-eternity/i18n'
 import { VALE_GAME_ID } from '../games/vale-of-eternity/playContext'
@@ -23,7 +24,7 @@ function HistoryError({ message, retryLabel, onRetry }: { message: string; retry
   )
 }
 
-function MatchDetails({ matchId, language }: { matchId: string; language: Language }) {
+function MatchDetails({ matchId, playerId, language }: { matchId: string; playerId?: string; language: Language }) {
   const messages = translations[language]
   const [match, setMatch] = useState<MatchDetail>()
   const [failed, setFailed] = useState(false)
@@ -31,13 +32,13 @@ function MatchDetails({ matchId, language }: { matchId: string; language: Langua
 
   useEffect(() => {
     const controller = new AbortController()
-    void getMatchDetail(matchId, controller.signal).then((detail) => {
+    void getMatchDetail(matchId, controller.signal, playerId).then((detail) => {
       if (!controller.signal.aborted) setMatch(detail)
     }).catch(() => {
       if (!controller.signal.aborted) setFailed(true)
     })
     return () => controller.abort()
-  }, [matchId, attempt])
+  }, [matchId, playerId, attempt])
 
   const loading = <p className="m-0 text-sm text-muted" role="status">{messages.historyDetailsLoading}</p>
   if (failed) {
@@ -66,7 +67,7 @@ function MatchDetails({ matchId, language }: { matchId: string; language: Langua
   return <p className="m-0 text-sm text-muted">{messages.historyDetailsUnavailable}</p>
 }
 
-function HistoryRow({ match, language }: { match: MatchRow; language: Language }) {
+function HistoryRow({ match, playerId, language }: { match: MatchRow; playerId?: string; language: Language }) {
   const [open, setOpen] = useState(false)
   const game = games.find(({ id }) => id === match.gameId)
   const art = game?.banner ?? game?.cover
@@ -103,7 +104,7 @@ function HistoryRow({ match, language }: { match: MatchRow; language: Language }
       </summary>
       {open && (
         <div className="border-t border-line p-3 sm:p-4">
-          <MatchDetails matchId={match.id} language={language} />
+          <MatchDetails matchId={match.id} playerId={playerId} language={language} />
         </div>
       )}
     </details>
@@ -131,7 +132,7 @@ function HistoryOverview({ stats, game, language }: { stats: NonNullable<MatchHi
   )
 }
 
-function HistoryResults({ game, language }: { game: string; language: Language }) {
+function HistoryResults({ game, playerId, language }: { game: string; playerId?: string; language: Language }) {
   const messages = translations[language]
   const [history, setHistory] = useState<MatchHistoryResult>()
   const [attempt, setAttempt] = useState(0)
@@ -139,13 +140,13 @@ function HistoryResults({ game, language }: { game: string; language: Language }
 
   useEffect(() => {
     const controller = new AbortController()
-    void listMatchHistory(game, controller.signal).then((result) => {
+    void listMatchHistory(game, controller.signal, playerId).then((result) => {
       if (!controller.signal.aborted) setHistory(result)
     }).catch(() => {
       if (!controller.signal.aborted) setFailed(true)
     })
     return () => controller.abort()
-  }, [game, attempt])
+  }, [game, playerId, attempt])
 
   if (failed) {
     return <HistoryError message={messages.historyLoadError} retryLabel={messages.retry} onRetry={() => {
@@ -154,15 +155,24 @@ function HistoryResults({ game, language }: { game: string; language: Language }
     }} />
   }
   if (!history) return <p className="m-0 text-sm text-muted" role="status">{messages.historyLoading}</p>
+  const emptyMessage = playerId
+    ? game ? messages.playerHistoryFilteredEmpty : messages.playerHistoryEmpty
+    : game ? messages.historyFilteredEmpty : messages.historyEmpty
   return (
     <div className="flex flex-col gap-4">
+      {history.player && (
+        <div className="flex items-center gap-3">
+          <MemberAvatar avatarId={history.player.avatarId} size={40} />
+          <h2 className="m-0 wrap-anywhere text-lg font-semibold">{history.player.displayName}</h2>
+        </div>
+      )}
       {history.stats && <HistoryOverview stats={history.stats} game={game} language={language} />}
       {history.matches.length
         ? <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
-          {history.matches.map((match) => <li key={match.id}><HistoryRow match={match} language={language} /></li>)}
+          {history.matches.map((match) => <li key={match.id}><HistoryRow match={match} playerId={playerId} language={language} /></li>)}
         </ul>
         : <p className="m-0 rounded-xl border border-line bg-paper p-6 text-center text-muted">
-          {game ? messages.historyFilteredEmpty : messages.historyEmpty}
+          {emptyMessage}
         </p>}
     </div>
   )
@@ -175,6 +185,14 @@ export default function MatchHistory({ language, roomPath }: { language: Languag
   const returnToPrevious = state?.returnToPrevious === true && (!roomPath || state.roomPath === roomPath)
   const messages = translations[language]
   const game = games.find(({ id }) => id === params.get('game'))?.id ?? ''
+  const playerId = params.get('player') ?? undefined
+
+  function changeGame(nextGame: string) {
+    const nextParams = new URLSearchParams(params)
+    if (nextGame) nextParams.set('game', nextGame)
+    else nextParams.delete('game')
+    setParams(nextParams, { replace: true, state })
+  }
 
   return (
     <section className="match-history mx-auto w-full max-w-3xl self-start py-4 sm:px-2 sm:py-8" aria-labelledby="match-history-title">
@@ -199,14 +217,14 @@ export default function MatchHistory({ language, roomPath }: { language: Languag
           <select
             value={game}
             className="min-h-10 rounded-lg border border-field-line bg-field px-3 py-1.5 font-normal text-ink sm:min-w-52"
-            onChange={(event) => setParams(event.target.value ? { game: event.target.value } : {}, { replace: true, state })}
+            onChange={(event) => changeGame(event.target.value)}
           >
             <option value="">{messages.historyAllGames}</option>
             {games.map(({ id, title }) => <option value={id} key={id}>{title[language]}</option>)}
           </select>
         </label>
       </div>
-      <HistoryResults key={game} game={game} language={language} />
+      <HistoryResults key={`${playerId ?? ''}/${game}`} game={game} playerId={playerId} language={language} />
     </section>
   )
 }

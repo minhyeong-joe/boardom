@@ -4,3 +4,7 @@ export interface RoomMemberIdentity {
   displayName: string
   avatarId: string
 }
+
+export interface RoomPlayerProfile extends RoomMemberIdentity {
+  username: string | null
+}

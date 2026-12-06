@@ -1,3 +1,5 @@
+import type { RoomMemberIdentity } from './room-member.js'
+
 export type MatchOutcome =
   | { rank: number; status?: undefined }
   | { rank?: undefined; status: 'forfeited' | 'abandoned' }
@@ -11,6 +13,7 @@ export type MatchRow = MatchOutcome & {
 export interface MatchHistoryResult {
   matches: MatchRow[]
   stats: ({ gamesPlayed: number } & Record<string, number | null>) | null
+  player?: RoomMemberIdentity
 }
 
 export type MatchStanding<Details = unknown> = MatchOutcome & {

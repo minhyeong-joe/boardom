@@ -21,6 +21,7 @@ import type { InteractionPayload } from "../types/game";
 import { GameHeader } from "../components/GameHeader";
 import { GameEventHistory } from "../components/GameEventHistory";
 import { RoomChat } from "../components/RoomChat";
+import { PlayerProfileDialog } from "../components/PlayerProfileDialog";
 import { GameBoard } from "../components/GameBoard";
 import { PlayerArea } from "../components/PlayerArea";
 import { InteractionModal } from "../components/InteractionModal";
@@ -387,6 +388,7 @@ function GameRoom({
 		if (leaveDestination) leaveDialog.current?.showModal();
 	}, [leaveDestination]);
 	const [openPanel, setOpenPanel] = useState<"chat" | "history" | null>(null);
+	const [profileMemberId, setProfileMemberId] = useState<string>();
 	const roomPanels = useRef<HTMLDivElement>(null);
 	const [selfReconnectStart, setSelfReconnectStart] = useState<number | null>(
 		null,
@@ -915,6 +917,8 @@ function GameRoom({
 	const myPlayerId = user.userId;
 	const reconnectGraceMs = roomInfo.reconnectGraceMs ?? 60_000;
 	const spectators = roomInfo?.spectators ?? [];
+	const profileMembers = [...roomInfo.players, ...spectators].filter((member) => member.userId !== myPlayerId);
+	const profileMember = profileMembers.find((member) => member.userId === profileMemberId);
 	const isSpectator = spectators.some((member) => member.userId === myPlayerId);
 	const canChooseView = isSpectator && gameStatus === "in-progress";
 	const displayedPlayerId = isSpectator
@@ -1067,6 +1071,7 @@ function GameRoom({
 					isHost={isHost}
 					isSpectator={isSpectator}
 					spectators={roomInfo.allowSpectators ? spectators : undefined}
+					onOpenProfile={setProfileMemberId}
 					canPlay={roomInfo.currentPlayers < roomInfo.maxPlayers}
 					onSwitchRole={
 						roomInfo.allowSpectators
@@ -1142,6 +1147,7 @@ function GameRoom({
 											isHost={opponentIsHost}
 											isReady={opponentIsReady}
 											isIdle={isConnected && roomPlayer?.isIdle}
+											onOpenProfile={roomPlayer ? () => setProfileMemberId(p.id) : undefined}
 											round={gameState.round}
 											turnNumber={
 												gameState.round !== null
@@ -1189,7 +1195,16 @@ function GameRoom({
 									<div
 										className={`w-2 h-2 rounded-full ${COLOR_DOT[p.color]}`}
 									/>
-									<span className="text-muted text-xs">{p.username}</span>
+									{p.id === myPlayerId ? (
+										<span className="text-muted text-xs">{p.username}</span>
+									) : (
+										<button
+											type="button"
+											aria-haspopup="dialog"
+											className="cursor-pointer rounded-sm text-xs text-muted hover:underline"
+											onClick={() => setProfileMemberId(p.id)}
+										>{p.username}</button>
+									)}
 									<span className="text-ink text-xs font-bold">{p.score}</span>
 									{/* {p.isFirstPlayer && (
 										<span className="text-warning text-[9px]">★</span>
@@ -1227,6 +1242,7 @@ function GameRoom({
 							}
 							isHost={isHost}
 							isIdle={roomInfo.players.find((p) => p.userId === myPlayer.id)?.isIdle}
+							onOpenProfile={isSpectator ? () => setProfileMemberId(myPlayer.id) : undefined}
 							isReady={
 								roomInfo.players.find((p) => p.userId === myPlayerId)
 									?.isReady ?? false
@@ -1269,6 +1285,8 @@ function GameRoom({
 				<RoomChat
 					roomId={roomId}
 					userId={myPlayerId}
+					profileMemberIds={new Set(accountPageOpen ? [] : profileMembers.map((member) => member.userId))}
+					onOpenProfile={setProfileMemberId}
 					open={openPanel === "chat"}
 					onToggle={() =>
 						setOpenPanel((panel) => (panel === "chat" ? null : "chat"))
@@ -1277,6 +1295,14 @@ function GameRoom({
 			</div>
 
 			{board}
+			{!accountPageOpen && profileMember && (
+				<PlayerProfileDialog
+					key={profileMember.userId}
+					member={profileMember}
+					roomPath={location.pathname}
+					onClose={() => setProfileMemberId(undefined)}
+				/>
+			)}
 			{!accountPageOpen && (
 				<AnimationLayer
 					anims={anims}

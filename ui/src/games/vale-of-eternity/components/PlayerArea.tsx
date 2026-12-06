@@ -61,6 +61,7 @@ interface PlayerAreaProps {
 	isHost?: boolean;
 	isReady?: boolean;
 	isIdle?: boolean;
+	onOpenProfile?: () => void;
 	/** 1-based turn order for this player in the current round */
 	turnNumber?: number;
 	/** Called with cardId + payment when player summons a hand card */
@@ -89,6 +90,29 @@ export function ValePlayerAvatar({ player, size }: { player: Pick<Player, "avata
 	);
 }
 
+function PlayerProfileTrigger({ children, onOpen, className, label }: {
+	children: React.ReactNode;
+	onOpen?: () => void;
+	className?: string;
+	label?: string;
+}) {
+	if (!onOpen) return <span className={className}>{children}</span>;
+	return (
+		<button
+			type="button"
+			aria-haspopup="dialog"
+			aria-label={label}
+			className={`min-w-0 cursor-pointer rounded-sm hover:underline ${className ?? ""}`}
+			onClick={(event) => {
+				event.stopPropagation();
+				onOpen();
+			}}
+		>
+			{children}
+		</button>
+	);
+}
+
 function CompactPlayerArea({
 	player,
 	disableCardExpansion,
@@ -97,6 +121,7 @@ function CompactPlayerArea({
 	isHost,
 	isReady,
 	isIdle,
+	onOpenProfile,
 	round,
 	turnNumber,
 }: {
@@ -107,6 +132,7 @@ function CompactPlayerArea({
 	isHost?: boolean;
 	isReady?: boolean;
 	isIdle?: boolean;
+	onOpenProfile?: () => void;
 	round: number | null;
 	turnNumber?: number;
 }) {
@@ -137,12 +163,14 @@ function CompactPlayerArea({
 		>
 			{/* Top row: avatar + name + score */}
 			<div className="flex items-center gap-2">
-				<ValePlayerAvatar player={player} size={44} />
+				<PlayerProfileTrigger onOpen={onOpenProfile} label={player.username} className="flex shrink-0">
+					<ValePlayerAvatar player={player} size={44} />
+				</PlayerProfileTrigger>
 				<div className="flex flex-col min-w-0 flex-1">
 					<div className="flex items-center gap-1.5 flex-wrap">
-						<span className="text-ink text-xs font-semibold truncate">
+						<PlayerProfileTrigger onOpen={onOpenProfile} className="text-ink text-xs font-semibold truncate">
 							{player.username}
-						</span>
+						</PlayerProfileTrigger>
 						{isIdle && <IdleIndicator />}
 						{gameStatus === "waiting" &&
 							(isHost ? (
@@ -374,6 +402,7 @@ function FullPlayerArea({
 	isHost,
 	isReady,
 	isIdle,
+	onOpenProfile,
 	turnNumber,
 	genieActivationOptions,
 	onSummon,
@@ -389,6 +418,7 @@ function FullPlayerArea({
 	isHost?: boolean;
 	isReady?: boolean;
 	isIdle?: boolean;
+	onOpenProfile?: () => void;
 	turnNumber?: number;
 	genieActivationOptions?: number[];
 	onSummon?: (cardId: number, payment: StoneCount) => void;
@@ -417,10 +447,12 @@ function FullPlayerArea({
 		>
 			{/* Header */}
 			<div className="flex items-center gap-3">
-				<ValePlayerAvatar player={player} size={46} />
+				<PlayerProfileTrigger onOpen={onOpenProfile} label={player.username} className="flex shrink-0">
+					<ValePlayerAvatar player={player} size={46} />
+				</PlayerProfileTrigger>
 				<div className="flex flex-col gap-0.5">
 					<div className="flex items-center gap-2 flex-wrap">
-						<span className="text-ink font-bold">{player.username}</span>
+						<PlayerProfileTrigger onOpen={onOpenProfile} className="text-ink font-bold">{player.username}</PlayerProfileTrigger>
 						{isIdle && <IdleIndicator />}
 						{gameStatus === "waiting" &&
 							(isHost ? (
@@ -618,6 +650,7 @@ export function PlayerArea({
 	isHost,
 	isReady,
 	isIdle,
+	onOpenProfile,
 	turnNumber,
 	genieActivationOptions,
 	onSummon,
@@ -636,6 +669,7 @@ export function PlayerArea({
 				isHost={isHost}
 				isReady={isReady}
 				isIdle={isIdle}
+				onOpenProfile={onOpenProfile}
 				turnNumber={turnNumber}
 				genieActivationOptions={genieActivationOptions}
 				onSummon={onSummon}
@@ -654,6 +688,7 @@ export function PlayerArea({
 			isHost={isHost}
 			isReady={isReady}
 			isIdle={isIdle}
+			onOpenProfile={onOpenProfile}
 			round={round}
 			turnNumber={turnNumber}
 		/>

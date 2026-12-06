@@ -66,6 +66,12 @@ function AppShell() {
       onSessionEnd={() => setUser((current) => current?.id === user.id ? null : current)}
     />
   ) : <Navigate to="/" replace />
+  const accountRoutes = (
+    <>
+      <Route path="/match-history" element={historyScreen} />
+      <Route path="/profile" element={profileScreen} />
+    </>
+  )
 
   useEffect(() => {
     document.documentElement.lang = language
@@ -157,8 +163,7 @@ function AppShell() {
               ) : <Navigate to={home} replace />}
               />
               <Route path="/catalog" element={displayName ? <GameCatalog language={language} /> : catalogRedirect} />
-              <Route path="/match-history" element={historyScreen} />
-              <Route path="/profile" element={profileScreen} />
+              {accountRoutes}
               <Route path="/catalog/:gameId" element={displayName ? <GameDetail language={language} /> : catalogRedirect} />
               <Route path="/catalog/:gameId/rules" element={displayName ? <GameDetail language={language} view="rules" /> : catalogRedirect} />
               <Route path="/catalog/:gameId/room" element={displayName ? <GameDetail language={language} view="room" /> : catalogRedirect} />
@@ -174,7 +179,7 @@ function AppShell() {
               <Route path="*" element={<Navigate to={home} replace />} />
             </Routes>
           )}
-          {accountPageOpen && (onProfilePage ? profileScreen : historyScreen)}
+          {accountPageOpen && <Routes>{accountRoutes}</Routes>}
         </main>
         <footer className="site-footer">
           <div className="language-switch" role="group" aria-label={messages.language}>

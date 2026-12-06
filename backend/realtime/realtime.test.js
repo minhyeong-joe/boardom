@@ -439,6 +439,81 @@ test('leaving an active match saves committed standings and shares them with bot
   assert.equal(saved.length, 1)
 })
 
+test('room peers can view public profiles and match history while outsiders cannot', async (t) => {
+  const createSession = testAccounts(t)
+  const viewer = { id: new mongoose.Types.ObjectId().toHexString(), displayName: 'Viewer' }
+  const target = { id: new mongoose.Types.ObjectId().toHexString(), displayName: 'Target', avatarId: 'avatar_3' }
+  const viewerAccount = createSession(viewer)
+  const outsiderAccount = createSession({ id: new mongoose.Types.ObjectId().toHexString() })
+  const identities = new Map([viewer, target].map((user) => [user.id, { ...user, userId: user.id }]))
+  const publicAccount = { provider: 'Boardom', username: 'target123', email: 'private@example.com' }
+  t.mock.method(User, 'findById', (id, projection) => {
+    assert.equal(id.toHexString(), target.id)
+    assert.deepEqual(projection, { username: 1, provider: 1 })
+    return { lean: async () => publicAccount }
+  })
+
+  const matchId = randomUUID()
+  const gameId = VALE_GAME_ID
+  const completedAt = new Date('2026-01-01T00:00:00Z')
+  const standing = { userId: target.id, displayName: target.displayName, rank: 1, details: { score: 65 } }
+  t.mock.method(CompletedMatch, 'find', (filter, projection) => {
+    assert.equal(filter['players.userId'].toHexString(), target.id)
+    assert.equal(projection.players.$elemMatch.userId.toHexString(), target.id)
+    return { sort: () => ({ limit: () => ({
+      lean: async () => [{ _id: matchId, gameId, completedAt, players: [standing] }],
+    }) }) }
+  })
+  t.mock.method(CompletedMatch, 'aggregate', async (pipeline) => {
+    assert.equal(pipeline[2].$match['players.userId'].toHexString(), target.id)
+    return [{ gamesPlayed: 1 }]
+  })
+  t.mock.method(CompletedMatch, 'findOne', ({ _id, 'players.userId': userId }) => ({
+    lean: async () => _id === matchId && userId.toString() === target.id
+      ? { gameId, resultVersion: 1, players: [standing] } : null,
+  }))
+
+  const { origin, newClient } = await startServer(t, {
+    resolveIdentity: (socket) => identities.get(socket.handshake.auth.userId),
+  })
+  const namespace = `/${gameId}`
+  const viewerSocket = await connect(newClient(namespace, { auth: { userId: viewer.id } }))
+  const targetSocket = await connect(newClient(namespace, { auth: { userId: target.id } }))
+  const { roomDetail } = await request(viewerSocket, RoomEvents.CREATE, { name: 'Profiles' })
+  assert.ok((await request(targetSocket, RoomEvents.JOIN, { roomId: roomDetail.id })).ok)
+
+  const get = (path, account) => fetch(`${origin}/api/auth/${path}`, {
+    headers: account ? { Cookie: account.cookie } : {},
+  })
+  const profilePath = `players/${target.id}`
+  const listPath = `match-history?player=${target.id}&game=${gameId}`
+  const detailPath = `match-history/${matchId}?player=${target.id}`
+  for (const path of [profilePath, listPath, detailPath]) {
+    assert.equal((await get(path)).status, 401)
+    assert.equal((await get(path, outsiderAccount)).status, 404)
+  }
+  assert.equal((await get('match-history?player=invalid', viewerAccount)).status, 404)
+
+  const identity = { userId: target.id, displayName: target.displayName, avatarId: target.avatarId }
+  assert.deepEqual(await (await get(profilePath, viewerAccount)).json(), { ...identity, username: 'target123' })
+  Object.assign(publicAccount, { provider: 'Google', username: 'Private Google identity' })
+  assert.deepEqual(await (await get(profilePath, viewerAccount)).json(), { ...identity, username: null })
+  assert.deepEqual(await (await get(listPath, viewerAccount)).json(), {
+    player: identity,
+    stats: { gamesPlayed: 1 },
+    matches: [{ id: matchId, gameId, completedAt: completedAt.toISOString(), rank: 1 }],
+  })
+  assert.deepEqual(await (await get(detailPath, viewerAccount)).json(), {
+    gameId, resultVersion: 1, players: [{ displayName: target.displayName, rank: 1, details: { score: 65 } }],
+  })
+  assert.equal((await get(`match-history/${matchId}`, viewerAccount)).status, 404)
+
+  assert.ok((await request(targetSocket, RoomEvents.LEAVE, { roomId: roomDetail.id })).ok)
+  assert.equal((await get(profilePath, viewerAccount)).status, 404)
+  assert.equal((await get(listPath, viewerAccount)).status, 404)
+  assert.ok((await request(viewerSocket, RoomEvents.LEAVE, { roomId: roomDetail.id })).ok)
+})
+
 test('match history limits the latest results by game and applies the signed-in player’s outcomes', async (t) => {
   const createSession = testAccounts(t)
   const player = createSession({ id: 'player' })

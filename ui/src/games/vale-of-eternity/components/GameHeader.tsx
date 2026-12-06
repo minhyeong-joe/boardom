@@ -49,6 +49,7 @@ interface GameHeaderProps {
 	isHost?: boolean;
 	isSpectator?: boolean;
 	spectators?: RoomDetail["spectators"];
+	onOpenProfile: (userId: string) => void;
 	canPlay?: boolean;
 	onSwitchRole?: () => void;
 	/** Current settings passed to the settings modal form */
@@ -77,6 +78,7 @@ export function GameHeader({
 	isHost,
 	isSpectator,
 	spectators,
+	onOpenProfile,
 	canPlay,
 	onSwitchRole,
 	roomSettings,
@@ -201,10 +203,21 @@ export function GameHeader({
 								<span aria-hidden="true">{spectators.length}</span>
 							</div>
 							{spectators.length > 0 && (
-								<ul className="absolute left-1/2 top-full hidden max-h-48 w-max max-w-56 -translate-x-1/2 overflow-y-auto rounded border border-line bg-paper p-2 group-hover:block peer-focus-visible:block">
+								<ul className="absolute left-1/2 top-full hidden max-h-48 w-max max-w-56 -translate-x-1/2 overflow-y-auto rounded border border-line bg-paper p-2 group-hover:block group-focus-within:block">
 									{spectators.map((viewer) => (
 										<li key={viewer.userId} className="flex items-center gap-2 px-1 py-0.5 break-all">
-											<MemberAvatar avatarId={viewer.avatarId} size={20} />{viewer.displayName}
+											{viewer.userId === myPlayerId ? (
+												<><MemberAvatar avatarId={viewer.avatarId} size={20} />{viewer.displayName}</>
+											) : (
+												<button
+													type="button"
+													aria-haspopup="dialog"
+													onClick={() => onOpenProfile(viewer.userId)}
+													className="flex cursor-pointer items-center gap-2 rounded text-left hover:underline"
+												>
+													<MemberAvatar avatarId={viewer.avatarId} size={20} />{viewer.displayName}
+												</button>
+											)}
 											{viewer.isIdle && <IdleIndicator />}
 										</li>
 									))}

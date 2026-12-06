@@ -6,11 +6,17 @@ async function getHistory<T>(path: string, signal: AbortSignal): Promise<T> {
   return response.json()
 }
 
-export function listMatchHistory(game: string, signal: AbortSignal) {
-  const query = game ? `?${new URLSearchParams({ game })}` : ''
-  return getHistory<MatchHistoryResult>(query, signal)
+function historyQuery(game: string, playerId?: string) {
+  const query = new URLSearchParams()
+  if (game) query.set('game', game)
+  if (playerId) query.set('player', playerId)
+  return query.size ? `?${query}` : ''
 }
 
-export function getMatchDetail(matchId: string, signal: AbortSignal) {
-  return getHistory<MatchDetail>(`/${encodeURIComponent(matchId)}`, signal)
+export function listMatchHistory(game: string, signal: AbortSignal, playerId?: string) {
+  return getHistory<MatchHistoryResult>(historyQuery(game, playerId), signal)
+}
+
+export function getMatchDetail(matchId: string, signal: AbortSignal, playerId?: string) {
+  return getHistory<MatchDetail>(`/${encodeURIComponent(matchId)}${historyQuery('', playerId)}`, signal)
 }
