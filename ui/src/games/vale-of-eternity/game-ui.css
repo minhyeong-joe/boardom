@@ -1,85 +1,91 @@
 @font-face {
-  font-family: Inter;
-  src: url("@fontsource-variable/inter/files/inter-latin-wght-normal.woff2") format("woff2");
-  font-style: normal;
-  font-weight: 100 900;
-  font-display: swap;
+	font-family: Inter;
+	src: url("@fontsource-variable/inter/files/inter-latin-wght-normal.woff2")
+		format("woff2");
+	font-style: normal;
+	font-weight: 100 900;
+	font-display: swap;
 }
 
 :root {
-  --vale-family-fire: #a1302e;
-  --vale-family-water: #235e91;
-  --vale-family-earth: #326239;
-  --vale-family-wind: #883589;
-  --vale-family-dragon: #4a52a0;
+	--vale-family-fire: #a1302e;
+	--vale-family-water: #235e91;
+	--vale-family-earth: #326239;
+	--vale-family-wind: #883589;
+	--vale-family-dragon: #4a52a0;
 }
 
 :root[data-theme="dark"] {
-  --vale-family-fire: #f87171;
-  --vale-family-water: #60a5fa;
-  --vale-family-earth: #4ade80;
-  --vale-family-wind: #e879f9;
-  --vale-family-dragon: #a5b4fc;
+	--vale-family-fire: #f87171;
+	--vale-family-water: #60a5fa;
+	--vale-family-earth: #4ade80;
+	--vale-family-wind: #e879f9;
+	--vale-family-dragon: #a5b4fc;
 }
 
 @layer base {
-  .vale-game-surface {
-    font-family: Inter, ui-sans-serif, system-ui, "Malgun Gothic", sans-serif;
-    line-height: 1.5;
-    color: var(--ink);
-  }
+	.vale-game-surface {
+		font-family: Inter, ui-sans-serif, system-ui, "Malgun Gothic", sans-serif;
+		line-height: 1.5;
+		color: var(--ink);
+	}
 
-  /* The standalone app gets these defaults from Tailwind Preflight. */
-  :where(.vale-game-surface, .vale-game-surface *) {
-    border: 0 solid;
-    margin: 0;
-    padding: 0;
-  }
+	/* The standalone app gets these defaults from Tailwind Preflight. */
+	:where(.vale-game-surface, .vale-game-surface *) {
+		border: 0 solid;
+		margin: 0;
+		padding: 0;
+	}
 
-  :where(.vale-game-surface) :where(button, input) {
-    background-color: transparent;
-    color: inherit;
-    font: inherit;
-  }
+	:where(.vale-game-surface) :where(button, input) {
+		background-color: transparent;
+		color: inherit;
+		font: inherit;
+	}
 
-  :where(.vale-game-surface) :where(h1, h2, h3) {
-    font-size: inherit;
-    font-weight: inherit;
-  }
+	:where(.vale-game-surface) :where(h1, h2, h3) {
+		font-size: inherit;
+		font-weight: inherit;
+	}
 
-  :where(.vale-game-surface) :where(ul, ol) {
-    list-style: none;
-  }
+	:where(.vale-game-surface) :where(ul, ol) {
+		list-style: none;
+	}
 
-  :where(.vale-game-surface) table {
-    border-collapse: collapse;
-    border-color: inherit;
-  }
+	:where(.vale-game-surface) table {
+		border-collapse: collapse;
+		border-color: inherit;
+	}
 }
 
 .vale-game-surface :focus-visible {
-  outline-color: var(--focus-blue);
+	outline-color: var(--focus-blue);
+}
+
+:root:not([data-theme="dark"]) .vale-card-art {
+	outline: 1px solid #bdb7ad;
+	outline-offset: -1px;
 }
 
 .vale-rulebook-note {
-  list-style: none;
-  border-inline-start: .25rem solid;
-  border-radius: .4rem;
-  padding: .65rem .85rem;
+	list-style: none;
+	border-inline-start: 0.25rem solid;
+	border-radius: 0.4rem;
+	padding: 0.65rem 0.85rem;
 }
 
 .vale-rulebook-note-important {
-  background: var(--warning-surface);
-  border-color: var(--warning-line);
-  color: var(--warning);
+	background: var(--warning-surface);
+	border-color: var(--warning-line);
+	color: var(--warning);
 }
 
 .vale-rulebook-note-reminder {
-  background: var(--info-surface);
-  border-color: var(--info-line);
-  color: var(--info);
+	background: var(--info-surface);
+	border-color: var(--info-line);
+	color: var(--info);
 }
 
 .vale-rulebook-note.vale-card-note {
-  padding: .4rem .55rem;
+	padding: 0.4rem 0.55rem;
 }
