@@ -1,12 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "react-router";
 import { History, X } from "lucide-react";
-import type {
-	RoomMemberIdentity,
-	RoomPlayerProfile,
-} from "../../../../../shared/room-member";
-import { getRoomPlayerProfile } from "../../../api/roomProfileApi";
+import type { RoomMemberIdentity } from "../../../../../shared/room-member";
 import { MemberAvatar } from "../../../components/MemberAvatar";
 import { translations } from "../../../i18n/translations";
 import { useI18n } from "../i18n";
@@ -23,25 +19,9 @@ export function PlayerProfileDialog({
 	const { lang } = useI18n();
 	const messages = translations[lang];
 	const dialog = useRef<HTMLDialogElement>(null);
-	const [profile, setProfile] = useState<RoomPlayerProfile>();
-	const [failed, setFailed] = useState(false);
-	const [attempt, setAttempt] = useState(0);
-
 	useEffect(() => {
 		dialog.current?.showModal();
 	}, []);
-
-	useEffect(() => {
-		const controller = new AbortController();
-		void getRoomPlayerProfile(member.userId, controller.signal)
-			.then((result) => {
-				if (!controller.signal.aborted) setProfile(result);
-			})
-			.catch(() => {
-				if (!controller.signal.aborted) setFailed(true);
-			});
-		return () => controller.abort();
-	}, [attempt, member.userId]);
 
 	return createPortal(
 		<dialog
