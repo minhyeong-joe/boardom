@@ -5,53 +5,66 @@ import { getRoomBySocketId, toRoomDetail, toRoomInfo } from "../store/rooms.js";
 import { closeRoomVote, getRoomVote, openRoomVote, sendRoomVote } from "../store/votes.js";
 import { removeRoomMember } from "./room.js";
 
+function validateVoteRequest(payload, acknowledge) {
+	// With no payload, Socket.IO passes the acknowledgement as the first argument.
+	const reply = acknowledge ?? payload;
+	if (typeof reply !== "function") return;
+	if (payload === null || typeof payload !== "object" || Array.isArray(payload)) {
+		reply({ ok: false, code: "INVALID_PAYLOAD" });
+		return;
+	}
+	return reply;
+}
+
 function votingRoom(socket, roomId) {
 	const room = getRoomBySocketId(socket.id);
 	if (room && room.id === roomId && room.players.some((player) => player.socketId === socket.id)) return room;
 }
 
 export function handleVoteStart(io, socket, payload, acknowledge) {
-	if (typeof acknowledge !== "function") return;
-	const room = votingRoom(socket, payload?.roomId);
-	if (!room) return acknowledge({ ok: false, code: "UNAVAILABLE" });
+	const reply = validateVoteRequest(payload, acknowledge);
+	if (!reply) return;
+	const room = votingRoom(socket, payload.roomId);
+	if (!room) return reply({ ok: false, code: "UNAVAILABLE" });
 	const activeVote = getRoomVote(room);
 	if (activeVote) {
 		if (activeVote.deadline <= Date.now()) {
 			closeRoomVote(io, room, "expired");
 		} else {
 			const code = activeVote.eligible.has(socket.data.userId) ? "VOTE_ACTIVE" : "UNAVAILABLE";
-			return acknowledge({ ok: false, code });
+			return reply({ ok: false, code });
 		}
 	}
 
 	const { kind, targetUserId } = payload;
 	const game = getGame(room.id);
-	if (game?.phase === "finished") return acknowledge({ ok: false, code: "UNAVAILABLE" });
+	if (game?.phase === "finished") return reply({ ok: false, code: "UNAVAILABLE" });
 	let target;
 	if (kind === "kick") {
-		if (room.players.length < MIN_PLAYERS_FOR_KICK_VOTE) return acknowledge({ ok: false, code: "UNAVAILABLE" });
+		if (room.players.length < MIN_PLAYERS_FOR_KICK_VOTE) return reply({ ok: false, code: "UNAVAILABLE" });
 		target = room.players.find((player) => player.userId === targetUserId && player.socketId !== socket.id);
-		if (!target) return acknowledge({ ok: false, code: "UNAVAILABLE" });
+		if (!target) return reply({ ok: false, code: "UNAVAILABLE" });
 	} else if (kind !== "end-early" || !game || room.status !== "in-progress") {
-		return acknowledge({ ok: false, code: "UNAVAILABLE" });
+		return reply({ ok: false, code: "UNAVAILABLE" });
 	}
 
 	openRoomVote(io, room, { kind, target, initiatorId: socket.data.userId });
-	acknowledge({ ok: true });
+	reply({ ok: true });
 }
 
 export function handleVoteCast(io, socket, payload, acknowledge) {
-	if (typeof acknowledge !== "function") return;
-	const room = votingRoom(socket, payload?.roomId);
+	const reply = validateVoteRequest(payload, acknowledge);
+	if (!reply) return;
+	const room = votingRoom(socket, payload.roomId);
 	const vote = room && getRoomVote(room);
 	const { userId } = socket.data;
 	if (!vote || vote.id !== payload.voteId || !vote.eligible.has(userId) ||
 		vote.yes.has(userId) || typeof payload.yes !== "boolean") {
-		return acknowledge({ ok: false, code: "UNAVAILABLE" });
+		return reply({ ok: false, code: "UNAVAILABLE" });
 	}
 	if (vote.deadline <= Date.now()) {
 		closeRoomVote(io, room, "expired");
-		return acknowledge({ ok: false, code: "UNAVAILABLE" });
+		return reply({ ok: false, code: "UNAVAILABLE" });
 	}
 	if (!payload.yes) {
 		closeRoomVote(io, room, "rejected");
@@ -65,7 +78,7 @@ export function handleVoteCast(io, socket, payload, acknowledge) {
 			sendRoomVote(io, room, room.players.find((player) => player.userId === userId));
 		}
 	}
-	acknowledge({ ok: true });
+	reply({ ok: true });
 }
 
 function kickPlayer(io, room, target) {

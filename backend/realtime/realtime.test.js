@@ -75,6 +75,26 @@ function request(socket, event, payload) {
   return socket.timeout(1_500).emitWithAck(event, payload)
 }
 
+test('vote events acknowledge missing and non-object payloads', async (t) => {
+  const { newClient } = await startServer(t, {
+    resolveIdentity: () => ({ userId: 'vote-payload-host', displayName: 'Host' }),
+  })
+  const socket = await connect(newClient(`/${VALE_GAME_ID}`))
+  const { roomDetail } = await request(socket, RoomEvents.CREATE, { name: 'Vote payload validation' })
+
+  try {
+    const invalid = { ok: false, code: 'INVALID_PAYLOAD' }
+    for (const event of [RoomEvents.VOTE_START, RoomEvents.VOTE_CAST]) {
+      assert.deepEqual(await socket.timeout(1_500).emitWithAck(event), invalid)
+      for (const payload of [null, 'not a vote', 1, false, []]) {
+        assert.deepEqual(await request(socket, event, payload), invalid)
+      }
+    }
+  } finally {
+    assert.equal((await request(socket, RoomEvents.LEAVE, { roomId: roomDetail.id })).ok, true)
+  }
+})
+
 function testAccounts(t) {
   const sessions = new Map()
   const users = new Map()
