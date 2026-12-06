@@ -9,7 +9,8 @@
   },
   "scripts": {
     "dev": "node --watch index.js",
-    "start": "node index.js"
+    "start": "node index.js",
+    "test": "node --test"
   },
   "dependencies": {
     "cors": "^2.8.6",
@@ -17,6 +18,10 @@
     "express": "^5.2.1",
     "express-rate-limit": "^8.7.5",
     "google-auth-library": "^11.3.4",
-    "mongoose": "^9.13.2"
+    "mongoose": "^9.13.2",
+    "socket.io": "^4.8.3"
+  },
+  "devDependencies": {
+    "socket.io-client": "^4.8.3"
   }
 }

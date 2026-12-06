@@ -1,9 +1,11 @@
+import { createServer } from 'node:http'
 import { fileURLToPath } from 'node:url'
 import cors from 'cors'
 import { config as loadEnv } from 'dotenv'
 import express from 'express'
 import { initializeUserDatabase } from './config/db.js'
 import { authRouter } from './routes/authRoutes.js'
+import { attachGameSockets } from './realtime/index.js'
 
 loadEnv({ path: fileURLToPath(new URL('.env', import.meta.url)), quiet: true })
 
@@ -37,8 +39,9 @@ try {
   })
 
   await initializeUserDatabase()
-  const server = app.listen(port)
-  server.once('listening', () => {
+  const server = createServer(app)
+  attachGameSockets(server, { uiOrigin })
+  server.listen(port, () => {
     console.log(`Server listening on port ${server.address().port}`)
   })
 } catch (error) {
