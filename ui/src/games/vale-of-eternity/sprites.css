@@ -1,0 +1,204 @@
+.vale-sprite {
+    background: url('../../assets/vale-of-eternity/css_sprites.webp') no-repeat;
+    flex-shrink: 0;
+}
+
+/* Scale utilities for sprites */
+.vale-sprite.x150 { transform: scale(1.5);}
+.vale-sprite.x125 { transform: scale(1.25); }
+.vale-sprite.x100 { transform: scale(1); }
+.vale-sprite.x75 { transform: scale(0.75); }
+.vale-sprite.x50 { transform: scale(0.5); }
+
+.vale-sprite.card-back {
+    width: 125px;
+    height: 205px;
+    background-position: -2px -2px;
+}
+.vale-sprite.title {
+    width: 250px;
+    height: 100px;
+    background-position: -130px -2px;
+}
+.vale-sprite.water-cards-header {
+    width: 250px;
+    height: 85px;
+    background-position: 0px -208px;
+}
+.vale-sprite.fire-cards-header {
+    width: 250px;
+    height: 85px;
+    background-position: -131px -104px;
+}
+.vale-sprite.earth-cards-header {
+    width: 250px;
+    height: 85px;
+    background-position: 0px -295px;
+}
+.vale-sprite.wind-cards-header {
+    width: 250px;
+    height: 85px;
+    background-position: -382px -85px;
+}
+.vale-sprite.dragon-cards-header {
+    width: 250px;
+    height: 85px;
+    background-position: -382px -1px;
+}
+.vale-sprite.stone-1 {
+    width: 85px;
+    height: 83px;
+    background-position: -422px -594px;
+}
+.vale-sprite.stone-3 {
+    width: 85px;
+    height: 83px;
+    background-position: -628px -594px;
+}
+.vale-sprite.stone-6 {
+    width: 91px;
+    height: 83px;
+    background-position: -521px -594px;
+}
+.vale-sprite.description-score-0 {
+    width: 26px;
+    height: 27px;
+    background-position: -590px -329px;
+}
+.vale-sprite.description-score-1 {
+    width: 26px;
+    height: 27px;
+    background-position: -252px -211px;
+}
+.vale-sprite.description-score-2 {
+    width: 26px;
+    height: 27px;
+    background-position: -279px -211px;
+}
+.vale-sprite.description-score-3 {
+    width: 26px;
+    height: 27px;
+    background-position: -308px -210px;
+}
+.vale-sprite.description-score-4 {
+    width: 26px;
+    height: 27px;
+    background-position: -335px -210px;
+}
+.vale-sprite.description-score-5 {
+    width: 26px;
+    height: 27px;
+    background-position: -251px -238px;
+}
+.vale-sprite.description-score-6 {
+    width: 26px;
+    height: 27px;
+    background-position: -279px -238px;
+}
+.vale-sprite.description-score-7 {
+    width: 26px;
+    height: 27px;
+    background-position: -308px -238px;
+}
+.vale-sprite.description-score-8 {
+    width: 26px;
+    height: 27px;
+    background-position: -336px -238px;
+}
+.vale-sprite.description-score-10 {
+    width: 26px;
+    height: 27px;
+    background-position: -251px -265px;
+}
+.vale-sprite.description-score-dynamic {
+    width: 26px;
+    height: 27px;
+    background-position: -279px -267px;
+}
+.vale-sprite.description-stone-1 {
+    width: 26px;
+    height: 27px;
+    background-position: -308px -266px;
+}
+.vale-sprite.description-stone-3 {
+    width: 26px;
+    height: 27px;
+    background-position: -336px -266px;
+}
+.vale-sprite.description-stone-6 {
+    width: 26px;
+    height: 27px;
+    background-position: -251px -293px;
+}
+.vale-sprite.description-instant {
+    width: 26px;
+    height: 27px;
+    background-position: -590px -170px;
+}
+.vale-sprite.description-permanent {
+    width: 26px;
+    height: 27px;
+    background-position: -590px -198px;
+}
+.vale-sprite.description-active {
+    width: 26px;
+    height: 27px;
+    background-position: -690px -516px;
+}
+.vale-sprite.description-water {
+    width: 26px;
+    height: 27px;
+    background-position: -590px -226px;
+}
+.vale-sprite.description-wind {
+    width: 26px;
+    height: 27px;
+    background-position: -590px -272px;
+}
+.vale-sprite.description-earth {
+    width: 26px;
+    height: 27px;
+    background-position: -662px -544px;
+}
+.vale-sprite.description-fire {
+    width: 26px;
+    height: 27px;
+    background-position: -690px -544px;
+}
+.vale-sprite.description-dragon {
+    width: 26px;
+    height: 27px;
+    background-position: -634px -544px;
+}
+.vale-sprite.player-purple {
+    width: 90px;
+    height: 90px;
+    background-position: -214px -588px;
+    background-color: #441334;
+    border-radius: 100%;
+    box-shadow: 0 0 5px rgba(68, 19, 52, 0.5);
+}
+.vale-sprite.player-green {
+    width: 90px;
+    height: 90px;
+    background-position: -111px -588px;
+    background-color: #163b39;
+    border-radius: 100%;
+    box-shadow: 0 0 5px rgba(22, 59, 57, 0.5);
+}
+.vale-sprite.player-black {
+    width: 90px;
+    height: 90px;
+    background-position: -418px -385px;
+    background-color: #080404;
+    border-radius: 100%;
+    box-shadow: 0 0 5px rgba(8, 4, 4, 0.5);
+}
+.vale-sprite.player-gray {
+    width: 90px;
+    height: 90px;
+    background-position: -315px -588px;
+    background-color: #898989;
+    border-radius: 100%;
+    box-shadow: 0 0 5px rgba(137, 137, 137, 0.5);
+}

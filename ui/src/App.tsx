@@ -119,7 +119,7 @@ function App() {
             </Routes>
           )}
         </main>
-        <footer className="site-footer flex">
+        <footer className="site-footer">
           <div className="language-switch" role="group" aria-label={messages.language}>
             <button type="button" lang="en" aria-pressed={language === 'en'} onClick={() => setLanguage('en')}>
               English

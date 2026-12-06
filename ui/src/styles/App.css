@@ -62,8 +62,9 @@ button:disabled { cursor: wait; opacity: .65; }
 }
 
 .site-footer {
+  --language-switch-bottom: max(.75rem, env(safe-area-inset-bottom));
   grid-area: footer;
-  padding: .75rem clamp(1rem, 4vw, 3rem) max(.75rem, env(safe-area-inset-bottom));
+  min-height: calc(3rem + var(--language-switch-bottom));
 }
 
 .header-logo { display: inline-flex; flex: 0 0 auto; width: min(9rem, 36vw); }
@@ -132,6 +133,7 @@ button:disabled { cursor: wait; opacity: .65; }
 
 .game-catalog, .game-detail, .game-subpage { align-self: start; }
 .game-catalog, .game-detail { width: min(100%, 76rem); }
+.vale-how-to-play { width: min(100%, 96rem); min-width: 0; }
 .panel.game-subpage { width: min(100%, 46rem); }
 .game-subpage h1 { margin-top: 1.2rem; text-align: start; }
 .game-subpage p, .game-subpage li { line-height: 1.6; }
@@ -337,6 +339,10 @@ button:disabled { cursor: wait; opacity: .65; }
 .secondary-button:hover { background: var(--surface); }
 
 .language-switch {
+  position: fixed;
+  left: max(clamp(1rem, 4vw, 3rem), env(safe-area-inset-left));
+  bottom: var(--language-switch-bottom);
+  z-index: 2;
   display: flex;
   gap: .2rem;
   padding: .2rem;
