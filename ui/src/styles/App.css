@@ -678,6 +678,10 @@ h1:not(:where(.vale-game-surface *)) {
 h1:lang(en):not(:where(.vale-game-surface *)) {
 	letter-spacing: -0.025em;
 }
+.match-history h1 {
+	margin: 0;
+	text-align: start;
+}
 .session-panel {
 	text-align: center;
 }

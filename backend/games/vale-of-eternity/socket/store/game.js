@@ -4,6 +4,7 @@
  * The engine in effects/index.js calls these helpers.
  */
 
+import { randomUUID } from "node:crypto";
 import { CardData } from "../effects/cardData.js";
 import { summonInstantFeasible } from "../effects/feasibility.js";
 import { toValeMember } from "./rooms.js";
@@ -105,6 +106,7 @@ export function createGame(roomId, players, { startIndex = 0, randomized = false
 
 	const gs = {
 		roomId,
+		matchId: randomUUID(),
 		round: 0, // will be incremented to 1 on startRound
 		phase: "hunting",
 		firstPlayerIndex: 0,

@@ -5,6 +5,8 @@ import {
   signIn, signInWithGoogle, signUp, updateProfile,
 } from '../controllers/authController.js'
 import { logAuthEvent, logAuthRequest, sendAuthError } from '../auth/logging.js'
+import { getMatchHistoryDetail, listMatchHistory } from '../matches/history.js'
+import { getRoomPlayerProfile } from '../realtime/room-profile.js'
 
 export const authRouter = express.Router()
 
@@ -41,6 +43,9 @@ authRouter.post('/signin', limitAuthAttempts, signIn)
 authRouter.get('/google/config', getGoogleConfig)
 authRouter.post('/google', limitAuthAttempts, signInWithGoogle)
 authRouter.get('/session', getSession)
+authRouter.get('/players/:userId', getRoomPlayerProfile)
+authRouter.get('/match-history', listMatchHistory)
+authRouter.get('/match-history/:matchId', getMatchHistoryDetail)
 authRouter.post('/socket-ticket', createSocketTicket)
 authRouter.post('/setup-display-name', limitAuthAttempts, setUpDisplayName)
 authRouter.post('/profile', limitAuthAttempts, updateProfile)

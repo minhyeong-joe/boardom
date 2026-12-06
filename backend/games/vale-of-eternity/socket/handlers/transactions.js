@@ -20,7 +20,7 @@ function publishPreview(io, game, transaction) {
 export function runTransaction(io, socket, payload, action, responding = false) {
 	const room = getRoomBySocketId(socket.id);
 	const game = room?.status === "in-progress" ? getGame(room.id) : null;
-	if (!game) return error(socket, "No active game");
+	if (!game || game.phase === "finished") return error(socket, "No active game");
 	let transaction = getTransaction(room.id);
 	if (responding && !transaction) return action(io, socket, payload, game);
 	if (!responding && (transaction || game.pendingInteraction)) {

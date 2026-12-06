@@ -2,6 +2,8 @@ import { broadcastGameState, emitGameAction } from "../broadcast.js";
 import { describeResponse, logStoneCounts } from "../logging.js";
 import { runTransaction } from "./transactions.js";
 import { getTransaction } from "../store/transactions.js";
+import { completedValeMatch, persistValeMatch } from "../../results.js";
+import { publicStandings } from "../../../../matches/standings.js";
 /**
  * Socket event handlers for all in-game actions.
  * Every handler validates state before mutating.
@@ -596,7 +598,7 @@ function buildResponseContext(type, value, pCtx) {
 
 // ─── game:end-turn ─────────────────────────────────────────────────────────
 
-export function handleEndTurn(io, socket) {
+export function handleEndTurn(io, socket, saveMatch) {
 	const { userId } = socket.data;
 	const gs = getGameForSocket(socket);
 	if (!gs) return gameError(socket, "No active game");
@@ -660,7 +662,7 @@ export function handleEndTurn(io, socket) {
 		}
 
 		if (roundDone) {
-			endRound(io, gs);
+			endRound(io, gs, saveMatch);
 		} else {
 			broadcastDelta(io, gs);
 		}
@@ -672,9 +674,21 @@ export function handleEndTurn(io, socket) {
 	gameError(socket, "Cannot end turn in this phase");
 }
 
-function endRound(io, gs) {
+function endRound(io, gs, saveMatch) {
 	if (checkEndGame(gs)) {
 		gs.phase = "finished";
+		const match = completedValeMatch(gs);
+		const saved = persistValeMatch(saveMatch, match);
+		if (saved) void saved.then(() => finishGame(io, gs, match));
+		else finishGame(io, gs, match);
+		return;
+	}
+	startRound(gs);
+	broadcastGameState(io, gs);
+}
+
+function finishGame(io, gs, match) {
+	if (getGame(gs.roomId) === gs) {
 		const room = getRoom(gs.roomId);
 		if (room) {
 			room.status = "waiting";
@@ -682,23 +696,20 @@ function endRound(io, gs) {
 		deleteGame(gs.roomId);
 		// Deliver final standings once to current players. Waiting-room state
 		// requests must not replay this completed game after a join or reconnect.
-		broadcastGameState(io, gs);
+		broadcastGameState(io, gs, publicStandings(match.players));
 		if (room) {
 			io.to(room.id).emit(RoomEvents.UPDATED, { roomDetail: toRoomDetail(room) });
 			io.to("lobby").emit(LobbyEvents.ROOM_UPDATED, toRoomInfo(room));
 		}
-		return;
 	}
-	// Start next round
-	startRound(gs);
-	broadcastGameState(io, gs);
 }
 
 // ─── Helper: find game state for a socket ────────────────────────────────
 
 function getGameForSocket(socket) {
 	const room = getRoomBySocketId(socket.id);
-	return room?.status === "in-progress" && !getTransaction(room.id) ? getGame(room.id) : null;
+	const game = room?.status === "in-progress" && !getTransaction(room.id) ? getGame(room.id) : null;
+	return game?.phase === "finished" ? null : game;
 }
 
 export function handleSummon(io, socket, payload) {

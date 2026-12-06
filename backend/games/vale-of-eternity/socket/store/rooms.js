@@ -230,8 +230,12 @@ export function toRoomDetail(room) {
 	};
 }
 
-export function toValeMember({ userId, username, avatarId }) {
-	return { ...roomMemberIdentity({ userId, displayName: username, avatarId }), username };
+export function toValeMember({ userId, username, avatarId, isIdle }) {
+	return {
+		...roomMemberIdentity({ userId, displayName: username, avatarId }),
+		username,
+		...(isIdle && { isIdle: true }),
+	};
 }
 
 /**
@@ -262,6 +266,7 @@ export function updatePlayerSocketId(roomId, userId, newSocketId, profile) {
 	if (!player) return false;
 	player.socketId = newSocketId;
 	player.isConnected = true;
+	player.isIdle = false;
 	if (profile) {
 		player.username = profile.username;
 		player.avatarId = profile.avatarId;
@@ -287,6 +292,7 @@ export function setPlayerConnected(roomId, userId, isConnected) {
 	const player = roomMembers(room).find((p) => p.userId === userId);
 	if (!player) return false;
 	player.isConnected = isConnected;
+	if (!isConnected) player.isIdle = false;
 	return true;
 }
 

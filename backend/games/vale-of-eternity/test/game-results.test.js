@@ -4,8 +4,20 @@ import { registerSocketHandlers } from "../socket/index.js";
 import { GameEvents, RoomEvents } from "../socket/contracts.js";
 import { createRoom, addPlayer, removePlayer } from "../socket/store/rooms.js";
 import { createGame, getGame, deleteGame } from "../socket/store/game.js";
+import { completedValeMatch } from "../results.js";
 
-test("finished results are delivered at game end, not replayed in the waiting room", () => {
+test("Vale shares the rank for equal scores and summoned card counts", () => {
+	const game = { players: [
+		{ userId: "a", score: 70, area: [] },
+		{ userId: "b", score: 70, area: [1] },
+		{ userId: "c", score: 60, area: [2, 3] },
+		{ userId: "d", score: 70, area: [4] },
+	] };
+	assert.deepEqual(completedValeMatch(game).players.map(({ userId, rank }) => [userId, rank]),
+		[["b", 1], ["d", 1], ["a", 3], ["c", 4]]);
+});
+
+test("finished results are saved once before delivery and are not replayed in the waiting room", async () => {
 	const events = [];
 	let connect;
 	const io = {
@@ -14,7 +26,12 @@ test("finished results are delivered at game end, not replayed in the waiting ro
 		to(target) { return { emit: (event, payload) => events.push({ target, event, payload }) }; },
 		sockets: new Map(),
 	};
-	registerSocketHandlers(io);
+	const saved = [];
+	const pendingSave = Promise.withResolvers();
+	registerSocketHandlers(io, undefined, undefined, (match) => {
+		saved.push(match);
+		return pendingSave.promise;
+	});
 	const makeSocket = (id, userId) => {
 		const handlers = new Map();
 		const socket = {
@@ -43,12 +60,28 @@ test("finished results are delivered at game end, not replayed in the waiting ro
 		game.round = 10;
 		game.activePlayerIndex = 0;
 		game.firstPlayerIndex = 0;
+		game.players[0].score = 40;
+		game.players[0].hand = [2];
+		game.players[0].area = [1];
+		game.players[1].score = 40;
 		host.request(GameEvents.END_TURN);
+		host.request(GameEvents.END_TURN);
+		await Promise.resolve();
+		assert.equal(saved.length, 1);
+		assert.equal(saved[0]._id, game.matchId);
+		assert.deepEqual(saved[0].players.map(({ userId, rank, details }) => [userId, rank, details.score, details.summonedCardIds]),
+			[["host", 1, 40, [1]], ["guest", 2, 40, []]]);
+		assert.ok(saved[0].players.every((player) => !("hand" in player.details)));
+		assert.ok(!events.some(({ event }) => event === GameEvents.STATE));
+		pendingSave.resolve();
+		await new Promise(setImmediate);
 		assert.equal(room.status, "waiting");
 		assert.equal(getGame(room.id), null);
 		const finalStates = events.filter(({ event }) => event === GameEvents.STATE);
 		assert.equal(finalStates.length, 2);
 		assert.ok(finalStates.every(({ payload }) => payload.phase === "finished"));
+		assert.deepEqual(finalStates[0].payload.finalStandings.map(({ rank }) => rank), [1, 2]);
+		assert.ok(finalStates[0].payload.finalStandings.every((player) => !("userId" in player)));
 		const endTurnEvent = events.find(({ event }) => event === GameEvents.ACTION)?.payload;
 		assert.equal(endTurnEvent?.userId, "host");
 		assert.equal(endTurnEvent?.automatic, true);

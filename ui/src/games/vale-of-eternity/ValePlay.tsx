@@ -12,7 +12,11 @@ import './sprites.css'
 import './reference.css'
 import './play.css'
 
-export default function ValePlay({ user, language }: { user: SessionUser; language: Language }) {
+export default function ValePlay({ user, language, accountPageOpen }: {
+  user: SessionUser
+  language: Language
+  accountPageOpen: boolean
+}) {
   const [socket] = useState(() => createGameSocket(VALE_GAME_ID))
   const [connection, setConnection] = useState<'connecting' | 'connected' | 'unavailable'>('connecting')
 
@@ -39,8 +43,8 @@ export default function ValePlay({ user, language }: { user: SessionUser; langua
   return (
     <ValeLanguageContext.Provider value={language}>
       <ValePlayContext.Provider value={{ socket, member, connection }}>
-        <section className="vale-play">
-          {connection === 'unavailable' && (
+        <section className={accountPageOpen ? 'contents' : 'vale-play'}>
+          {connection === 'unavailable' && !accountPageOpen && (
             <div className="mb-3 flex flex-wrap items-center gap-3 rounded-lg bg-paper p-3 text-ink">
               <p role="alert" className="m-0">{getText(language, 'gameConnectionUnavailable')}</p>
               <button className="secondary-button" type="button" onClick={() => {
@@ -49,7 +53,7 @@ export default function ValePlay({ user, language }: { user: SessionUser; langua
               }}>{messages.retry}</button>
             </div>
           )}
-          <Suspense fallback={<p role="status">{messages.loading}</p>}>
+          <Suspense fallback={accountPageOpen ? null : <p role="status">{messages.loading}</p>}>
             <Outlet />
           </Suspense>
         </section>

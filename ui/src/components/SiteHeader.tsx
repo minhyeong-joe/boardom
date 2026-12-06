@@ -10,7 +10,7 @@ import logo from '../assets/logo.png'
 
 type AccountProps = {
   language: Language
-  roomNavigationGuardRef: RefObject<((destination: string) => void) | null>
+  activeRoomPath?: string
   displayName?: string | null
   avatarId?: string
   onLogout: () => void
@@ -19,6 +19,7 @@ type AccountProps = {
 }
 
 type HeaderProps = AccountProps & {
+  roomNavigationGuardRef: RefObject<((destination: string) => void) | null>
   home: string
   darkMode: boolean
   onToggleTheme: () => void
@@ -28,14 +29,16 @@ function isSameTabClick(event: MouseEvent<HTMLAnchorElement>) {
   return !event.defaultPrevented && event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey
 }
 
-function AccountMenu({ language, displayName, avatarId, onLogout, loggingOut, logoutError, roomNavigationGuardRef }: AccountProps & {
+function AccountMenu({ language, displayName, avatarId, onLogout, loggingOut, logoutError, activeRoomPath }: AccountProps & {
   displayName: string
 }) {
-  const { pathname } = useLocation()
+  const { pathname, state } = useLocation()
   const [open, setOpen] = useState(false)
   const account = useRef<HTMLDivElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
   const messages = translations[language]
+  const switchingRoomAccountPages = !!activeRoomPath && pathname !== activeRoomPath
+  const returnToRoom = activeRoomPath === pathname || state?.roomPath === activeRoomPath
 
   useEffect(() => {
     if (!open) return
@@ -78,29 +81,27 @@ function AccountMenu({ language, displayName, avatarId, onLogout, loggingOut, lo
       </button>
       <div className="account-options" id="header-account-options" hidden={!open}>
         <ul>
-          <li>
-            <Link
-              to="/profile"
-              state={{ returnToPrevious: true }}
-              aria-current={pathname === '/profile' ? 'page' : undefined}
-              onClick={(event) => {
-                setOpen(false)
-                if (!isSameTabClick(event)) return
-                if (pathname === '/profile') {
-                  event.preventDefault()
-                  trigger.current?.focus()
-                  return
-                }
-                const guard = roomNavigationGuardRef.current
-                if (guard) {
-                  event.preventDefault()
-                  trigger.current?.focus()
-                  guard('/profile')
-                }
-              }}
-            ><UserRound size={16} aria-hidden="true" />{messages.profile}</Link>
-          </li>
-          <li><button type="button" disabled><History size={16} aria-hidden="true" />{messages.matchHistory}</button></li>
+          {[
+            { to: '/profile', label: messages.profile, Icon: UserRound },
+            { to: '/match-history', label: messages.matchHistory, Icon: History },
+          ].map(({ to, label, Icon }) => (
+            <li key={to}>
+              <Link
+                to={to}
+                replace={switchingRoomAccountPages}
+                state={{ returnToPrevious: true, roomPath: returnToRoom ? activeRoomPath : undefined }}
+                aria-current={pathname === to ? 'page' : undefined}
+                onClick={(event) => {
+                  setOpen(false)
+                  if (!isSameTabClick(event)) return
+                  if (pathname === to) {
+                    event.preventDefault()
+                    trigger.current?.focus()
+                  }
+                }}
+              ><Icon size={16} aria-hidden="true" />{label}</Link>
+            </li>
+          ))}
           <li>
             <button className="account-logout" type="button" aria-disabled={loggingOut} onClick={onLogout}>
               <LogOut size={16} aria-hidden="true" />{loggingOut ? messages.working : messages.logout}
@@ -127,7 +128,7 @@ export function SiteHeader({ home, roomNavigationGuardRef, displayName, darkMode
         guard(home)
       }}><img src={logo} alt="Boardom" /></Link>
       <div className="flex min-w-0 items-center gap-2">
-        {displayName && <AccountMenu key={pathname} displayName={displayName} roomNavigationGuardRef={roomNavigationGuardRef} {...accountProps} />}
+        {displayName && <AccountMenu key={pathname} displayName={displayName} {...accountProps} />}
         <button
           className="theme-toggle"
           type="button"

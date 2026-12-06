@@ -51,6 +51,43 @@ function makeRoom() {
 	return { host, roomId: roomDetail.id, connectUser };
 }
 
+test("idle presence follows the room connection without affecting chat", () => {
+	const { host, roomId, connectUser } = makeRoom();
+	const player = connectUser("player");
+	const spectator = connectUser("spectator");
+	const otherTab = connectUser("player", "other-tab");
+	assert.equal(player.request(RoomEvents.JOIN, { roomId, password: "fixture" }).ok, true);
+	assert.equal(spectator.request(RoomEvents.JOIN, { roomId, password: "fixture" }).ok, true);
+
+	const roomDetail = () => host.last(RoomEvents.UPDATED).roomDetail;
+	const playerPresence = () => roomDetail().players.find((member) => member.userId === "player");
+	player.request(RoomEvents.SET_IDLE, { roomId, isIdle: true });
+	assert.equal(playerPresence().isConnected, true);
+	assert.equal(playerPresence().isIdle, true);
+	otherTab.request(RoomEvents.SET_IDLE, { roomId, isIdle: false });
+	player.request(RoomEvents.SET_IDLE, { roomId: "unrelated", isIdle: false });
+	assert.equal(playerPresence().isIdle, true);
+	assert.equal(player.request(ChatEvents.SEND, { roomId, requestId: "idle-message", text: "Still here" }).ok, true);
+	assert.equal(host.last(ChatEvents.ENTRY).entry.text, "Still here");
+
+	player.request(RoomEvents.SET_IDLE, { roomId, isIdle: false });
+	assert.equal(playerPresence().isIdle, undefined);
+	player.request(RoomEvents.SET_IDLE, { roomId, isIdle: true });
+	assert.equal(otherTab.request(RoomEvents.RESUME, { roomId }).ok, true);
+	assert.equal(playerPresence().isIdle, undefined);
+
+	spectator.request(RoomEvents.SET_IDLE, { roomId, isIdle: true });
+	assert.equal(roomDetail().spectators[0].isIdle, true);
+	spectator.leave(roomId);
+	spectator.request("disconnect");
+	assert.equal(roomDetail().spectators[0].isIdle, undefined);
+	const reconnectedSpectator = connectUser("spectator", "spectator-reconnected");
+	assert.equal(reconnectedSpectator.request(RoomEvents.RESUME, { roomId }).ok, true);
+	reconnectedSpectator.request(RoomEvents.LEAVE, { roomId });
+	otherTab.request(RoomEvents.LEAVE, { roomId });
+	host.request(RoomEvents.LEAVE, { roomId });
+});
+
 test("players and spectators share chat from their current entrance onward", () => {
 	const { host, roomId, connectUser } = makeRoom();
 	const join = (socket) => socket.request(RoomEvents.JOIN, { roomId, password: "fixture" });

@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import mongoose from "mongoose";
 import { outsideRoomFilter } from "../realtime/room-membership.js";
 import AuthSession from "../models/AuthSession.js";
+import { removeMatchAccount } from "../matches/persistence.js";
 import User, {
 	claimDisplayName,
 	DisplayNameTakenError,
@@ -287,6 +288,7 @@ export async function updateProfile(req, res) {
 		throw error;
 	}
 	if (!user) return sendAuthError(res, 401, "sessionUnavailable");
+	if (changes.avatarId !== undefined) req.app.locals.updateGameAvatar?.(user.id, user.avatarId);
 	return res.json({ user: userResponse(user) });
 }
 
@@ -346,6 +348,7 @@ export async function deleteAccount(req, res) {
 		const session = await findActiveSession(req, transaction);
 		if (!session) return false;
 		await User.deleteOne({ _id: session.userId }, { session: transaction });
+		await removeMatchAccount(session.userId, transaction);
 		await AuthSession.deleteMany(
 			{ userId: session.userId },
 			{ session: transaction },

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { ArrowLeft, Check, Pencil } from "lucide-react";
 import { Link, useLocation, useNavigate } from "react-router";
@@ -24,16 +24,13 @@ type ProfileProps = {
 	user: SessionUser;
 	language: Language;
 	home: string;
+	roomPath?: string;
 	loggingOut: boolean;
 	onUpdate: (user: SessionUser) => void;
 	onSessionEnd: () => void;
 };
 
 type Action = "name" | "avatar" | "password" | "delete";
-type ProfileLocationState = {
-	returnToPrevious?: boolean;
-	roomReconnectDeadline?: number;
-};
 type SuccessKey = "displayNameSaved" | "avatarSaved" | "passwordChanged";
 type PasswordError =
 	| "passwordRequired"
@@ -49,37 +46,16 @@ export function ProfileScreen({
 	user,
 	language,
 	home,
+	roomPath,
 	loggingOut,
 	onUpdate,
 	onSessionEnd,
 }: ProfileProps) {
 	const navigate = useNavigate();
 	const { state } = useLocation();
-	const { returnToPrevious, roomReconnectDeadline } = (state as ProfileLocationState | null) ?? {};
+	const returnToPrevious = state?.returnToPrevious === true && (!roomPath || state.roomPath === roomPath);
 	const messages = translations[language];
-	const [clock, setClock] = useState(Date.now);
-	const reconnectSeconds = roomReconnectDeadline === undefined
-		? null
-		: Math.max(0, Math.ceil((roomReconnectDeadline - clock) / 1000));
-	const nameLocked = reconnectSeconds !== null && reconnectSeconds > 0;
-	const reconnectNotice = reconnectSeconds === null ? null : (
-		<p className="mb-3 rounded-lg border border-warning-line bg-warning-surface px-3 py-2 text-sm text-warning"
-			role={reconnectSeconds ? "timer" : "status"}>
-			{reconnectSeconds
-				? messages.profileReconnectCountdown.replace("{seconds}", String(reconnectSeconds))
-				: messages.profileReconnectExpired}
-		</p>
-	);
-
-	useEffect(() => {
-		if (roomReconnectDeadline === undefined) return;
-		const timer = window.setInterval(() => {
-			const now = Date.now();
-			setClock(now);
-			if (now >= roomReconnectDeadline) window.clearInterval(timer);
-		}, 1000);
-		return () => window.clearInterval(timer);
-	}, [roomReconnectDeadline]);
+	const nameLocked = roomPath !== undefined;
 
 	const currentAvatar = getAvatar(user.avatarId);
 	const [displayName, setDisplayName] = useState(user.displayName ?? "");
@@ -210,16 +186,15 @@ export function ProfileScreen({
 			{returnToPrevious ? (
 				<button className="game-back-link cursor-pointer" type="button" onClick={() => navigate(-1)}>
 					<ArrowLeft size={16} aria-hidden="true" />
-					{roomReconnectDeadline === undefined ? messages.profileBack : messages.profileBackToRoom}
+					{roomPath ? messages.backToRoom : messages.back}
 				</button>
 			) : (
-				<Link className="game-back-link" to={home}>
+				<Link className="game-back-link" to={roomPath ?? home} replace={!!roomPath}>
 					<ArrowLeft size={16} aria-hidden="true" />
-					{user.displayName ? messages.backToCatalog : messages.backToDisplayNameSetup}
+					{roomPath ? messages.backToRoom : user.displayName ? messages.backToCatalog : messages.backToDisplayNameSetup}
 				</Link>
 			)}
 			<h1>{messages.profile}</h1>
-			{reconnectNotice}
 
 			<div className="profile-layout grid items-start gap-4">
 				<section
@@ -405,7 +380,6 @@ export function ProfileScreen({
 				}}
 			>
 				<h2 id="name-dialog-title">{messages.editDisplayName}</h2>
-				{reconnectNotice}
 				<form
 					onSubmit={saveDisplayName}
 					aria-busy={pending === "name"}
@@ -451,7 +425,6 @@ export function ProfileScreen({
 				}}
 			>
 				<h2 id="avatar-dialog-title">{messages.chooseAvatar}</h2>
-				{reconnectNotice}
 				<form onSubmit={saveAvatar} aria-busy={pending === "avatar"}>
 					<fieldset className="profile-avatar-fieldset" disabled={busy}>
 						<legend className="sr-only">{messages.avatar}</legend>

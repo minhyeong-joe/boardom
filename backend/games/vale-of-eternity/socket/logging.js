@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import { GameEvents } from "./contracts.js";
 import { CardData } from "./effects/cardData.js";
 import { VALE_GAME_ID } from "./game-id.js";
@@ -69,7 +68,7 @@ export function describeResponse(game, type, value, context) {
 function matchLog(game) {
 	let match = matchLogs.get(game);
 	if (!match) {
-		match = { id: randomUUID(), sequence: 0, drawCount: 0 };
+		match = { sequence: 0, drawCount: 0 };
 		matchLogs.set(game, match);
 	}
 	return match;
@@ -118,7 +117,7 @@ export function logSocketEvent(event, {
 		gameId: VALE_GAME_ID,
 		event,
 		roomId,
-		matchId: match?.id,
+		matchId: game?.matchId,
 		sequence,
 	};
 	console.log(JSON.stringify({

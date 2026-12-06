@@ -27,11 +27,15 @@ export function RoomChat({
 	userId,
 	open,
 	onToggle,
+	profileMemberIds,
+	onOpenProfile,
 }: {
 	roomId: string;
 	userId: string;
 	open: boolean;
 	onToggle: () => void;
+	profileMemberIds: ReadonlySet<string>;
+	onOpenProfile: (userId: string) => void;
 }) {
 	const { socket } = useValePlay();
 	const { t } = useI18n();
@@ -321,7 +325,16 @@ export function RoomChat({
 											className={`min-w-0 wrap-anywhere ${isMessage ? "text-ink" : "text-muted"}`}
 										>
 											{beforeName}
-											<strong className={nameColor}>{entry.username}</strong>
+											{profileMemberIds.has(entry.userId) ? (
+												<button
+													type="button"
+													aria-haspopup="dialog"
+													className={`cursor-pointer rounded-sm font-bold hover:underline ${nameColor}`}
+													onClick={() => onOpenProfile(entry.userId)}
+												>{entry.username}</button>
+											) : (
+												<strong className={nameColor}>{entry.username}</strong>
+											)}
 											{afterName}
 										</p>
 									</li>

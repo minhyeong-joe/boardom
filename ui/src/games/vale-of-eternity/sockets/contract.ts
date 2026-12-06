@@ -1,4 +1,5 @@
 import type { RoomMemberIdentity } from '../../../../../shared/room-member';
+import type { ValeStanding } from '../../../../../shared/match-history';
 
 // ********** Lobby Events **********
 
@@ -27,6 +28,7 @@ export const RoomEvents = {
     /** client -> server | payload: RoomUpdatePayload  | Update room settings (host only, waiting status only) */
     UPDATE:  'room:update',
     SET_ROLE: 'room:set-role',
+    SET_IDLE: 'room:set-idle',
     SPECTATING_DISABLED: 'room:spectating-disabled',
     /** server -> client | payload: RoomJoinedPayload  | Sent to all room sockets when any player joins */
     JOINED:  'room:joined',
@@ -97,10 +99,12 @@ export interface RoomInfo {
     status: 'waiting' | 'in-progress' | 'finished';
 }
 
+type RoomMember = RoomMemberIdentity & { username: string; isIdle?: boolean };
+
 export interface RoomDetail extends RoomInfo {
     reconnectGraceMs?: number;
-    spectators?: (RoomMemberIdentity & { username: string })[];
-    players: (RoomMemberIdentity & { username: string; isConnected: boolean; isReady: boolean })[];
+    spectators?: RoomMember[];
+    players: (RoomMember & { isConnected: boolean; isReady: boolean })[];
 }
 
 export interface RoomJoinedPayload {
@@ -110,6 +114,13 @@ export interface RoomJoinedPayload {
 export interface RoomLeftPayload {
     roomId: string;
     roomDetail?: RoomDetail;
+    finalStandings?: ValeStanding[];
+}
+
+export interface GameEndedPayload {
+    reason: string;
+    roomId?: string;
+    finalStandings?: ValeStanding[];
 }
 
 export interface RoomUpdatedPayload {
@@ -194,7 +205,7 @@ export const GameEvents = {
     INTERACTION: 'game:interaction',
     /** An action failed validation. payload: { code: string; message: string } */
     ERROR:       'game:error',
-    /** Game ended mid-match (player permanently left). payload: { reason: string; username: string } */
+    /** Game interrupted or room access expired. Payload: GameEndedPayload. */
     ENDED:       'game:ended',
     /** Broadcast to all room sockets after any player takes a game action. payload: GameActionPayload */
     ACTION:      'game:action',
@@ -266,6 +277,7 @@ export interface ServerPlayer extends RoomMemberIdentity {
 }
 
 export interface ServerGameState {
+    finalStandings?: ValeStanding[];
     viewedPlayerId?: string;
     roomId: string;
     round: number;
