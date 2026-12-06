@@ -1,0 +1,82 @@
+.vale-reference-dark {
+  --paper: var(--color-slate-800);
+  --surface: var(--color-slate-700);
+  --ink: var(--color-slate-100);
+  --muted: var(--color-slate-300);
+  --line: var(--color-slate-600);
+  --selected: var(--color-slate-700);
+  --action-green: var(--color-emerald-400);
+  --action-green-hover: var(--color-emerald-300);
+}
+
+.vale-reference-dark .vale-rulebook .vale-card-callout {
+  color: var(--color-slate-900);
+}
+
+.vale-reference-banner {
+  min-height: clamp(8rem, 14vw, 12rem);
+  background: #162923;
+}
+
+.vale-reference-banner img {
+  /* Crop to the illustration below the title printed on the artwork. */
+  height: 250%;
+}
+
+.vale-reference-banner::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -10;
+  background: linear-gradient(180deg, rgb(13 22 25 / 62%), rgb(13 22 25 / 78%));
+}
+
+.vale-reference-banner h1 {
+  margin: 0;
+  max-width: 30ch;
+  overflow-wrap: anywhere;
+}
+
+.vale-reference-tabs [role="tab"] {
+  border-bottom: 3px solid transparent;
+}
+
+.vale-reference-tabs [role="tab"]:hover {
+  background: var(--surface);
+}
+
+.vale-reference-tabs [aria-selected="true"] {
+  border-bottom-color: var(--action-green);
+  background: var(--paper);
+  color: var(--action-green-hover);
+}
+
+.vale-rulebook {
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+@layer base {
+  :where(.vale-rulebook) :is(ol, ul) {
+    padding-inline-start: 0;
+  }
+}
+
+.vale-rulebook a[href^="#"]:not(.vale-card-callout) {
+  color: var(--action-green-hover);
+  text-decoration: underline;
+  text-underline-offset: .14em;
+}
+
+.vale-rulebook .vale-card-callout {
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.vale-rulebook [id] {
+  scroll-margin-top: 1rem;
+}
+
+.vale-board-example .vale-game-board {
+  background-color: var(--color-slate-700);
+}

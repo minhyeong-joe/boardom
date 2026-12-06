@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import type { MouseEvent, RefObject } from 'react'
 import { ChevronDown, History, LogOut, UserRound } from 'lucide-react'
 import { Link, useLocation } from 'react-router'
 import type { authErrorMessage } from '../api/authApi'
@@ -10,6 +11,7 @@ import logo from '../assets/logo.png'
 type HeaderProps = {
   language: Language
   home: string
+  roomNavigationGuardRef: RefObject<((destination: string) => void) | null>
   displayName?: string | null
   avatarId?: string
   onLogout: () => void
@@ -17,9 +19,14 @@ type HeaderProps = {
   logoutError: ReturnType<typeof authErrorMessage> | null
 }
 
-function AccountMenu({ language, displayName, avatarId, onLogout, loggingOut, logoutError }: Omit<HeaderProps, 'home' | 'displayName'> & {
+function isSameTabClick(event: MouseEvent<HTMLAnchorElement>) {
+  return !event.defaultPrevented && event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey
+}
+
+function AccountMenu({ language, displayName, avatarId, onLogout, loggingOut, logoutError, roomNavigationGuardRef }: Omit<HeaderProps, 'home' | 'displayName'> & {
   displayName: string
 }) {
+  const { pathname } = useLocation()
   const [open, setOpen] = useState(false)
   const account = useRef<HTMLDivElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
@@ -66,7 +73,28 @@ function AccountMenu({ language, displayName, avatarId, onLogout, loggingOut, lo
       </button>
       <div className="account-options" id="header-account-options" hidden={!open}>
         <ul>
-          <li><Link to="/profile" onClick={() => setOpen(false)}><UserRound size={16} aria-hidden="true" />{messages.profile}</Link></li>
+          <li>
+            <Link
+              to="/profile"
+              state={{ returnToPrevious: true }}
+              aria-current={pathname === '/profile' ? 'page' : undefined}
+              onClick={(event) => {
+                setOpen(false)
+                if (!isSameTabClick(event)) return
+                if (pathname === '/profile') {
+                  event.preventDefault()
+                  trigger.current?.focus()
+                  return
+                }
+                const guard = roomNavigationGuardRef.current
+                if (guard) {
+                  event.preventDefault()
+                  trigger.current?.focus()
+                  guard('/profile')
+                }
+              }}
+            ><UserRound size={16} aria-hidden="true" />{messages.profile}</Link>
+          </li>
           <li><button type="button" disabled><History size={16} aria-hidden="true" />{messages.matchHistory}</button></li>
           <li>
             <button className="account-logout" type="button" aria-disabled={loggingOut} onClick={onLogout}>
@@ -80,13 +108,18 @@ function AccountMenu({ language, displayName, avatarId, onLogout, loggingOut, lo
   )
 }
 
-export function SiteHeader({ home, displayName, ...accountProps }: HeaderProps) {
+export function SiteHeader({ home, roomNavigationGuardRef, displayName, ...accountProps }: HeaderProps) {
   const { pathname } = useLocation()
 
   return (
     <header className="site-header flex items-center justify-between gap-4 bg-paper">
-      <Link className="header-logo" to={home}><img src={logo} alt="Boardom" /></Link>
-      {displayName && <AccountMenu key={pathname} displayName={displayName} {...accountProps} />}
+      <Link className="header-logo" to={home} onClick={(event) => {
+        const guard = roomNavigationGuardRef.current
+        if (!guard || !isSameTabClick(event)) return
+        event.preventDefault()
+        guard(home)
+      }}><img src={logo} alt="Boardom" /></Link>
+      {displayName && <AccountMenu key={pathname} displayName={displayName} roomNavigationGuardRef={roomNavigationGuardRef} {...accountProps} />}
     </header>
   )
 }

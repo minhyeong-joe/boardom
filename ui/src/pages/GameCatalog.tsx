@@ -1,11 +1,13 @@
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { ArrowLeft, BookOpen, Clock3, Dices, Gauge, Play, Users } from "lucide-react";
-import { Link, useParams } from "react-router";
+import { Link, Navigate, useParams } from "react-router";
 import { CatalogFilter } from "../components/CatalogFilter";
 import { complexityTiers, games, playTimeCategories } from "../data/games";
 import type { Game } from "../data/games";
 import { translations } from "../i18n/translations";
 import type { Language } from "../i18n/translations";
+
+const ValeHowToPlay = lazy(() => import("../games/vale-of-eternity/ValeHowToPlay"));
 
 function range(min: number, max: number) {
 	return min === max ? String(min) : `${min}–${max}`;
@@ -169,6 +171,20 @@ export function GameDetail({
 	}
 
 	const title = game.title[language];
+	if (view === "room" && game.id === "vale-of-eternity") {
+		return <Navigate to="/vale-of-eternity/lobby" replace />;
+	}
+	if (view === "rules" && game.id === "vale-of-eternity" && game.rulebook) {
+		return (
+			<section className="game-detail vale-how-to-play">
+				<GameBackLink to={`/catalog/${game.id}`} label={messages.backToGame} />
+				<Suspense fallback={<p role="status">{messages.loading}</p>}>
+					<ValeHowToPlay language={language} title={title} banner={game.banner} rulebookUrl={game.rulebook.url} />
+				</Suspense>
+			</section>
+		);
+	}
+
 	if (view !== "detail") {
 		return (
 			<section className="panel game-subpage">
@@ -216,7 +232,7 @@ export function GameDetail({
 					<p className="game-description">{game.description[language]}</p>
 					{game.rulebook ? (
 						<div className="game-actions">
-							<Link className="game-action game-action-play" to="room">
+							<Link className="game-action game-action-play" to={game.id === "vale-of-eternity" ? "/vale-of-eternity/lobby" : "room"}>
 								<Play size={23} aria-hidden="true" />
 								{messages.play}
 							</Link>

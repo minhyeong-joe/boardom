@@ -39,10 +39,12 @@
 
 *, *::before, *::after { box-sizing: border-box; }
 body { margin: 0; min-width: 280px; }
-button, input, select { font: inherit; }
-button { cursor: pointer; }
-button:disabled { cursor: wait; opacity: .65; }
-:focus-visible { outline: 2px solid var(--focus-blue); outline-offset: 3px; }
+@layer base {
+  button, input, select { font: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--focus-blue); outline-offset: 3px; }
+}
+button:disabled:not(:where(.vale-game-surface *)) { cursor: wait; opacity: .65; }
 
 .app-shell {
   min-height: 100vh;
@@ -62,8 +64,9 @@ button:disabled { cursor: wait; opacity: .65; }
 }
 
 .site-footer {
+  --language-switch-bottom: max(.75rem, env(safe-area-inset-bottom));
   grid-area: footer;
-  padding: .75rem clamp(1rem, 4vw, 3rem) max(.75rem, env(safe-area-inset-bottom));
+  min-height: calc(3rem + var(--language-switch-bottom));
 }
 
 .header-logo { display: inline-flex; flex: 0 0 auto; width: min(9rem, 36vw); }
@@ -132,6 +135,7 @@ button:disabled { cursor: wait; opacity: .65; }
 
 .game-catalog, .game-detail, .game-subpage { align-self: start; }
 .game-catalog, .game-detail { width: min(100%, 76rem); }
+.vale-how-to-play { width: min(100%, 96rem); min-width: 0; }
 .panel.game-subpage { width: min(100%, 46rem); }
 .game-subpage h1 { margin-top: 1.2rem; text-align: start; }
 .game-subpage p, .game-subpage li { line-height: 1.6; }
@@ -337,6 +341,10 @@ button:disabled { cursor: wait; opacity: .65; }
 .secondary-button:hover { background: var(--surface); }
 
 .language-switch {
+  position: fixed;
+  left: max(clamp(1rem, 4vw, 3rem), env(safe-area-inset-left));
+  bottom: var(--language-switch-bottom);
+  z-index: 2;
   display: flex;
   gap: .2rem;
   padding: .2rem;
@@ -368,8 +376,8 @@ button:disabled { cursor: wait; opacity: .65; }
   box-shadow: 0 2px 0 #302b2110;
 }
 
-h1 { margin: 0 0 1.5rem; text-align: center; font-size: clamp(1.7rem, 5vw, 2.2rem); line-height: 1.15; }
-h1:lang(en) { letter-spacing: -.025em; }
+h1:not(:where(.vale-game-surface *)) { margin: 0 0 1.5rem; text-align: center; font-size: clamp(1.7rem, 5vw, 2.2rem); line-height: 1.15; }
+h1:lang(en):not(:where(.vale-game-surface *)) { letter-spacing: -.025em; }
 .session-panel { text-align: center; }
 .session-panel p { overflow-wrap: anywhere; }
 
@@ -386,9 +394,9 @@ h1:lang(en) { letter-spacing: -.025em; }
 .mode-switch button { min-height: 2.5rem; border-radius: .55rem; }
 .mode-switch button[aria-pressed="true"] { background: var(--selected); color: var(--ink); }
 
-form { display: grid; gap: .55rem; }
-label { font-weight: 650; font-size: .92rem; }
-input {
+:where(.panel) form { display: grid; gap: .55rem; }
+:where(.panel, .game-catalog) label { font-weight: 650; font-size: .92rem; }
+:where(.panel, .game-catalog) input {
   min-width: 0;
   width: 100%;
   min-height: 2.85rem;
@@ -399,7 +407,7 @@ input {
   color: var(--ink);
 }
 
-input + label { margin-top: .35rem; }
+:where(.panel) input + label { margin-top: .35rem; }
 .password-field { position: relative; min-width: 0; }
 .password-field input { padding-inline-end: 3rem; }
 .password-visibility {
