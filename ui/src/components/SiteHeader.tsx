@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { MouseEvent, RefObject } from 'react'
-import { ChevronDown, History, LogOut, UserRound } from 'lucide-react'
+import { ChevronDown, History, LogOut, Moon, Sun, UserRound } from 'lucide-react'
 import { Link, useLocation } from 'react-router'
 import type { authErrorMessage } from '../api/authApi'
 import { translations } from '../i18n/translations'
@@ -8,9 +8,8 @@ import type { Language } from '../i18n/translations'
 import { getAvatar } from '../data/avatars'
 import logo from '../assets/logo.png'
 
-type HeaderProps = {
+type AccountProps = {
   language: Language
-  home: string
   roomNavigationGuardRef: RefObject<((destination: string) => void) | null>
   displayName?: string | null
   avatarId?: string
@@ -19,11 +18,17 @@ type HeaderProps = {
   logoutError: ReturnType<typeof authErrorMessage> | null
 }
 
+type HeaderProps = AccountProps & {
+  home: string
+  darkMode: boolean
+  onToggleTheme: () => void
+}
+
 function isSameTabClick(event: MouseEvent<HTMLAnchorElement>) {
   return !event.defaultPrevented && event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey
 }
 
-function AccountMenu({ language, displayName, avatarId, onLogout, loggingOut, logoutError, roomNavigationGuardRef }: Omit<HeaderProps, 'home' | 'displayName'> & {
+function AccountMenu({ language, displayName, avatarId, onLogout, loggingOut, logoutError, roomNavigationGuardRef }: AccountProps & {
   displayName: string
 }) {
   const { pathname } = useLocation()
@@ -108,8 +113,10 @@ function AccountMenu({ language, displayName, avatarId, onLogout, loggingOut, lo
   )
 }
 
-export function SiteHeader({ home, roomNavigationGuardRef, displayName, ...accountProps }: HeaderProps) {
+export function SiteHeader({ home, roomNavigationGuardRef, displayName, darkMode, onToggleTheme, ...accountProps }: HeaderProps) {
   const { pathname } = useLocation()
+  const messages = translations[accountProps.language]
+  const ThemeIcon = darkMode ? Sun : Moon
 
   return (
     <header className="site-header flex items-center justify-between gap-4 bg-paper">
@@ -119,7 +126,19 @@ export function SiteHeader({ home, roomNavigationGuardRef, displayName, ...accou
         event.preventDefault()
         guard(home)
       }}><img src={logo} alt="Boardom" /></Link>
-      {displayName && <AccountMenu key={pathname} displayName={displayName} roomNavigationGuardRef={roomNavigationGuardRef} {...accountProps} />}
+      <div className="flex min-w-0 items-center gap-2">
+        {displayName && <AccountMenu key={pathname} displayName={displayName} roomNavigationGuardRef={roomNavigationGuardRef} {...accountProps} />}
+        <button
+          className="theme-toggle"
+          type="button"
+          aria-label={messages.darkMode}
+          aria-pressed={darkMode}
+          title={darkMode ? messages.switchToLightMode : messages.switchToDarkMode}
+          onClick={onToggleTheme}
+        >
+          <ThemeIcon size={19} aria-hidden="true" />
+        </button>
+      </div>
     </header>
   )
 }

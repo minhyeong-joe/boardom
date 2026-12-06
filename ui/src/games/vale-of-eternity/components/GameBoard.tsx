@@ -154,7 +154,7 @@ function ZoneCard({
 				<button
 					type="button"
 					onClick={() => onClaim(card)}
-					className="w-full text-xs font-bold py-1.5 rounded-md bg-amber-600/90 hover:bg-amber-500 text-white transition-colors cursor-pointer mt-1"
+					className="w-full text-xs font-bold py-1.5 rounded-md bg-action-gold hover:bg-action-gold-hover text-white transition-colors cursor-pointer mt-1"
 				>
 					{t("claim")}
 				</button>
@@ -169,7 +169,7 @@ function ZoneCard({
 							e.stopPropagation();
 							onSell(card);
 						}}
-						className="w-full text-xs font-bold py-1.5 rounded-md bg-amber-600/90 hover:bg-amber-500 text-white transition-colors cursor-pointer"
+						className="w-full text-xs font-bold py-1.5 rounded-md bg-action-gold hover:bg-action-gold-hover text-white transition-colors cursor-pointer"
 					>
 						{t("sell")}
 					</button>
@@ -179,7 +179,7 @@ function ZoneCard({
 							e.stopPropagation();
 							onTame(card);
 						}}
-						className="w-full text-xs font-bold py-1.5 rounded-md bg-sky-600/90 hover:bg-sky-500 text-white transition-colors cursor-pointer"
+						className="w-full text-xs font-bold py-1.5 rounded-md bg-action-blue hover:bg-action-blue-hover text-white transition-colors cursor-pointer"
 					>
 						{t("tame")}
 					</button>
@@ -245,7 +245,7 @@ export function GameBoard({
 
 	return (
 		<>
-			<div className="vale-game-board vale-game-surface min-w-0 max-w-full bg-slate-800/50 backdrop-blur-sm rounded-lg border border-slate-700/50 px-2.5 py-3">
+			<div className="vale-game-board vale-game-surface min-w-0 max-w-full bg-surface/50 backdrop-blur-sm rounded-lg border border-line/50 px-2.5 py-3">
 				<div
 					className="flex min-w-0 items-stretch gap-1.5 overflow-x-auto pr-2 focus-visible:outline-offset-[-2px]"
 					role="region"
@@ -254,13 +254,13 @@ export function GameBoard({
 				>
 					{/* Draw pile */}
 					<div className="flex flex-col items-center justify-center gap-1.5 flex-shrink-0">
-						<span className="text-slate-500 text-[10px] uppercase tracking-widest">
+						<span className="text-muted text-[10px] uppercase tracking-widest">
 							{t("draw")}
 						</span>
 						<div className="relative" data-anim="draw-pile">
 							<CardBack width={72} height={118} />
 							<div
-								className="absolute bg-slate-700 text-white font-bold rounded-full border border-slate-500 flex items-center justify-center"
+								className="absolute bg-raised text-ink font-bold rounded-full border border-field-line flex items-center justify-center"
 								style={{
 									top: -5,
 									right: -7,
@@ -276,7 +276,7 @@ export function GameBoard({
 					</div>
 
 					{/* Divider */}
-					<div className="w-px bg-slate-700/50 self-stretch flex-shrink-0" />
+					<div className="w-px bg-raised/50 self-stretch flex-shrink-0" />
 
 					{/* Family zones — cards spread flat */}
 					<div className="flex gap-6 flex-1 justify-center">
@@ -291,10 +291,10 @@ export function GameBoard({
 								{/* Cards spread in a row */}
 								{zone.cards.length === 0 ? (
 									<div
-										className="flex items-center justify-center rounded border border-dashed border-slate-600/60"
+										className="flex items-center justify-center rounded border border-dashed border-line/60"
 										style={{ width: ZONE_CARD_W, height: ZONE_CARD_H }}
 									>
-										<span className="text-slate-500 text-[10px]">{t("empty")}</span>
+										<span className="text-muted text-[10px]">{t("empty")}</span>
 									</div>
 								) : (
 									<div className="flex gap-1.5">
@@ -318,7 +318,7 @@ export function GameBoard({
 								)}
 
 								{/* Sell reward */}
-								<span className="text-slate-400 text-[9px] whitespace-nowrap">
+								<span className="text-muted text-[9px] whitespace-nowrap">
 									{t("sellReward", {
 										reward:
 											lang === "ko"
@@ -331,17 +331,17 @@ export function GameBoard({
 					</div>
 
 					{/* Divider */}
-					<div className="w-px bg-slate-700/50 self-stretch flex-shrink-0" />
+					<div className="w-px bg-raised/50 self-stretch flex-shrink-0" />
 
 					{/* Discard pile */}
 					<div className="flex flex-col items-center justify-center gap-1.5 flex-shrink-0">
-						<span className="text-slate-500 text-[10px] uppercase tracking-widest">
+						<span className="text-muted text-[10px] uppercase tracking-widest">
 							{t("discard")}
 						</span>
 						<div className="relative" data-anim="discard-pile">
 							<CardBack width={72} height={118} />
 							<div
-								className="absolute bg-slate-700 text-white font-bold rounded-full border border-slate-500 flex items-center justify-center"
+								className="absolute bg-raised text-ink font-bold rounded-full border border-field-line flex items-center justify-center"
 								style={{
 									top: -5,
 									right: -7,

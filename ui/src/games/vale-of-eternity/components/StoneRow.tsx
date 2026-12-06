@@ -91,9 +91,9 @@ export function StoneRow({
 			{(showEmpty || stones.red > 0) && (
 				<div className="flex items-center gap-0.5">
 					<StoneIcon type="stone-1" size={size} />
-					<span className={`${textClass} text-slate-300`}>×{stones.red}</span>
+					<span className={`${textClass} text-muted`}>×{stones.red}</span>
 					{vps && (
-						<span className={`${valClass} text-slate-400`}>
+						<span className={`${valClass} text-muted`}>
 							({stones.red * vps.red})
 						</span>
 					)}
@@ -102,9 +102,9 @@ export function StoneRow({
 			{(showEmpty || stones.blue > 0) && (
 				<div className="flex items-center gap-0.5">
 					<StoneIcon type="stone-3" size={size} />
-					<span className={`${textClass} text-slate-300`}>×{stones.blue}</span>
+					<span className={`${textClass} text-muted`}>×{stones.blue}</span>
 					{vps && (
-						<span className={`${valClass} text-slate-400`}>
+						<span className={`${valClass} text-muted`}>
 							({stones.blue * vps.blue})
 						</span>
 					)}
@@ -113,11 +113,11 @@ export function StoneRow({
 			{(showEmpty || stones.purple > 0) && (
 				<div className="flex items-center gap-0.5">
 					<StoneIcon type="stone-6" size={size} />
-					<span className={`${textClass} text-slate-300`}>
+					<span className={`${textClass} text-muted`}>
 						×{stones.purple}
 					</span>
 					{vps && (
-						<span className={`${valClass} text-slate-400`}>
+						<span className={`${valClass} text-muted`}>
 							({stones.purple * vps.purple})
 						</span>
 					)}
@@ -127,12 +127,12 @@ export function StoneRow({
 				stones.red === 0 &&
 				stones.blue === 0 &&
 				stones.purple === 0 && (
-					<span className={`${textClass} text-slate-300 italic`}>
+					<span className={`${textClass} text-muted italic`}>
 						{t("noStones")}
 					</span>
 				)}
 			{vps && (
-				<span className={`${valClass} text-slate-400 font-semibold`}>
+				<span className={`${valClass} text-muted font-semibold`}>
 					= {total}
 				</span>
 			)}

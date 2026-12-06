@@ -17,6 +17,7 @@ const ValeLobby = lazy(() => import('./games/vale-of-eternity/routes/lobby'))
 const ValeGameRoom = lazy(() => import('./games/vale-of-eternity/routes/gameRoom'))
 
 function App() {
+  const [darkMode, setDarkMode] = useState(() => document.documentElement.dataset.theme === 'dark')
   const [language, setLanguage] = useState<Language>(() => (
     localStorage.getItem('boardom_language') === 'ko' ? 'ko' : 'en'
   ))
@@ -52,6 +53,17 @@ function App() {
     setUser(sessionUser)
   }
 
+  function toggleTheme() {
+    const theme = darkMode ? 'light' : 'dark'
+    document.documentElement.dataset.theme = theme
+    setDarkMode(theme === 'dark')
+    try {
+      localStorage.setItem('boardom_theme', theme)
+    } catch {
+      // The toggle still works when browser storage is unavailable.
+    }
+  }
+
   async function onLogout() {
     if (loggingOut) return
     setLoggingOut(true)
@@ -71,6 +83,8 @@ function App() {
       <div className="app-shell">
         <SiteHeader
           home={home}
+          darkMode={darkMode}
+          onToggleTheme={toggleTheme}
           roomNavigationGuardRef={roomNavigationGuardRef}
           displayName={displayName ?? user?.username}
           avatarId={user?.avatarId}
@@ -97,7 +111,7 @@ function App() {
             <Routes>
               <Route path="/" element={user
                 ? <Navigate to={home} replace />
-                : <AuthScreen language={language} onSignedIn={onSignedIn} />}
+                : <AuthScreen language={language} darkMode={darkMode} onSignedIn={onSignedIn} />}
               />
               <Route path="/setup-display-name" element={user && !displayName ? (
                 <DisplayNameSetup
@@ -145,7 +159,7 @@ function App() {
           </div>
         </footer>
       </div>
-      <Toaster position="top-left" richColors duration={1500} />
+      <Toaster position="top-left" richColors duration={1500} theme={darkMode ? 'dark' : 'light'} />
     </BrowserRouter>
   )
 }

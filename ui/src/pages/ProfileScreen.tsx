@@ -62,7 +62,7 @@ export function ProfileScreen({
 		? null
 		: Math.max(0, Math.ceil((roomReconnectDeadline - clock) / 1000));
 	const reconnectNotice = reconnectSeconds === null ? null : (
-		<p className="mb-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950"
+		<p className="mb-3 rounded-lg border border-warning-line bg-warning-surface px-3 py-2 text-sm text-warning"
 			role={reconnectSeconds ? "timer" : "status"}>
 			{reconnectSeconds
 				? messages.profileReconnectCountdown.replace("{seconds}", String(reconnectSeconds))

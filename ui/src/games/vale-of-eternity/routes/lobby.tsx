@@ -103,7 +103,7 @@ export default function Lobby() {
 		direction: current.key === key ? (current.direction === "asc" ? "desc" : "asc") : key === "players" ? "desc" : "asc",
 	}));
 	const sortHeader = (label: string, key: typeof roomSort.key, align: "left" | "center" = "left") => (
-		<button type="button" onClick={() => toggleRoomSort(key)} className={`inline-flex items-center gap-1 hover:text-white ${align === "center" ? "justify-center" : ""}`} aria-label={`${label}, ${roomSort.key === key ? (roomSort.direction === "asc" ? "ascending" : "descending") : "not sorted"}`}>
+		<button type="button" onClick={() => toggleRoomSort(key)} className={`inline-flex items-center gap-1 hover:text-ink ${align === "center" ? "justify-center" : ""}`} aria-label={`${label}, ${roomSort.key === key ? (roomSort.direction === "asc" ? "ascending" : "descending") : "not sorted"}`}>
 			{label}
 			{roomSort.key !== key ? <ChevronsUpDown size={12} aria-hidden="true" /> : roomSort.direction === "asc" ? <ArrowUp size={12} aria-hidden="true" /> : <ArrowDown size={12} aria-hidden="true" />}
 		</button>
@@ -193,10 +193,10 @@ export default function Lobby() {
 
 				{/* Main Content */}
 				<div className="p-3 sm:p-6">
-					<div className="w-full rounded-lg bg-slate-800/95 p-3 shadow-xl sm:p-6">
+					<div className="w-full rounded-lg bg-surface/95 p-3 shadow-xl sm:p-6">
 						{/* Panel Header */}
 						<div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-6">
-							<p className="text-slate-300 text-sm">
+							<p className="text-muted text-sm">
 								{connection === "connecting" ? t("gameConnecting") : t("roomsAvailable", {
 									count: filteredRooms.length,
 									plural: filteredRooms.length !== 1 ? "s" : "",
@@ -205,20 +205,20 @@ export default function Lobby() {
 							<div className="flex w-full flex-wrap items-center gap-3 sm:w-auto">
 								{/* Search */}
 								<div className="relative min-w-28 flex-1 sm:flex-none">
-									<Search size={14} aria-hidden="true" className="inline-block absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs pointer-events-none" />
+									<Search size={14} aria-hidden="true" className="inline-block absolute left-3 top-1/2 -translate-y-1/2 text-muted text-xs pointer-events-none" />
 									<input
 										type="text"
 										placeholder={t("searchRooms")}
 										aria-label={t("searchRooms")}
 										value={searchQuery}
 										onChange={(e) => setSearchQuery(e.target.value)}
-										className="w-full sm:w-52 pl-9 pr-4 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white placeholder-slate-300 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 text-sm"
+										className="w-full sm:w-52 pl-9 pr-4 py-2 bg-field border border-field-line rounded-lg text-ink placeholder-muted focus:outline-none focus:border-focus-blue focus:ring-1 focus:ring-focus-blue text-sm"
 									/>
 								</div>
 								{/* Create Room */}
 								<button
 									onClick={handleCreateRoom} disabled={connection !== "connected"}
-									className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-4 rounded-lg transition-colors duration-200 cursor-pointer text-sm whitespace-nowrap"
+									className="flex items-center gap-2 bg-action-blue hover:bg-action-blue-hover text-white font-semibold py-2 px-4 rounded-lg transition-colors duration-200 cursor-pointer text-sm whitespace-nowrap"
 								>
 									<Plus size={14} aria-hidden="true" className="inline-block" />
 									{t("createRoom")}
@@ -230,23 +230,23 @@ export default function Lobby() {
 						<div className="overflow-x-auto">
 							<table className="vale-play-table w-full">
 								<thead>
-									<tr className="border-b border-slate-600">
-										<th className="text-left text-slate-400 text-xs font-semibold uppercase tracking-wide pb-3 pr-4">
+									<tr className="border-b border-line">
+										<th className="text-left text-muted text-xs font-semibold uppercase tracking-wide pb-3 pr-4">
 											{sortHeader(t("roomName"), "name")}
 										</th>
-										<th className="text-left text-slate-400 text-xs font-semibold uppercase tracking-wide pb-3 pr-4">
+										<th className="text-left text-muted text-xs font-semibold uppercase tracking-wide pb-3 pr-4">
 											{sortHeader(t("host"), "host")}
 										</th>
-										<th className="text-center text-slate-400 text-xs font-semibold uppercase tracking-wide pb-3 pr-4">
+										<th className="text-center text-muted text-xs font-semibold uppercase tracking-wide pb-3 pr-4">
 											{sortHeader(t("players"), "players", "center")}
 										</th>
-										<th className="text-center text-slate-400 text-xs font-semibold uppercase tracking-wide pb-3 pr-4">
+										<th className="text-center text-muted text-xs font-semibold uppercase tracking-wide pb-3 pr-4">
 											{t("firstPlayerMode")}
 										</th>
-										<th className="text-center text-slate-400 text-xs font-semibold uppercase tracking-wide pb-3 pr-4">
+										<th className="text-center text-muted text-xs font-semibold uppercase tracking-wide pb-3 pr-4">
 											{sortHeader(t("status"), "status", "center")}
 										</th>
-										<th className="text-center text-slate-400 text-xs font-semibold uppercase tracking-wide pb-3 pr-4">
+										<th className="text-center text-muted text-xs font-semibold uppercase tracking-wide pb-3 pr-4">
 											{sortHeader(t("access"), "access", "center")}
 										</th>
 										<th className="pb-3" />
@@ -257,10 +257,10 @@ export default function Lobby() {
 										<tr>
 											<td
 												colSpan={7}
-												className="text-center text-slate-400 py-10 text-sm"
+												className="text-center text-muted py-10 text-sm"
 											>
 										<div className="flex flex-col items-center gap-3">
-											<Castle size={30} aria-hidden="true" className="text-slate-400" />
+											<Castle size={30} aria-hidden="true" className="text-muted" />
 											<span>{t("noRooms")}</span>
 										</div>
 											</td>
@@ -276,18 +276,18 @@ export default function Lobby() {
 											return (
 												<tr
 													key={room.id}
-													className="hover:bg-slate-700/30 transition-colors duration-150"
+													className="hover:bg-raised/30 transition-colors duration-150"
 												>
 													{/* Room Name */}
 													<td className="py-3.5 pr-4">
-														<span className="text-white font-medium">
+														<span className="text-ink font-medium">
 															{room.name}
 														</span>
 													</td>
 
 													{/* Host */}
 													<td className="py-3.5 pr-4">
-														<span className="text-slate-300 text-sm">
+														<span className="text-muted text-sm">
 															{room.hostUsername}
 														</span>
 													</td>
@@ -295,11 +295,11 @@ export default function Lobby() {
 													{/* Players */}
 													<td className="py-3.5 pr-4 text-center">
 														<span
-															className={`text-sm font-medium ${isFull ? "text-red-400" : "text-slate-300"}`}
+															className={`text-sm font-medium ${isFull ? "text-danger-red" : "text-muted"}`}
 														>
 															{room.currentPlayers}/{room.maxPlayers}
 															{(room.allowSpectators || !!room.currentSpectators) && (
-																<span className="ml-2 whitespace-nowrap text-slate-300" aria-label={`${t("spectators")}: ${room.currentSpectators ?? 0}`}>
+																<span className="ml-2 whitespace-nowrap text-muted" aria-label={`${t("spectators")}: ${room.currentSpectators ?? 0}`}>
 																	<Eye size={14} aria-hidden="true" className="inline-block mr-1" />
 																	{room.currentSpectators ?? 0}
 																</span>
@@ -307,19 +307,19 @@ export default function Lobby() {
 														</span>
 													</td>
 
-													<td className="py-3.5 pr-4 text-center text-sm text-slate-300">
+													<td className="py-3.5 pr-4 text-center text-sm text-muted">
 														{t(room.firstPlayerMode ?? "rotating")}
 													</td>
 
 													{/* Status Badge */}
 													<td className="py-3.5 pr-4 text-center">
 														{room.status === "waiting" ? (
-															<span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-400 bg-emerald-900/40 px-2.5 py-1 rounded-full border border-emerald-700/40">
+															<span className="inline-flex items-center gap-1.5 text-xs font-medium text-positive bg-positive-surface px-2.5 py-1 rounded-full border border-positive-line">
 																<span className="w-1.5 h-1.5 bg-emerald-400 rounded-full" />
 																{t("waiting")}
 															</span>
 														) : (
-															<span className="inline-flex items-center gap-1.5 text-xs font-medium text-amber-400 bg-amber-900/40 px-2.5 py-1 rounded-full border border-amber-700/40">
+															<span className="inline-flex items-center gap-1.5 text-xs font-medium text-warning bg-warning-surface px-2.5 py-1 rounded-full border border-warning-line">
 																<span className="w-1.5 h-1.5 bg-amber-400 rounded-full animate-pulse" />
 																{t(room.status === "finished" ? "gameOver" : "inProgress")}
 															</span>
@@ -329,9 +329,9 @@ export default function Lobby() {
 													{/* Lock Icon */}
 													<td className="py-3.5 pr-4 text-center">
 														{room.isPrivate ? (
-															<Lock size={14} aria-hidden="true" className="inline-block text-amber-400 text-sm" />
+															<Lock size={14} aria-hidden="true" className="inline-block text-warning text-sm" />
 														) : (
-															<LockOpen size={14} aria-hidden="true" className="inline-block text-slate-500 text-sm" />
+															<LockOpen size={14} aria-hidden="true" className="inline-block text-muted text-sm" />
 														)}
 													</td>
 
@@ -340,7 +340,7 @@ export default function Lobby() {
 														<button
 															onClick={() => handleJoin(room)}
 															disabled={!isJoinable}
-															className="text-sm font-semibold py-1.5 px-4 rounded-lg transition-colors duration-200 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed bg-blue-600/80 hover:enabled:bg-blue-600 text-white"
+															className="text-sm font-semibold py-1.5 px-4 rounded-lg transition-colors duration-200 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed bg-action-blue hover:enabled:bg-action-blue-hover text-white"
 														>
 															{t(isJoinable && (isFull || room.status === "in-progress") ? "joinAsSpectator" : "join")}
 														</button>
@@ -354,13 +354,13 @@ export default function Lobby() {
 						</div>
 
 						{/* Legend */}
-						<div className="flex items-center gap-5 mt-5 pt-4 border-t border-slate-700/50">
-							<span className="flex items-center gap-1.5 text-xs text-slate-400">
-								<Lock size={14} aria-hidden="true" className="inline-block text-amber-400" />
+						<div className="flex items-center gap-5 mt-5 pt-4 border-t border-line/50">
+							<span className="flex items-center gap-1.5 text-xs text-muted">
+								<Lock size={14} aria-hidden="true" className="inline-block text-warning" />
 								{t("private")}
 							</span>
-							<span className="flex items-center gap-1.5 text-xs text-slate-400">
-								<LockOpen size={14} aria-hidden="true" className="inline-block text-slate-500" />
+							<span className="flex items-center gap-1.5 text-xs text-muted">
+								<LockOpen size={14} aria-hidden="true" className="inline-block text-muted" />
 								{t("public")}
 							</span>
 							</div>
@@ -373,16 +373,16 @@ export default function Lobby() {
 					ref={membershipDialogRef}
 					aria-labelledby="existing-room-message"
 					onCancel={(event) => event.preventDefault()}
-					className="vale-game-surface m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl border border-slate-600/70 bg-slate-900 p-8 text-center text-white shadow-2xl backdrop:bg-black/70 backdrop:backdrop-blur-sm"
+					className="vale-game-surface m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl border border-line/70 bg-paper p-8 text-center text-ink shadow-2xl backdrop:bg-black/70 backdrop:backdrop-blur-sm"
 				>
-					<p id="existing-room-message" className="mb-6 text-base font-semibold leading-relaxed text-slate-100">
+					<p id="existing-room-message" className="mb-6 text-base font-semibold leading-relaxed text-ink">
 						{t("existingRoom")}
 					</p>
 					<button
 						type="button"
 						autoFocus
 						onClick={() => void sendRoomCommand(RoomEvents.RESUME, { roomId: membership.id })}
-						className="inline-flex cursor-pointer items-center justify-center gap-2.5 rounded-lg bg-blue-600 px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-blue-950/40 transition-colors hover:bg-blue-500 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-400"
+						className="inline-flex cursor-pointer items-center justify-center gap-2.5 rounded-lg bg-action-blue px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-blue-950/40 transition-colors hover:bg-action-blue-hover focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-focus-blue"
 					>
 						<RotateCcw size={14} aria-hidden="true" className="inline-block" />
 						{t("returnToRoom")}

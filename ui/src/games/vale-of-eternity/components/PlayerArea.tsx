@@ -80,7 +80,7 @@ export function ValePlayerAvatar({ player, size }: { player: Pick<Player, "avata
 	return (
 		<span className="relative inline-flex shrink-0">
 			<MemberAvatar avatarId={player.avatarId} size={size} />
-			<span className="absolute -right-0.5 -bottom-0.5 rounded-full ring-1 ring-slate-900">
+			<span className="absolute -right-0.5 -bottom-0.5 rounded-full ring-1 ring-paper">
 				<PlayerAvatar color={player.color} size={Math.round(size / 2)} />
 			</span>
 		</span>
@@ -123,11 +123,11 @@ function CompactPlayerArea({
 	return (
 		<div
 			className={`
-                vale-game-surface bg-slate-700/50 backdrop-blur-sm rounded-lg border p-2.5 flex flex-col gap-2
+                vale-game-surface bg-raised/50 backdrop-blur-sm rounded-lg border p-2.5 flex flex-col gap-2
                 ${
 									isActive
 										? "border-amber-500/60 ring-1 ring-amber-500/30"
-										: "border-slate-600/50"
+										: "border-line/50"
 								}
             `}
 		>
@@ -136,28 +136,28 @@ function CompactPlayerArea({
 				<ValePlayerAvatar player={player} size={34} />
 				<div className="flex flex-col min-w-0 flex-1">
 					<div className="flex items-center gap-1.5 flex-wrap">
-						<span className="text-white text-xs font-semibold truncate">
+						<span className="text-ink text-xs font-semibold truncate">
 							{player.username}
 						</span>
 						{gameStatus === "waiting" &&
 							(isHost ? (
-								<span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-900/60 text-emerald-400 border border-emerald-700/40">
+								<span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-positive-surface text-positive border border-positive-line">
 									{t("hostBadge")}
 								</span>
 							) : isReady ? (
-								<span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-900/60 text-emerald-400 border border-emerald-700/40">
+								<span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-positive-surface text-positive border border-positive-line">
 									{t("readyBadge")}
 								</span>
 							) : (
-								<span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-amber-900/60 text-amber-400 border border-amber-700/40">
+								<span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-warning-surface text-warning border border-warning-line">
 									{t("notReadyBadge")}
 								</span>
 							))}
 						{/* {player.isFirstPlayer && (
-							<span className="text-yellow-400 text-[9px] font-bold">★1st</span>
+							<span className="text-warning text-[9px] font-bold">★1st</span>
 						)} */}
 						{turnNumber !== undefined && (
-							<span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-slate-700/80 text-slate-300 border border-slate-600/50">
+							<span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-raised/80 text-muted border border-line/50">
 								{ordinal(turnNumber)}
 							</span>
 						)}
@@ -166,7 +166,7 @@ function CompactPlayerArea({
 						)}
 					</div>
 					<span
-						className="text-slate-400 text-[10px]"
+						className="text-muted text-[10px]"
 						data-anim={`score-${player.id}`}
 					>
 						{player.score} {t("pts")}
@@ -188,7 +188,7 @@ function CompactPlayerArea({
 			<div className="flex items-start gap-2 min-w-0">
 				{/* Summoned — flex-1 so it fills the available space */}
 				<div className="flex flex-col gap-1 flex-1 min-w-0">
-					<span className="text-slate-400 text-[9px] uppercase tracking-wide">
+					<span className="text-muted text-[9px] uppercase tracking-wide">
 						{t("summoned")} ({player.summonedCards.length}{" "}
 						{round ? `/ ${round}` : ""})
 					</span>
@@ -207,7 +207,7 @@ function CompactPlayerArea({
 					className="flex flex-col gap-1 flex-shrink-0"
 					data-anim={`hand-${player.id}`}
 				>
-					<span className="text-slate-400 text-[9px] uppercase tracking-wide">
+					<span className="text-muted text-[9px] uppercase tracking-wide">
 						{t("hand")} ({player.handCount})
 					</span>
 					<CardStack
@@ -242,12 +242,12 @@ interface CardTileProps {
 function CardTile({
 	card,
 	actionLabel,
-	actionClass = "bg-amber-600/90 hover:bg-amber-500",
+	actionClass = "bg-action-gold hover:bg-action-gold-hover",
 	actionDisabled = false,
 	actionDestructive = false,
 	onAction,
 	secondaryLabel,
-	secondaryClass = "bg-slate-600/90 hover:bg-slate-500",
+	secondaryClass = "bg-raised hover:bg-interactive",
 	onSecondary,
 }: CardTileProps) {
 	const W = 64 * 1.5,
@@ -278,7 +278,7 @@ function CardTile({
 								e.stopPropagation();
 								onSecondary?.();
 							}}
-							className={`w-full text-xs font-bold py-1.5 rounded-md ${secondaryClass} text-white transition-colors cursor-pointer`}
+							className={`w-full text-xs font-bold py-1.5 rounded-md ${secondaryClass} text-ink transition-colors cursor-pointer`}
 						>
 							{secondaryLabel}
 						</button>
@@ -308,7 +308,7 @@ function EndTurnConfirmation({
 			ref={dialog}
 			aria-labelledby="end-turn-confirmation"
 			onCancel={onCancel}
-			className="vale-game-surface m-auto w-[min(24rem,calc(100vw-2rem))] rounded-xl border border-slate-600 bg-slate-900 p-6 text-white shadow-2xl backdrop:bg-black/60"
+			className="vale-game-surface m-auto w-[min(24rem,calc(100vw-2rem))] rounded-xl border border-line bg-paper p-6 text-ink shadow-2xl backdrop:bg-black/60"
 		>
 			<p id="end-turn-confirmation" className="mb-6 font-semibold">
 				{t("endTurnConfirmation")}
@@ -318,14 +318,14 @@ function EndTurnConfirmation({
 					type="button"
 					autoFocus
 					onClick={onCancel}
-					className="cursor-pointer rounded-lg bg-slate-700 px-4 py-2 text-sm hover:bg-slate-600"
+					className="cursor-pointer rounded-lg bg-raised px-4 py-2 text-sm hover:bg-interactive"
 				>
 					{t("cancel")}
 				</button>
 				<button
 					type="button"
 					onClick={onConfirm}
-					className="cursor-pointer rounded-lg bg-green-600 px-4 py-2 text-sm font-semibold hover:bg-green-500"
+					className="cursor-pointer rounded-lg bg-action-green px-4 py-2 text-sm font-semibold text-white hover:bg-action-green-hover"
 				>
 					{t("confirm")}
 				</button>
@@ -343,7 +343,7 @@ function EndTurnControl({ onEndTurn }: { onEndTurn?: () => void }) {
 			<button
 				type="button"
 				onClick={() => setConfirm(true)}
-				className="ml-auto shrink-0 self-center cursor-pointer rounded-lg border border-green-500/70 bg-green-600/80 px-4 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-green-600"
+				className="ml-auto shrink-0 self-center cursor-pointer rounded-lg border border-green-500/70 bg-action-green px-4 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-action-green-hover"
 			>
 				{t("endTurn")}
 			</button>
@@ -400,11 +400,11 @@ function FullPlayerArea({
 	return (
 		<div
 			className={`
-                vale-game-surface bg-slate-700/40 backdrop-blur-sm rounded-lg border p-3 flex flex-col gap-3
+                vale-game-surface bg-raised/40 backdrop-blur-sm rounded-lg border p-3 flex flex-col gap-3
                 ${
 									isMyTurn
 										? "border-amber-500/50 ring-1 ring-amber-500/20"
-										: "border-slate-600/50"
+										: "border-line/50"
 								}
             `}
 		>
@@ -413,33 +413,33 @@ function FullPlayerArea({
 				<ValePlayerAvatar player={player} size={46} />
 				<div className="flex flex-col gap-0.5">
 					<div className="flex items-center gap-2 flex-wrap">
-						<span className="text-white font-bold">{player.username}</span>
+						<span className="text-ink font-bold">{player.username}</span>
 						{gameStatus === "waiting" &&
 							(isHost ? (
-								<span className="text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-900/60 text-emerald-400 border border-emerald-700/40">
+								<span className="text-xs font-bold px-2 py-0.5 rounded-full bg-positive-surface text-positive border border-positive-line">
 									{t("hostBadge")}
 								</span>
 							) : isReady ? (
-								<span className="text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-900/60 text-emerald-400 border border-emerald-700/40">
+								<span className="text-xs font-bold px-2 py-0.5 rounded-full bg-positive-surface text-positive border border-positive-line">
 									{t("readyBadge")}
 								</span>
 							) : (
-								<span className="text-xs font-bold px-2 py-0.5 rounded-full bg-amber-900/60 text-amber-400 border border-amber-700/40">
+								<span className="text-xs font-bold px-2 py-0.5 rounded-full bg-warning-surface text-warning border border-warning-line">
 									{t("notReadyBadge")}
 								</span>
 							))}
 						{/* {player.isFirstPlayer && (
-							<span className="text-yellow-400 text-xs font-bold">
+							<span className="text-warning text-xs font-bold">
 								★ 1st Player
 							</span>
 						)} */}
 						{turnNumber !== undefined && (
-							<span className="text-xs font-bold px-2 py-0.5 rounded-full bg-slate-700/80 text-slate-300 border border-slate-600/50">
+							<span className="text-xs font-bold px-2 py-0.5 rounded-full bg-raised/80 text-muted border border-line/50">
 								{ordinal(turnNumber)}
 							</span>
 						)}
 						{isMyTurn && (
-							<span className="text-amber-300 text-xs font-bold animate-pulse">
+							<span className="text-warning text-xs font-bold animate-pulse">
 								<Zap aria-hidden="true" size={12} className="inline-block mr-1 text-[10px]" />
 								{t("yourTurn")}
 							</span>
@@ -447,7 +447,7 @@ function FullPlayerArea({
 					</div>
 					<div className="flex items-center gap-3">
 						<span
-							className="text-slate-300 text-sm font-semibold"
+							className="text-muted text-sm font-semibold"
 							data-anim={`score-${player.id}`}
 						>
 							{player.score} {t("pts")}
@@ -470,12 +470,12 @@ function FullPlayerArea({
 			<div className="flex gap-4">
 				{/* Summoned / area cards */}
 				<div className="flex flex-col gap-1.5 flex-1 min-w-0">
-					<span className="text-slate-300 text-xs font-medium">
+					<span className="text-muted text-xs font-medium">
 						{t("summoned")} ({player.summonedCards.length}{" "}
 						{round ? `/ ${round}` : ""})
 					</span>
 					{player.summonedCards.length === 0 ? (
-						<span className="text-slate-500 text-xs italic">
+						<span className="text-muted text-xs italic">
 							{t("noSummonedCards")}
 						</span>
 					) : (
@@ -494,7 +494,7 @@ function FullPlayerArea({
 										key={card.id}
 										card={card}
 										actionLabel={canAct && isAction ? t("remove") : undefined}
-										actionClass="bg-red-700/90 hover:bg-red-600"
+										actionClass="bg-danger-fill hover:bg-danger-fill-hover"
 										actionDestructive
 										onAction={() => setPendingRemove(card)}
 										secondaryLabel={
@@ -515,21 +515,21 @@ function FullPlayerArea({
 					)}
 				</div>
 
-				<div className="w-px bg-slate-600/50 self-stretch" />
+				<div className="w-px bg-interactive/50 self-stretch" />
 
 				{/* Hand (visible to self) */}
 				<div
 					className="flex flex-col gap-1.5 flex-1 min-w-0"
 					data-anim={`hand-${player.id}`}
 				>
-					<span className="text-slate-300 text-xs font-medium">
+					<span className="text-muted text-xs font-medium">
 						{t("hand")} ({player.hand.length})
-						<span className="text-slate-500 font-normal ml-1.5 text-[10px]">
+						<span className="text-muted font-normal ml-1.5 text-[10px]">
 							- {t("secretFromOthers")}
 						</span>
 					</span>
 					{player.hand.length === 0 ? (
-						<span className="text-slate-500 text-xs italic">
+						<span className="text-muted text-xs italic">
 							{t("emptyHand")}
 						</span>
 					) : (
@@ -542,7 +542,7 @@ function FullPlayerArea({
 									actionDisabled={player.blockedSummonCardIds?.includes(
 										card.id,
 									)}
-									actionClass="bg-amber-600/90 hover:bg-amber-500"
+									actionClass="bg-action-gold hover:bg-action-gold-hover"
 									onAction={() => setPendingSummon(card)}
 								/>
 							))}

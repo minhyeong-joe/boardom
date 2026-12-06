@@ -145,10 +145,10 @@ export function GameEventHistory({ roomId, open, onToggle }: { roomId: string; o
 	};
 	const title = lang === "ko" ? "게임 기록" : "Game history";
 	return (
-		<aside className="text-slate-200">
+		<aside className="text-ink">
 			<button
 				type="button"
-				className="flex h-11 cursor-pointer items-center gap-2 rounded-xl border border-slate-600 bg-slate-950/95 px-3 text-sm font-semibold shadow-2xl hover:bg-slate-800"
+				className="flex h-11 cursor-pointer items-center gap-2 rounded-xl border border-line bg-canvas/95 px-3 text-sm font-semibold shadow-2xl hover:bg-surface"
 				aria-expanded={open}
 				aria-controls="game-event-history"
 				onClick={onToggle}
@@ -164,7 +164,7 @@ export function GameEventHistory({ roomId, open, onToggle }: { roomId: string; o
 				<span aria-hidden="true">{open ? "▾" : "▴"}</span>
 			</button>
 			{open && (
-				<div id="game-event-history" className="absolute bottom-full right-0 mb-2 w-[min(24rem,calc(100vw-1.5rem))] rounded-xl border border-slate-600 bg-slate-950/95 shadow-2xl">
+				<div id="game-event-history" className="absolute bottom-full right-0 mb-2 w-[min(24rem,calc(100vw-1.5rem))] rounded-xl border border-line bg-canvas/95 shadow-2xl">
 					<div
 						ref={viewport}
 						role="region"
@@ -178,7 +178,7 @@ export function GameEventHistory({ roomId, open, onToggle }: { roomId: string; o
 						}}
 					>
 						{entries.length === 0 && (
-							<p className="py-4 text-sm text-slate-400">
+							<p className="py-4 text-sm text-muted">
 								{lang === "ko"
 									? "아직 기록된 행동이 없습니다."
 									: "No actions recorded yet."}
@@ -192,12 +192,12 @@ export function GameEventHistory({ roomId, open, onToggle }: { roomId: string; o
 								return (
 									<li
 										key={entry.id}
-										className={`flex items-center gap-3 border-b border-slate-800 py-2 text-sm ${entry.action === "phase-transition" ? "justify-center text-amber-300" : ""}`}
+										className={`flex items-center gap-3 border-b border-line py-2 text-sm ${entry.action === "phase-transition" ? "justify-center text-warning" : ""}`}
 									>
 										{card && <CardImage card={card} width={45} height={68} />}
 										<div className="min-w-0 flex-1">
 											<time
-												className="text-xs text-slate-500"
+												className="text-xs text-muted"
 												dateTime={new Date(entry.receivedAt).toISOString()}
 											>
 												{new Date(entry.receivedAt).toLocaleTimeString([], {
@@ -212,7 +212,7 @@ export function GameEventHistory({ roomId, open, onToggle }: { roomId: string; o
 												) : <>
 												<strong>{entry.username}</strong> {entry.automatic ? t("automaticallyEndedTurn") : verbs[entry.action]}{" "}
 												{card ? (
-													<span className="text-amber-200">
+													<span className="text-warning">
 														{cardName(card)}
 													</span>
 												) : entry.cardId != null && entry.cardId > 0 ? (

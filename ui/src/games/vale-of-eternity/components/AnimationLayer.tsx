@@ -73,7 +73,7 @@ function FlyingElement({
 		inner = <StoneIcon type={spec.content} size="md" />;
 	} else {
 		inner = (
-			<span className="text-yellow-300 font-bold text-base drop-shadow-[0_0_6px_rgba(252,211,77,0.9)]">
+			<span className="text-warning font-bold text-base drop-shadow-[0_0_6px_rgba(252,211,77,0.9)]">
 				{spec.content.score}
 			</span>
 		);

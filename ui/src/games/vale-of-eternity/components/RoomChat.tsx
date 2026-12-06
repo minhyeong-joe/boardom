@@ -240,7 +240,7 @@ export function RoomChat({
 	};
 
 	return (
-		<aside className="text-slate-200">
+		<aside className="text-ink">
 			<button
 				type="button"
 				aria-label={
@@ -249,7 +249,7 @@ export function RoomChat({
 				aria-expanded={open}
 				aria-controls="room-chat"
 				title={t("roomChat")}
-				className="relative flex size-11 cursor-pointer items-center justify-center rounded-full border border-slate-600 bg-slate-950/95 shadow-2xl hover:bg-slate-800"
+				className="relative flex size-11 cursor-pointer items-center justify-center rounded-full border border-line bg-canvas/95 shadow-2xl hover:bg-surface"
 				onClick={() => {
 					if (!open) setUnread(false);
 					onToggle();
@@ -258,7 +258,7 @@ export function RoomChat({
 				<MessageSquare size={14} aria-hidden="true" className="inline-block" />
 				{unread && (
 					<span
-						className="absolute right-0.5 top-0.5 size-2.5 rounded-full bg-amber-300 ring-2 ring-slate-950"
+						className="absolute right-0.5 top-0.5 size-2.5 rounded-full bg-amber-300 ring-2 ring-paper"
 						aria-hidden="true"
 					/>
 				)}
@@ -267,16 +267,16 @@ export function RoomChat({
 				<section
 					id="room-chat"
 					aria-label={t("roomChat")}
-					className="absolute bottom-full right-0 mb-2 flex w-[min(24rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-xl border border-slate-600 bg-slate-950/95 shadow-2xl"
+					className="absolute bottom-full right-0 mb-2 flex w-[min(24rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-xl border border-line bg-canvas/95 shadow-2xl"
 				>
-					<div className="flex items-center justify-between border-b border-slate-700 px-3 py-1">
+					<div className="flex items-center justify-between border-b border-line px-3 py-1">
 						<h2 className="text-sm font-semibold">{t("roomChat")}</h2>
 						<button
 							type="button"
 							aria-pressed={soundEnabled}
 							aria-label={t("chatSound")}
 							title={t("chatSound")}
-							className="flex size-9 cursor-pointer items-center justify-center rounded-lg hover:bg-slate-800"
+							className="flex size-9 cursor-pointer items-center justify-center rounded-lg hover:bg-surface"
 							onClick={toggleSound}
 						>
 							{soundEnabled ? <Volume2 size={14} aria-hidden="true" /> : <VolumeX size={14} aria-hidden="true" />}
@@ -296,7 +296,7 @@ export function RoomChat({
 						}}
 					>
 						{!entries.length && status === "ready" && (
-							<p className="text-slate-400">{t("chatEmpty")}</p>
+							<p className="text-muted">{t("chatEmpty")}</p>
 						)}
 						<ol className="space-y-2">
 							{entries.map((entry) => {
@@ -305,11 +305,11 @@ export function RoomChat({
 									? ["", ` ${entry.text}`]
 									: systemText(entry).split("{name}");
 								const nameColor =
-									entry.userId === userId ? "text-amber-300" : "text-sky-300";
+									entry.userId === userId ? "text-warning" : "text-info";
 								return (
 									<li key={entry.id} className="flex items-baseline gap-2">
 										<time
-											className="shrink-0 text-xs text-slate-400"
+											className="shrink-0 text-xs text-muted"
 											dateTime={new Date(entry.createdAt).toISOString()}
 										>
 											{new Date(entry.createdAt).toLocaleTimeString([], {
@@ -318,7 +318,7 @@ export function RoomChat({
 											})}
 										</time>
 										<p
-											className={`min-w-0 wrap-anywhere ${isMessage ? "text-slate-200" : "text-slate-400"}`}
+											className={`min-w-0 wrap-anywhere ${isMessage ? "text-ink" : "text-muted"}`}
 										>
 											{beforeName}
 											<strong className={nameColor}>{entry.username}</strong>
@@ -329,14 +329,14 @@ export function RoomChat({
 							})}
 						</ol>
 					</div>
-					<form onSubmit={send} className="border-t border-slate-700 p-2">
+					<form onSubmit={send} className="border-t border-line p-2">
 						{status === "connecting" && (
-							<p role="status" className="mb-1 px-1 text-xs text-slate-400">
+							<p role="status" className="mb-1 px-1 text-xs text-muted">
 								{t("chatConnecting")}
 							</p>
 						)}
 						{status === "failed" && (
-							<div className="mb-1 flex items-center gap-2 px-1 text-xs text-amber-200">
+							<div className="mb-1 flex items-center gap-2 px-1 text-xs text-warning">
 								<p role="status">{t("chatLoadFailed")}</p>
 								<button
 									type="button"
@@ -348,12 +348,12 @@ export function RoomChat({
 							</div>
 						)}
 						{secondsLeft > 0 && (
-							<p className="mb-1 px-1 text-xs text-amber-200">
+							<p className="mb-1 px-1 text-xs text-warning">
 								{t("chatCooldown", { seconds: secondsLeft })}
 							</p>
 						)}
 						{sendFailed && (
-							<p role="status" className="mb-1 px-1 text-xs text-amber-200">
+							<p role="status" className="mb-1 px-1 text-xs text-warning">
 								{t("chatSendFailed")}
 							</p>
 						)}
@@ -370,12 +370,12 @@ export function RoomChat({
 									setSendFailed(false);
 									setDraft(event.target.value);
 								}}
-								className="min-w-0 flex-1 rounded-lg border border-slate-600 bg-slate-900 px-2 py-2 text-sm text-white"
+								className="min-w-0 flex-1 rounded-lg border border-field-line bg-field px-2 py-2 text-sm text-ink placeholder-muted"
 							/>
 							<button
 								type="submit"
 								disabled={!canSend}
-								className="cursor-pointer rounded-lg bg-amber-300 px-3 text-sm font-semibold text-slate-950 enabled:hover:bg-amber-200 disabled:cursor-not-allowed disabled:bg-slate-800 disabled:text-slate-400"
+								className="cursor-pointer rounded-lg bg-action-gold px-3 text-sm font-semibold text-white enabled:hover:bg-action-gold-hover disabled:cursor-not-allowed disabled:bg-surface disabled:text-muted"
 							>
 								{t("chatSend")}
 							</button>

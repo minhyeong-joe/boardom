@@ -42,21 +42,21 @@ function StoneBtn({
 	return (
 		<div className="flex flex-col items-center gap-1">
 			<StoneIcon type={SPRITE[type]} size="md" />
-			<span className="text-[9px] text-slate-400">×{effectiveValue}</span>
+			<span className="text-[9px] text-muted">×{effectiveValue}</span>
 			<button
 				onClick={onInc}
 				disabled={count >= available || canConfirm}
-				className="w-6 h-6 rounded bg-slate-600 hover:bg-slate-500 disabled:opacity-30 disabled:cursor-not-allowed text-xs font-bold transition-colors cursor-pointer"
+				className="w-6 h-6 rounded bg-interactive hover:bg-raised disabled:opacity-30 disabled:cursor-not-allowed text-xs font-bold transition-colors cursor-pointer"
 			>
 				+
 			</button>
-			<span className="text-sm font-bold text-white min-w-[16px] text-center">
+			<span className="text-sm font-bold text-ink min-w-[16px] text-center">
 				{count}
 			</span>
 			<button
 				onClick={onDec}
 				disabled={count <= 0}
-				className="w-6 h-6 rounded bg-slate-600 hover:bg-slate-500 disabled:opacity-30 disabled:cursor-not-allowed text-xs font-bold transition-colors cursor-pointer"
+				className="w-6 h-6 rounded bg-interactive hover:bg-raised disabled:opacity-30 disabled:cursor-not-allowed text-xs font-bold transition-colors cursor-pointer"
 			>
 				−
 			</button>
@@ -130,35 +130,35 @@ export function PaymentModal({
 		>
 			<div className="absolute inset-0 bg-black/70 backdrop-blur-sm" />
 			<div
-				className="relative bg-slate-800/98 border border-slate-600/80 rounded-xl shadow-2xl p-5 flex flex-col items-center gap-4"
+				className="relative bg-surface/98 border border-line/80 rounded-xl shadow-2xl p-5 flex flex-col items-center gap-4"
 				style={{ minWidth: 260 }}
 				onClick={(e) => e.stopPropagation()}
 			>
-				<h3 className={`${destructive ? "text-red-400" : "text-white"} font-bold text-sm`}>
+				<h3 className={`${destructive ? "text-danger-red" : "text-ink"} font-bold text-sm`}>
 					{destructive && <Trash2 aria-hidden="true" size={14} className="inline-block mr-2" />}
 					{title ?? t("payStones")}
 				</h3>
 
-				<div className="rounded-lg overflow-hidden shadow-lg ring-1 ring-slate-600/60">
+				<div className="rounded-lg overflow-hidden shadow-lg ring-1 ring-line/60">
 					<CardImage card={card} width={80} height={118} />
 				</div>
 
 				<div className="text-center">
-					<p className="text-slate-300 text-xs font-medium">{cardName(card)}</p>
+					<p className="text-muted text-xs font-medium">{cardName(card)}</p>
 					{FREE ? (
-						<p className="text-green-400 text-[10px] font-semibold mt-0.5">
+						<p className="text-positive text-[10px] font-semibold mt-0.5">
 							{t("freeNoCost")}
 						</p>
 					) : (
-						<p className="text-slate-500 text-[10px]">
+						<p className="text-muted text-[10px]">
 							{t("requiredValue")}:{" "}
-							<span className="text-amber-400 font-bold">{requiredValue}</span>{" "}
+							<span className="text-warning font-bold">{requiredValue}</span>{" "}
 							- {t("paid")}:{" "}
 							<span
 								className={
 									canConfirm
-										? "text-green-400 font-bold"
-										: "text-rose-400 font-bold"
+										? "text-positive font-bold"
+										: "text-danger-red font-bold"
 								}
 							>
 								{paidValue}
@@ -188,7 +188,7 @@ export function PaymentModal({
 				<div className="flex gap-3 w-full">
 					<button
 						onClick={onCancel}
-						className="flex-1 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 border border-slate-600 text-slate-300 hover:text-white text-xs font-medium transition-colors cursor-pointer"
+						className="flex-1 py-2 rounded-lg bg-raised hover:bg-interactive border border-line text-muted hover:text-ink text-xs font-medium transition-colors cursor-pointer"
 					>
 						{t("cancel")}
 					</button>
@@ -197,7 +197,7 @@ export function PaymentModal({
 						onClick={() =>
 							onConfirm(FREE ? { red: 0, blue: 0, purple: 0 } : paid)
 						}
-						className={`flex-1 py-2 rounded-lg ${destructive ? "bg-red-700 hover:bg-red-600 border-red-500/70" : "bg-amber-600 hover:bg-amber-500 border-amber-500/70"} disabled:opacity-40 disabled:cursor-not-allowed border text-white text-xs font-semibold transition-colors cursor-pointer`}
+						className={`flex-1 py-2 rounded-lg ${destructive ? "bg-danger-fill hover:bg-danger-fill-hover border-red-500/70" : "bg-action-gold hover:bg-action-gold-hover border-amber-500/70"} disabled:opacity-40 disabled:cursor-not-allowed border text-white text-xs font-semibold transition-colors cursor-pointer`}
 					>
 						{destructive && <Trash2 aria-hidden="true" size={14} className="inline-block mr-2" />}
 						{confirmLabel ?? t("confirm")}
