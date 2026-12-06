@@ -1,182 +1,373 @@
-import { createHash, randomBytes } from 'node:crypto'
-import mongoose from 'mongoose'
-import AuthSession from '../models/AuthSession.js'
-import User, { usernameCollation } from '../models/User.js'
-import { hashPassword, verifyPassword } from '../auth/passwords.js'
-import { logAuthEvent, sendAuthError } from '../auth/logging.js'
-import { findOrCreateGoogleAccount, googleClientId, migrateLegacyGoogleAccount, verifyGoogleIdentity } from '../auth/google.js'
-import { isValidDisplayName, isValidEmail, isValidPassword, isValidUsername } from '../auth/validation.js'
+import { createHash, randomBytes } from "node:crypto";
+import mongoose from "mongoose";
+import AuthSession from "../models/AuthSession.js";
+import User, {
+	claimDisplayName,
+	DisplayNameTakenError,
+	usernameCollation,
+} from "../models/User.js";
+import { hashPassword, verifyPassword } from "../auth/passwords.js";
+import { logAuthEvent, sendAuthError } from "../auth/logging.js";
+import {
+	findOrCreateGoogleAccount,
+	googleClientId,
+	migrateLegacyGoogleAccount,
+	verifyGoogleIdentity,
+} from "../auth/google.js";
+import {
+	isValidDisplayName,
+	isValidEmail,
+	isValidPassword,
+	isValidUsername,
+} from "../auth/validation.js";
 
-const cookieName = 'boardom_session'
-const sessionLifetime = 7 * 24 * 60 * 60 * 1000
+const cookieName = "boardom_session";
+const sessionLifetime = 7 * 24 * 60 * 60 * 1000;
 
 function cookieOptions(req) {
-  return {
-    httpOnly: true,
-    secure: req.secure || process.env.NODE_ENV === 'production',
-    sameSite: 'lax',
-    path: '/api/auth',
-  }
+	return {
+		httpOnly: true,
+		secure: req.secure || process.env.NODE_ENV === "production",
+		sameSite: "lax",
+		path: "/api/auth",
+	};
 }
 
 function tokenHash(token) {
-  return createHash('sha256').update(token).digest('hex')
+	return createHash("sha256").update(token).digest("hex");
 }
 
 function requestSessionId(req) {
-  const token = req.headers.cookie?.match(/(?:^|;\s*)boardom_session=([\w-]{43})(?:;|$)/)?.[1]
-  return token ? tokenHash(token) : undefined
+	const token = req.headers.cookie?.match(
+		/(?:^|;\s*)boardom_session=([\w-]{43})(?:;|$)/,
+	)?.[1];
+	return token ? tokenHash(token) : undefined;
 }
 
-function userResponse({ id, username, displayName, email, provider, createdAt, lastSignIn }) {
-  return { id, username, displayName: displayName ?? null, email, provider, createdAt, lastSignIn }
+function userResponse({
+	id,
+	username,
+	displayName,
+	avatarId,
+	email,
+	provider,
+}) {
+	return {
+		id,
+		username: username,
+		displayName: displayName ?? null,
+		avatarId,
+		email,
+		provider,
+	};
 }
 
 function readCredentials(body) {
-  const username = typeof body?.username === 'string' ? body.username : ''
-  const password = typeof body?.password === 'string' ? body.password : ''
-  return { username, password }
+	const username = typeof body?.username === "string" ? body.username : "";
+	const password = typeof body?.password === "string" ? body.password : "";
+	return { username, password };
 }
 
 export async function signUp(req, res) {
-  const { username, password } = readCredentials(req.body)
-  const email = typeof req.body?.email === 'string' ? req.body.email.trim() : ''
+	const { username, password } = readCredentials(req.body);
+	const email =
+		typeof req.body?.email === "string" ? req.body.email.trim() : "";
 
-  if (!isValidUsername(username)) return sendAuthError(res, 400, 'invalidUsername')
-  if (!isValidEmail(email)) return sendAuthError(res, 400, 'invalidEmail')
-  if (!isValidPassword(password)) return sendAuthError(res, 400, 'invalidPassword')
+	if (!isValidUsername(username))
+		return sendAuthError(res, 400, "invalidUsername");
+	if (!isValidEmail(email)) return sendAuthError(res, 400, "invalidEmail");
+	if (!isValidPassword(password))
+		return sendAuthError(res, 400, "invalidPassword");
 
-  try {
-    const user = await User.create({ username, email, passwordHash: await hashPassword(password) })
-    logAuthEvent(res, 'info', 'auth.user.created', { userId: user.id, provider: user.provider })
-    return res.status(201).json({ user: userResponse(user) })
-  } catch (error) {
-    if (error.code === 11000) return sendAuthError(res, 409, 'accountExists')
-    if (error instanceof mongoose.Error.ValidationError) {
-      return sendAuthError(res, 400, 'invalidRegistration')
-    }
-    throw error
-  }
+	try {
+		const user = await User.create({
+			username: username,
+			email,
+			passwordHash: await hashPassword(password),
+		});
+		logAuthEvent(res, "info", "auth.user.created", {
+			userId: user.id,
+			provider: user.provider,
+		});
+		return res.status(201).json({ user: userResponse(user) });
+	} catch (error) {
+		if (error.code === 11000) return sendAuthError(res, 409, "accountExists");
+		if (error instanceof mongoose.Error.ValidationError) {
+			return sendAuthError(res, 400, "invalidRegistration");
+		}
+		throw error;
+	}
 }
 
 export async function signIn(req, res) {
-  const credentials = readCredentials(req.body)
-  const { password } = credentials
-  const username = credentials.username.trim()
-  if (!username || username.length > 64 || !password || password.length > 128) {
-    return sendAuthError(res, 401, 'invalidCredentials')
-  }
+	const credentials = readCredentials(req.body);
+	const { password } = credentials;
+	const username = credentials.username.trim();
+	if (!username || username.length > 64 || !password || password.length > 128) {
+		return sendAuthError(res, 401, "invalidCredentials");
+	}
 
-  const account = await User.findOne({ username, provider: 'Boardom' })
-    .collation(usernameCollation)
-    .select('+passwordHash')
-  if (!await verifyPassword(password, account?.passwordHash)) {
-    return sendAuthError(res, 401, 'invalidCredentials')
-  }
-  return establishSession(req, res, {
-    _id: account.id,
-    provider: 'Boardom',
-    passwordHash: account.passwordHash,
-  })
+	const account = await User.findOne({ username, provider: "Boardom" })
+		.collation(usernameCollation)
+		.select("+passwordHash");
+	if (!(await verifyPassword(password, account?.passwordHash))) {
+		return sendAuthError(res, 401, "invalidCredentials");
+	}
+	return establishSession(
+		req,
+		res,
+		{
+			_id: account.id,
+			provider: "Boardom",
+			passwordHash: account.passwordHash,
+		},
+		account.username,
+	);
 }
 
 export function getGoogleConfig(_req, res) {
-  return res.json({ clientId: googleClientId() })
+	return res.json({ clientId: googleClientId() });
 }
 
 export async function signInWithGoogle(req, res) {
-  const audience = googleClientId()
-  if (!audience) return sendAuthError(res, 503, 'googleUnavailable')
-  if (!req.get('origin')) return sendAuthError(res, 403, 'forbiddenOrigin')
+	const audience = googleClientId();
+	if (!audience) return sendAuthError(res, 503, "googleUnavailable");
+	if (!req.get("origin")) return sendAuthError(res, 403, "forbiddenOrigin");
 
-  const { credential } = req.body ?? {}
-  if (typeof credential !== 'string' || !credential) return sendAuthError(res, 400, 'googleSignInFailed')
-  let identity
-  try {
-    identity = await verifyGoogleIdentity(credential, audience)
-  } catch {
-    return sendAuthError(res, 401, 'googleSignInFailed')
-  }
-  if (!identity) return sendAuthError(res, 401, 'googleSignInFailed')
+	const { credential } = req.body ?? {};
+	if (typeof credential !== "string" || !credential)
+		return sendAuthError(res, 400, "googleSignInFailed");
+	let identity;
+	try {
+		identity = await verifyGoogleIdentity(credential, audience);
+	} catch {
+		return sendAuthError(res, 401, "googleSignInFailed");
+	}
+	if (!identity) return sendAuthError(res, 401, "googleSignInFailed");
 
-  const { account, created } = await findOrCreateGoogleAccount(identity)
-  if (!account) return sendAuthError(res, 409, 'googleAccountConflict')
-  if (created) logAuthEvent(res, 'info', 'auth.user.created', { userId: account.id, provider: 'Google' })
-  return establishSession(req, res, {
-    _id: account.id,
-    provider: 'Google',
-    googleSubject: identity.subject,
-  })
+	const { account, created } = await findOrCreateGoogleAccount(identity);
+	if (!account) return sendAuthError(res, 409, "googleAccountConflict");
+	if (created)
+		logAuthEvent(res, "info", "auth.user.created", {
+			userId: account.id,
+			provider: "Google",
+		});
+	return establishSession(req, res, {
+		_id: account.id,
+		provider: "Google",
+		googleSubject: identity.subject,
+	});
 }
 
-async function establishSession(req, res, accountFilter) {
-  const token = randomBytes(32).toString('base64url')
-  const previousSessionId = requestSessionId(req)
-  const now = new Date()
-  const user = await mongoose.connection.transaction(async (session) => {
-    const updatedUser = await User.findOneAndUpdate(
-      accountFilter,
-      { $max: { lastSignIn: now } },
-      { session, returnDocument: 'after' },
-    )
-    if (!updatedUser) return null
+async function establishSession(req, res, accountFilter, canonicalUsername) {
+	const token = randomBytes(32).toString("base64url");
+	const previousSessionId = requestSessionId(req);
+	const now = new Date();
+	const accountUpdate = { $max: { lastSignIn: now } };
+	if (canonicalUsername !== undefined)
+		accountUpdate.$set = { username: canonicalUsername };
+	const user = await mongoose.connection.transaction(async (session) => {
+		const updatedUser = await User.findOneAndUpdate(
+			accountFilter,
+			accountUpdate,
+			{ session, returnDocument: "after" },
+		);
+		if (!updatedUser) return null;
 
-    await AuthSession.create([{
-      _id: tokenHash(token),
-      userId: updatedUser.id,
-      expiresAt: new Date(now.getTime() + sessionLifetime),
-    }], { session })
-    if (previousSessionId) await AuthSession.deleteOne({ _id: previousSessionId }, { session })
-    return updatedUser
-  })
+		await AuthSession.create(
+			[
+				{
+					_id: tokenHash(token),
+					userId: updatedUser.id,
+					expiresAt: new Date(now.getTime() + sessionLifetime),
+				},
+			],
+			{ session },
+		);
+		if (previousSessionId)
+			await AuthSession.deleteOne({ _id: previousSessionId }, { session });
+		return updatedUser;
+	});
 
-  if (!user) return sendAuthError(res, 401, 'invalidCredentials')
-  res.cookie(cookieName, token, { ...cookieOptions(req), maxAge: sessionLifetime })
-  logAuthEvent(res, 'info', 'auth.user.signed_in', { userId: user.id, provider: user.provider })
-  return res.json({ user: userResponse(user) })
+	if (!user) return sendAuthError(res, 401, "invalidCredentials");
+	res.cookie(cookieName, token, {
+		...cookieOptions(req),
+		maxAge: sessionLifetime,
+	});
+	logAuthEvent(res, "info", "auth.user.signed_in", {
+		userId: user.id,
+		provider: user.provider,
+	});
+	return res.json({ user: userResponse(user) });
+}
+
+async function findActiveSession(req, transaction = null) {
+	const id = requestSessionId(req);
+	return id
+		? AuthSession.findOne({ _id: id, expiresAt: { $gt: new Date() } }).session(
+				transaction,
+			)
+		: null;
 }
 
 async function findSessionUser(req) {
-  const id = requestSessionId(req)
-  const session = id && await AuthSession.findOne({ _id: id, expiresAt: { $gt: new Date() } })
-  const user = session ? await User.findById(session.userId).select('+googleSubject') : null
-  if (user?.provider === 'Google' && user.$isDefault('displayName')) {
-    const migrated = await migrateLegacyGoogleAccount(user, user.googleSubject)
-    return migrated ?? await User.findById(user.id)
-  }
-  return user
+	const session = await findActiveSession(req);
+	const user = session
+		? await User.findById(session.userId).select("+googleSubject")
+		: null;
+	if (user?.provider === "Google" && user.$isDefault("displayName")) {
+		const migrated = await migrateLegacyGoogleAccount(user, user.googleSubject);
+		return migrated ?? (await User.findById(user.id));
+	}
+	return user;
 }
 
 export async function getSession(req, res) {
-  const user = await findSessionUser(req)
-  res.locals.authOutcome = user ? 'authenticated' : 'anonymous'
-  return res.json({ user: user ? userResponse(user) : null })
+	const user = await findSessionUser(req);
+	res.locals.authOutcome = user ? "authenticated" : "anonymous";
+	return res.json({ user: user ? userResponse(user) : null });
 }
 
 export async function setUpDisplayName(req, res) {
-  const user = await findSessionUser(req)
-  if (!user) return sendAuthError(res, 401, 'sessionUnavailable')
-  const displayName = typeof req.body?.displayName === 'string' ? req.body.displayName : ''
-  if (!isValidDisplayName(displayName)) return sendAuthError(res, 400, 'invalidDisplayName')
+	const user = await findSessionUser(req);
+	if (!user) return sendAuthError(res, 401, "sessionUnavailable");
+	const displayName =
+		typeof req.body?.displayName === "string" ? req.body.displayName : "";
+	if (!isValidDisplayName(displayName))
+		return sendAuthError(res, 400, "invalidDisplayName");
 
-  const updated = await User.findOneAndUpdate(
-    { _id: user.id, displayName: null },
-    { $set: { displayName } },
-    { returnDocument: 'after', runValidators: true },
-  )
-  if (updated) {
-    logAuthEvent(res, 'info', 'auth.user.display_name_set', { userId: updated.id, provider: updated.provider })
-    return res.json({ user: userResponse(updated) })
-  }
-  const current = await User.findById(user.id)
-  if (current?.displayName === displayName) return res.json({ user: userResponse(current) })
-  return sendAuthError(res, 409, 'displayNameAlreadySet')
+	if (user.displayName === displayName) return res.json({ user: userResponse(user) });
+	if (user.displayName) return sendAuthError(res, 409, "displayNameAlreadySet");
+
+	let updated;
+	try {
+		updated = await claimDisplayName({ _id: user.id, displayName: null }, { displayName });
+	} catch (error) {
+		if (error instanceof DisplayNameTakenError) return sendAuthError(res, 409, "displayNameTaken");
+		throw error;
+	}
+	if (updated) {
+		logAuthEvent(res, "info", "auth.user.display_name_set", {
+			userId: updated.id,
+			provider: updated.provider,
+		});
+		return res.json({ user: userResponse(updated) });
+	}
+	const current = await User.findById(user.id);
+	if (current?.displayName === displayName)
+		return res.json({ user: userResponse(current) });
+	return sendAuthError(res, 409, "displayNameAlreadySet");
+}
+
+export async function updateProfile(req, res) {
+	const session = await findActiveSession(req);
+	if (!session) return sendAuthError(res, 401, "sessionUnavailable");
+
+	const { displayName, avatarId } = req.body ?? {};
+	const changes = {};
+	if (displayName !== undefined) {
+		if (typeof displayName !== "string" || !isValidDisplayName(displayName)) {
+			return sendAuthError(res, 400, "invalidDisplayName");
+		}
+		changes.displayName = displayName;
+	}
+	if (avatarId !== undefined) {
+		const availableAvatars = User.schema.path("avatarId").enumValues;
+		if (!availableAvatars.includes(avatarId))
+			return sendAuthError(res, 400, "invalidAvatar");
+		changes.avatarId = avatarId;
+	}
+	if (Object.keys(changes).length === 0)
+		return sendAuthError(res, 400, "invalidProfile");
+
+	let user;
+	try {
+		user = changes.displayName !== undefined
+			? await claimDisplayName({ _id: session.userId }, changes)
+			: await User.findByIdAndUpdate(session.userId, { $set: changes }, {
+				returnDocument: "after", runValidators: true,
+			});
+	} catch (error) {
+		if (error instanceof DisplayNameTakenError) return sendAuthError(res, 409, "displayNameTaken");
+		throw error;
+	}
+	if (!user) return sendAuthError(res, 401, "sessionUnavailable");
+	return res.json({ user: userResponse(user) });
+}
+
+export async function changePassword(req, res) {
+	const activeSession = await findActiveSession(req);
+	const user =
+		activeSession &&
+		(await User.findById(activeSession.userId).select("+passwordHash"));
+	if (!user) return sendAuthError(res, 401, "sessionUnavailable");
+	if (user.provider !== "Boardom")
+		return sendAuthError(res, 403, "passwordManagedByGoogle");
+
+	const { currentPassword, newPassword } = req.body ?? {};
+	if (typeof newPassword !== "string" || !isValidPassword(newPassword)) {
+		return sendAuthError(res, 400, "invalidPassword");
+	}
+	if (
+		typeof currentPassword !== "string" ||
+		!currentPassword ||
+		currentPassword.length > 128 ||
+		!(await verifyPassword(currentPassword, user.passwordHash))
+	) {
+		return sendAuthError(res, 403, "incorrectCurrentPassword");
+	}
+
+	const passwordHash = await hashPassword(newPassword);
+	const changed = await mongoose.connection.transaction(async (transaction) => {
+		const session = await findActiveSession(req, transaction);
+		if (!session) return false;
+		const result = await User.updateOne(
+			{
+				_id: session.userId,
+				provider: "Boardom",
+				passwordHash: user.passwordHash,
+			},
+			{ $set: { passwordHash } },
+			{ session: transaction },
+		);
+		if (!result.matchedCount) return false;
+		await AuthSession.deleteMany(
+			{ userId: session.userId, _id: { $ne: session.id } },
+			{ session: transaction },
+		);
+		return true;
+	});
+
+	if (!changed) return sendAuthError(res, 409, "passwordChangeConflict");
+	return res.status(204).end();
+}
+
+export async function deleteAccount(req, res) {
+	if (req.body?.confirmed !== true)
+		return sendAuthError(res, 400, "accountDeletionConfirmationRequired");
+
+	const deleted = await mongoose.connection.transaction(async (transaction) => {
+		const session = await findActiveSession(req, transaction);
+		if (!session) return false;
+		await User.deleteOne({ _id: session.userId }, { session: transaction });
+		await AuthSession.deleteMany(
+			{ userId: session.userId },
+			{ session: transaction },
+		);
+		return true;
+	});
+
+	if (!deleted) return sendAuthError(res, 401, "sessionUnavailable");
+	return res.clearCookie(cookieName, cookieOptions(req)).status(204).end();
 }
 
 export async function logout(req, res) {
-  const id = requestSessionId(req)
-  const session = id && await AuthSession.findOneAndDelete({ _id: id })
-  if (session) logAuthEvent(res, 'info', 'auth.user.signed_out', { userId: session.userId.toString() })
-  res.locals.authOutcome = session ? 'sessionRevoked' : 'noSession'
-  return res.clearCookie(cookieName, cookieOptions(req)).status(204).end()
+	const id = requestSessionId(req);
+	const session = id && (await AuthSession.findOneAndDelete({ _id: id }));
+	if (session)
+		logAuthEvent(res, "info", "auth.user.signed_out", {
+			userId: session.userId.toString(),
+		});
+	res.locals.authOutcome = session ? "sessionRevoked" : "noSession";
+	return res.clearCookie(cookieName, cookieOptions(req)).status(204).end();
 }

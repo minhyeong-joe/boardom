@@ -91,7 +91,7 @@ export const games: readonly Game[] = [
       en: 'Use one-word clues to help your teammates pick out your agents from a grid of words. Avoid the other team’s agents and the assassin.',
       ko: '한 단어로 힌트를 주어 팀원이 단어 카드 사이에서 아군 요원을 찾도록 도우세요. 상대 팀 요원과 암살자는 피해야 합니다.',
     },
-    players: { min: 2, max: 8 },
+    players: { min: 4, max: 8 },
     playTime: { min: 15, max: 15, category: 'short' },
     complexity: 'casual',
     publishedAt: 2015,

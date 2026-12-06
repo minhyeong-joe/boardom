@@ -2,10 +2,9 @@ export type SessionUser = {
   id: string
   username: string
   displayName: string | null
+  avatarId?: string
   email: string
   provider: 'Boardom' | 'Google'
-  createdAt: string
-  lastSignIn: string | null
 }
 
 type Credentials = { username: string; password: string }
@@ -25,6 +24,13 @@ const authErrors = [
   'invalidUsername',
   'invalidDisplayName',
   'displayNameAlreadySet',
+  'displayNameTaken',
+  'invalidAvatar',
+  'invalidProfile',
+  'incorrectCurrentPassword',
+  'passwordManagedByGoogle',
+  'passwordChangeConflict',
+  'accountDeletionConfirmationRequired',
 ] as const
 
 type AuthErrorCode = 'authRequestFailed' | typeof authErrors[number]
@@ -94,4 +100,18 @@ export async function setUpDisplayName(displayName: string): Promise<SessionUser
 
 export async function logout() {
   await post('logout')
+}
+
+export async function updateProfile(changes: { displayName?: string; avatarId?: string }): Promise<SessionUser> {
+  const response = await post('profile', changes)
+  const { user } = await response.json()
+  return user
+}
+
+export async function changePassword(currentPassword: string, newPassword: string) {
+  await post('profile/password', { currentPassword, newPassword })
+}
+
+export async function deleteAccount() {
+  await post('profile/delete', { confirmed: true })
 }

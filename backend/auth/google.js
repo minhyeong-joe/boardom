@@ -1,5 +1,5 @@
 import { OAuth2Client } from 'google-auth-library'
-import User from '../models/User.js'
+import User, { claimDisplayName, DisplayNameTakenError } from '../models/User.js'
 import { isValidDisplayName } from './validation.js'
 
 const google = new OAuth2Client()
@@ -53,12 +53,19 @@ async function syncGoogleUsername(account, username) {
   )
 }
 
-export function migrateLegacyGoogleAccount(account, username) {
+export async function migrateLegacyGoogleAccount(account, username) {
   // A missing field denotes legacy data. A stored null denotes pending setup.
-  const displayName = isValidDisplayName(account.username ?? '') ? account.username : null
+  const filter = { _id: account.id, provider: 'Google', displayName: { $exists: false } }
+  if (isValidDisplayName(account.username ?? '')) {
+    try {
+      return await claimDisplayName(filter, { username, displayName: account.username })
+    } catch (error) {
+      if (!(error instanceof DisplayNameTakenError)) throw error
+    }
+  }
   return User.findOneAndUpdate(
-    { _id: account.id, provider: 'Google', displayName: { $exists: false } },
-    { $set: { username, displayName } },
+    filter,
+    { $set: { username, displayName: null } },
     { returnDocument: 'after' },
   )
 }

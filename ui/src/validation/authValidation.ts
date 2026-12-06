@@ -1,4 +1,5 @@
-const usernamePattern = /^[\p{L}\p{Nd}]{4,16}$/u
+// Lowercasing İ produces an i followed by a combining dot.
+const usernamePattern = /^(?:i\u0307|[\p{L}\p{Nd}]){4,16}$/u
 const displayNameCharacters = /^[\p{L}\p{Nd} _'-]+$/u
 const displayNameStart = /^[\p{L}\p{Nd}]/u
 const emailPattern = /^[a-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\.[a-z0-9!#$%&'*+/=?^_`{|}~-]+)*@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i

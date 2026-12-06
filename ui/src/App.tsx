@@ -6,6 +6,7 @@ import { AuthScreen } from './pages/AuthScreen'
 import { GameCatalog, GameDetail } from './pages/GameCatalog'
 import { SiteHeader } from './components/SiteHeader'
 import { DisplayNameSetup } from './pages/DisplayNameSetup'
+import { ProfileScreen } from './pages/ProfileScreen'
 import { translations } from './i18n/translations'
 import type { Language } from './i18n/translations'
 import './styles/App.css'
@@ -64,7 +65,8 @@ function App() {
       <div className="app-shell">
         <SiteHeader
           home={home}
-          displayName={displayName}
+          displayName={displayName ?? user?.username}
+          avatarId={user?.avatarId}
           language={language}
           onLogout={onLogout}
           loggingOut={loggingOut}
@@ -98,6 +100,17 @@ function App() {
               ) : <Navigate to={home} replace />}
               />
               <Route path="/catalog" element={displayName ? <GameCatalog language={language} /> : catalogRedirect} />
+              <Route path="/profile" element={user ? (
+                <ProfileScreen
+                  key={user.id}
+                  user={user}
+                  language={language}
+                  home={home}
+                  loggingOut={loggingOut}
+                  onUpdate={(updated) => setUser((current) => current?.id === updated.id ? updated : current)}
+                  onSessionEnd={() => setUser((current) => current?.id === user.id ? null : current)}
+                />
+              ) : <Navigate to="/" replace />} />
               <Route path="/catalog/:gameId" element={displayName ? <GameDetail language={language} /> : catalogRedirect} />
               <Route path="/catalog/:gameId/rules" element={displayName ? <GameDetail language={language} view="rules" /> : catalogRedirect} />
               <Route path="/catalog/:gameId/room" element={displayName ? <GameDetail language={language} view="room" /> : catalogRedirect} />

@@ -1,6 +1,9 @@
 import express from 'express'
 import { rateLimit } from 'express-rate-limit'
-import { getGoogleConfig, getSession, logout, setUpDisplayName, signIn, signInWithGoogle, signUp } from '../controllers/authController.js'
+import {
+  changePassword, deleteAccount, getGoogleConfig, getSession, logout, setUpDisplayName,
+  signIn, signInWithGoogle, signUp, updateProfile,
+} from '../controllers/authController.js'
 import { logAuthEvent, logAuthRequest, sendAuthError } from '../auth/logging.js'
 
 export const authRouter = express.Router()
@@ -39,6 +42,9 @@ authRouter.get('/google/config', getGoogleConfig)
 authRouter.post('/google', limitAuthAttempts, signInWithGoogle)
 authRouter.get('/session', getSession)
 authRouter.post('/setup-display-name', limitAuthAttempts, setUpDisplayName)
+authRouter.post('/profile', limitAuthAttempts, updateProfile)
+authRouter.post('/profile/password', limitAuthAttempts, changePassword)
+authRouter.post('/profile/delete', limitAuthAttempts, deleteAccount)
 authRouter.post('/logout', logout)
 
 authRouter.use((error, _req, res, next) => {

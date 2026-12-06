@@ -4,19 +4,20 @@ import { Link, useLocation } from 'react-router'
 import type { authErrorMessage } from '../api/authApi'
 import { translations } from '../i18n/translations'
 import type { Language } from '../i18n/translations'
-import avatar from '../assets/avatar_1.png'
+import { getAvatar } from '../data/avatars'
 import logo from '../assets/logo.png'
 
 type HeaderProps = {
   language: Language
   home: string
   displayName?: string | null
+  avatarId?: string
   onLogout: () => void
   loggingOut: boolean
   logoutError: ReturnType<typeof authErrorMessage> | null
 }
 
-function AccountMenu({ language, displayName, onLogout, loggingOut, logoutError }: Omit<HeaderProps, 'home' | 'displayName'> & {
+function AccountMenu({ language, displayName, avatarId, onLogout, loggingOut, logoutError }: Omit<HeaderProps, 'home' | 'displayName'> & {
   displayName: string
 }) {
   const [open, setOpen] = useState(false)
@@ -60,12 +61,12 @@ function AccountMenu({ language, displayName, onLogout, loggingOut, logoutError 
         onClick={() => setOpen((wasOpen) => !wasOpen)}
       >
         <span>{displayName}</span>
-        <img src={avatar} alt="" width="36" height="36" />
+        <img src={getAvatar(avatarId).image} alt="" width="36" height="36" />
         <ChevronDown size={16} aria-hidden="true" />
       </button>
       <div className="account-options" id="header-account-options" hidden={!open}>
         <ul>
-          <li><button type="button" disabled><UserRound size={16} aria-hidden="true" />{messages.profile}</button></li>
+          <li><Link to="/profile" onClick={() => setOpen(false)}><UserRound size={16} aria-hidden="true" />{messages.profile}</Link></li>
           <li><button type="button" disabled><History size={16} aria-hidden="true" />{messages.matchHistory}</button></li>
           <li>
             <button className="account-logout" type="button" aria-disabled={loggingOut} onClick={onLogout}>

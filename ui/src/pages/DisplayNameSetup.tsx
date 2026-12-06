@@ -6,6 +6,7 @@ import {
 	setUpDisplayName,
 } from "../api/authApi";
 import type { SessionUser } from "../api/authApi";
+import { DisplayNameField } from "../components/DisplayNameField";
 import { getDisplayNameChecks } from "../validation/authValidation";
 import { translations } from "../i18n/translations";
 import type { Language } from "../i18n/translations";
@@ -29,19 +30,10 @@ export function DisplayNameSetup({
 		ReturnType<typeof authErrorMessage> | "displayNameRequired" | null
 	>(null);
 	const messages = translations[language];
-	const checks = getDisplayNameChecks(displayName);
-	const requirements = [
-		[messages.displayNameLength, checks.validLength],
-		[messages.displayNameCharacters, checks.allowedCharacters],
-		[messages.displayNameStart, checks.startsWithLetterOrNumber],
-		[messages.displayNameTrailingSpace, checks.noTrailingSpace],
-		[messages.displayNameConsecutiveSpaces, checks.noConsecutiveSpaces],
-	] as const;
-
 	async function submit(event: FormEvent<HTMLFormElement>) {
 		event.preventDefault();
 		if (saving || loggingOut) return;
-		if (!requirements.every(([, passed]) => passed)) {
+		if (!Object.values(getDisplayNameChecks(displayName)).every(Boolean)) {
 			setError(displayName ? "invalidDisplayName" : "displayNameRequired");
 			event.currentTarget.querySelector<HTMLInputElement>("#display-name")?.focus();
 			return;
@@ -70,49 +62,17 @@ export function DisplayNameSetup({
 		<section className="panel" aria-labelledby="setup-title">
 			<h1 id="setup-title">{messages.chooseDisplayName}</h1>
 			<form onSubmit={submit} aria-busy={saving} noValidate>
-				<label htmlFor="display-name">{messages.displayName}</label>
-				<input
+				<DisplayNameField
 					id="display-name"
-					name="displayName"
-					autoComplete="nickname"
+					language={language}
 					value={displayName}
-					required
 					disabled={saving || loggingOut}
-					aria-invalid={error === "invalidDisplayName" || error === "displayNameRequired"}
-					aria-describedby={error
-						? "display-name-hint display-name-requirements setup-error"
-						: "display-name-hint display-name-requirements"}
-					onChange={(event) => {
-						setDisplayName(event.currentTarget.value);
+					error={error}
+					onChange={(value) => {
+						setDisplayName(value);
 						setError(null);
 					}}
 				/>
-				<p id="display-name-hint" className="field-hint">
-					{messages.displayNameHint}
-				</p>
-				<ul id="display-name-requirements" className="name-requirements field-hint" role="list">
-					{requirements.map(([label, passed]) => (
-						<li key={label}>
-							<span
-								aria-hidden="true"
-								className="requirement-marker"
-								data-status={displayName ? (passed ? "passed" : "failed") : undefined}
-							>
-								{displayName ? (passed ? "✓" : "✕") : "•"}
-							</span>
-							<span>{label}{displayName && (
-								<span className="sr-only">
-									{" "}{passed ? messages.requirementMet : messages.requirementUnmet}
-								</span>
-							)}</span>
-						</li>
-					))}
-				</ul>
-				{error && (
-					<p id="setup-error" className="form-error" role="alert">
-						{messages[error]}
-					</p>
-				)}
 				<button
 					className="primary-button"
 					type="submit"

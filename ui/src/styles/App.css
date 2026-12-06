@@ -104,7 +104,7 @@ button:disabled { cursor: wait; opacity: .65; }
 }
 
 .account-options ul { list-style: none; padding: 0; margin: 0; }
-.account-options button {
+.account-options :is(button, a) {
   display: flex;
   align-items: center;
   gap: .6rem;
@@ -117,9 +117,11 @@ button:disabled { cursor: wait; opacity: .65; }
   background: transparent;
   font-weight: 650;
   text-align: start;
+  text-decoration: none;
 }
 
 .account-options button:disabled { cursor: default; opacity: .75; }
+.account-options a:hover { background: var(--surface); }
 .account-options .account-logout { color: var(--danger-red); }
 .account-logout:hover { background: var(--surface); }
 .account-logout[aria-disabled="true"] { cursor: wait; }
@@ -450,3 +452,108 @@ form .primary-button { margin-top: .5rem; }
   font-weight: 650;
 }
 .danger-button-subtle:hover:enabled { color: var(--danger-red-hover); text-decoration: underline; }
+
+.profile-page h1 { text-align: start; margin-top: 1.25rem; }
+.profile-panel { width: 100%; min-width: 0; padding: clamp(1rem, 3vw, 1.75rem); }
+.profile-panel h2, .profile-dialog h2 { margin: 0 0 .8rem; font-size: 1.15rem; }
+.profile-panel #account-details-title { margin: 0; }
+.profile-name-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: .45rem;
+  max-width: 100%;
+  padding: .2rem .3rem;
+  border: 0;
+  border-radius: .35rem;
+  background: transparent;
+  color: var(--ink);
+  font-weight: inherit;
+  text-align: start;
+}
+.profile-name-trigger:hover { background: var(--surface); }
+.profile-name-trigger svg { flex-shrink: 0; color: var(--action-green-hover); }
+.profile-name-trigger[aria-disabled="true"] { cursor: wait; }
+.profile-avatar { display: block; flex-shrink: 0; border-radius: 50%; object-fit: cover; background: var(--surface); }
+.profile-avatar-trigger {
+  position: relative;
+  flex-shrink: 0;
+  padding: .2rem;
+  border: 2px solid var(--line);
+  border-radius: 50%;
+  background: var(--paper);
+  color: var(--action-green-hover);
+}
+.profile-avatar-trigger:hover { border-color: var(--action-green-hover); }
+.profile-avatar-trigger[aria-disabled="true"] { cursor: wait; }
+.profile-avatar-pencil {
+  position: absolute;
+  inset-inline-end: -.15rem;
+  inset-block-end: -.15rem;
+  box-sizing: content-box;
+  padding: .25rem;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--paper);
+}
+.profile-google-badge {
+  display: inline-block;
+  margin-top: .35rem;
+  padding: .15rem .5rem;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: .78rem;
+  font-weight: 650;
+}
+.profile-account-id { color: #68675f; }
+.profile-avatar-fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.profile-avatar-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(4.75rem, 1fr));
+  justify-items: center;
+  gap: .75rem;
+  max-height: min(17rem, 42dvh);
+  padding: .3rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.profile-dialog form .primary-button { margin-top: 0; }
+.profile-avatar-option {
+  position: relative;
+  display: grid;
+  place-items: center;
+  padding: .2rem;
+  border: 2px solid var(--line);
+  border-radius: 50%;
+  cursor: pointer;
+}
+.profile-avatar-option:hover { background: var(--surface); }
+.profile-avatar-option:has(input:checked) { border-color: var(--action-green-hover); }
+.profile-avatar-option:has(input:focus-visible) { outline: 2px solid var(--focus-blue); outline-offset: 2px; }
+.profile-avatar-option:has(input:disabled) { cursor: default; }
+.profile-avatar-check {
+  position: absolute;
+  inset-inline-end: -.1rem;
+  inset-block-end: -.05rem;
+  padding: .1rem;
+  border-radius: 50%;
+  background: var(--action-green-hover);
+  color: white;
+}
+.profile-delete-trigger { color: var(--danger-red); border-color: var(--danger-red); }
+.profile-dialog { width: min(calc(100% - 2rem), 28rem); color: var(--ink); }
+.profile-dialog::backdrop { background: #25262880; }
+.profile-delete-confirm {
+  min-height: 2.85rem;
+  padding: .6rem .8rem;
+  border: 0;
+  border-radius: .6rem;
+  background: var(--danger-red);
+  color: white;
+  font-weight: 700;
+}
+.profile-delete-confirm:hover:enabled { background: var(--danger-red-hover); }
+
+@media (min-width: 46rem) {
+  .profile-layout { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+}
