@@ -9,13 +9,26 @@ const COOLDOWN_MS = 10_000;
 export function publishChatEntry(io, room, { userId, username }, activity) {
 	const entry = {
 		...activity,
-		id: room.chatEntries.length + 1,
+		id: room.nextChatEntryId++,
 		userId,
 		username,
 		createdAt: Date.now(),
 	};
 	room.chatEntries.push(entry);
 	io.to(room.id).emit(ChatEvents.ENTRY, { roomId: room.id, entry });
+}
+
+export function removeAccountChat(room, userId) {
+	room.chatRateLimits.delete(userId);
+	if (!room.chatEntries.some((entry) => entry.userId === userId)) return;
+	const entries = [];
+	const offsets = [0];
+	for (const entry of room.chatEntries) {
+		if (entry.userId !== userId) entries.push(entry);
+		offsets.push(entries.length);
+	}
+	for (const member of roomMembers(room)) member.chatStartIndex = offsets[member.chatStartIndex];
+	room.chatEntries = entries;
 }
 
 export function handleChatHistory(room, socket, acknowledge) {

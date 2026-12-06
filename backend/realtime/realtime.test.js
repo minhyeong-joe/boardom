@@ -1,18 +1,33 @@
 import assert from 'node:assert/strict'
+import { randomBytes } from 'node:crypto'
 import { once } from 'node:events'
 import { createServer } from 'node:http'
 import test from 'node:test'
 import express from 'express'
+import mongoose from 'mongoose'
 import { io as connectSocket } from 'socket.io-client'
-import { GameEvents, LobbyEvents, RoomEvents } from '../games/vale-of-eternity/socket/contracts.js'
+import { hashPassword } from '../auth/passwords.js'
+import { tokenHash } from '../auth/sessions.js'
+import { ChatEvents, GameEvents, LobbyEvents, RoomEvents } from '../games/vale-of-eternity/socket/contracts.js'
 import { VALE_GAME_ID } from '../games/vale-of-eternity/socket/game-id.js'
-import { attachGameSockets } from './index.js'
+import AuthSession from '../models/AuthSession.js'
+import User from '../models/User.js'
+import { authRouter } from '../routes/authRoutes.js'
+import { attachGameSockets, removeGameAccount } from './index.js'
+import { createSocketAccess } from './socket-access.js'
 
-async function startServer(t, options) {
+async function startServer(t, { socketAccess, ...options }) {
   const app = express()
   app.get('/', (_request, response) => response.send('Boardom'))
+  app.locals.authOrigin = options.uiOrigin
+  app.locals.socketAccess = socketAccess
+  app.use('/api/auth', authRouter)
   const httpServer = createServer(app)
-  const io = attachGameSockets(httpServer, options)
+  const io = attachGameSockets(httpServer, {
+    resolveIdentity: socketAccess?.resolveIdentity,
+    ...options,
+  })
+  app.locals.removeGameAccount = (userId) => removeGameAccount(io, userId)
   const clients = []
   t.after(async () => {
     for (const client of clients) client.disconnect()
@@ -50,6 +65,61 @@ async function connect(socket) {
 
 function request(socket, event, payload) {
   return socket.timeout(1_500).emitWithAck(event, payload)
+}
+
+function testAccounts(t) {
+  const sessions = new Map()
+  const users = new Map()
+  t.mock.method(AuthSession, 'findOne', ({ _id, expiresAt }) => ({
+    session: async () => {
+      const session = sessions.get(_id)
+      return session?.expiresAt > expiresAt.$gt ? session : null
+    },
+  }))
+  t.mock.method(AuthSession, 'findOneAndDelete', async ({ _id }) => {
+    const session = sessions.get(_id)
+    sessions.delete(_id)
+    return session
+  })
+  t.mock.method(AuthSession, 'deleteMany', async ({ userId, _id }) => {
+    for (const [id, session] of sessions) {
+      if (session.userId === userId && id !== _id?.$ne) sessions.delete(id)
+    }
+  })
+  t.mock.method(User, 'deleteOne', async ({ _id }) => { users.delete(_id) })
+  t.mock.method(User, 'updateOne', async ({ _id, provider, passwordHash }, { $set }) => {
+    const user = users.get(_id)
+    if (user?.provider !== provider || user.passwordHash !== passwordHash) return { matchedCount: 0 }
+    Object.assign(user, $set)
+    return { matchedCount: 1 }
+  })
+  t.mock.method(User, 'findById', (userId) => ({
+    select: async () => users.get(userId),
+  }))
+  t.mock.method(mongoose.connection, 'transaction', async (operation) => operation({}))
+
+  return function createAccountSession(user, expiresAt = new Date(Date.now() + 60_000)) {
+    users.set(user.id, user)
+    const token = randomBytes(32).toString('base64url')
+    const id = tokenHash(token)
+    sessions.set(id, { id, userId: user.id, expiresAt })
+    return { id, cookie: `boardom_session=${token}` }
+  }
+}
+
+function postAuth(origin, endpoint, cookie, options = {}) {
+  return fetch(`${origin}/api/auth/${endpoint}`, {
+    ...options,
+    method: 'POST',
+    headers: { ...(cookie && { Cookie: cookie }), ...options.headers },
+  })
+}
+
+async function getTicket(origin, account) {
+  const response = await postAuth(origin, 'socket-ticket', account.cookie)
+  assert.equal(response.status, 200)
+  assert.equal(response.headers.get('cache-control'), 'no-store')
+  return (await response.json()).ticket
 }
 
 test('Vale shares the Express server and rejects connections without a platform identity resolver', { timeout: 5_000 }, async (t) => {
@@ -126,4 +196,134 @@ test('Vale uses resolved member identity in isolated lobby, room, and match traf
   for (const member of [viewer, guest, newHost]) {
     assert.equal((await request(member, RoomEvents.LEAVE, { roomId })).ok, true)
   }
+})
+
+test('Boardom cookies issue single-use tickets and logout revokes that session across connections', { timeout: 8_000 }, async (t) => {
+  const createSession = testAccounts(t)
+  const user = { id: 'host', displayName: 'Host', avatarId: 'avatar_4' }
+  const first = createSession(user)
+  const second = createSession(user)
+  const noName = createSession({ id: 'new', displayName: null })
+  const uiOrigin = 'https://boardom.example'
+  const { origin, newClient } = await startServer(t, { socketAccess: createSocketAccess(), uiOrigin })
+  const namespace = `/${VALE_GAME_ID}`
+
+  assert.equal((await postAuth(origin, 'socket-ticket')).status, 401)
+  assert.equal((await postAuth(origin, 'socket-ticket', noName.cookie)).status, 401)
+  assert.equal((await postAuth(origin, 'socket-ticket', first.cookie, {
+    headers: { Origin: 'https://another.example' },
+  })).status, 403)
+
+  const ticket = await getTicket(origin, first)
+  const socket = await connect(newClient(namespace, {
+    transports: ['websocket'], extraHeaders: { Origin: uiOrigin },
+    auth: { ticket, userId: 'forged', avatarId: 'avatar_7' },
+  }))
+  await assert.rejects(connect(newClient(namespace, { auth: { ticket } })), { message: 'UNAUTHORIZED' })
+  const { roomDetail } = await request(socket, RoomEvents.CREATE, { name: 'Host room' })
+  assert.equal(roomDetail.players[0].avatarId, 'avatar_4')
+
+  const sameSession = await connect(newClient(namespace, { auth: { ticket: await getTicket(origin, first) } }))
+  const unusedTicket = await getTicket(origin, first)
+  const disconnected = [receive(socket, 'disconnect'), receive(sameSession, 'disconnect')]
+  assert.equal((await postAuth(origin, 'logout', first.cookie)).status, 204)
+  assert.deepEqual(await Promise.all(disconnected), ['io server disconnect', 'io server disconnect'])
+  assert.equal((await postAuth(origin, 'socket-ticket', first.cookie)).status, 401)
+  await assert.rejects(connect(newClient(namespace, { auth: { ticket: unusedTicket } })), { message: 'UNAUTHORIZED' })
+
+  user.displayName = 'Updated Host'
+  user.avatarId = 'avatar_5'
+  let ticketRequests = 0
+  const reconnected = await connect(newClient(namespace, {
+    auth(send) {
+      ticketRequests++
+      void getTicket(origin, second).then((fresh) => send({ ticket: fresh }), () => send({}))
+    },
+  }))
+  const resumed = await request(reconnected, RoomEvents.RESUME, { roomId: roomDetail.id })
+  assert.equal(resumed.roomDetail.players[0].displayName, 'Updated Host')
+  assert.equal(resumed.roomDetail.players[0].avatarId, 'avatar_5')
+  reconnected.disconnect()
+  await connect(reconnected)
+  assert.equal(ticketRequests, 2)
+  assert.ok((await request(reconnected, RoomEvents.RESUME, { roomId: roomDetail.id })).ok)
+  assert.ok((await request(reconnected, RoomEvents.LEAVE, { roomId: roomDetail.id })).ok)
+})
+
+test('expired tickets are rejected and established sockets close when their account session expires', { timeout: 8_000 }, async (t) => {
+  const createSession = testAccounts(t)
+  const account = createSession({ id: 'player', displayName: 'Player' })
+  let offset = 0
+  const { origin, newClient } = await startServer(t, {
+    socketAccess: createSocketAccess({ now: () => Date.now() + offset }),
+  })
+  const namespace = `/${VALE_GAME_ID}`
+  const ticket = await getTicket(origin, account)
+  offset = 31_000
+  await assert.rejects(connect(newClient(namespace, { auth: { ticket } })), { message: 'UNAUTHORIZED' })
+
+  const expiresAt = new Date(Date.now() + 60_000)
+  const expiring = createSession({ id: 'expiring', displayName: 'Expiring' }, expiresAt)
+  const shortTicket = await getTicket(origin, expiring)
+  expiresAt.setTime(Date.now() + offset + 800)
+  const socket = await connect(newClient(namespace, { auth: { ticket: shortTicket } }))
+  assert.equal(await receive(socket, 'disconnect'), 'io server disconnect')
+  assert.equal((await postAuth(origin, 'socket-ticket', expiring.cookie)).status, 401)
+})
+
+test('account deletion clears Vale connections, room membership and chat while other accounts retain access', { timeout: 8_000 }, async (t) => {
+  const createSession = testAccounts(t)
+  const hostAccount = createSession({ id: 'host', displayName: 'Host' })
+  const guestAccount = createSession({ id: 'guest', displayName: 'Guest' })
+  const { origin, newClient } = await startServer(t, { socketAccess: createSocketAccess() })
+  const namespace = `/${VALE_GAME_ID}`
+  const host = await connect(newClient(namespace, { auth: { ticket: await getTicket(origin, hostAccount) } }))
+  const guest = await connect(newClient(namespace, { auth: { ticket: await getTicket(origin, guestAccount) } }))
+  const { roomDetail: { id: roomId } } = await request(host, RoomEvents.CREATE, { name: 'Deletion test' })
+  assert.ok((await request(guest, RoomEvents.JOIN, { roomId })).ok)
+  assert.ok((await request(host, ChatEvents.SEND, { roomId, text: 'Host message', requestId: 'a' })).ok)
+  assert.ok((await request(guest, ChatEvents.SEND, { roomId, text: 'Guest message', requestId: 'b' })).ok)
+  const disconnected = receive(host, 'disconnect')
+  const left = receive(guest, RoomEvents.LEFT)
+  const deleted = await postAuth(origin, 'profile/delete', hostAccount.cookie, {
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ confirmed: true }),
+  })
+  assert.equal(deleted.status, 204)
+  assert.equal(await disconnected, 'io server disconnect')
+  assert.deepEqual((await left).roomDetail.players.map(({ userId }) => userId), ['guest'])
+  const history = await request(guest, ChatEvents.HISTORY, { roomId })
+  assert.deepEqual(history.entries.map(({ userId }) => userId), ['guest', 'guest'])
+  assert.ok((await request(guest, ChatEvents.SEND, { roomId, text: 'Still here', requestId: 'c' })).ok)
+  const updated = await request(guest, ChatEvents.HISTORY, { roomId })
+  assert.ok(updated.entries.at(-1).id > history.entries.at(-1).id)
+  assert.equal((await postAuth(origin, 'socket-ticket', hostAccount.cookie)).status, 401)
+  assert.ok((await request(guest, RoomEvents.LEAVE, { roomId })).ok)
+})
+
+test('a password change preserves the current session and revokes sockets and tickets for other sessions', { timeout: 8_000 }, async (t) => {
+  const createSession = testAccounts(t)
+  const currentPassword = 'old-password'
+  const user = { id: 'player', displayName: 'Player', provider: 'Boardom', passwordHash: await hashPassword(currentPassword) }
+  const current = createSession(user)
+  const other = createSession(user)
+  const { origin, newClient } = await startServer(t, { socketAccess: createSocketAccess() })
+  const namespace = `/${VALE_GAME_ID}`
+  const currentSocket = await connect(newClient(namespace, { auth: { ticket: await getTicket(origin, current) } }))
+  const otherSocket = await connect(newClient(namespace, { auth: { ticket: await getTicket(origin, other) } }))
+  const unusedTicket = await getTicket(origin, other)
+  const disconnected = receive(otherSocket, 'disconnect')
+
+  const changed = await postAuth(origin, 'profile/password', current.cookie, {
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ currentPassword, newPassword: 'new-password' }),
+  })
+  assert.equal(changed.status, 204)
+  assert.equal(await disconnected, 'io server disconnect')
+  const lobbyRooms = receive(currentSocket, LobbyEvents.ROOMS)
+  currentSocket.emit(LobbyEvents.GET_ROOMS)
+  assert.deepEqual(await lobbyRooms, [])
+  assert.equal((await postAuth(origin, 'socket-ticket', current.cookie)).status, 200)
+  assert.equal((await postAuth(origin, 'socket-ticket', other.cookie)).status, 401)
+  await assert.rejects(connect(newClient(namespace, { auth: { ticket: unusedTicket } })), { message: 'UNAUTHORIZED' })
 })

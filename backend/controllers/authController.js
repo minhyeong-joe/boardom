@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import mongoose from "mongoose";
 import AuthSession from "../models/AuthSession.js";
 import User, {
@@ -8,6 +8,7 @@ import User, {
 } from "../models/User.js";
 import { hashPassword, verifyPassword } from "../auth/passwords.js";
 import { logAuthEvent, sendAuthError } from "../auth/logging.js";
+import { findActiveSession, requestSessionId, tokenHash } from "../auth/sessions.js";
 import {
 	findOrCreateGoogleAccount,
 	googleClientId,
@@ -31,17 +32,6 @@ function cookieOptions(req) {
 		sameSite: "lax",
 		path: "/api/auth",
 	};
-}
-
-function tokenHash(token) {
-	return createHash("sha256").update(token).digest("hex");
-}
-
-function requestSessionId(req) {
-	const token = req.headers.cookie?.match(
-		/(?:^|;\s*)boardom_session=([\w-]{43})(?:;|$)/,
-	)?.[1];
-	return token ? tokenHash(token) : undefined;
 }
 
 function userResponse({
@@ -190,6 +180,7 @@ async function establishSession(req, res, accountFilter, canonicalUsername) {
 	});
 
 	if (!user) return sendAuthError(res, 401, "invalidCredentials");
+	if (previousSessionId) req.app.locals.socketAccess.revokeSession(previousSessionId);
 	res.cookie(cookieName, token, {
 		...cookieOptions(req),
 		maxAge: sessionLifetime,
@@ -199,15 +190,6 @@ async function establishSession(req, res, accountFilter, canonicalUsername) {
 		provider: user.provider,
 	});
 	return res.json({ user: userResponse(user) });
-}
-
-async function findActiveSession(req, transaction = null) {
-	const id = requestSessionId(req);
-	return id
-		? AuthSession.findOne({ _id: id, expiresAt: { $gt: new Date() } }).session(
-				transaction,
-			)
-		: null;
 }
 
 async function findSessionUser(req) {
@@ -226,6 +208,13 @@ export async function getSession(req, res) {
 	const user = await findSessionUser(req);
 	res.locals.authOutcome = user ? "authenticated" : "anonymous";
 	return res.json({ user: user ? userResponse(user) : null });
+}
+
+export async function createSocketTicket(req, res) {
+	const ticket = await req.app.locals.socketAccess.issue(requestSessionId(req));
+	if (!ticket) return sendAuthError(res, 401, "sessionUnavailable");
+	res.locals.authOutcome = "socketTicketIssued";
+	return res.json({ ticket });
 }
 
 export async function setUpDisplayName(req, res) {
@@ -339,6 +328,7 @@ export async function changePassword(req, res) {
 	});
 
 	if (!changed) return sendAuthError(res, 409, "passwordChangeConflict");
+	req.app.locals.socketAccess.revokeUser(user.id, activeSession.id);
 	return res.status(204).end();
 }
 
@@ -354,16 +344,19 @@ export async function deleteAccount(req, res) {
 			{ userId: session.userId },
 			{ session: transaction },
 		);
-		return true;
+		return session.userId.toString();
 	});
 
 	if (!deleted) return sendAuthError(res, 401, "sessionUnavailable");
+	req.app.locals.socketAccess.revokeUser(deleted);
+	req.app.locals.removeGameAccount(deleted);
 	return res.clearCookie(cookieName, cookieOptions(req)).status(204).end();
 }
 
 export async function logout(req, res) {
 	const id = requestSessionId(req);
 	const session = id && (await AuthSession.findOneAndDelete({ _id: id }));
+	if (id) req.app.locals.socketAccess.revokeSession(id);
 	if (session)
 		logAuthEvent(res, "info", "auth.user.signed_out", {
 			userId: session.userId.toString(),

@@ -5,7 +5,8 @@ import { config as loadEnv } from 'dotenv'
 import express from 'express'
 import { initializeUserDatabase } from './config/db.js'
 import { authRouter } from './routes/authRoutes.js'
-import { attachGameSockets } from './realtime/index.js'
+import { attachGameSockets, removeGameAccount } from './realtime/index.js'
+import { createSocketAccess } from './realtime/socket-access.js'
 
 loadEnv({ path: fileURLToPath(new URL('.env', import.meta.url)), quiet: true })
 
@@ -27,6 +28,8 @@ function configuredUiOrigin(value) {
 try {
   const uiOrigin = configuredUiOrigin(process.env.AUTH_ORIGIN)
   app.locals.authOrigin = uiOrigin
+  const socketAccess = createSocketAccess()
+  app.locals.socketAccess = socketAccess
   app.use('/api', cors({
     origin: uiOrigin ? [uiOrigin] : false,
     credentials: true,
@@ -40,7 +43,8 @@ try {
 
   await initializeUserDatabase()
   const server = createServer(app)
-  attachGameSockets(server, { uiOrigin })
+  const io = attachGameSockets(server, { uiOrigin, resolveIdentity: socketAccess.resolveIdentity })
+  app.locals.removeGameAccount = (userId) => removeGameAccount(io, userId)
   server.listen(port, () => {
     console.log(`Server listening on port ${server.address().port}`)
   })

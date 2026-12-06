@@ -1,6 +1,7 @@
 import {
 	createRoom,
 	getRoom,
+	getAllRooms,
 	addPlayer,
 	addSpectator,
 	removePlayer,
@@ -10,11 +11,12 @@ import {
 	togglePlayerReady,
 	getRoomBySocketId,
 	getRoomByUserId,
+	roomMembers,
 } from "../store/rooms.js";
 import { LobbyEvents, RoomEvents, GameEvents } from "../contracts.js";
 import { getGame, deleteGame } from "../store/game.js";
 import { cancelDisconnect } from "../store/sessions.js";
-import { publishChatEntry } from "./chat.js";
+import { publishChatEntry, removeAccountChat } from "./chat.js";
 import { logSocketEvent } from "../logging.js";
 
 function reply(socket, acknowledge, event, payload) {
@@ -148,7 +150,7 @@ export function handleRoomLeave(io, socket, payload, acknowledge) {
 	reply(socket, acknowledge, RoomEvents.LEFT, { roomId });
 }
 
-export function removeRoomMember(io, roomId, socketId, userId, username) {
+export function removeRoomMember(io, roomId, socketId, userId, username, { recordDeparture = true } = {}) {
 	const { room, deleted, wasPlayer } = removePlayer(roomId, socketId);
 	if (!room) return;
 	cancelDisconnect(userId, roomId, socketId);
@@ -160,7 +162,7 @@ export function removeRoomMember(io, roomId, socketId, userId, username) {
 		return;
 	}
 
-	publishChatEntry(io, room, { userId, username }, { kind: "leave" });
+	if (recordDeparture) publishChatEntry(io, room, { userId, username }, { kind: "leave" });
 	const game = getGame(roomId);
 	if (game && wasPlayer) {
 		deleteGame(roomId);
@@ -172,6 +174,14 @@ export function removeRoomMember(io, roomId, socketId, userId, username) {
 		roomDetail: toRoomDetail(room),
 	});
 	io.to("lobby").emit(LobbyEvents.ROOM_UPDATED, toRoomInfo(room));
+}
+
+export function removeAccountFromVale(io, userId) {
+	for (const room of getAllRooms()) {
+		removeAccountChat(room, userId);
+		const member = roomMembers(room).find((entry) => entry.userId === userId);
+		if (member) removeRoomMember(io, room.id, member.socketId, userId, member.username, { recordDeparture: false });
+	}
 }
 
 /**

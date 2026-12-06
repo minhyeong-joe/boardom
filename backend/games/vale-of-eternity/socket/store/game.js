@@ -139,14 +139,15 @@ export function deleteGame(roomId) {
 	games.delete(roomId);
 }
 
-export function updateGamePlayerSocketId(roomId, userId, newSocketId) {
+export function updateGamePlayerSocketId(roomId, userId, newSocketId, profile) {
 	const gs = games.get(roomId);
 	if (!gs) return false;
 	const player = gs.players.find((p) => p.userId === userId);
 	if (!player) return false;
-	player.socketId = newSocketId;
 	const draftPlayer = getTransaction(roomId)?.draft.players.find((p) => p.userId === userId);
-	if (draftPlayer) draftPlayer.socketId = newSocketId;
+	const connection = { socketId: newSocketId, ...profile };
+	Object.assign(player, connection);
+	if (draftPlayer) Object.assign(draftPlayer, connection);
 	return true;
 }
 

@@ -52,6 +52,7 @@ export function createRoom(
 		status: "waiting",
 		allowSpectators: allowSpectators === true,
 		chatEntries: [],
+		nextChatEntryId: 1,
 		chatRateLimits: new Map(),
 		spectators: [],
 		players: [
@@ -252,14 +253,21 @@ export function getRoomByUserId(userId) {
  * @param {string} newSocketId
  * @returns {boolean} true if the player was found and updated
  */
-export function updatePlayerSocketId(roomId, userId, newSocketId) {
+export function updatePlayerSocketId(roomId, userId, newSocketId, profile) {
 	const room = rooms.get(roomId);
 	if (!room) return false;
 	const player = roomMembers(room).find((p) => p.userId === userId);
 	if (!player) return false;
 	player.socketId = newSocketId;
 	player.isConnected = true;
-	if (room.hostUserId === userId) room.hostSocketId = newSocketId;
+	if (profile) {
+		player.username = profile.username;
+		player.avatarId = profile.avatarId;
+	}
+	if (room.hostUserId === userId) {
+		room.hostSocketId = newSocketId;
+		room.hostUsername = player.username;
+	}
 	return true;
 }
 

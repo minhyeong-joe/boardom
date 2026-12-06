@@ -41,8 +41,6 @@ import {
 	updateGamePlayerSocketId,
 } from "./store/game.js";
 
-// The platform authentication phase supplies the identity resolver. Until then,
-// the namespace rejects connections by default.
 export function registerSocketHandlers(io, resolveIdentity = () => null) {
 	io.use(async (socket, next) => {
 		try {
@@ -186,8 +184,10 @@ function restoreRoom(io, socket, roomId, allowTakeover) {
 		const previousSocketId = player.socketId;
 		const previousSocket = io.sockets.get(previousSocketId);
 
-		updatePlayerSocketId(room.id, userId, socket.id);
-		updateGamePlayerSocketId(room.id, userId, socket.id);
+		const { username, avatarId } = socket.data;
+		const profile = { username, avatarId };
+		updatePlayerSocketId(room.id, userId, socket.id, profile);
+		updateGamePlayerSocketId(room.id, userId, socket.id, profile);
 		cancelDisconnect(userId, room.id, previousSocketId);
 
 		if (previousSocket) {

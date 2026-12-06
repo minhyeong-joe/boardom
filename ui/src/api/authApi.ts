@@ -92,6 +92,15 @@ export async function getSession(signal?: AbortSignal): Promise<SessionUser | nu
   return user
 }
 
+export async function getSocketTicket(): Promise<string> {
+  const response = await request('socket-ticket', {
+    method: 'POST',
+    signal: AbortSignal.timeout(10_000),
+  })
+  const { ticket } = await response.json()
+  return ticket
+}
+
 export async function setUpDisplayName(displayName: string): Promise<SessionUser> {
   const response = await post('setup-display-name', { displayName })
   const { user } = await response.json()
