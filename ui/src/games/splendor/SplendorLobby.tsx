@@ -1,4 +1,4 @@
-import { RotateCcw } from 'lucide-react'
+import { ReturnToRoomButton } from '../../components/ReturnToRoomButton'
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { toast } from 'sonner'
@@ -91,10 +91,12 @@ export default function SplendorLobby() {
       {membership && (
         <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-paper p-4">
           <p className="m-0 font-semibold">{labels.existingRoom}</p>
-          <button type="button" className="secondary-button inline-flex items-center gap-2" disabled={busy || connection !== 'connected'}
-            onClick={() => void send({ event: RoomEvents.RESUME, payload: { roomId: membership.id } })}>
-            <RotateCcw size={16} aria-hidden="true" /> {labels.returnToRoom}
-          </button>
+          <ReturnToRoomButton
+            className="secondary-button inline-flex items-center gap-2"
+            disabled={busy || connection !== 'connected'}
+            label={labels.returnToRoom}
+            onClick={() => void send({ event: RoomEvents.RESUME, payload: { roomId: membership.id } })}
+          />
         </div>
       )}
       <RoomLobbyList

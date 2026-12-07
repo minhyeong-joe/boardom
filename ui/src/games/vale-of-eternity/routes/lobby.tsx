@@ -1,4 +1,4 @@
-import { RotateCcw } from "lucide-react";
+import { ReturnToRoomButton } from "../../../components/ReturnToRoomButton";
 import { RoomLobbyList } from "../../../components/RoomLobbyList";
 import { refreshLobbyRooms, useAutoResumeRoom, useLobbyRoomCommand } from "../../../realtime/useLobbyRoomCommand";
 import { useRoomLobby } from "../../../realtime/useRoomLobby";
@@ -146,17 +146,16 @@ export default function Lobby() {
 					>
 						{t("existingRoom")}
 					</p>
-					<button
-						type="button"
+					<ReturnToRoomButton
 						autoFocus
+						label={t("returnToRoom")}
+						iconSize={14}
+						iconClassName="inline-block"
 						onClick={() =>
 							void sendRoomCommand(RoomEvents.RESUME, { roomId: membership.id })
 						}
 						className="inline-flex cursor-pointer items-center justify-center gap-2.5 rounded-lg bg-action-blue px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-blue-950/40 transition-colors hover:bg-action-blue-hover focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-focus-blue"
-					>
-						<RotateCcw size={14} aria-hidden="true" className="inline-block" />
-						{t("returnToRoom")}
-					</button>
+					/>
 				</dialog>
 			)}
 
