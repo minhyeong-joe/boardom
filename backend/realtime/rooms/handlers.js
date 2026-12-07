@@ -336,7 +336,7 @@ export function createRoomHandlers(store, {
 			});
 		}
 
-		if (room.status !== "waiting") return;
+		if (room.status !== "waiting" || room.hostUserId === userId) return;
 		const success = togglePlayerReady(room.id, userId);
 		if (!success) {
 			return socket.emit(RoomEvents.ERROR, {

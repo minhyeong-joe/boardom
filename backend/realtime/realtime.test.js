@@ -9,6 +9,7 @@ import { io as connectSocket } from 'socket.io-client'
 import { hashPassword } from '../auth/passwords.js'
 import { tokenHash } from '../auth/sessions.js'
 import { SPLENDOR_GAME_ID } from '../games/splendor/results.js'
+import { SPLENDOR_START_EVENT } from '../../shared/splendor-room.mjs'
 import { ChatEvents, GameEvents, LobbyEvents, RoomEvents } from '../games/vale-of-eternity/socket/contracts.js'
 import { VALE_GAME_ID } from '../games/vale-of-eternity/socket/game-id.js'
 import { createGame, getGame } from '../games/vale-of-eternity/socket/store/game.js'
@@ -76,6 +77,58 @@ async function connect(socket) {
 function request(socket, event, payload) {
   return socket.timeout(1_500).emitWithAck(event, payload)
 }
+
+test('Splendor deals a board once after host and readiness checks, and resumes with the same public board', { timeout: 8_000 }, async (t) => {
+  const { newClient } = await startServer(t, {
+    resolveIdentity: (socket) => {
+      const userId = socket.handshake.auth.ticket
+      return { userId, displayName: userId }
+    },
+  })
+  const open = (ticket) => connect(newClient(`/${SPLENDOR_GAME_ID}`, { auth: { ticket } }))
+  const host = await open('deal-host')
+  const guest = await open('deal-guest')
+  const watcher = await open('deal-watcher')
+  const created = await request(host, RoomEvents.CREATE, { name: 'Deal test', maxPlayers: 2, allowSpectators: true })
+  const { id: roomId, board } = created.roomDetail
+  assert.equal(board, null)
+  assert.equal((await request(host, SPLENDOR_START_EVENT, { roomId })).code, 'NEED_PLAYERS')
+  assert.equal((await request(guest, RoomEvents.JOIN, { roomId })).ok, true)
+  assert.equal((await request(watcher, RoomEvents.JOIN, { roomId })).ok, true)
+  assert.equal((await request(guest, SPLENDOR_START_EVENT, { roomId })).code, 'NOT_HOST')
+  assert.equal((await request(host, SPLENDOR_START_EVENT, { roomId })).code, 'PLAYERS_NOT_READY')
+  host.emit(RoomEvents.READY)
+  const afterHostReady = await request(host, RoomEvents.RESUME, { roomId })
+  assert.equal(afterHostReady.roomDetail.players.find(({ userId }) => userId === 'deal-host').isReady, true)
+  const ready = receive(host, RoomEvents.UPDATED)
+  const watcherReady = receive(watcher, RoomEvents.UPDATED)
+  guest.emit(RoomEvents.READY)
+  await Promise.all([ready, watcherReady])
+
+  const publicUpdate = receive(watcher, RoomEvents.UPDATED)
+  const started = await request(host, SPLENDOR_START_EVENT, { roomId })
+  assert.equal(started.ok, true)
+  assert.equal(started.roomDetail.status, 'in-progress')
+  const deal = started.roomDetail.board
+  assert.deepEqual((await publicUpdate).roomDetail.board, deal)
+  assert.deepEqual(Object.values(deal.supply).sort(), [4, 4, 4, 4, 4, 5])
+  assert.equal(deal.nobles.length, 3)
+  assert.equal(new Set(deal.nobles).size, 3)
+  assert.deepEqual(deal.remaining, { 1: 36, 2: 26, 3: 16 })
+  assert.equal(new Set(Object.values(deal.market).flat().map((card) => JSON.stringify(card))).size, 12)
+  assert.equal('decks' in deal, false)
+  assert.equal((await request(host, SPLENDOR_START_EVENT, { roomId })).code, 'GAME_IN_PROGRESS')
+
+  const resumedGuest = await open('deal-guest')
+  assert.deepEqual((await request(resumedGuest, RoomEvents.RESUME, { roomId })).roomDetail.board, deal)
+  const reset = receive(host, RoomEvents.LEFT)
+  assert.equal((await request(resumedGuest, RoomEvents.LEAVE, { roomId })).ok, true)
+  const waiting = (await reset).roomDetail
+  assert.equal(waiting.status, 'waiting')
+  assert.equal(waiting.board, null)
+  await request(watcher, RoomEvents.LEAVE, { roomId })
+  await request(host, RoomEvents.LEAVE, { roomId })
+})
 
 test('vote events acknowledge missing and non-object payloads', async (t) => {
   const { newClient } = await startServer(t, {

@@ -78,6 +78,9 @@ const lobbyEn = {
 	createRoom: "Create room",
 	create: "Create",
 	roomSettings: "Room settings",
+	roomInfo: "Room information",
+	settings: "Settings",
+	leave: "Leave",
 	roomName: "Room name",
 	roomNameRequired: "Enter a room name.",
 	maxPlayers: "Maximum players",
@@ -120,7 +123,6 @@ const lobbyEn = {
 	notReady: "Not ready",
 	reconnecting: "Reconnecting…",
 	returnToPlay: "Take a seat",
-	switchToSpectator: "Switch to spectator",
 	roomRequestTimeout: "The room request timed out. Please try again.",
 	firstPlayerModes: { rotating: "Rotating", randomized: "Randomized", "loser-first": "Loser first" },
 	firstPlayerDescriptions: {
@@ -152,6 +154,9 @@ const lobbyKo: typeof lobbyEn = {
 	createRoom: "방 만들기",
 	create: "만들기",
 	roomSettings: "방 설정",
+	roomInfo: "방 정보",
+	settings: "설정",
+	leave: "나가기",
 	roomName: "방 이름",
 	roomNameRequired: "방 이름을 입력하세요.",
 	maxPlayers: "최대 인원",
@@ -194,7 +199,6 @@ const lobbyKo: typeof lobbyEn = {
 	notReady: "준비 안 됨",
 	reconnecting: "다시 연결 중…",
 	returnToPlay: "플레이어로 참가",
-	switchToSpectator: "관전으로 전환",
 	roomRequestTimeout: "방 요청 시간이 초과됐습니다. 다시 시도해 주세요.",
 	firstPlayerModes: { rotating: "순환", randomized: "무작위", "loser-first": "지난 게임 패자 우선" },
 	firstPlayerDescriptions: {
@@ -220,8 +224,82 @@ const lobbyKo: typeof lobbyEn = {
 
 export const splendorLobbyText = { en: lobbyEn, ko: lobbyKo };
 
+const roomEn = {
+	board: "Game board",
+	nobles: "Nobles",
+	supply: "Gem supply",
+	reserved: "Reserved cards",
+	developments: "Development cards",
+	ownedGems: "Your gems",
+	prestige: "Prestige",
+	hostBadge: "Host",
+	emptyCards: "No development cards",
+	emptyReservations: "No reserved cards",
+	personalArea: (name: string) => `${name}’s area`,
+	start: "Start game",
+	firstTurn: (name: string) => `${name} goes first`,
+	needPlayers: "At least two seated players are needed.",
+	noSpectators: "No spectators",
+	waitingForReady: "All seated players must be connected and ready.",
+	chat: "Chat",
+	chatMessage: "Message",
+	send: "Send",
+	history: "Game history",
+	noHistory: "No game events yet.",
+	failedMessage: "The message could not be sent.",
+	chatActivity: {
+		join: (name: string) => `${name} joined the room.`,
+		leave: (name: string) => `${name} left the room.`,
+		kicked: (name: string) => `${name} was removed from the room.`,
+		role: (name: string) => `${name} changed roles.`,
+		ready: (name: string) => `${name} changed readiness.`,
+	},
+	started: (name: string) => `Game started. ${name} goes first.`,
+	leaveConfirm: "Leave this room?",
+	leaveInProgress: "Leaving will end the current game. Are you sure you want to leave?",
+};
+
+const roomKo: typeof roomEn = {
+	board: "게임 보드",
+	nobles: "귀족",
+	supply: "보석 공급처",
+	reserved: "예약한 카드",
+	developments: "개발 카드",
+	ownedGems: "보유한 보석",
+	prestige: "명성 점수",
+	hostBadge: "방장",
+	emptyCards: "획득한 개발 카드가 없습니다.",
+	emptyReservations: "예약한 카드가 없습니다.",
+	personalArea: (name) => `${name}님의 영역`,
+	start: "게임 시작",
+	firstTurn: (name) => `${name}님이 먼저 시작합니다.`,
+	needPlayers: "플레이어가 두 명 이상 필요합니다.",
+	noSpectators: "관전자가 없습니다.",
+	waitingForReady: "모든 플레이어가 연결 및 준비 상태여야 합니다.",
+	chat: "채팅",
+	chatMessage: "메시지",
+	send: "보내기",
+	history: "게임 기록",
+	noHistory: "아직 게임 기록이 없습니다.",
+	failedMessage: "메시지를 보내지 못했습니다.",
+	chatActivity: {
+		join: (name) => `${name}님이 입장했습니다.`,
+		leave: (name) => `${name}님이 퇴장했습니다.`,
+		kicked: (name) => `${name}님이 강제 퇴장했습니다.`,
+		role: (name) => `${name}님이 역할을 변경했습니다.`,
+		ready: (name) => `${name}님이 준비 상태를 변경했습니다.`,
+	},
+	started: (name) => `게임이 시작되었습니다. ${name}님이 먼저 시작합니다.`,
+	leaveConfirm: "이 방에서 나가시겠습니까?",
+	leaveInProgress: "방을 나가면 현재 게임이 종료됩니다. 정말 방을 나가시겠습니까?",
+};
+
+export const splendorRoomText = { en: roomEn, ko: roomKo };
+
 export function splendorRoomError(language: keyof typeof splendorLobbyText, code: string) {
 	const { errors } = splendorLobbyText[language];
+	if (code === "NEED_PLAYERS") return splendorRoomText[language].needPlayers;
+	if (code === "PLAYERS_NOT_READY") return splendorRoomText[language].waitingForReady;
 	return Object.hasOwn(errors, code) ? errors[code as keyof typeof errors] : errors.default;
 }
 

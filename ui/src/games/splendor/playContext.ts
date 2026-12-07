@@ -1,6 +1,7 @@
 import { useOutletContext } from 'react-router'
 import type { Socket } from 'socket.io-client'
 import type { RoomMemberIdentity } from '../../../../shared/room-member'
+import type { SplendorBoardState } from '../../../../shared/splendor-room.mjs'
 import type { SessionUser } from '../../api/authApi'
 import type { Language } from '../../i18n/translations'
 import type { GameConnection } from '../../realtime/useGameConnection'
@@ -13,8 +14,9 @@ export const SPLENDOR_ROOM_PATH = `/${SPLENDOR_GAME_ID}/game-room`
 export type FirstPlayerMode = 'rotating' | 'randomized' | 'loser-first'
 export type SplendorRoomInfo = LobbyRoom<FirstPlayerMode> & { isPublic: boolean }
 export type SplendorRoomDetail = SplendorRoomInfo & {
-  spectators: RoomMemberIdentity[]
-  players: (RoomMemberIdentity & { isConnected: boolean; isReady: boolean })[]
+  board: SplendorBoardState | null
+  spectators: (RoomMemberIdentity & { isIdle?: boolean })[]
+  players: (RoomMemberIdentity & { isConnected: boolean; isReady: boolean; isIdle?: boolean })[]
 }
 export type SplendorRoomSettings = {
   name: string

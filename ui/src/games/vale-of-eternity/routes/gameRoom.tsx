@@ -1,4 +1,10 @@
-import { useState, useEffect, useEffectEvent, useId, useRef, type RefObject } from "react";
+import {
+	useState,
+	useEffect,
+	useEffectEvent,
+	useRef,
+	type RefObject,
+} from "react";
 import { useNavigate, useLocation, useParams } from "react-router";
 import { toast } from "sonner";
 import { MIN_PLAYERS_FOR_KICK_VOTE } from "../../../../../shared/room-votes.mjs";
@@ -25,8 +31,10 @@ import {
 import type { InteractionPayload } from "../types/game";
 import { GameHeader } from "../components/GameHeader";
 import { GameEventHistory } from "../components/GameEventHistory";
-import { RoomChat } from "../components/RoomChat";
-import { PlayerProfileDialog } from "../components/PlayerProfileDialog";
+import { RoomChat } from "../../../components/RoomChat";
+import { LeaveRoomDialog } from "../../../components/LeaveRoomDialog";
+import { GameRoomDock } from "../../../components/GameRoomDock";
+import { PlayerProfileDialog } from "../../../components/PlayerProfileDialog";
 import { RoomVoteDialog, VoteCountdown } from "../components/RoomVoteDialog";
 import { GameBoard } from "../components/GameBoard";
 import { PlayerArea } from "../components/PlayerArea";
@@ -51,7 +59,8 @@ function playAudio(src: string) {
 }
 
 const PLAYER_COLORS: PlayerColor[] = ["purple", "green", "black", "gray"];
-const VOTE_BUTTON = "flex-1 cursor-pointer rounded-lg px-3 py-2 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50";
+const VOTE_BUTTON =
+	"flex-1 cursor-pointer rounded-lg px-3 py-2 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50";
 
 const COLOR_DOT: Record<PlayerColor, string> = {
 	purple: "bg-purple-500",
@@ -356,7 +365,7 @@ function GameRoom({
 	const location = useLocation();
 	const navigate = useNavigate();
 	const { socket, member: user, connection } = useValePlay();
-	const { t, cardName } = useI18n();
+	const { t, cardName, lang } = useI18n();
 
 	const [roomInfo, setRoomInfo] = useState<RoomDetail | null>(() => {
 		const detail = (location.state as { roomDetail?: RoomDetail } | null)
@@ -374,20 +383,22 @@ function GameRoom({
 	if (accountPageOpen && anims.length > 0) setAnims([]);
 	const [viewedPlayerId, setViewedPlayerId] = useState<string>();
 	const viewedPlayerRef = useRef<string | undefined>(undefined);
-	const [gameResult, setGameResult] = useState<ServerGameState["finalStandings"]>();
+	const [gameResult, setGameResult] =
+		useState<ServerGameState["finalStandings"]>();
 	const [exitAfterResult, setExitAfterResult] = useState<string | null>(null);
 	const leavePending = useRef(false);
 	const [leaveDestination, setLeaveDestination] = useState<string | null>(null);
 	const [kicked, setKicked] = useState(false);
-	const [roomVote, setRoomVote] = useState<(NonNullable<RoomVoteState["vote"]> & { deadline: number }) | null>(null);
+	const [roomVote, setRoomVote] = useState<
+		(NonNullable<RoomVoteState["vote"]> & { deadline: number }) | null
+	>(null);
 	const [endEarlyPrompt, setEndEarlyPrompt] = useState(false);
 	const [dismissedVoteId, setDismissedVoteId] = useState<string>();
 	const [votePending, setVotePending] = useState(false);
-	const leaveDialog = useRef<HTMLDialogElement>(null);
-	const leaveMessageId = useId();
 	const hasRoom = roomInfo !== null && !kicked;
 	const syncIdle = useEffectEvent(() => {
-		if (socket.connected) socket.emit(RoomEvents.SET_IDLE, { roomId, isIdle: accountPageOpen });
+		if (socket.connected)
+			socket.emit(RoomEvents.SET_IDLE, { roomId, isIdle: accountPageOpen });
 	});
 	useEffect(() => {
 		if (!hasRoom) return;
@@ -396,12 +407,8 @@ function GameRoom({
 			roomNavigationGuardRef.current = null;
 		};
 	}, [hasRoom, roomNavigationGuardRef]);
-	useEffect(() => {
-		if (leaveDestination) leaveDialog.current?.showModal();
-	}, [leaveDestination]);
 	const [openPanel, setOpenPanel] = useState<"chat" | "history" | null>(null);
 	const [profileMemberId, setProfileMemberId] = useState<string>();
-	const roomPanels = useRef<HTMLDivElement>(null);
 	const [selfReconnectStart, setSelfReconnectStart] = useState<number | null>(
 		null,
 	);
@@ -557,7 +564,9 @@ function GameRoom({
 				return {
 					...prev,
 					players: prev.players.map((p) =>
-						p.userId === dcUserId ? { ...p, isConnected: false, isIdle: false } : p,
+						p.userId === dcUserId
+							? { ...p, isConnected: false, isIdle: false }
+							: p,
 					),
 				};
 			});
@@ -601,19 +610,28 @@ function GameRoom({
 		const onRoomVote = (payload: RoomVoteState) => {
 			if (payload.roomId !== roomId) return;
 			const { vote } = payload;
-			setRoomVote(vote ? { ...vote, deadline: performance.now() + vote.remainingMs } : null);
+			setRoomVote(
+				vote
+					? { ...vote, deadline: performance.now() + vote.remainingMs }
+					: null,
+			);
 			if (vote) setEndEarlyPrompt(false);
 		};
 		const onEndEarlyVoteStarted = (payload: { roomId: string }) => {
-			if (payload.roomId === roomId) toast.info(t("endEarlyVoteStarted"), { position: "top-right" });
+			if (payload.roomId === roomId)
+				toast.info(t("endEarlyVoteStarted"), { position: "top-right" });
 		};
 		const onVoteChat = (payload: ChatEntryPayload) => {
 			if (payload.roomId !== roomId) return;
 			const { entry } = payload;
 			if (entry.kind === "end-early-vote") {
-				toast.info(t(endEarlyVoteMessages[entry.outcome]), { position: "top-right" });
+				toast.info(t(endEarlyVoteMessages[entry.outcome]), {
+					position: "top-right",
+				});
 			} else if (entry.kind === "kicked") {
-				toast.warning(t("chatKicked", { name: entry.username }), { position: "top-right" });
+				toast.warning(t("chatKicked", { name: entry.username }), {
+					position: "top-right",
+				});
 			}
 		};
 		const onKicked = (payload: { roomId: string }) => {
@@ -931,25 +949,25 @@ function GameRoom({
 		gameState.players,
 	]);
 
-	useEffect(() => {
-		if (!openPanel) return;
-		const onOutsidePress = (event: PointerEvent) => {
-			if (
-				event.target instanceof Node &&
-				!roomPanels.current?.contains(event.target)
-			)
-				setOpenPanel(null);
-		};
-		document.addEventListener("pointerdown", onOutsidePress);
-		return () => document.removeEventListener("pointerdown", onOutsidePress);
-	}, [openPanel]);
-
 	if (!user) return null;
 	if (kicked) {
-		const returnToLobby = () => navigate(VALE_LOBBY_PATH, { replace: true, state: { skipAutoResume: true } });
+		const returnToLobby = () =>
+			navigate(VALE_LOBBY_PATH, {
+				replace: true,
+				state: { skipAutoResume: true },
+			});
 		return (
-			<RoomVoteDialog title={t("kickedTitle")} description={t("kickedDescription")} onDismiss={returnToLobby}>
-				<button type="button" autoFocus onClick={returnToLobby} className="primary-button mt-4 w-full">
+			<RoomVoteDialog
+				title={t("kickedTitle")}
+				description={t("kickedDescription")}
+				onDismiss={returnToLobby}
+			>
+				<button
+					type="button"
+					autoFocus
+					onClick={returnToLobby}
+					className="primary-button mt-4 w-full"
+				>
 					{t("kickedContinue")}
 				</button>
 			</RoomVoteDialog>
@@ -971,18 +989,35 @@ function GameRoom({
 	const myPlayerId = user.userId;
 	const reconnectGraceMs = roomInfo.reconnectGraceMs ?? 60_000;
 	const spectators = roomInfo?.spectators ?? [];
-	const profileMembers = [...roomInfo.players, ...spectators].filter((member) => member.userId !== myPlayerId);
-	const profileMember = profileMembers.find((member) => member.userId === profileMemberId);
+	const profileMembers = [...roomInfo.players, ...spectators].filter(
+		(member) => member.userId !== myPlayerId,
+	);
+	const profileMember = profileMembers.find(
+		(member) => member.userId === profileMemberId,
+	);
 	const isSpectator = spectators.some((member) => member.userId === myPlayerId);
-	const canVote = roomInfo.players.some((player) => player.userId === myPlayerId);
-	const canKickVote = canVote && roomInfo.players.length >= MIN_PLAYERS_FOR_KICK_VOTE &&
+	const canVote = roomInfo.players.some(
+		(player) => player.userId === myPlayerId,
+	);
+	const canKickVote =
+		canVote &&
+		roomInfo.players.length >= MIN_PLAYERS_FOR_KICK_VOTE &&
 		roomInfo.players.some((player) => player.userId === profileMember?.userId);
-	const voteDialogBlocked = accountPageOpen || Boolean(leaveDestination || profileMember || gameResult) ||
-		selfReconnectStart !== null || gameState.pendingInteraction?.forUserId === myPlayerId;
+	const voteDialogBlocked =
+		accountPageOpen ||
+		Boolean(leaveDestination || profileMember || gameResult) ||
+		selfReconnectStart !== null ||
+		gameState.pendingInteraction?.forUserId === myPlayerId;
 	const voteTitle = t(roomVote?.kind === "kick" ? "kickVote" : "endEarly");
-	const voteDescription = roomVote?.kind === "kick"
-		? t(gameStatus === "in-progress" ? "kickVoteInGameQuestion" : "kickVoteQuestion", { name: roomVote.targetName ?? t("aPlayer") })
-		: t("endEarlyQuestion");
+	const voteDescription =
+		roomVote?.kind === "kick"
+			? t(
+					gameStatus === "in-progress"
+						? "kickVoteInGameQuestion"
+						: "kickVoteQuestion",
+					{ name: roomVote.targetName ?? t("aPlayer") },
+				)
+			: t("endEarlyQuestion");
 	const canChooseView = isSpectator && gameStatus === "in-progress";
 	const displayedPlayerId = isSpectator
 		? canChooseView
@@ -1007,15 +1042,22 @@ function GameRoom({
 		setLeaveDestination(VALE_LOBBY_PATH);
 	};
 
-	const sendVoteCommand = async (event: typeof RoomEvents.VOTE_START | typeof RoomEvents.VOTE_CAST,
-		payload: RoomVoteRequest | { voteId: string; yes: boolean }) => {
+	const sendVoteCommand = async (
+		event: typeof RoomEvents.VOTE_START | typeof RoomEvents.VOTE_CAST,
+		payload: RoomVoteRequest | { voteId: string; yes: boolean },
+	) => {
 		if (votePending) return;
-		const isEndEarly = ("kind" in payload ? payload.kind : roomVote?.kind) === "end-early";
+		const isEndEarly =
+			("kind" in payload ? payload.kind : roomVote?.kind) === "end-early";
 		setVotePending(true);
 		try {
-			const result: { ok: boolean; code?: string } =
-				await socket.timeout(5000).emitWithAck(event, { roomId, ...payload });
-			if (!result.ok && isEndEarly) toast.error(t(result.code === "VOTE_ACTIVE" ? "voteActive" : "voteUnavailable"));
+			const result: { ok: boolean; code?: string } = await socket
+				.timeout(5000)
+				.emitWithAck(event, { roomId, ...payload });
+			if (!result.ok && isEndEarly)
+				toast.error(
+					t(result.code === "VOTE_ACTIVE" ? "voteActive" : "voteUnavailable"),
+				);
 		} catch {
 			if (isEndEarly) toast.error(t("roomRequestTimeout"));
 			if (socket.connected) socket.emit(GameEvents.REQUEST_STATE, { roomId });
@@ -1028,8 +1070,9 @@ function GameRoom({
 		if (!leaveDestination || leavePending.current) return;
 		leavePending.current = true;
 		try {
-			const result: RoomCommandResult<RoomLeftPayload> =
-				await socket.timeout(5000).emitWithAck(RoomEvents.LEAVE, { roomId });
+			const result: RoomCommandResult<RoomLeftPayload> = await socket
+				.timeout(5000)
+				.emitWithAck(RoomEvents.LEAVE, { roomId });
 			if (result.ok) {
 				if (result.finalStandings) {
 					setExitAfterResult(leaveDestination);
@@ -1135,236 +1178,262 @@ function GameRoom({
 	// ── Render ───────────────────────────────────────────────────────────────
 
 	const board = accountPageOpen ? null : (
-			<div className="relative flex min-w-0 flex-col">
-				<GameHeader
-					status={gameStatus}
-					round={gameState.round}
-					phase={gameState.phase}
-					players={gameState.players}
-					activePlayerId={gameState.activePlayerId}
-					myPlayerId={myPlayerId}
-					onLeave={handleRoomLeave}
-					onEndEarly={canVote && gameStatus === "in-progress" ? () => {
-						if (roomVote) toast.info(t("voteActive"), { position: "top-right" });
-						else setEndEarlyPrompt(true);
-					} : undefined}
-					onStartGame={handleStartGame}
-					roomName={roomInfo?.name ?? ""}
-					roomHost={roomHostName}
-					isPrivate={roomInfo?.isPrivate ?? false}
-					isHost={isHost}
-					isSpectator={isSpectator}
-					spectators={roomInfo.allowSpectators ? spectators : undefined}
-					onOpenProfile={setProfileMemberId}
-					canPlay={roomInfo.currentPlayers < roomInfo.maxPlayers}
-					onSwitchRole={
-						roomInfo.allowSpectators
-							? () =>
-									socket.emit(RoomEvents.SET_ROLE, {
-										roomId,
-										role: isSpectator ? "player" : "spectator",
-									})
-							: undefined
-					}
-					roomSettings={{
-						name: roomInfo?.name ?? "",
-						maxPlayers: roomInfo?.maxPlayers ?? 4,
-						allowSpectators: roomInfo?.allowSpectators ?? false,
-						pace: roomInfo?.pace ?? "chill",
-						firstPlayerMode: roomInfo.firstPlayerMode ?? "rotating",
-					}}
-					currentPlayerCount={roomInfo?.currentPlayers ?? 0}
-					onSaveSettings={handleUpdateRoom}
-					onReady={handleReady}
-					roomPlayers={roomInfo?.players ?? []}
-				/>
-				{roomVote && (
-					<div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-b border-line bg-paper px-3 py-2 text-sm">
-						{roomVote.hasVoted ? <span role="status">{t("voteWaiting")}</span> : (
-							<button type="button" aria-haspopup="dialog" onClick={() => setDismissedVoteId(undefined)}
-								className="cursor-pointer font-semibold text-ink hover:underline">{voteTitle}</button>
-						)}
-						<div className="w-40 max-w-full"><VoteCountdown deadline={roomVote.deadline} /></div>
+		<div className="relative flex min-w-0 flex-col">
+			<GameHeader
+				status={gameStatus}
+				round={gameState.round}
+				phase={gameState.phase}
+				players={gameState.players}
+				activePlayerId={gameState.activePlayerId}
+				myPlayerId={myPlayerId}
+				onLeave={handleRoomLeave}
+				onEndEarly={
+					canVote && gameStatus === "in-progress"
+						? () => {
+								if (roomVote)
+									toast.info(t("voteActive"), { position: "top-right" });
+								else setEndEarlyPrompt(true);
+							}
+						: undefined
+				}
+				onStartGame={handleStartGame}
+				roomName={roomInfo?.name ?? ""}
+				roomHost={roomHostName}
+				isPrivate={roomInfo?.isPrivate ?? false}
+				isHost={isHost}
+				isSpectator={isSpectator}
+				spectators={roomInfo.allowSpectators ? spectators : undefined}
+				onOpenProfile={setProfileMemberId}
+				canPlay={roomInfo.currentPlayers < roomInfo.maxPlayers}
+				onSwitchRole={
+					roomInfo.allowSpectators
+						? () =>
+								socket.emit(RoomEvents.SET_ROLE, {
+									roomId,
+									role: isSpectator ? "player" : "spectator",
+								})
+						: undefined
+				}
+				roomSettings={{
+					name: roomInfo?.name ?? "",
+					maxPlayers: roomInfo?.maxPlayers ?? 4,
+					allowSpectators: roomInfo?.allowSpectators ?? false,
+					pace: roomInfo?.pace ?? "chill",
+					firstPlayerMode: roomInfo.firstPlayerMode ?? "rotating",
+				}}
+				currentPlayerCount={roomInfo?.currentPlayers ?? 0}
+				onSaveSettings={handleUpdateRoom}
+				onReady={handleReady}
+				roomPlayers={roomInfo?.players ?? []}
+			/>
+			{roomVote && (
+				<div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-b border-line bg-paper px-3 py-2 text-sm">
+					{roomVote.hasVoted ? (
+						<span role="status">{t("voteWaiting")}</span>
+					) : (
+						<button
+							type="button"
+							aria-haspopup="dialog"
+							onClick={() => setDismissedVoteId(undefined)}
+							className="cursor-pointer font-semibold text-ink hover:underline"
+						>
+							{voteTitle}
+						</button>
+					)}
+					<div className="w-40 max-w-full">
+						<VoteCountdown deadline={roomVote.deadline} />
+					</div>
+				</div>
+			)}
+
+			<div className="flex w-full min-w-0 flex-col gap-3 p-3">
+				{/* Opponents row */}
+				{opponents.length > 0 && (
+					<div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+						{opponents.map((p) => {
+							const roomPlayer = roomInfo.players.find(
+								(rp) => rp.userId === p.id,
+							);
+							const isConnected = roomPlayer?.isConnected ?? true;
+							const disconnectedAt = playerDisconnectTimes[p.id];
+							const opponentIsHost = roomInfo.hostUserId === p.id;
+							const opponentIsReady = roomPlayer?.isReady ?? false;
+							return (
+								<div
+									key={p.id}
+									className={`flex-1 min-w-0 relative ${canChooseView ? "cursor-pointer rounded-lg hover:ring-1 hover:ring-amber-400" : ""}`}
+									onClick={
+										canChooseView
+											? () =>
+													socket.emit(GameEvents.VIEW_PLAYER, {
+														roomId,
+														playerId: p.id,
+													})
+											: undefined
+									}
+								>
+									{canChooseView && (
+										<button
+											type="button"
+											className="sr-only focus:not-sr-only focus:absolute focus:z-20 focus:rounded focus:bg-paper focus:px-2 focus:py-1"
+										>
+											{t("viewPlayer", { name: p.username })}
+										</button>
+									)}
+									{!isConnected && (
+										<div className="absolute inset-0 bg-black/50 z-10 flex items-center justify-center rounded-lg backdrop-blur-sm">
+											<span className="rounded-full bg-paper px-3 py-1 text-ink text-xs font-medium animate-pulse">
+												{t("reconnecting")}
+												{disconnectedAt !== undefined &&
+													` (${reconnectSeconds(clock, disconnectedAt, reconnectGraceMs)}s)`}
+											</span>
+										</div>
+									)}
+									<PlayerArea
+										player={p}
+										disableCardExpansion={canChooseView}
+										isSelf={false}
+										isActive={p.id === gameState.activePlayerId}
+										gameStatus={gameStatus}
+										isHost={opponentIsHost}
+										isReady={opponentIsReady}
+										isIdle={isConnected && roomPlayer?.isIdle}
+										onOpenProfile={
+											roomPlayer ? () => setProfileMemberId(p.id) : undefined
+										}
+										round={gameState.round}
+										turnNumber={
+											gameState.round !== null
+												? ((gameState.players.findIndex((x) => x.id === p.id) -
+														gameState.firstPlayerIndex +
+														gameState.players.length) %
+														gameState.players.length) +
+													1
+												: undefined
+										}
+									/>
+								</div>
+							);
+						})}
 					</div>
 				)}
 
-				<div className="flex w-full min-w-0 flex-col gap-3 p-3">
-					{/* Opponents row */}
-					{opponents.length > 0 && (
-						<div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-							{opponents.map((p) => {
-								const roomPlayer = roomInfo.players.find(
-									(rp) => rp.userId === p.id,
-								);
-								const isConnected = roomPlayer?.isConnected ?? true;
-								const disconnectedAt = playerDisconnectTimes[p.id];
-								const opponentIsHost = roomInfo.hostUserId === p.id;
-								const opponentIsReady = roomPlayer?.isReady ?? false;
-								return (
-									<div
-										key={p.id}
-										className={`flex-1 min-w-0 relative ${canChooseView ? "cursor-pointer rounded-lg hover:ring-1 hover:ring-amber-400" : ""}`}
-										onClick={
-											canChooseView
-												? () =>
-														socket.emit(GameEvents.VIEW_PLAYER, {
-															roomId,
-															playerId: p.id,
-														})
-												: undefined
-										}
+				{/* Game board */}
+				<GameBoard
+					zones={gameState.boardZones}
+					drawPileCount={gameState.drawPileCount}
+					discardPileCount={gameState.discardPileCount}
+					myPlayerColor={myPlayer?.color}
+					myUserId={myPlayerId}
+					players={gameState.players}
+					boardMarkers={gameState.boardMarkers}
+					phase={gameState.phase}
+					activeHunterUserId={activeHunterUserId}
+					isMyTurn={isMyTurn}
+					onHuntPick={handleHuntPick}
+					onSell={handleSell}
+					onTame={handleTame}
+				/>
+
+				{/* Score strip */}
+				<div className="vale-board-area bg-surface/50 backdrop-blur-sm rounded-lg border border-line/50 px-3 py-2 flex items-center gap-3 flex-wrap">
+					<span className="text-muted text-[10px] uppercase tracking-widest flex-shrink-0">
+						{t("scores")}
+					</span>
+					<div className="flex items-center gap-4 flex-wrap flex-1">
+						{gameState.players.map((p) => (
+							<div key={p.id} className="flex items-center gap-1.5">
+								<div className={`w-2 h-2 rounded-full ${COLOR_DOT[p.color]}`} />
+								{p.id === myPlayerId ? (
+									<span className="text-muted text-xs">{p.username}</span>
+								) : (
+									<button
+										type="button"
+										aria-haspopup="dialog"
+										className="cursor-pointer rounded-sm text-xs text-muted hover:underline"
+										onClick={() => setProfileMemberId(p.id)}
 									>
-										{canChooseView && (
-											<button
-												type="button"
-												className="sr-only focus:not-sr-only focus:absolute focus:z-20 focus:rounded focus:bg-paper focus:px-2 focus:py-1"
-											>
-												{t("viewPlayer", { name: p.username })}
-											</button>
-										)}
-										{!isConnected && (
-											<div className="absolute inset-0 bg-black/50 z-10 flex items-center justify-center rounded-lg backdrop-blur-sm">
-												<span className="rounded-full bg-paper px-3 py-1 text-ink text-xs font-medium animate-pulse">
-													{t("reconnecting")}
-													{disconnectedAt !== undefined &&
-														` (${reconnectSeconds(clock, disconnectedAt, reconnectGraceMs)}s)`}
-												</span>
-											</div>
-										)}
-										<PlayerArea
-											player={p}
-											disableCardExpansion={canChooseView}
-											isSelf={false}
-											isActive={p.id === gameState.activePlayerId}
-											gameStatus={gameStatus}
-											isHost={opponentIsHost}
-											isReady={opponentIsReady}
-											isIdle={isConnected && roomPlayer?.isIdle}
-											onOpenProfile={roomPlayer ? () => setProfileMemberId(p.id) : undefined}
-											round={gameState.round}
-											turnNumber={
-												gameState.round !== null
-													? ((gameState.players.findIndex(
-															(x) => x.id === p.id,
-														) -
-															gameState.firstPlayerIndex +
-															gameState.players.length) %
-															gameState.players.length) +
-														1
-													: undefined
-											}
-										/>
-									</div>
-								);
-							})}
-						</div>
-					)}
-
-					{/* Game board */}
-					<GameBoard
-						zones={gameState.boardZones}
-						drawPileCount={gameState.drawPileCount}
-						discardPileCount={gameState.discardPileCount}
-						myPlayerColor={myPlayer?.color}
-						myUserId={myPlayerId}
-						players={gameState.players}
-						boardMarkers={gameState.boardMarkers}
-						phase={gameState.phase}
-						activeHunterUserId={activeHunterUserId}
-						isMyTurn={isMyTurn}
-						onHuntPick={handleHuntPick}
-						onSell={handleSell}
-						onTame={handleTame}
-					/>
-
-					{/* Score strip */}
-					<div className="vale-board-area bg-surface/50 backdrop-blur-sm rounded-lg border border-line/50 px-3 py-2 flex items-center gap-3 flex-wrap">
-						<span className="text-muted text-[10px] uppercase tracking-widest flex-shrink-0">
-							{t("scores")}
-						</span>
-						<div className="flex items-center gap-4 flex-wrap flex-1">
-							{gameState.players.map((p) => (
-								<div key={p.id} className="flex items-center gap-1.5">
-									<div
-										className={`w-2 h-2 rounded-full ${COLOR_DOT[p.color]}`}
-									/>
-									{p.id === myPlayerId ? (
-										<span className="text-muted text-xs">{p.username}</span>
-									) : (
-										<button
-											type="button"
-											aria-haspopup="dialog"
-											className="cursor-pointer rounded-sm text-xs text-muted hover:underline"
-											onClick={() => setProfileMemberId(p.id)}
-										>{p.username}</button>
-									)}
-									<span className="text-ink text-xs font-bold">{p.score}</span>
-									{/* {p.isFirstPlayer && (
+										{p.username}
+									</button>
+								)}
+								<span className="text-ink text-xs font-bold">{p.score}</span>
+								{/* {p.isFirstPlayer && (
 										<span className="text-warning text-[9px]">★</span>
 									)} */}
-									{p.score >= 60 && (
-										<span className="text-warning text-[10px] font-bold">
-											60+
-										</span>
-									)}
-								</div>
-							))}
-						</div>
-						<span className="text-muted text-[10px] flex-shrink-0">
-							ends at 60 pts or round 10
-						</span>
+								{p.score >= 60 && (
+									<span className="text-warning text-[10px] font-bold">
+										60+
+									</span>
+								)}
+							</div>
+						))}
 					</div>
-
-					{/* My player area */}
-					{myPlayer && (
-						<PlayerArea
-							player={myPlayer}
-							isSelf={true}
-							isMyTurn={isMyTurn}
-							phase={gameState.phase}
-							round={gameState.round}
-							gameStatus={gameStatus}
-							turnNumber={
-								gameState.round !== null
-									? ((gameState.players.findIndex((x) => x.id === myPlayer.id) -
-											gameState.firstPlayerIndex +
-											gameState.players.length) %
-											gameState.players.length) +
-										1
-									: undefined
-							}
-							isHost={isHost}
-							isIdle={roomInfo.players.find((p) => p.userId === myPlayer.id)?.isIdle}
-							onOpenProfile={isSpectator ? () => setProfileMemberId(myPlayer.id) : undefined}
-							isReady={
-								roomInfo.players.find((p) => p.userId === myPlayerId)
-									?.isReady ?? false
-							}
-							genieActivationOptions={
-								gameState.pendingInteraction?.type === "genieActivation" &&
-								gameState.pendingInteraction?.forUserId === myPlayerId
-									? ((
-											gameState.pendingInteraction.context as {
-												options?: number[];
-											}
-										).options ?? [])
-									: undefined
-							}
-							onSummon={isSpectator ? undefined : handleSummon}
-							onRemove={isSpectator ? undefined : handleRemove}
-							onActivate={isSpectator ? undefined : handleActivate}
-							onEndTurn={isSpectator ? undefined : handleEndTurn}
-						/>
-					)}
+					<span className="text-muted text-[10px] flex-shrink-0">
+						ends at 60 pts or round 10
+					</span>
 				</div>
+
+				{/* My player area */}
+				{myPlayer && (
+					<PlayerArea
+						player={myPlayer}
+						isSelf={true}
+						isMyTurn={isMyTurn}
+						phase={gameState.phase}
+						round={gameState.round}
+						gameStatus={gameStatus}
+						turnNumber={
+							gameState.round !== null
+								? ((gameState.players.findIndex((x) => x.id === myPlayer.id) -
+										gameState.firstPlayerIndex +
+										gameState.players.length) %
+										gameState.players.length) +
+									1
+								: undefined
+						}
+						isHost={isHost}
+						isIdle={
+							roomInfo.players.find((p) => p.userId === myPlayer.id)?.isIdle
+						}
+						onOpenProfile={
+							isSpectator ? () => setProfileMemberId(myPlayer.id) : undefined
+						}
+						isReady={
+							roomInfo.players.find((p) => p.userId === myPlayerId)?.isReady ??
+							false
+						}
+						genieActivationOptions={
+							gameState.pendingInteraction?.type === "genieActivation" &&
+							gameState.pendingInteraction?.forUserId === myPlayerId
+								? ((
+										gameState.pendingInteraction.context as {
+											options?: number[];
+										}
+									).options ?? [])
+								: undefined
+						}
+						onSummon={isSpectator ? undefined : handleSummon}
+						onRemove={isSpectator ? undefined : handleRemove}
+						onActivate={isSpectator ? undefined : handleActivate}
+						onEndTurn={isSpectator ? undefined : handleEndTurn}
+					/>
+				)}
 			</div>
+		</div>
 	);
 
 	return (
-		<div className={accountPageOpen ? "contents" : "vale-play-board vale-game-surface relative min-w-0 pb-16"}>
-			<div
-				ref={roomPanels}
-				className="vale-game-surface fixed bottom-[calc(4rem+env(safe-area-inset-bottom))] right-3 z-40 flex items-center gap-2 sm:bottom-3"
+		<div
+			className={
+				accountPageOpen
+					? "contents"
+					: "vale-play-board vale-game-surface relative min-w-0 pb-16"
+			}
+		>
+			<GameRoomDock
+				className="vale-game-surface"
+				open={!!openPanel}
+				onClose={() => setOpenPanel(null)}
 			>
 				<div hidden={accountPageOpen}>
 					<GameEventHistory
@@ -1376,100 +1445,139 @@ function GameRoom({
 					/>
 				</div>
 				<RoomChat
+					socket={socket}
+					language={lang}
 					roomId={roomId}
 					userId={myPlayerId}
-					profileMemberIds={new Set(accountPageOpen ? [] : profileMembers.map((member) => member.userId))}
+					profileMemberIds={
+						new Set(
+							accountPageOpen
+								? []
+								: profileMembers.map((member) => member.userId),
+						)
+					}
 					onOpenProfile={setProfileMemberId}
 					open={openPanel === "chat"}
 					onToggle={() =>
 						setOpenPanel((panel) => (panel === "chat" ? null : "chat"))
 					}
 				/>
-			</div>
+			</GameRoomDock>
 
 			{board}
 			{!accountPageOpen && profileMember && (
 				<PlayerProfileDialog
+					language={lang}
+					surfaceClassName="vale-game-surface"
+					kickVoteLabel={t("kickVote")}
 					key={profileMember.userId}
 					member={profileMember}
 					roomPath={location.pathname}
 					onClose={() => setProfileMemberId(undefined)}
-					onKickVote={canKickVote ? () => {
-						setProfileMemberId(undefined);
-						void sendVoteCommand(RoomEvents.VOTE_START, { kind: "kick", targetUserId: profileMember.userId });
-					} : undefined}
+					onKickVote={
+						canKickVote
+							? () => {
+									setProfileMemberId(undefined);
+									void sendVoteCommand(RoomEvents.VOTE_START, {
+										kind: "kick",
+										targetUserId: profileMember.userId,
+									});
+								}
+							: undefined
+					}
 				/>
 			)}
 			{endEarlyPrompt && !roomVote && gameStatus === "in-progress" && (
-				<RoomVoteDialog title={t("endEarly")} description={t("endEarlyQuestion")} blocked={voteDialogBlocked}
-					onDismiss={() => setEndEarlyPrompt(false)}>
+				<RoomVoteDialog
+					title={t("endEarly")}
+					description={t("endEarlyQuestion")}
+					blocked={voteDialogBlocked}
+					onDismiss={() => setEndEarlyPrompt(false)}
+				>
 					<div className="mt-4 flex gap-2">
-						<button type="button" className={`${VOTE_BUTTON} bg-action-green text-white hover:bg-action-green-hover`} disabled={votePending}
-							onClick={() => void sendVoteCommand(RoomEvents.VOTE_START, { kind: "end-early" })}>{t("startVote")}</button>
-						<button type="button" autoFocus className={`${VOTE_BUTTON} bg-raised hover:bg-interactive`}
-							onClick={() => setEndEarlyPrompt(false)}>{t("cancel")}</button>
+						<button
+							type="button"
+							className={`${VOTE_BUTTON} bg-action-green text-white hover:bg-action-green-hover`}
+							disabled={votePending}
+							onClick={() =>
+								void sendVoteCommand(RoomEvents.VOTE_START, {
+									kind: "end-early",
+								})
+							}
+						>
+							{t("startVote")}
+						</button>
+						<button
+							type="button"
+							autoFocus
+							className={`${VOTE_BUTTON} bg-raised hover:bg-interactive`}
+							onClick={() => setEndEarlyPrompt(false)}
+						>
+							{t("cancel")}
+						</button>
 					</div>
 				</RoomVoteDialog>
 			)}
 			{roomVote && !roomVote.hasVoted && dismissedVoteId !== roomVote.id && (
-				<RoomVoteDialog title={voteTitle} blocked={voteDialogBlocked}
+				<RoomVoteDialog
+					title={voteTitle}
+					blocked={voteDialogBlocked}
 					description={voteDescription}
-					onDismiss={() => setDismissedVoteId(roomVote.id)}>
-					<div className="mt-4"><VoteCountdown deadline={roomVote.deadline} /></div>
+					onDismiss={() => setDismissedVoteId(roomVote.id)}
+				>
+					<div className="mt-4">
+						<VoteCountdown deadline={roomVote.deadline} />
+					</div>
 					<div className="mt-3 flex gap-2">
-						<button type="button" className={`${VOTE_BUTTON} bg-action-green text-white hover:bg-action-green-hover`} disabled={votePending}
-							onClick={() => void sendVoteCommand(RoomEvents.VOTE_CAST, { voteId: roomVote.id, yes: true })}>{t("voteYes")}</button>
-						<button type="button" autoFocus className={`${VOTE_BUTTON} bg-raised hover:bg-interactive`} disabled={votePending}
-							onClick={() => void sendVoteCommand(RoomEvents.VOTE_CAST, { voteId: roomVote.id, yes: false })}>{t("voteNo")}</button>
+						<button
+							type="button"
+							className={`${VOTE_BUTTON} bg-action-green text-white hover:bg-action-green-hover`}
+							disabled={votePending}
+							onClick={() =>
+								void sendVoteCommand(RoomEvents.VOTE_CAST, {
+									voteId: roomVote.id,
+									yes: true,
+								})
+							}
+						>
+							{t("voteYes")}
+						</button>
+						<button
+							type="button"
+							autoFocus
+							className={`${VOTE_BUTTON} bg-raised hover:bg-interactive`}
+							disabled={votePending}
+							onClick={() =>
+								void sendVoteCommand(RoomEvents.VOTE_CAST, {
+									voteId: roomVote.id,
+									yes: false,
+								})
+							}
+						>
+							{t("voteNo")}
+						</button>
 					</div>
 				</RoomVoteDialog>
 			)}
 			{!accountPageOpen && (
 				<AnimationLayer
 					anims={anims}
-					onAnimDone={(id) => setAnims((prev) => prev.filter((a) => a.id !== id))}
+					onAnimDone={(id) =>
+						setAnims((prev) => prev.filter((a) => a.id !== id))
+					}
 				/>
 			)}
 
 			{/* Leave confirmation modal */}
 			{leaveDestination && (
-				<dialog
-					ref={leaveDialog}
-					aria-labelledby={leaveMessageId}
-					className="vale-game-surface m-auto w-72 max-w-[calc(100%-2rem)] rounded-xl border border-line bg-surface p-6 shadow-xl backdrop:bg-black/70 backdrop:backdrop-blur-sm"
-					onCancel={(event) => {
-						event.preventDefault();
-						if (!leavePending.current) setLeaveDestination(null);
-					}}
-				>
-					<div className="flex flex-col gap-4">
-						<p
-							id={leaveMessageId}
-							className="text-ink text-sm font-medium text-center"
-						>
-							{t(gameStatus === "in-progress" && !isSpectator ? "leaveForfeitConfirm" : "leaveConfirm")}
-						</p>
-						<div className="flex gap-3">
-							<button
-								type="button"
-								onClick={confirmLeave}
-								className="flex-1 px-2 py-2 text-sm font-medium text-white rounded-lg transition-colors cursor-pointer bg-danger-fill hover:bg-danger-fill-hover"
-							>
-								{t("leave")}
-							</button>
-							<button
-								type="button"
-								autoFocus
-								onClick={() => {
-									if (!leavePending.current) setLeaveDestination(null);
-								}}
-								className="flex-1 bg-raised hover:bg-interactive text-ink text-sm font-medium py-2 rounded-lg transition-colors cursor-pointer"
-							>
-								{t("cancel")}
-							</button>
-						</div>
-					</div>
-				</dialog>
+				<LeaveRoomDialog
+					message={t(gameStatus === "in-progress" && !isSpectator ? "leaveForfeitConfirm" : "leaveConfirm")}
+					leaveLabel={t("leave")}
+					cancelLabel={t("cancel")}
+					isPending={() => leavePending.current}
+					onClose={() => setLeaveDestination(null)}
+					onConfirm={confirmLeave}
+				/>
 			)}
 
 			{/* Game over modal */}
@@ -1478,7 +1586,11 @@ function GameRoom({
 					players={gameResult}
 					onClose={() => {
 						setGameResult(undefined);
-						if (exitAfterResult) navigate(exitAfterResult, { replace: true, state: { skipAutoResume: true } });
+						if (exitAfterResult)
+							navigate(exitAfterResult, {
+								replace: true,
+								state: { skipAutoResume: true },
+							});
 						setExitAfterResult(null);
 					}}
 				/>
@@ -1504,21 +1616,23 @@ function GameRoom({
 			)}
 
 			{/* Reconnecting overlay */}
-			{!accountPageOpen && selfReconnectStart !== null && connection !== "unavailable" && (
-				<div className="vale-game-surface fixed inset-0 z-50 bg-canvas/95 backdrop-blur-sm flex flex-col items-center justify-center gap-3">
-					<div className="w-8 h-8 border-2 border-line border-t-positive rounded-full animate-spin" />
-					<p className="text-ink text-sm font-medium">{t("reconnecting")}</p>
-					<p className="text-muted text-xs">
-						{t("roomHeld", {
-							seconds: reconnectSeconds(
-								clock,
-								selfReconnectStart,
-								reconnectGraceMs,
-							),
-						})}
-					</p>
-				</div>
-			)}
+			{!accountPageOpen &&
+				selfReconnectStart !== null &&
+				connection !== "unavailable" && (
+					<div className="vale-game-surface fixed inset-0 z-50 bg-canvas/95 backdrop-blur-sm flex flex-col items-center justify-center gap-3">
+						<div className="w-8 h-8 border-2 border-line border-t-positive rounded-full animate-spin" />
+						<p className="text-ink text-sm font-medium">{t("reconnecting")}</p>
+						<p className="text-muted text-xs">
+							{t("roomHeld", {
+								seconds: reconnectSeconds(
+									clock,
+									selfReconnectStart,
+									reconnectGraceMs,
+								),
+							})}
+						</p>
+					</div>
+				)}
 		</div>
 	);
 }

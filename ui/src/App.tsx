@@ -19,7 +19,7 @@ const ValeLobby = lazy(() => import('./games/vale-of-eternity/routes/lobby'))
 const ValeGameRoom = lazy(() => import('./games/vale-of-eternity/routes/gameRoom'))
 const SplendorPlay = lazy(() => import('./games/splendor/SplendorPlay'))
 const SplendorLobby = lazy(() => import('./games/splendor/SplendorLobby'))
-const SplendorWaitingRoom = lazy(() => import('./games/splendor/SplendorWaitingRoom'))
+const SplendorRoom = lazy(() => import('./games/splendor/SplendorRoom'))
 const MatchHistory = lazy(() => import('./pages/MatchHistory'))
 
 function App() {
@@ -188,7 +188,7 @@ function AppShell() {
               ) : catalogRedirect}>
                 <Route index element={<Navigate to="lobby" replace />} />
                 <Route path="lobby" element={<SplendorLobby />} />
-                <Route path="game-room/:roomId" element={<SplendorWaitingRoom />} />
+                <Route path="game-room/:roomId" element={<SplendorRoom roomNavigationGuardRef={roomNavigationGuardRef} accountPageOpen={accountPageOpen} />} />
               </Route>
               <Route path="*" element={<Navigate to={home} replace />} />
             </Routes>

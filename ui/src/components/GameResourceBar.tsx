@@ -49,13 +49,13 @@ export function GameResourceBar({ resources, closeLabel, loadingLabel, lobby, di
     <>
       <nav className={lobby
         ? 'mb-4 flex flex-wrap items-center justify-between gap-3'
-        : 'flex flex-wrap items-center justify-end gap-x-4 gap-y-2 border-b border-line/50 bg-paper/90 px-4 py-2 text-xs text-muted'}>
+        : 'flex flex-wrap items-center text-xs text-muted'}>
         {lobby && (
           <Link className="game-back-link" to={lobby.backTo}>
             <ArrowLeft size={18} aria-hidden="true" />{lobby.backLabel}
           </Link>
         )}
-        <div className="ml-auto flex flex-wrap justify-end gap-x-3 gap-y-2">
+        <div className={`flex flex-wrap gap-x-3 gap-y-2 ${lobby ? 'ml-auto justify-end' : ''}`}>
           {resources.map(({ id, label, icon: Icon }) => (
             <button
               key={id}

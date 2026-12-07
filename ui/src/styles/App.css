@@ -2,6 +2,14 @@
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/utilities.css" layer(utilities) source("..");
 
+@font-face {
+	font-family: Inter;
+	src: url("@fontsource-variable/inter/files/inter-latin-wght-normal.woff2") format("woff2");
+	font-style: normal;
+	font-weight: 100 900;
+	font-display: swap;
+}
+
 @theme inline {
 	--color-canvas: var(--canvas);
 	--color-paper: var(--paper);
@@ -131,6 +139,28 @@ body {
 	min-width: 280px;
 }
 @layer base {
+	:where(.vale-game-surface, .room-ui) {
+		font-family: Inter, ui-sans-serif, system-ui, "Malgun Gothic", sans-serif;
+		line-height: 1.5;
+		color: var(--ink);
+	}
+	:where(.vale-game-surface, .room-ui, .vale-game-surface *, .room-ui *) {
+		border: 0 solid;
+		margin: 0;
+		padding: 0;
+	}
+	:where(.vale-game-surface, .room-ui) :where(button, input) {
+		background-color: transparent;
+		color: inherit;
+		font: inherit;
+	}
+	:where(.vale-game-surface, .room-ui) :where(h1, h2, h3) {
+		font-size: inherit;
+		font-weight: inherit;
+	}
+	:where(.vale-game-surface, .room-ui) :where(ul, ol) {
+		list-style: none;
+	}
 	button,
 	input,
 	select {
@@ -144,7 +174,7 @@ body {
 		outline-offset: 3px;
 	}
 }
-button:disabled:not(:where(.vale-game-surface *)) {
+button:disabled:not(:where(.vale-game-surface *, .room-ui *)) {
 	cursor: wait;
 	opacity: 0.65;
 }

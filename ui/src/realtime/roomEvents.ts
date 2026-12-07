@@ -49,3 +49,35 @@ export const RoomEvents = {
     /** client -> server | payload: none |Emit to toggle player's ready state in the game room. */
     READY:    'room:ready',
 } as const;
+export const ChatEvents = {
+  HISTORY: 'chat:history',
+  SEND: 'chat:send',
+  ENTRY: 'chat:entry',
+} as const
+
+type EndEarlyVoteOutcome = 'passed' | 'rejected' | 'expired' | 'cancelled';
+
+export type ChatEntry = {
+    id: number;
+    createdAt: number;
+} & (
+    | { kind: 'end-early-vote'; outcome: EndEarlyVoteOutcome; userId?: never; username?: never }
+    | ({ userId: string; username: string } & (
+        | { kind: 'message'; text: string }
+        | { kind: 'join' | 'leave' | 'kicked' }
+        | { kind: 'ready'; isReady: boolean }
+        | { kind: 'role'; role: 'player' | 'spectator' }
+    ))
+);
+
+export interface ChatEntryPayload {
+    roomId: string;
+    entry: ChatEntry;
+}
+
+type ChatError =
+    | { ok: false; code: 'NOT_IN_ROOM' | 'INVALID_MESSAGE' }
+    | { ok: false; code: 'RATE_LIMITED'; retryAfterMs: number };
+
+export type ChatHistoryResult = { ok: true; entries: ChatEntry[]; retryAfterMs: number } | ChatError;
+export type ChatSendResult = { ok: true; retryAfterMs: number } | ChatError;

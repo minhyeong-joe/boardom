@@ -1,28 +1,40 @@
 import { MessageSquare, Volume2, VolumeX } from "lucide-react";
+import { GameRoomDockButton } from "./GameRoomDock";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { valeAudio } from "../data/audio";
-import { endEarlyVoteMessages, useI18n } from "../i18n";
-import { useValePlay } from "../playContext";
+import type { Socket } from "socket.io-client";
+import type { Language } from "../i18n/translations";
+import { translateRoom, type RoomTextKey } from "../i18n/roomText";
+import answerTone from "../assets/audio/answer-tone.wav";
+import message from "../assets/audio/message.mp3";
+import userEntrance from "../assets/audio/user-entrance.wav";
 import {
 	ChatEvents,
 	type ChatEntry,
 	type ChatEntryPayload,
 	type ChatHistoryResult,
 	type ChatSendResult,
-} from "../sockets/contract";
+} from "../realtime/roomEvents";
 
 const SOUND_KEY = "vale-room-chat-sound";
-const MESSAGE_SOUND = valeAudio.message;
+const MESSAGE_SOUND = message;
 const MESSAGE_GAIN = 1.2;
 const MAX_MESSAGE_LENGTH = 100;
+const endEarlyVoteMessages = {
+	passed: "endEarlyVotePassed",
+	rejected: "endEarlyVoteRejected",
+	expired: "endEarlyVoteExpired",
+	cancelled: "endEarlyVoteCancelled",
+} as const;
 
 function notificationSound(entry: ChatEntry) {
-	if (entry.kind === "join") return valeAudio.userEntrance;
-	if (entry.kind === "ready" && entry.isReady) return valeAudio.answerTone;
+	if (entry.kind === "join") return userEntrance;
+	if (entry.kind === "ready" && entry.isReady) return answerTone;
 	if (entry.kind === "message") return MESSAGE_SOUND;
 }
 
 export function RoomChat({
+	socket,
+	language,
 	roomId,
 	userId,
 	open,
@@ -30,6 +42,8 @@ export function RoomChat({
 	profileMemberIds,
 	onOpenProfile,
 }: {
+	socket: Socket;
+	language: Language;
 	roomId: string;
 	userId: string;
 	open: boolean;
@@ -37,8 +51,7 @@ export function RoomChat({
 	profileMemberIds: ReadonlySet<string>;
 	onOpenProfile: (userId: string) => void;
 }) {
-	const { socket } = useValePlay();
-	const { t } = useI18n();
+	const t = (key: RoomTextKey, values?: Record<string, string | number>) => translateRoom(language, key, values);
 	const [entries, setEntries] = useState<ChatEntry[]>([]);
 	const [status, setStatus] = useState<"connecting" | "ready" | "failed">(
 		"connecting",
@@ -248,29 +261,28 @@ export function RoomChat({
 	};
 
 	return (
-		<aside className="text-ink">
-			<button
-				type="button"
-				aria-label={
+		<aside className="room-ui text-ink">
+			<GameRoomDockButton
+				label={t("roomChat")}
+				accessibleLabel={
 					unread ? `${t("roomChat")} · ${t("chatUnread")}` : t("roomChat")
 				}
-				aria-expanded={open}
-				aria-controls="room-chat"
-				title={t("roomChat")}
-				className="relative flex size-11 cursor-pointer items-center justify-center rounded-full border border-line bg-canvas/95 shadow-2xl hover:bg-surface"
+				icon={MessageSquare}
+				iconOnly
+				open={open}
+				controls="room-chat"
 				onClick={() => {
 					if (!open) setUnread(false);
 					onToggle();
 				}}
 			>
-				<MessageSquare size={14} aria-hidden="true" className="inline-block" />
 				{unread && (
 					<span
 						className="absolute right-0.5 top-0.5 size-2.5 rounded-full bg-amber-300 ring-2 ring-paper"
 						aria-hidden="true"
 					/>
 				)}
-			</button>
+			</GameRoomDockButton>
 			{open && (
 				<section
 					id="room-chat"

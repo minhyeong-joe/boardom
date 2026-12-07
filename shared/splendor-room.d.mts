@@ -1,0 +1,24 @@
+import type { SplendorGem } from './splendor-match'
+
+export const SPLENDOR_START_EVENT: 'game:start'
+export const SPLENDOR_TIERS: readonly [3, 2, 1]
+export const SPLENDOR_GEMS: readonly ['sapphire', 'diamond', 'emerald', 'ruby', 'onyx', 'gold']
+export const SPLENDOR_NOBLES: readonly [
+  'catherine', 'elisabeth', 'isabella', 'machiavelli', 'suleiman', 'anne', 'charles', 'francis', 'henry', 'mary',
+]
+export const SPLENDOR_MARKET_SIZE: 4
+export const SPLENDOR_MAX_NOBLES: 5
+
+export type SplendorTier = typeof SPLENDOR_TIERS[number]
+export type SplendorToken = typeof SPLENDOR_GEMS[number]
+export type SplendorNobleId = typeof SPLENDOR_NOBLES[number]
+export type SplendorCardReference = { tier: SplendorTier; bonus: SplendorGem; number: number }
+export type SplendorBoardState = {
+  startedAt: number
+  firstPlayerId: string
+  firstPlayerName: string
+  nobles: SplendorNobleId[]
+  market: Record<SplendorTier, SplendorCardReference[]>
+  remaining: Record<SplendorTier, number>
+  supply: Record<SplendorToken, number>
+}
