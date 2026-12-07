@@ -8,6 +8,7 @@ import mongoose from 'mongoose'
 import { io as connectSocket } from 'socket.io-client'
 import { hashPassword } from '../auth/passwords.js'
 import { tokenHash } from '../auth/sessions.js'
+import { SPLENDOR_GAME_ID } from '../games/splendor/results.js'
 import { ChatEvents, GameEvents, LobbyEvents, RoomEvents } from '../games/vale-of-eternity/socket/contracts.js'
 import { VALE_GAME_ID } from '../games/vale-of-eternity/socket/game-id.js'
 import { createGame, getGame } from '../games/vale-of-eternity/socket/store/game.js'
@@ -20,6 +21,7 @@ import User from '../models/User.js'
 import { authRouter } from '../routes/authRoutes.js'
 import { attachGameSockets, removeGameAccount, updateGameAvatar } from './index.js'
 import { acquireRoomMembership, outsideRoomFilter } from './room-membership.js'
+import { findRoomPeer } from './room-profile.js'
 import { createSocketAccess } from './socket-access.js'
 
 async function startServer(t, { socketAccess, acquireMembership = null, ...options }) {
@@ -149,6 +151,111 @@ async function getTicket(origin, account) {
   assert.equal(response.headers.get('cache-control'), 'no-store')
   return (await response.json()).ticket
 }
+
+test('Splendor shares account sessions and room behavior while keeping rooms and chat in its own namespace', { timeout: 8_000 }, async (t) => {
+  const createAccountSession = testAccounts(t)
+  const users = ['Host', 'Guest', 'Spectator', 'Vale host'].map((displayName) => ({
+    id: new mongoose.Types.ObjectId().toHexString(), username: displayName, displayName,
+  }))
+  const accounts = users.map((user) => createAccountSession(user))
+  const leases = new Set()
+  const { origin, newClient } = await startServer(t, {
+    socketAccess: createSocketAccess(),
+    async acquireMembership(userId) {
+      if (leases.has(userId)) return null
+      leases.add(userId)
+      return {
+        user: users.find(({ id }) => id === userId),
+        isActive: () => leases.has(userId),
+        release: async () => { leases.delete(userId) },
+      }
+    },
+  })
+  const splendor = `/${SPLENDOR_GAME_ID}`
+  const vale = `/${VALE_GAME_ID}`
+  const open = async (namespace, account) => connect(newClient(namespace, {
+    auth: { ticket: await getTicket(origin, account) },
+  }))
+  await assert.rejects(connect(newClient(splendor)), { message: 'UNAUTHORIZED' })
+  const host = await open(splendor, accounts[0])
+  const guest = await open(splendor, accounts[1])
+  const watcher = await open(splendor, accounts[2])
+  const valeHost = await open(vale, accounts[3])
+  const valeAsHost = await open(vale, accounts[0])
+
+  const created = await request(host, RoomEvents.CREATE, {
+    name: ' Gem room ', isPublic: false, password: 'gem room password',
+    firstPlayerMode: 'loser-first', allowSpectators: true, maxPlayers: 2,
+  })
+  assert.equal(created.ok, true)
+  const { id: roomId } = created.roomDetail
+  assert.equal(created.roomDetail.name, 'Gem room')
+  assert.equal(created.roomDetail.isPublic, false)
+  assert.equal(created.roomDetail.firstPlayerMode, 'loser-first')
+  assert.equal('password' in created.roomDetail, false)
+  assert.equal('pace' in created.roomDetail, false)
+
+  const valeRoom = await request(valeHost, RoomEvents.CREATE, { name: 'Vale room' })
+  assert.equal(valeRoom.ok, true)
+  const valeList = receive(valeAsHost, LobbyEvents.ROOMS)
+  const splendorList = receive(guest, LobbyEvents.ROOMS)
+  valeAsHost.emit(LobbyEvents.GET_ROOMS)
+  guest.emit(LobbyEvents.GET_ROOMS)
+  assert.deepEqual((await valeList).map(({ id }) => id), [valeRoom.roomDetail.id])
+  const listed = await splendorList
+  assert.deepEqual(listed.map(({ id }) => id), [roomId])
+  assert.equal('password' in listed[0], false)
+  assert.equal((await request(valeAsHost, RoomEvents.CREATE, { name: 'Second room' })).code, 'ROOM_MEMBERSHIP_UNAVAILABLE')
+  assert.equal((await request(watcher, RoomEvents.JOIN, { roomId: valeRoom.roomDetail.id })).code, 'ROOM_NOT_FOUND')
+  assert.equal((await request(guest, RoomEvents.JOIN, { roomId, password: 'wrong' })).code, 'WRONG_PASSWORD')
+
+  const join = (socket) => request(socket, RoomEvents.JOIN, { roomId, password: 'gem room password' })
+  assert.equal((await join(guest)).roomDetail.players.length, 2)
+  assert.equal((await join(watcher)).roomDetail.spectators[0].userId, users[2].id)
+  assert.equal(findRoomPeer(users[0].id, users[2].id).identity.displayName, 'Spectator')
+  assert.equal(findRoomPeer(users[0].id, users[3].id), null)
+
+  const ready = receive(host, RoomEvents.UPDATED)
+  guest.emit(RoomEvents.READY)
+  assert.equal((await ready).roomDetail.players[1].isReady, true)
+  const chat = receive(host, ChatEvents.ENTRY)
+  assert.equal((await request(watcher, ChatEvents.SEND, { roomId, requestId: 'welcome', text: 'Hello' })).ok, true)
+  assert.equal((await chat).entry.text, 'Hello')
+  assert.equal((await request(valeHost, ChatEvents.HISTORY, { roomId })).code, 'NOT_IN_ROOM')
+
+  const switched = receive(host, RoomEvents.UPDATED)
+  guest.emit(RoomEvents.SET_ROLE, { roomId, role: 'spectator' })
+  assert.equal((await switched).roomDetail.spectators.length, 2)
+  const reconnected = receive(host, RoomEvents.UPDATED)
+  const newGuest = await open(splendor, accounts[1])
+  const replaced = receive(guest, RoomEvents.REPLACED)
+  assert.equal((await request(newGuest, RoomEvents.RESUME, { roomId })).ok, true)
+  await replaced
+  await reconnected
+  const history = await request(newGuest, ChatEvents.HISTORY, { roomId })
+  assert.equal(history.entries.some(({ text }) => text === 'Hello'), true)
+  assert.equal((await request(guest, ChatEvents.HISTORY, { roomId })).code, 'NOT_IN_ROOM')
+
+  const confirmation = receive(host, RoomEvents.ERROR)
+  host.emit(RoomEvents.UPDATE, { roomId, allowSpectators: false })
+  assert.equal((await confirmation).code, 'CONFIRM_REMOVE_SPECTATORS')
+  const disabled = receive(newGuest, RoomEvents.SPECTATING_DISABLED)
+  const updated = receive(host, RoomEvents.UPDATED)
+  host.emit(RoomEvents.UPDATE, {
+    roomId, name: 'Open Splendor', isPublic: true, firstPlayerMode: 'randomized',
+    allowSpectators: false, confirmRemoveSpectators: true,
+  })
+  await disabled
+  const { roomDetail } = await updated
+  assert.equal(roomDetail.isPublic, true)
+  assert.equal(roomDetail.firstPlayerMode, 'randomized')
+  assert.equal(roomDetail.allowSpectators, false)
+  assert.deepEqual(roomDetail.spectators, [])
+  assert.equal((await request(host, RoomEvents.LEAVE, { roomId })).ok, true)
+  assert.equal((await request(valeAsHost, RoomEvents.JOIN, { roomId: valeRoom.roomDetail.id })).ok, true)
+  assert.equal((await request(valeAsHost, RoomEvents.LEAVE, { roomId: valeRoom.roomDetail.id })).ok, true)
+  assert.equal((await request(valeHost, RoomEvents.LEAVE, { roomId: valeRoom.roomDetail.id })).ok, true)
+})
 
 test('Vale shares the Express server and rejects connections without a platform identity resolver', { timeout: 5_000 }, async (t) => {
   const { origin, newClient } = await startServer(t, { uiOrigin: 'https://boardom.example' })

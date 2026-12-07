@@ -2,13 +2,16 @@ import mongoose from 'mongoose'
 import { findActiveSession } from '../auth/sessions.js'
 import { sendAuthError } from '../auth/logging.js'
 import { isValidUsername } from '../auth/validation.js'
-import { getRoomByUserId, roomMembers } from '../games/vale-of-eternity/socket/store/rooms.js'
+import { splendorRooms } from '../games/splendor/rooms.js'
+import { valeRooms } from '../games/vale-of-eternity/socket/store/rooms.js'
 import User from '../models/User.js'
 import { roomMemberIdentity } from './room-member.js'
+import { roomMembers } from './rooms/store.js'
 
 export function findRoomPeer(viewerId, targetId) {
   if (typeof targetId !== 'string' || !mongoose.isObjectIdOrHexString(targetId)) return null
-  const room = getRoomByUserId(viewerId.toString())
+  const viewer = viewerId.toString()
+  const room = valeRooms.getRoomByUserId(viewer) ?? splendorRooms.getRoomByUserId(viewer)
   if (!room) return null
   const userId = new mongoose.Types.ObjectId(targetId)
   const member = roomMembers(room).find((entry) => entry.userId === userId.toHexString())

@@ -1,0 +1,60 @@
+// ─── Lobby Events ──────────────────────────────────────────────────────────
+
+/** @readonly */
+export const LobbyEvents = Object.freeze({
+	/** client -> server | payload: none       | Request the current room list on lobby mount */
+	GET_ROOMS: "lobby:rooms",
+	/** server -> client | payload: RoomInfo[] | Full room list, sent in response to GET_ROOMS */
+	ROOMS: "lobby:rooms",
+	/** server -> client | payload: RoomInfo   | Broadcast when a new room is created */
+	ROOM_ADDED: "lobby:room-added",
+	/** server -> client | payload: RoomInfo   | Broadcast when a room's player count or settings change */
+	ROOM_UPDATED: "lobby:room-updated",
+	/** server -> client | payload: string (roomId) | Broadcast when a room is removed */
+	ROOM_REMOVED: "lobby:room-removed",
+});
+
+// ─── Room Events ───────────────────────────────────────────────────────────
+
+export const ChatEvents = Object.freeze({
+	HISTORY: "chat:history",
+	SEND: "chat:send",
+	ENTRY: "chat:entry",
+});
+
+/** @readonly */
+export const RoomEvents = Object.freeze({
+	VOTE_START: "room:vote-start",
+	VOTE_CAST: "room:vote-cast",
+	VOTE_STATE: "room:vote-state",
+	END_EARLY_VOTE_STARTED: "room:end-early-vote-started",
+	KICKED: "room:kicked",
+	/** client -> server | payload: RoomCreatePayload  | Create a new room */
+	CREATE: "room:create",
+	/** client -> server | payload: RoomJoinPayload    | Join an existing room */
+	JOIN: "room:join",
+	/** client -> server | payload: RoomLeavePayload   | Leave the current room */
+	LEAVE: "room:leave",
+	/** client -> server | payload: RoomUpdatePayload  | Update room settings (host only, waiting status only) */
+	UPDATE: "room:update",
+	SET_ROLE: "room:set-role",
+	/** client -> server | payload: { roomId, isIdle } | Set account-page presence for this room connection */
+	SET_IDLE: "room:set-idle",
+	SPECTATING_DISABLED: "room:spectating-disabled",
+	/** client -> server | payload: none               | Player is ready */
+	READY: "room:ready",
+	/** server -> client | payload: RoomJoinedPayload  | Sent to all room sockets when any player joins */
+	JOINED: "room:joined",
+	/** server -> client | payload: RoomLeftPayload    | Sent to leaving socket (no roomDetail) and remaining sockets (with roomDetail) */
+	LEFT: "room:left",
+	/** server -> client | payload: RoomUpdatedPayload | Broadcast to all room sockets when settings change */
+	UPDATED: "room:updated",
+	/** server -> client | payload: RoomErrorPayload   | Sent to the requesting socket only on error */
+	ERROR: "room:error",
+	/** server -> client | payload: { userId, username } | Player lost connection; 60s grace period started */
+	PLAYER_RECONNECTING: "room:player-reconnecting",
+	/** client -> server | payload: { roomId } | Transfer this account’s place in the room to this connection */
+	RESUME: "room:resume",
+	MEMBERSHIP: "room:membership",
+	REPLACED: "room:replaced",
+});
