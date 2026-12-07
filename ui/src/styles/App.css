@@ -693,6 +693,17 @@ button:disabled:not(:where(.vale-game-surface *, .room-ui *)) {
 	grid-area: main;
 }
 
+.page-content:has(> .splendor-room-shell:not([hidden])),
+.page-content:has(> .vale-play) {
+	padding: 0;
+	align-items: stretch;
+}
+
+.app-shell:has(.splendor-room-shell:not([hidden])) > .site-footer,
+.app-shell:has(.vale-play) > .site-footer {
+	min-height: 0;
+}
+
 .panel {
 	width: min(100%, 28rem);
 	padding: clamp(1.15rem, 5vw, 2.5rem);
