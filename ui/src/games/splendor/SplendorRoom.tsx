@@ -1,3 +1,4 @@
+import { useRoomLeaveConfirmation, type RoomNavigationGuard } from "../../realtime/useRoomLeaveConfirmation";
 import {
 	ArrowLeft,
 	Clock3,
@@ -5,7 +6,7 @@ import {
 	Settings2,
 } from "lucide-react";
 import { SPLENDOR_START_EVENT } from "../../../../shared/splendor-room.mjs";
-import { useEffect, useId, useState, type RefObject } from "react";
+import { useEffect, useId, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { toast } from "sonner";
 import { LeaveRoomDialog } from "../../components/LeaveRoomDialog";
@@ -46,7 +47,7 @@ export default function SplendorRoom({
 	roomNavigationGuardRef,
 	accountPageOpen,
 }: {
-	roomNavigationGuardRef: RefObject<((destination: string) => void) | null>;
+	roomNavigationGuardRef: RoomNavigationGuard;
 	accountPageOpen: boolean;
 }) {
 	const { socket, user, language, connection } = useSplendorPlay();
@@ -63,7 +64,6 @@ export default function SplendorRoom({
 	const [starting, setStarting] = useState(false);
 	const [editing, setEditing] = useState(false);
 	const [panel, setPanel] = useState<"chat" | "history" | null>(null);
-	const [leaveDestination, setLeaveDestination] = useState<string | null>(null);
 	const [profileMemberId, setProfileMemberId] = useState<string>();
 	const dockPanelId = useId();
 	const hasRoom = room?.id === roomId;
@@ -78,13 +78,7 @@ export default function SplendorRoom({
 		}
 	}, [accountPageOpen, roomReady, hasRoom, roomId, socket]);
 
-	useEffect(() => {
-		if (!hasRoom) return;
-		roomNavigationGuardRef.current = setLeaveDestination;
-		return () => {
-			roomNavigationGuardRef.current = null;
-		};
-	}, [hasRoom, roomNavigationGuardRef]);
+	const { leaveDestination, setLeaveDestination } = useRoomLeaveConfirmation(hasRoom, roomNavigationGuardRef);
 
 	useEffect(() => {
 		let mounted = true;
