@@ -3,7 +3,7 @@ import { Suspense, useId, useState, type MouseEvent, type ReactNode } from 'reac
 import { Link } from 'react-router'
 import { ModalDialog } from './ModalDialog'
 
-type Resource = {
+export type GameResource = {
   id: string
   label: string
   icon: LucideIcon
@@ -34,7 +34,7 @@ function followDialogAnchor(event: MouseEvent<HTMLDivElement>) {
 }
 
 export function GameResourceBar({ resources, closeLabel, loadingLabel, lobby, dialogClassName = '' }: {
-  resources: Resource[]
+  resources: GameResource[]
   closeLabel: string
   loadingLabel: string
   lobby?: GameLobbyHeader
