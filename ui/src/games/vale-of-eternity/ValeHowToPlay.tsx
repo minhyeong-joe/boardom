@@ -2,10 +2,11 @@ import { BookOpen, Layers } from "lucide-react";
 import { useRef } from "react";
 import type { KeyboardEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
+import { HowToPlayBanner } from "../../components/HowToPlayBanner";
 import { translations } from "../../i18n/translations";
 import type { Language } from "../../i18n/translations";
 import { CardRepository } from "./components/CardRepository";
-import { RuleBookContent } from "./components/RuleBookContent";
+import { RuleBookResource } from "./components/RuleBookContent";
 import { ValeLanguageContext } from "./i18n";
 import "./sprites.css";
 import "./reference.css";
@@ -52,12 +53,9 @@ export default function ValeHowToPlay({
 	return (
 		<ValeLanguageContext.Provider value={language}>
 			<div className="vale-reference mt-5 min-w-0">
-				<header className="vale-reference-banner relative isolate mb-3 grid place-items-center overflow-hidden rounded-2xl px-4 py-6 text-white">
-					{banner && <img src={banner} alt="" className="absolute inset-x-0 bottom-0 -z-20 w-full object-cover object-bottom" />}
-					<h1 className="text-3xl font-bold sm:text-4xl">{title}</h1>
-				</header>
+				<HowToPlayBanner language={language} title={title} banner={banner} />
 				<div
-					className="vale-reference-tabs flex gap-1 border-b border-line"
+					className="vale-reference-tabs mt-3 flex gap-1 border-b border-line"
 					role="tablist"
 					aria-label={messages.howToPlay}
 				>
@@ -94,17 +92,7 @@ export default function ValeHowToPlay({
 					>
 						{selected === id &&
 							(id === "rules" ? (
-								<>
-									<a
-										href={rulebookUrl}
-										target="_blank"
-										rel="noopener noreferrer"
-										className="text-sm font-semibold text-positive"
-									>
-										{messages.officialRulebook}
-									</a>
-									<RuleBookContent />
-								</>
+								<RuleBookResource rulebookUrl={rulebookUrl} />
 							) : (
 								<CardRepository />
 							))}

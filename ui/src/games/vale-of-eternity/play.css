@@ -4,11 +4,6 @@
 	padding: 0;
 }
 
-.app-shell:has(.vale-play) > .site-header {
-	position: relative;
-	z-index: 45;
-}
-
 .app-shell:has(.vale-play) > .site-footer {
 	min-height: 0;
 }

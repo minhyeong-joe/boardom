@@ -2,24 +2,26 @@ import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "react-router";
 import { History, UserX, X } from "lucide-react";
-import type { RoomMemberIdentity } from "../../../../../shared/room-member";
-import { MemberAvatar } from "../../../components/MemberAvatar";
-import { translations } from "../../../i18n/translations";
-import { useI18n } from "../i18n";
+import type { RoomMemberIdentity } from "../../../shared/room-member";
+import { MemberAvatar } from "./MemberAvatar";
+import { translations, type Language } from "../i18n/translations";
 
 export function PlayerProfileDialog({
 	member,
+	language,
+	kickVoteLabel,
 	roomPath,
 	onClose,
 	onKickVote,
 }: {
 	member: RoomMemberIdentity;
+	language: Language;
+	kickVoteLabel?: string;
 	roomPath: string;
 	onClose: () => void;
 	onKickVote?: () => void;
 }) {
-	const { lang, t } = useI18n();
-	const messages = translations[lang];
+	const messages = translations[language];
 	const dialog = useRef<HTMLDialogElement>(null);
 	useEffect(() => {
 		dialog.current?.showModal();
@@ -30,7 +32,7 @@ export function PlayerProfileDialog({
 			ref={dialog}
 			onClose={onClose}
 			aria-labelledby="room-player-profile-title"
-			className="vale-game-surface m-auto w-sm max-w-[calc(100%-2rem)] rounded-xl border border-line bg-paper p-5 shadow-xl backdrop:bg-black/65"
+			className="room-ui m-auto w-sm max-w-[calc(100%-2rem)] rounded-xl border border-line bg-paper p-5 text-ink shadow-xl backdrop:bg-black/65"
 		>
 			<div className="mb-5 flex items-center justify-between gap-3">
 				<h2 id="room-player-profile-title" className="text-base font-semibold">
@@ -70,7 +72,7 @@ export function PlayerProfileDialog({
 				<button type="button" onClick={onKickVote} aria-haspopup="dialog"
 					className="mt-2 flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg border border-danger-red/40 px-3 py-2 text-sm font-semibold text-danger-red hover:bg-danger-red/10">
 					<UserX size={16} aria-hidden="true" />
-					{t("kickVote")}
+					{kickVoteLabel}
 				</button>
 			)}
 		</dialog>,

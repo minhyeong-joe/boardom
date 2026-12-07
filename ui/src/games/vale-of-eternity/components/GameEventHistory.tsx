@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import { Clock3 } from "lucide-react";
+import { GameRoomDockButton } from "../../../components/GameRoomDock";
 import { useValePlay } from "../playContext";
 import { GameEvents, type GameActionPayload, type ServerGameState } from "../sockets/contract";
 import { CardRepo } from "../data/CardRepo";
@@ -146,23 +148,19 @@ export function GameEventHistory({ roomId, open, onToggle }: { roomId: string; o
 	const title = lang === "ko" ? "게임 기록" : "Game history";
 	return (
 		<aside className="text-ink">
-			<button
-				type="button"
-				className="flex h-11 cursor-pointer items-center gap-2 rounded-xl border border-line bg-canvas/95 px-3 text-sm font-semibold shadow-2xl hover:bg-surface"
-				aria-expanded={open}
-				aria-controls="game-event-history"
+			<GameRoomDockButton
+				label={title}
+				icon={Clock3}
+				open={open}
+				controls="game-event-history"
 				onClick={onToggle}
 			>
-				<span>
-					{title}
-					{flash && !open && (
-						<span className="highlight-flash ml-2 inline-flex h-5 w-5 items-center justify-center rounded-full text-xs">
-							!
-						</span>
-					)}
-				</span>
-				<span aria-hidden="true">{open ? "▾" : "▴"}</span>
-			</button>
+				{flash && !open && (
+					<span className="highlight-flash inline-flex size-5 items-center justify-center rounded-full text-xs">
+						!
+					</span>
+				)}
+			</GameRoomDockButton>
 			{open && (
 				<div id="game-event-history" className="absolute bottom-full right-0 mb-2 w-[min(24rem,calc(100vw-1.5rem))] rounded-xl border border-line bg-canvas/95 shadow-2xl">
 					<div

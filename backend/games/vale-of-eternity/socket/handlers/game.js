@@ -86,7 +86,7 @@ export function handleGameStart(io, socket) {
 		return gameError(socket, "Need at least 2 players");
 	if (room.players.some((p) => !p.isConnected))
 		return gameError(socket, "All players must be connected");
-	if (room.players.some((p) => !p.isReady))
+	if (room.players.some((p) => p.userId !== room.hostUserId && !p.isReady))
 		return gameError(socket, "Not all players are ready");
 
 	closeRoomVote(io, room);

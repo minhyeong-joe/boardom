@@ -1,12 +1,15 @@
 import { Server } from 'socket.io'
+import { SPLENDOR_GAME_ID } from '../games/splendor/results.js'
+import { registerSplendorRoomSockets, removeAccountFromSplendor, splendorRooms } from '../games/splendor/rooms.js'
 import { broadcastGameState } from '../games/vale-of-eternity/socket/broadcast.js'
-import { RoomEvents } from '../games/vale-of-eternity/socket/contracts.js'
 import { VALE_GAME_ID } from '../games/vale-of-eternity/socket/game-id.js'
 import { removeAccountFromVale } from '../games/vale-of-eternity/socket/handlers/room.js'
 import { registerSocketHandlers } from '../games/vale-of-eternity/socket/index.js'
 import { getGame, updateGamePlayerSocketId } from '../games/vale-of-eternity/socket/store/game.js'
-import { getRoomByUserId, roomMembers, toRoomDetail } from '../games/vale-of-eternity/socket/store/rooms.js'
+import { valeRooms } from '../games/vale-of-eternity/socket/store/rooms.js'
 import { acquireRoomMembership } from './room-membership.js'
+import { RoomEvents } from './rooms/events.js'
+import { roomMembers } from './rooms/store.js'
 
 export function attachGameSockets(httpServer, { uiOrigin, resolveIdentity, acquireMembership = acquireRoomMembership, saveMatch } = {}) {
   const io = new Server(httpServer, {
@@ -23,26 +26,36 @@ export function attachGameSockets(httpServer, { uiOrigin, resolveIdentity, acqui
   })
 
   registerSocketHandlers(io.of(`/${VALE_GAME_ID}`), resolveIdentity, acquireMembership, saveMatch)
+  registerSplendorRoomSockets(io.of(`/${SPLENDOR_GAME_ID}`), resolveIdentity, acquireMembership)
   return io
 }
 
 export function removeGameAccount(io, userId, saveMatch) {
   removeAccountFromVale(io.of(`/${VALE_GAME_ID}`), userId, saveMatch)
+  removeAccountFromSplendor(io.of(`/${SPLENDOR_GAME_ID}`), userId)
 }
 
-export function updateGameAvatar(io, userId, avatarId) {
-  const room = getRoomByUserId(userId)
+function updateRoomAvatar(namespace, store, userId, avatarId) {
+  const room = store.getRoomByUserId(userId)
   if (!room) return
   const member = roomMembers(room).find((member) => member.userId === userId)
   if (!member || member.avatarId === avatarId) return
 
-  const vale = io.of(`/${VALE_GAME_ID}`)
-  const socket = vale.sockets.get(member.socketId)
+  const socket = namespace.sockets.get(member.socketId)
   if (!socket) return
 
   member.avatarId = avatarId
   socket.data.avatarId = avatarId
-  vale.to(room.id).emit(RoomEvents.UPDATED, { roomDetail: toRoomDetail(room) })
+  namespace.to(room.id).emit(RoomEvents.UPDATED, { roomDetail: store.toRoomDetail(room) })
+  return { room, member }
+}
+
+export function updateGameAvatar(io, userId, avatarId) {
+  updateRoomAvatar(io.of(`/${SPLENDOR_GAME_ID}`), splendorRooms, userId, avatarId)
+  const vale = io.of(`/${VALE_GAME_ID}`)
+  const updated = updateRoomAvatar(vale, valeRooms, userId, avatarId)
+  if (!updated) return
+  const { room, member } = updated
   if (updateGamePlayerSocketId(room.id, userId, member.socketId, { avatarId }) && room.status === 'in-progress') {
     broadcastGameState(vale, getGame(room.id))
   }

@@ -11,11 +11,15 @@ import { ProfileScreen } from './pages/ProfileScreen'
 import { translations } from './i18n/translations'
 import type { Language } from './i18n/translations'
 import { VALE_ROOM_PATH } from './games/vale-of-eternity/playContext'
+import { SPLENDOR_GAME_ID, SPLENDOR_ROOM_PATH } from './games/splendor/playContext'
 import './styles/App.css'
 
 const ValePlay = lazy(() => import('./games/vale-of-eternity/ValePlay'))
 const ValeLobby = lazy(() => import('./games/vale-of-eternity/routes/lobby'))
 const ValeGameRoom = lazy(() => import('./games/vale-of-eternity/routes/gameRoom'))
+const SplendorPlay = lazy(() => import('./games/splendor/SplendorPlay'))
+const SplendorLobby = lazy(() => import('./games/splendor/SplendorLobby'))
+const SplendorRoom = lazy(() => import('./games/splendor/SplendorRoom'))
 const MatchHistory = lazy(() => import('./pages/MatchHistory'))
 
 function App() {
@@ -42,7 +46,8 @@ function AppShell() {
   const onAccountPage = onProfilePage || matchPath('/match-history', location.pathname) !== null
   const [lastRoomLocation, setLastRoomLocation] = useState<typeof location | null>(null)
   // Keep the room route mounted underneath the account page until we leave either view.
-  const onRoomPage = matchPath(`${VALE_ROOM_PATH}/:roomId`, location.pathname) !== null
+  const onRoomPage = [VALE_ROOM_PATH, SPLENDOR_ROOM_PATH].some((path) =>
+    matchPath(`${path}/:roomId`, location.pathname) !== null)
   const roomLocation = !displayName ? null
     : onRoomPage ? location
     : onAccountPage ? lastRoomLocation : null
@@ -175,6 +180,15 @@ function AppShell() {
                 <Route index element={<Navigate to="lobby" replace />} />
                 <Route path="lobby" element={<ValeLobby />} />
                 <Route path="game-room/:roomId" element={<ValeGameRoom roomNavigationGuardRef={roomNavigationGuardRef} accountPageOpen={accountPageOpen} />} />
+              </Route>
+              <Route path={`/${SPLENDOR_GAME_ID}`} element={user && displayName ? (
+                <Suspense fallback={<p role="status">{messages.loading}</p>}>
+                  <SplendorPlay key={user.id} user={user} language={language} accountPageOpen={accountPageOpen} />
+                </Suspense>
+              ) : catalogRedirect}>
+                <Route index element={<Navigate to="lobby" replace />} />
+                <Route path="lobby" element={<SplendorLobby />} />
+                <Route path="game-room/:roomId" element={<SplendorRoom roomNavigationGuardRef={roomNavigationGuardRef} accountPageOpen={accountPageOpen} />} />
               </Route>
               <Route path="*" element={<Navigate to={home} replace />} />
             </Routes>

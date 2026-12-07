@@ -1,5 +1,29 @@
-import { getRoomBySocketId, roomMembers } from "../store/rooms.js";
-import { publishChatEntry } from "../store/chat.js";
+import { ChatEvents } from "./events.js";
+import { roomMembers } from "./store.js";
+
+export function publishChatEntry(io, room, member, activity) {
+	const entry = {
+		...activity,
+		id: room.nextChatEntryId++,
+		...(member && { userId: member.userId, username: member.username }),
+		createdAt: Date.now(),
+	};
+	room.chatEntries.push(entry);
+	io.to(room.id).emit(ChatEvents.ENTRY, { roomId: room.id, entry });
+}
+
+export function removeAccountChat(room, userId) {
+	room.chatRateLimits.delete(userId);
+	if (!room.chatEntries.some((entry) => entry.userId === userId)) return;
+	const entries = [];
+	const offsets = [0];
+	for (const entry of room.chatEntries) {
+		if (entry.userId !== userId) entries.push(entry);
+		offsets.push(entries.length);
+	}
+	for (const member of roomMembers(room)) member.chatStartIndex = offsets[member.chatStartIndex];
+	room.chatEntries = entries;
+}
 
 const MAX_MESSAGE_LENGTH = 500;
 const BURST_LIMIT = 10;
@@ -17,9 +41,8 @@ export function handleChatHistory(room, socket, acknowledge) {
 	});
 }
 
-export function handleChatSend(io, socket, payload, acknowledge) {
+export function handleChatSend(room, io, socket, payload, acknowledge) {
 	if (typeof acknowledge !== "function") return;
-	const room = getRoomBySocketId(socket.id);
 	if (!room || room.id !== payload?.roomId) {
 		return acknowledge({ ok: false, code: "NOT_IN_ROOM" });
 	}

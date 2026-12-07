@@ -1,0 +1,217 @@
+import { roomMemberIdentity } from "../room-member.js";
+import { ChatEvents, LobbyEvents, RoomEvents } from "./events.js";
+import { handleChatHistory, handleChatSend } from "./chat.js";
+import { scheduleDisconnect, cancelDisconnect } from "./sessions.js";
+import { roomMembers } from "./store.js";
+import { createRoomVoteHandlers } from "./vote-handlers.js";
+import { sendRoomVote } from "./votes.js";
+
+export function registerRoomSockets(io, {
+	store,
+	handlers,
+	resolveIdentity = () => null,
+	acquireMembership,
+	saveMatch,
+	voteOptions,
+	logSocketEvent = () => {},
+	updateGamePlayerSocketId,
+	onConnection,
+}) {
+	const {
+		getAllRooms, getRoomBySocketId, getRoomByUserId, toRoomDetail, toRoomInfo,
+		setPlayerConnected, updatePlayerSocketId,
+	} = store;
+	const {
+		handleRoomCreate, handleRoomEntry, handleRoomJoin, handleRoomLeave,
+		handleRoomReady, handleRoomRole, handleRoomUpdate, removeRoomMember,
+	} = handlers;
+	const { handleVoteStart, handleVoteCast } = createRoomVoteHandlers(store, handlers, voteOptions);
+
+	io.use(async (socket, next) => {
+		try {
+			const identity = await resolveIdentity(socket);
+			if (!identity?.userId?.trim() || !identity?.displayName?.trim()) {
+				return next(new Error("UNAUTHORIZED"));
+			}
+			Object.assign(socket.data, roomMemberIdentity(identity), {
+				accountUsername: identity.username,
+				username: identity.displayName,
+			});
+			next();
+		} catch {
+			return next(new Error("UNAUTHORIZED"));
+		}
+	});
+	io.on("connection", (socket) => {
+		const { userId } = socket.data;
+		logSocketEvent("socket:connected", { userId });
+		socket.join("lobby");
+
+		if (acquireMembership) {
+			socket.use((_packet, next) => {
+				const room = getRoomByUserId(userId);
+				const membership =
+					room &&
+					roomMembers(room).find((member) => member.userId === userId)
+						?.membership;
+				if (membership && !membership.isActive()) membership.expire();
+				next();
+			});
+		}
+		const enter = (handler, payload, acknowledge) =>
+			acquireMembership
+				? handleRoomEntry(
+						io,
+						socket,
+						payload,
+						acknowledge,
+						handler,
+						acquireMembership,
+						saveMatch,
+					)
+				: handler(io, socket, payload, acknowledge);
+		socket.on(LobbyEvents.GET_ROOMS, () => {
+			socket.join("lobby");
+			socket.emit(LobbyEvents.ROOMS, getAllRooms().map(toRoomInfo));
+			const room = getRoomByUserId(userId);
+			socket.emit(RoomEvents.MEMBERSHIP, room ? toRoomInfo(room) : null);
+		});
+		socket.on(RoomEvents.CREATE, (payload, acknowledge) =>
+			enter(handleRoomCreate, payload, acknowledge),
+		);
+		socket.on(RoomEvents.JOIN, (payload, acknowledge) =>
+			enter(handleRoomJoin, payload, acknowledge),
+		);
+		socket.on(RoomEvents.LEAVE, (payload, acknowledge) =>
+			handleRoomLeave(io, socket, payload, acknowledge, saveMatch),
+		);
+		socket.on(RoomEvents.VOTE_START, (payload, acknowledge) =>
+			handleVoteStart(io, socket, payload, acknowledge),
+		);
+		socket.on(RoomEvents.VOTE_CAST, (payload, acknowledge) =>
+			handleVoteCast(io, socket, payload, acknowledge),
+		);
+		socket.on(RoomEvents.UPDATE, (payload) =>
+			handleRoomUpdate(io, socket, payload),
+		);
+		socket.on(RoomEvents.SET_ROLE, (payload) =>
+			handleRoomRole(io, socket, payload),
+		);
+		socket.on(RoomEvents.SET_IDLE, (payload) => {
+			if (typeof payload?.isIdle !== "boolean") return;
+			const room = getRoomBySocketId(socket.id);
+			if (!room || room.id !== payload.roomId) return;
+			const member = roomMembers(room).find((member) => member.socketId === socket.id);
+			if (!member?.isConnected || Boolean(member.isIdle) === payload.isIdle) return;
+			member.isIdle = payload.isIdle;
+			io.to(room.id).emit(RoomEvents.UPDATED, { roomDetail: toRoomDetail(room) });
+		});
+		socket.on(RoomEvents.READY, () => {
+			handleRoomReady(io, socket);
+		});
+		socket.on(ChatEvents.HISTORY, (payload, acknowledge) => {
+			if (typeof acknowledge !== "function") return;
+			const room =
+				typeof payload?.roomId === "string"
+					? restoreRoom(io, socket, payload.roomId, false)
+					: null;
+			handleChatHistory(room, socket, acknowledge);
+		});
+		socket.on(ChatEvents.SEND, (payload, acknowledge) =>
+			handleChatSend(getRoomBySocketId(socket.id), io, socket, payload, acknowledge),
+		);
+
+		socket.on(RoomEvents.RESUME, (payload, acknowledge) => {
+			if (typeof acknowledge !== "function") return;
+			const room =
+				typeof payload?.roomId === "string"
+					? restoreRoom(io, socket, payload.roomId, true)
+					: null;
+			if (!room) {
+				return acknowledge({
+					ok: false,
+					code: "NOT_IN_ROOM",
+					message: "Your place in this room is no longer available",
+				});
+			}
+			acknowledge({ ok: true, roomDetail: toRoomDetail(room) });
+			const player = room.players.find((member) => member.userId === userId);
+			if (player) sendRoomVote(io, room, player);
+		});
+
+		onConnection?.(socket, (roomId, allowTakeover) => restoreRoom(io, socket, roomId, allowTakeover));
+
+		socket.on("disconnect", () => {
+			const { username } = socket.data;
+			const room = getRoomBySocketId(socket.id);
+			logSocketEvent("socket:disconnected", { userId, roomId: room?.id });
+			// Player was only in the lobby — no grace period needed
+			if (!room) return;
+
+			const roomId = room.id;
+			const socketId = socket.id; // captured for the timer closure
+			const idleSpectator = room.spectators.some(
+				(member) => member.socketId === socketId && member.isIdle,
+			);
+
+			// Mark the player as temporarily disconnected in the store
+			setPlayerConnected(roomId, userId, false);
+
+			// Tell the remaining room members so they can show a UI indicator
+			if (room.players.some((player) => player.socketId === socketId)) {
+				io.to(roomId).emit(RoomEvents.PLAYER_RECONNECTING, {
+					userId,
+					username,
+				});
+			} else if (idleSpectator) {
+				io.to(roomId).emit(RoomEvents.UPDATED, { roomDetail: toRoomDetail(room) });
+			}
+
+			scheduleDisconnect(userId, roomId, socketId, () => {
+				const currentRoom = getRoomBySocketId(socketId);
+				const player =
+					currentRoom &&
+					roomMembers(currentRoom).find((p) => p.userId === userId);
+				if (currentRoom?.id !== roomId || !player || player.isConnected) return;
+				removeRoomMember(io, roomId, socketId, userId, username, { saveMatch });
+			});
+		});
+	});
+
+	function restoreRoom(io, socket, roomId, allowTakeover) {
+		const { userId } = socket.data;
+		const room = getRoomByUserId(userId);
+		if (!room || (roomId !== undefined && room.id !== roomId)) return null;
+
+		const player = roomMembers(room).find((p) => p.userId === userId);
+		if (player.socketId !== socket.id) {
+			if (player.isConnected && !allowTakeover) return null;
+			const previousSocketId = player.socketId;
+			const previousSocket = io.sockets.get(previousSocketId);
+
+			const profile = {
+				username: player.username,
+				avatarId: socket.data.avatarId,
+			};
+			Object.assign(socket.data, {
+				username: player.username,
+				displayName: player.username,
+			});
+			updatePlayerSocketId(room.id, userId, socket.id, profile);
+			updateGamePlayerSocketId?.(room.id, userId, socket.id, profile);
+			cancelDisconnect(userId, room.id, previousSocketId);
+
+			if (previousSocket) {
+				previousSocket.leave(room.id);
+				previousSocket.join("lobby");
+				previousSocket.emit(RoomEvents.REPLACED, { roomId: room.id });
+			}
+			socket
+				.to(room.id)
+				.emit(RoomEvents.UPDATED, { roomDetail: toRoomDetail(room) });
+		}
+		socket.leave("lobby");
+		socket.join(room.id);
+		return room;
+	}
+}
