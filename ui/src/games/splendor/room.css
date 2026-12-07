@@ -1,23 +1,67 @@
 .page-content:has(> .splendor-room-shell:not([hidden])) {
   padding: 0;
-  align-items: start;
+  align-items: stretch;
 }
 
 .splendor-room-shell {
   width: 100%;
 }
 
+.splendor-room-shell:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+}
+
+.app-shell:has(.splendor-room-shell:not([hidden])) > .site-footer {
+  min-height: 0;
+}
+
 .splendor-room {
+  --room-ink: #302a23;
+  --room-muted: #5f574b;
+  --room-line: #d9cbb5;
+  --room-gold: #a37a33;
+  --room-green: #3f795c;
+  --room-panel: #fffcf4;
+  --room-background: radial-gradient(ellipse at 65% 37%, #faf4e8, #ede2cf 68%);
+  --market-surface: #ede0c6;
+  --market-border: #cbb997;
+  --market-overlay: linear-gradient(120deg, #f4ead799, #e9d9bb75, #f4ead799);
+  --market-art-blur: 2px;
+  --slot-border: #9e8764;
+  --slot-fill: #fff9ec66;
+  --level-ink: #664917;
+  --level-border: #a98b55;
+  --level-fill: #fff5df;
+  --token-count-fill: #fff8e8;
+  --piece-shadow: #39291955;
+  --not-ready-dot: #807461;
+  flex: 1;
+  padding: clamp(.75rem, 2vw, 1.5rem) clamp(.65rem, 2.4vw, 2.5rem) 4.5rem;
+  color: var(--room-ink);
+  background: var(--room-background);
+}
+
+:root[data-theme="dark"] .splendor-room {
   --room-ink: #f3f0ea;
   --room-muted: #c2c9d8;
   --room-line: #62708b70;
   --room-gold: #d8ad64;
   --room-green: #55cd9b;
   --room-panel: #1c2535ee;
-  min-height: calc(100svh - 5rem);
-  padding: clamp(.75rem, 2vw, 1.5rem) clamp(.65rem, 2.4vw, 2.5rem) 4.5rem;
-  color: var(--room-ink);
-  background: radial-gradient(ellipse at 65% 37%, #293347, #111927 68%);
+  --room-background: radial-gradient(ellipse at 65% 37%, #293347, #111927 68%);
+  --market-surface: #111a28;
+  --market-border: #8b795655;
+  --market-overlay: linear-gradient(120deg, #0c1420ef, #241b18c4, #0c1420ed);
+  --market-art-blur: 5px;
+  --slot-border: #dcc89b62;
+  --slot-fill: #d9c9a30b;
+  --level-ink: #f4d48c;
+  --level-border: #8d713f;
+  --level-fill: transparent;
+  --token-count-fill: #182033;
+  --piece-shadow: #0009;
+  --not-ready-dot: #a7afbd;
 }
 
 .splendor-room-table {
@@ -49,7 +93,7 @@
 .splendor-player-heading { display: flex; align-items: center; gap: .55rem; margin-bottom: .35rem; }
 .splendor-host { margin-inline-start: .35rem; border-radius: 1rem; padding: .08rem .35rem; background: #f9dc9c; color: #2a2214; font-size: .65rem; font-weight: 700; }
 .splendor-player-ready { margin-top: .15rem; color: var(--room-muted); font-size: .75rem; }
-.splendor-player-ready::before { display: inline-block; width: .5rem; height: .5rem; margin-inline-end: .35rem; border-radius: 50%; background: #a7afbd; content: ""; }
+.splendor-player-ready::before { display: inline-block; width: .5rem; height: .5rem; margin-inline-end: .35rem; border-radius: 50%; background: var(--not-ready-dot); content: ""; }
 .splendor-player-ready[data-ready='true']::before { background: var(--room-green); }
 .splendor-player-details { margin-top: .35rem; border-top: 1px solid var(--room-line); font-size: .75rem; }
 .splendor-player-details summary { display: flex; align-items: center; gap: .35rem; padding-top: .3rem; cursor: pointer; }
@@ -66,17 +110,17 @@
   gap: clamp(.45rem, 1.1vw, .8rem);
   min-width: 0;
   padding: clamp(.6rem, 1.5vw, 1.3rem) clamp(.45rem, 3vw, 4rem);
-  border: 1px solid #8b795655;
+  border: 1px solid var(--market-border);
   border-radius: 1rem;
-  background: #111a28;
+  background: var(--market-surface);
 }
 .splendor-market::before {
   position: absolute;
   z-index: -1;
   inset: -.35rem;
-  background: linear-gradient(120deg, #0c1420ef, #241b18c4, #0c1420ed),
+  background: var(--market-overlay),
     url("../../assets/splendor/original.jpg") center bottom / auto 167%;
-  filter: blur(5px);
+  filter: blur(var(--market-art-blur));
   content: "";
 }
 .splendor-market-row,
@@ -91,30 +135,31 @@
 .splendor-market-card { display: block; width: 100%; aspect-ratio: 5 / 7; object-fit: cover; }
 .splendor-deck { position: relative; min-width: 0; }
 .splendor-market-card:not(.splendor-placeholder),
-.splendor-noble:not(.splendor-placeholder) { box-shadow: 0 .25rem .65rem #0009; }
+.splendor-noble:not(.splendor-placeholder) { box-shadow: 0 .25rem .65rem var(--piece-shadow); }
 .splendor-noble { width: 100%; border-radius: .55rem; }
 .splendor-noble.splendor-placeholder { aspect-ratio: 1 / 1; }
 .splendor-placeholder {
   display: block;
-  border: 2px dotted #dcc89b62;
+  border: 2px dotted var(--slot-border);
   border-radius: .55rem;
-  background: #d9c9a30b;
+  background: var(--slot-fill);
 }
 .splendor-level {
   position: absolute;
   right: calc(100% + .35rem);
   top: 50%;
   transform: translateY(-50%);
-  border: 1px solid #8d713f;
+  border: 1px solid var(--level-border);
   border-radius: .55rem;
   padding: .1rem .35rem;
-  color: #f4d48c;
+  color: var(--level-ink);
+  background: var(--level-fill);
   font-size: .65rem;
   white-space: nowrap;
 }
 .splendor-gem-supply { grid-template-columns: repeat(6, minmax(0, 1fr)); padding-top: .2rem; }
 .splendor-gem-supply li { position: relative; width: min(100%, 4.3rem); justify-self: center; }
-.splendor-gem-supply img { display: block; width: 100%; filter: drop-shadow(0 .22rem .14rem #0009); }
+.splendor-gem-supply img { display: block; width: 100%; filter: drop-shadow(0 .22rem .14rem var(--piece-shadow)); }
 .splendor-token-count {
   position: absolute;
   bottom: .1rem;
@@ -125,7 +170,7 @@
   place-items: center;
   border: 1px solid var(--room-gold);
   border-radius: 50%;
-  background: #182033;
+  background: var(--token-count-fill);
   font-size: .75rem;
   font-weight: 700;
 }

@@ -9,7 +9,6 @@ import { translations, type Language } from "../i18n/translations";
 export function PlayerProfileDialog({
 	member,
 	language,
-	surfaceClassName = "",
 	kickVoteLabel,
 	roomPath,
 	onClose,
@@ -17,7 +16,6 @@ export function PlayerProfileDialog({
 }: {
 	member: RoomMemberIdentity;
 	language: Language;
-	surfaceClassName?: string;
 	kickVoteLabel?: string;
 	roomPath: string;
 	onClose: () => void;
@@ -34,7 +32,7 @@ export function PlayerProfileDialog({
 			ref={dialog}
 			onClose={onClose}
 			aria-labelledby="room-player-profile-title"
-			className={`${surfaceClassName} m-auto w-sm max-w-[calc(100%-2rem)] rounded-xl border border-line bg-paper p-5 text-ink shadow-xl backdrop:bg-black/65`}
+			className="room-ui m-auto w-sm max-w-[calc(100%-2rem)] rounded-xl border border-line bg-paper p-5 text-ink shadow-xl backdrop:bg-black/65"
 		>
 			<div className="mb-5 flex items-center justify-between gap-3">
 				<h2 id="room-player-profile-title" className="text-base font-semibold">

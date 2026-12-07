@@ -1246,7 +1246,7 @@ function GameRoom({
 				</div>
 			)}
 
-			<div className="flex w-full min-w-0 flex-col gap-3 p-3">
+			<div className="mx-auto flex w-full min-w-0 max-w-[90rem] flex-col gap-3 p-3">
 				{/* Opponents row */}
 				{opponents.length > 0 && (
 					<div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -1337,7 +1337,7 @@ function GameRoom({
 
 				{/* Score strip */}
 				<div className="vale-board-area bg-surface/50 backdrop-blur-sm rounded-lg border border-line/50 px-3 py-2 flex items-center gap-3 flex-wrap">
-					<span className="text-muted text-[10px] uppercase tracking-widest flex-shrink-0">
+					<span className={`text-muted text-[10px] flex-shrink-0 ${lang === "en" ? "uppercase tracking-widest" : ""}`}>
 						{t("scores")}
 					</span>
 					<div className="flex items-center gap-4 flex-wrap flex-1">
@@ -1369,7 +1369,7 @@ function GameRoom({
 						))}
 					</div>
 					<span className="text-muted text-[10px] flex-shrink-0">
-						ends at 60 pts or round 10
+						{t("scoreEndCondition")}
 					</span>
 				</div>
 
@@ -1468,7 +1468,6 @@ function GameRoom({
 			{!accountPageOpen && profileMember && (
 				<PlayerProfileDialog
 					language={lang}
-					surfaceClassName="vale-game-surface"
 					kickVoteLabel={t("kickVote")}
 					key={profileMember.userId}
 					member={profileMember}

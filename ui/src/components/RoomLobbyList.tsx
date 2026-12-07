@@ -193,7 +193,7 @@ export function RoomLobbyList<Room extends LobbyRoom>({
 										<td className={`${desktopColumn} py-3 pr-3 text-center`}>
 											<AccessIcon size={16} className={room.isPrivate ? "text-warning" : "text-muted"} aria-label={access} role="img" />
 										</td>
-										<td className="py-3 text-right">
+										<td className="py-3 text-center">
 											<button type="button" onClick={() => onJoin(room)} disabled={!canJoin || connection !== "connected" || busy}
 												className="min-h-9 rounded-lg border-0 bg-action-blue px-3 py-1.5 text-sm font-semibold whitespace-nowrap text-white hover:enabled:bg-action-blue-hover">
 												{joinLabel}

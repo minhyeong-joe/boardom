@@ -248,7 +248,7 @@ export default function SplendorRoom({
 
 	return (
 		<>
-			<GameRoomHeader
+			{!accountPageOpen && <GameRoomHeader
 				identity={
 					<>
 						<RoomInfo {...roomInfo} />
@@ -323,7 +323,7 @@ export default function SplendorRoom({
 						</button>
 					</>
 				}
-			/>
+			/>}
 			<article className="splendor-room">
 				<div className="splendor-room-table">
 					<SplendorPlayers
@@ -369,7 +369,7 @@ export default function SplendorRoom({
 					/>
 				)}
 			</GameRoomDock>
-			{editing && waiting && (
+			{!accountPageOpen && editing && waiting && (
 				<RoomSettingsDialog
 					t={(key) => (key === "cancel" ? messages.cancel : labels[key])}
 					firstPlayerOptions={(
@@ -422,7 +422,7 @@ export default function SplendorRoom({
 					onClose={() => setProfileMemberId(undefined)}
 				/>
 			)}
-			{leaveDestination && (
+			{!accountPageOpen && leaveDestination && (
 				<LeaveRoomDialog
 					message={board && player ? roomLabels.leaveInProgress : translateRoom(language, "leaveConfirm")}
 					leaveLabel={translateRoom(language, "leave")}
