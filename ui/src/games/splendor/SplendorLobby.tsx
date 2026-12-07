@@ -4,7 +4,7 @@ import { useLocation, useNavigate } from 'react-router'
 import { toast } from 'sonner'
 import { RoomLobbyList } from '../../components/RoomLobbyList'
 import { ModalDialog } from '../../components/ModalDialog'
-import { RoomSettingsDialog } from '../../components/RoomSettingsDialog'
+import { SplendorRoomSettingsDialog } from './SplendorRoomSettingsDialog'
 import { translations } from '../../i18n/translations'
 import { RoomEvents } from '../../realtime/roomEvents'
 import { refreshLobbyRooms, useAutoResumeRoom, useLobbyRoomCommand } from '../../realtime/useLobbyRoomCommand'
@@ -113,13 +113,8 @@ export default function SplendorLobby() {
           ? void send({ event: RoomEvents.JOIN, payload: { roomId: room.id } })
           : openDialog({ kind: 'join', room })}
       />
-      {dialog?.kind === 'create' && <RoomSettingsDialog
+      {dialog?.kind === 'create' && <SplendorRoomSettingsDialog
         defaultRoomName={labels.defaultRoomName(user.displayName ?? user.username)}
-        t={(key) => key === 'cancel' ? translations[language].cancel : labels[key]}
-        minimumPlayersLabel={labels.minimumRoomPlayers}
-        firstPlayerOptions={(['rotating', 'randomized', 'loser-first'] as const).map((value) => ({
-          value, label: labels.firstPlayerModes[value], description: labels.firstPlayerDescriptions[value],
-        }))}
         pending={busy}
         disableSubmit={connection !== 'connected'}
         error={error}

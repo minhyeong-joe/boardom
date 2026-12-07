@@ -20,8 +20,7 @@ import {
 	GameRoomDockButton,
 } from "../../components/GameRoomDock";
 import { GameRoomHeader } from "../../components/GameRoomHeader";
-import { RoomSettingsDialog } from "../../components/RoomSettingsDialog";
-import { translations } from "../../i18n/translations";
+import { SplendorRoomSettingsDialog } from "./SplendorRoomSettingsDialog";
 import { translateRoom } from "../../i18n/roomText";
 import { SplendorBoard } from "./components/SplendorBoard";
 import {
@@ -72,7 +71,6 @@ export default function SplendorRoom({
 	const roomReady = connection === "connected" && currentSync?.ok === true;
 	const syncFailed = connection === "connected" && currentSync?.ok === false;
 	const roomLabels = splendorRoomText[language];
-	const messages = translations[language];
 
 	useEffect(() => {
 		if (hasRoom && roomReady && socket.connected) {
@@ -392,16 +390,7 @@ export default function SplendorRoom({
 				)}
 			</GameRoomDock>
 			{!accountPageOpen && editing && waiting && (
-				<RoomSettingsDialog
-					t={(key) => (key === "cancel" ? messages.cancel : labels[key])}
-					firstPlayerOptions={(
-						["rotating", "randomized", "loser-first"] as const
-					).map((value) => ({
-						value,
-						label: labels.firstPlayerModes[value],
-						description: labels.firstPlayerDescriptions[value],
-					}))}
-					minimumPlayersLabel={labels.minimumRoomPlayers}
+				<SplendorRoomSettingsDialog
 					currentSettings={{
 						name: room.name,
 						maxPlayers: room.maxPlayers,
