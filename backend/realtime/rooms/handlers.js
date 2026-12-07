@@ -16,7 +16,6 @@ export function createRoomHandlers(store, {
 	parseSettings = (payload) => payload,
 	logSocketEvent = () => {},
 	handleGameDeparture = () => undefined,
-	notifyExpired = (socket, room) => socket.emit(RoomEvents.LEFT, { roomId: room.id }),
 } = {}) {
 	const {
 		createRoom, getRoom, getAllRooms, addPlayer, addSpectator, removePlayer, updateRoom,
@@ -36,26 +35,17 @@ export function createRoomHandlers(store, {
 		return false;
 	}
 
-	async function handleRoomEntry(io, socket, payload, acknowledge, enter, acquireMembership, saveMatch) {
+	async function handleRoomEntry(io, socket, payload, acknowledge, enter, acquireMembership) {
 		if (rejectExistingRoom(socket, acknowledge)) return;
 		const { userId } = socket.data;
 		let membership;
 		try {
-			membership = await acquireMembership(userId, () => {
-				const room = getRoomByUserId(userId);
-				const member = room && roomMembers(room).find((entry) => entry.userId === userId);
-				if (!member || member.membership !== membership) return;
-				const connected = io.sockets.get(member.socketId);
-				connected?.leave(room.id);
-				connected?.join("lobby");
-				const departure = removeRoomMember(io, room.id, member.socketId, userId, member.username, { saveMatch });
-				if (connected) notifyExpired(connected, room, member, departure);
-			});
+			membership = await acquireMembership(userId);
 		} catch {
 			// Preserve the room error response when the membership store is unavailable.
 		}
-		if (!membership?.isActive() || !socket.connected) {
-			void membership?.release();
+		if (!membership || !socket.connected) {
+			membership?.release();
 			return reply(socket, acknowledge, RoomEvents.ERROR, {
 				code: "ROOM_MEMBERSHIP_UNAVAILABLE",
 				message: "Could not reserve a room place. If you have an existing room, return to it before joining another.",
@@ -74,7 +64,7 @@ export function createRoomHandlers(store, {
 			const room = getRoomBySocketId(socket.id);
 			const member = room && roomMembers(room).find((entry) => entry.userId === userId);
 			if (member) member.membership = membership;
-			else await membership.release();
+			else membership.release();
 		}
 		if (result) {
 			const { ok, ...response } = result;
@@ -183,7 +173,7 @@ export function createRoomHandlers(store, {
 		logSocketEvent(RoomEvents.JOIN, { roomId, userId });
 	}
 
-	async function handleRoomLeave(io, socket, payload, acknowledge, saveMatch) {
+	function handleRoomLeave(io, socket, payload, acknowledge, saveMatch) {
 		const { roomId } = payload ?? {};
 		const { userId, username } = socket.data;
 		const currentRoom = getRoomBySocketId(socket.id);
@@ -197,7 +187,6 @@ export function createRoomHandlers(store, {
 		socket.leave(roomId);
 		socket.join("lobby");
 		const departure = removeRoomMember(io, roomId, socket.id, userId, username, { saveMatch });
-		await departure?.release;
 		reply(socket, acknowledge, RoomEvents.LEFT, { roomId, finalStandings: departure?.finalStandings });
 	}
 
@@ -207,13 +196,13 @@ export function createRoomHandlers(store, {
 		if (member && currentRoom.players.includes(member)) closeRoomVote(io, currentRoom);
 		const { room, deleted, wasPlayer } = removePlayer(roomId, socketId);
 		if (!room) return;
-		const release = member?.membership?.release();
+		member?.membership?.release();
 		cancelDisconnect(userId, roomId, socketId);
 		const departure = handleGameDeparture(room, { deleted, wasPlayer, kicked, userId, username, member, saveMatch });
 		const finalStandings = departure?.finalStandings;
 		if (deleted) {
 			io.to("lobby").emit(LobbyEvents.ROOM_REMOVED, roomId);
-			return { release, finalStandings };
+			return { finalStandings };
 		}
 
 		if (recordDeparture) publishChatEntry(io, room, { userId, username }, { kind: kicked ? "kicked" : "leave" });
@@ -224,7 +213,7 @@ export function createRoomHandlers(store, {
 			roomDetail: toRoomDetail(room),
 		});
 		io.to("lobby").emit(LobbyEvents.ROOM_UPDATED, toRoomInfo(room));
-		return { release, finalStandings };
+		return { finalStandings };
 	}
 
 	function removeAccountFromRooms(io, userId, saveMatch) {
@@ -296,7 +285,7 @@ export function createRoomHandlers(store, {
 			}
 			room.spectators = [];
 			for (const spectator of removedSpectators) {
-				void spectator.membership?.release();
+				spectator.membership?.release();
 				publishChatEntry(io, room, spectator, { kind: "leave" });
 			}
 		}

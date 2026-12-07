@@ -21,7 +21,7 @@ import CompletedMatch from '../models/CompletedMatch.js'
 import User from '../models/User.js'
 import { authRouter } from '../routes/authRoutes.js'
 import { attachGameSockets, removeGameAccount, updateGameAvatar } from './index.js'
-import { acquireRoomMembership, outsideRoomFilter } from './room-membership.js'
+import { acquireRoomMembership } from './room-membership.js'
 import { findRoomPeer } from './room-profile.js'
 import { createSocketAccess } from './socket-access.js'
 
@@ -211,18 +211,9 @@ test('Splendor shares account sessions and room behavior while keeping rooms and
     id: new mongoose.Types.ObjectId().toHexString(), username: displayName, displayName,
   }))
   const accounts = users.map((user) => createAccountSession(user))
-  const leases = new Set()
   const { origin, newClient } = await startServer(t, {
     socketAccess: createSocketAccess(),
-    async acquireMembership(userId) {
-      if (leases.has(userId)) return null
-      leases.add(userId)
-      return {
-        user: users.find(({ id }) => id === userId),
-        isActive: () => leases.has(userId),
-        release: async () => { leases.delete(userId) },
-      }
-    },
+    acquireMembership: acquireRoomMembership,
   })
   const splendor = `/${SPLENDOR_GAME_ID}`
   const vale = `/${VALE_GAME_ID}`
@@ -475,55 +466,39 @@ test('expired tickets are rejected and established sockets close when their acco
   assert.equal((await postAuth(origin, 'socket-ticket', expiring.cookie)).status, 401)
 })
 
-test('shared room membership blocks renames and room entry refreshes older lobby identities', { timeout: 8_000 }, async (t) => {
+test('room entry ignores pre-restart leases and live membership blocks renames', { timeout: 8_000 }, async (t) => {
   const createSession = testAccounts(t)
   const host = { id: 'name-host', displayName: 'Host' }
-  const viewer = { id: 'name-viewer', displayName: 'Viewer' }
+  const viewer = {
+    id: 'name-viewer',
+    displayName: 'Viewer',
+    roomMembership: { token: 'previous-process', expiresAt: new Date(Date.now() + 90_000) },
+  }
   const spectator = { id: 'name-spectator', displayName: 'Spectator' }
   const users = new Map([host, viewer, spectator].map((user) => [user.id, user]))
-  const memberships = new Map()
   const hostAccount = createSession(host)
   const otherHostSession = createSession(host)
   const viewerAccount = createSession(viewer)
   const spectatorAccount = createSession(spectator)
-  t.mock.method(User, 'exists', ({ _id }) => typeof _id === 'string'
-    ? Promise.resolve(users.has(_id))
-    : { collation: async () => null })
-  t.mock.method(User, 'findOneAndUpdate', async ({ _id, $expr }, update) => {
-    assert.deepEqual($expr, outsideRoomFilter.$expr)
-    if (memberships.has(_id)) return null
+  t.mock.method(User, 'exists', () => ({ collation: async () => null }))
+  t.mock.method(User, 'findOneAndUpdate', async ({ _id, $expr }, { $set }) => {
     const user = users.get(_id)
-    if (Array.isArray(update)) {
-      memberships.set(_id, update[0].$set.roomMembership.token)
-      return { ...user }
-    }
-    return Object.assign(user, update.$set)
-  })
-  t.mock.method(User, 'updateOne', async ({ _id, 'roomMembership.token': token }, { $unset }) => {
-    assert.equal($unset.roomMembership, 1)
-    if (memberships.get(_id) === token) memberships.delete(_id)
+    if ($expr && user?.roomMembership?.expiresAt > new Date()) return null
+    return user ? Object.assign(user, $set) : null
   })
   t.mock.method(User, 'findByIdAndUpdate', async (_id, { $set }) => Object.assign(host, $set))
   const { origin, newClient } = await startServer(t, { socketAccess: createSocketAccess(), acquireMembership: acquireRoomMembership })
-  const profileWorker = await startServer(t, {})
+  const profileServer = await startServer(t, {})
   const namespace = `/${VALE_GAME_ID}`
   const hostSocket = await connect(newClient(namespace, { auth: { ticket: await getTicket(origin, hostAccount) } }))
   const viewerSocket = await connect(newClient(namespace, { auth: { ticket: await getTicket(origin, viewerAccount) } }))
 
-  function edit(account, changes, workerOrigin = profileWorker.origin) {
-    return postAuth(workerOrigin, 'profile', account.cookie, {
+  function edit(account, changes, profileOrigin = profileServer.origin) {
+    return postAuth(profileOrigin, 'profile', account.cookie, {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(changes),
     })
   }
-
-  memberships.set(host.id, 'room-on-another-worker')
-  const remoteRename = await edit(otherHostSession, { displayName: 'New Name' })
-  assert.equal(remoteRename.status, 409)
-  assert.deepEqual(await remoteRename.json(), { error: 'displayNameChangeUnavailable' })
-  const remoteRoom = await request(hostSocket, RoomEvents.CREATE, { name: 'Remote membership check' })
-  assert.equal(remoteRoom.code, 'ROOM_MEMBERSHIP_UNAVAILABLE')
-  memberships.delete(host.id)
 
   const { roomDetail: { id: roomId } } = await request(hostSocket, RoomEvents.CREATE, {
     name: 'Display names', maxPlayers: 2, allowSpectators: true,
