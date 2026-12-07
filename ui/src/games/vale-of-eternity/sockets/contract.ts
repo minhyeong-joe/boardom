@@ -1,57 +1,7 @@
+import type { LobbyRoom } from '../../../realtime/useRoomLobby';
+export { LobbyEvents, RoomEvents } from '../../../realtime/roomEvents';
 import type { RoomMemberIdentity } from '../../../../../shared/room-member';
 import type { ValeStanding } from '../../../../../shared/match-history';
-
-// ********** Lobby Events **********
-
-export const LobbyEvents = {
-    /** client -> server | payload: none   | Request the current room list on lobby mount */
-    GET_ROOMS: 'lobby:rooms',
-    /** server -> client | payload: Room[] | Full room list, sent in response to GET_ROOMS */
-    ROOMS: 'lobby:rooms',
-    /** server -> client | payload: Room   | Broadcast when a new room is created */
-    ROOM_ADDED: 'lobby:room-added',
-    /** server -> client | payload: Room   | Broadcast when a room's player count or settings change */
-    ROOM_UPDATED: 'lobby:room-updated',
-    /** server -> client | payload: string (roomId) | Broadcast when a room is removed */
-    ROOM_REMOVED: 'lobby:room-removed',
-} as const;
-
-// ********** Room Events **********
-
-export const RoomEvents = {
-    VOTE_START: 'room:vote-start',
-    VOTE_CAST: 'room:vote-cast',
-    VOTE_STATE: 'room:vote-state',
-    END_EARLY_VOTE_STARTED: 'room:end-early-vote-started',
-    KICKED: 'room:kicked',
-    /** client -> server | payload: RoomCreatePayload  | Create a new room */
-    CREATE:  'room:create',
-    /** client -> server | payload: RoomJoinPayload    | Join an existing room */
-    JOIN:    'room:join',
-    /** client -> server | payload: RoomLeavePayload   | Leave the current room */
-    LEAVE:   'room:leave',
-    /** client -> server | payload: RoomUpdatePayload  | Update room settings (host only, waiting status only) */
-    UPDATE:  'room:update',
-    SET_ROLE: 'room:set-role',
-    SET_IDLE: 'room:set-idle',
-    SPECTATING_DISABLED: 'room:spectating-disabled',
-    /** server -> client | payload: RoomJoinedPayload  | Sent to all room sockets when any player joins */
-    JOINED:  'room:joined',
-    /** server -> client | payload: RoomLeftPayload    | Sent to leaving socket and remaining sockets */
-    LEFT:    'room:left',
-    /** server -> client | payload: RoomUpdatedPayload | Broadcast to all room sockets when settings change */
-    UPDATED: 'room:updated',
-    /** server -> client | payload: RoomErrorPayload   | Sent to the requesting socket only on error */
-    ERROR:   'room:error',
-    /** server -> client | payload: RoomPlayerReconnectingPayload | Player lost connection; 60s grace period started */
-    PLAYER_RECONNECTING: 'room:player-reconnecting',
-    /** client -> server | payload: { roomId } | Continue in this room from this connection */
-    RESUME: 'room:resume',
-    MEMBERSHIP: 'room:membership',
-    REPLACED: 'room:replaced',
-    /** client -> server | payload: none |Emit to toggle player's ready state in the game room. */
-    READY:    'room:ready',
-} as const;
 
 // ********** Room Payload Types **********
 
@@ -103,19 +53,8 @@ export interface RoomUpdatePayload {
     password?: string | null;
 }
 
-export interface RoomInfo {
-    id: string;
-    name: string;
-    hostUserId: string;
-    hostUsername: string;
+export interface RoomInfo extends LobbyRoom<FirstPlayerMode> {
     pace: 'chill' | 'slow' | 'fast';
-    firstPlayerMode?: FirstPlayerMode;
-    isPrivate: boolean;
-    maxPlayers: number;
-    currentPlayers: number;
-    allowSpectators?: boolean;
-    currentSpectators?: number;
-    status: 'waiting' | 'in-progress' | 'finished';
 }
 
 type RoomMember = RoomMemberIdentity & { username: string; isIdle?: boolean };

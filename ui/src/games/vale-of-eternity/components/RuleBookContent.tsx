@@ -14,6 +14,17 @@ import { FamilyZoneHeader, GameBoard } from "./GameBoard";
 import { CardImage } from "./CardStack";
 import { useI18n } from "../i18n";
 import { ruleNoteLabels, ruleNotes } from "../data/ruleNotes";
+import { translations } from "../../../i18n/translations";
+
+export function RuleBookResource({ rulebookUrl }: { rulebookUrl: string }) {
+	const { lang } = useI18n();
+	return <>
+		<a href={rulebookUrl} target="_blank" rel="noopener noreferrer" className="text-sm font-semibold text-positive">
+			{translations[lang].officialRulebook}
+		</a>
+		<RuleBookContent />
+	</>;
+}
 
 export function RuleBookContent() {
 	const { lang } = useI18n();

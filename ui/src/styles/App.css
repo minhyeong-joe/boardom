@@ -340,6 +340,7 @@ button:disabled:not(:where(.vale-game-surface *)) {
 	border-radius: 999px;
 	color: var(--ink);
 	background: var(--paper);
+	font-family: inherit;
 	font-size: 0.9rem;
 	font-weight: 700;
 	text-decoration: none;

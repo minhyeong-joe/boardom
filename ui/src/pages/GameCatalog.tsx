@@ -6,6 +6,8 @@ import { complexityTiers, games, playTimeCategories } from "../data/games";
 import type { Game } from "../data/games";
 import { translations } from "../i18n/translations";
 import type { Language } from "../i18n/translations";
+import { SPLENDOR_GAME_ID, SPLENDOR_LOBBY_PATH } from "../games/splendor/playContext";
+import { VALE_GAME_ID, VALE_LOBBY_PATH } from "../games/vale-of-eternity/playContext";
 
 const ValeHowToPlay = lazy(() => import("../games/vale-of-eternity/ValeHowToPlay"));
 const SplendorHowToPlay = lazy(() => import("../games/splendor/SplendorHowToPlay"));
@@ -172,8 +174,11 @@ export function GameDetail({
 	}
 
 	const title = game.title[language];
-	if (view === "room" && game.id === "vale-of-eternity") {
-		return <Navigate to="/vale-of-eternity/lobby" replace />;
+	const lobbyPath = game.id === VALE_GAME_ID ? VALE_LOBBY_PATH
+		: game.id === SPLENDOR_GAME_ID ? SPLENDOR_LOBBY_PATH
+		: undefined;
+	if (view === "room" && lobbyPath) {
+		return <Navigate to={lobbyPath} replace />;
 	}
 	if (view === "rules" && game.id === "vale-of-eternity" && game.rulebook) {
 		return (
@@ -243,7 +248,7 @@ export function GameDetail({
 					<p className="game-description">{game.description[language]}</p>
 					{game.rulebook ? (
 						<div className="game-actions">
-							<Link className="game-action game-action-play" to={game.id === "vale-of-eternity" ? "/vale-of-eternity/lobby" : "room"}>
+							<Link className="game-action game-action-play" to={lobbyPath ?? "room"}>
 								<Play size={23} aria-hidden="true" />
 								{messages.play}
 							</Link>

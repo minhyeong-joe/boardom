@@ -6,7 +6,7 @@ import { HowToPlayBanner } from "../../components/HowToPlayBanner";
 import { translations } from "../../i18n/translations";
 import type { Language } from "../../i18n/translations";
 import { CardRepository } from "./components/CardRepository";
-import { RuleBookContent } from "./components/RuleBookContent";
+import { RuleBookResource } from "./components/RuleBookContent";
 import { ValeLanguageContext } from "./i18n";
 import "./sprites.css";
 import "./reference.css";
@@ -92,17 +92,7 @@ export default function ValeHowToPlay({
 					>
 						{selected === id &&
 							(id === "rules" ? (
-								<>
-									<a
-										href={rulebookUrl}
-										target="_blank"
-										rel="noopener noreferrer"
-										className="text-sm font-semibold text-positive"
-									>
-										{messages.officialRulebook}
-									</a>
-									<RuleBookContent />
-								</>
+								<RuleBookResource rulebookUrl={rulebookUrl} />
 							) : (
 								<CardRepository />
 							))}

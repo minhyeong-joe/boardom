@@ -1,0 +1,393 @@
+import { Settings, X, Lock, Info } from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
+import { useForm, Controller } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+import { MemberAvatar } from "./MemberAvatar";
+import { ModalDialog } from "./ModalDialog";
+
+const roomSettingsSchema = z.object({
+	name: z.string().trim().min(1),
+	password: z.string().optional(),
+	maxPlayers: z.number().min(2).max(4),
+	allowSpectators: z.boolean(),
+	firstPlayerMode: z.enum(["rotating", "randomized", "loser-first"]),
+});
+
+export type RoomSettings = z.infer<typeof roomSettingsSchema>;
+type Mode = RoomSettings["firstPlayerMode"];
+
+type SettingsLabel = "roomSettings" | "createRoom" | "close" | "roomName" | "roomNameRequired" |
+	"private" | "public" | "changeRoomPassword" | "password" | "publicRoomHint" |
+	"optionalPassword" | "maxPlayers" | "firstPlayerMode" | "firstPlayerModeHelp" |
+	"allowSpectators" | "hostMustPlay" | "removeSpectatorsConfirm" | "cancel" | "confirm" | "save" | "create";
+
+export interface RoomSettingsDialogProps {
+	t: (key: SettingsLabel) => string;
+	firstPlayerOptions: { value: Mode; label: string; description: string }[];
+	minimumPlayersLabel: (count: number) => string;
+	pending?: boolean;
+	disableSubmit?: boolean;
+	error?: string;
+	/** Current room configuration pre-fills the form */
+	currentSettings?: RoomSettings;
+	isPrivate?: boolean;
+	defaultRoomName?: string; // used only in create mode, ignored if currentSettings is provided
+	/** Minimum allowed maxPlayers (= current number of players in-room) */
+	minPlayers?: number;
+	spectators?: { userId: string; displayName: string; avatarId: string }[];
+	isSpectator?: boolean;
+	onClose: () => void;
+	onSave: (
+		data: RoomSettings,
+		confirmRemoveSpectators?: boolean,
+	) => void;
+}
+
+export function RoomSettingsDialog({
+	t,
+	firstPlayerOptions,
+	minimumPlayersLabel,
+	pending = false,
+	disableSubmit = false,
+	error,
+	currentSettings,
+	isPrivate = false,
+	defaultRoomName,
+	minPlayers,
+	spectators = [],
+	isSpectator = false,
+	onClose,
+	onSave,
+}: RoomSettingsDialogProps) {
+	const titleId = useId();
+	const switchLabelId = useId();
+	const roomNameId = useId();
+	const passwordId = useId();
+	const maxPlayersLabelId = useId();
+	const firstPlayerHelpId = useId();
+	const confirmationTitleId = useId();
+	const confirmationDialog = useRef<HTMLDialogElement>(null);
+	const [confirmation, setConfirmation] = useState<"toggle" | "save" | null>(
+		null,
+	);
+	const [removalConfirmed, setRemovalConfirmed] = useState(false);
+	const [editPassword, setEditPassword] = useState(false);
+	const showPasswordInput = !currentSettings || editPassword;
+	const {
+		register,
+		handleSubmit,
+		control,
+		setValue,
+		formState: { errors },
+	} = useForm<RoomSettings>({
+		resolver: zodResolver(roomSettingsSchema),
+		defaultValues: {
+			name: currentSettings?.name || defaultRoomName || "",
+			password: "",
+			maxPlayers: currentSettings?.maxPlayers || 4,
+			allowSpectators: currentSettings?.allowSpectators ?? true,
+			firstPlayerMode: currentSettings?.firstPlayerMode ?? "rotating",
+		},
+	});
+
+	useEffect(() => {
+		if (confirmation) confirmationDialog.current?.showModal();
+	}, [confirmation]);
+
+	const cancelRemoval = () => {
+		setValue("allowSpectators", true, { shouldDirty: true });
+		setConfirmation(null);
+	};
+
+	const saveSettings = (data: RoomSettings, confirmRemoveSpectators: boolean) => {
+		onSave({ ...data, password: showPasswordInput ? data.password : undefined }, confirmRemoveSpectators);
+	};
+
+	const confirmRemoval = () => {
+		setRemovalConfirmed(true);
+		setConfirmation(null);
+		if (confirmation === "save") {
+			void handleSubmit((data) => saveSettings(data, true))();
+		}
+	};
+
+	return (
+		<ModalDialog
+			titleId={titleId}
+			onClose={onClose}
+			dismissible={!pending}
+			initialFocus='input[name="name"]'
+			className="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-lg border border-line/50 bg-raised p-0 text-ink shadow-2xl backdrop:bg-black/60 backdrop:backdrop-blur-sm"
+		>
+			{/* Header */}
+			<div className="flex items-center justify-between px-6 py-4 border-b border-line/50">
+				<h2 id={titleId} className="m-0 flex items-center gap-2 text-lg font-bold text-ink">
+					{currentSettings ? (
+						<>
+							<Settings size={14} aria-hidden="true" className="inline-block text-muted text-base" />
+							{t("roomSettings")}
+						</>
+					) : (
+						t("createRoom")
+					)}
+				</h2>
+				<button
+					type="button"
+					onClick={onClose}
+						disabled={pending}
+					className="cursor-pointer rounded border-0 bg-transparent p-1 text-muted hover:text-ink"
+					aria-label={t("close")}
+				>
+					<X size={14} aria-hidden="true" className="inline-block text-lg" />
+				</button>
+			</div>
+
+			{/* Form */}
+			<form
+				onSubmit={handleSubmit((data) => {
+					if (pending || disableSubmit) return;
+					if (
+						currentSettings?.allowSpectators &&
+						!data.allowSpectators &&
+						spectators.length > 0 &&
+						!removalConfirmed
+					) {
+						setConfirmation("save");
+						return;
+					}
+					saveSettings(data, removalConfirmed && !data.allowSpectators);
+				})}
+				className="px-6 py-5 space-y-5"
+			>
+				{/* Room Name */}
+				<div>
+					<label htmlFor={roomNameId} className="block text-sm font-medium text-muted mb-2">
+						{t("roomName")}
+					</label>
+					<input
+						id={roomNameId}
+						{...register("name")}
+						type="text"
+						className="w-full px-4 py-2 bg-field border border-field-line rounded-lg text-ink placeholder-muted focus:outline-none focus:border-focus-blue focus:ring-1 focus:ring-focus-blue text-sm"
+					/>
+					{errors.name && (
+						<p className="text-danger-red text-xs mt-1">{t("roomNameRequired")}</p>
+					)}
+				</div>
+
+				{/* Password */}
+				{currentSettings && (
+					<div className="flex items-center justify-between gap-3 text-sm text-muted">
+						<span>{t(isPrivate ? "private" : "public")}</span>
+						<label className="flex cursor-pointer items-center gap-2">
+							<input className="accent-action-green" type="checkbox" checked={editPassword} onChange={(event) => setEditPassword(event.target.checked)} />
+							{t("changeRoomPassword")}
+						</label>
+					</div>
+				)}
+				{showPasswordInput && <div>
+					<label htmlFor={passwordId} className="block text-sm font-medium text-muted mb-2">
+						{t("password")}
+						<span className="ml-2 text-xs text-muted font-normal">
+							{t("publicRoomHint")}
+						</span>
+					</label>
+					<div className="relative">
+						<Lock size={14} aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
+						<input
+							id={passwordId}
+							{...register("password")}
+							type="password"
+							autoComplete="new-password"
+							placeholder={t("optionalPassword")}
+							className="w-full pl-9 pr-4 py-2 bg-field border border-field-line rounded-lg text-ink placeholder-muted focus:outline-none focus:border-focus-blue focus:ring-1 focus:ring-focus-blue text-sm"
+						/>
+					</div>
+				</div>}
+
+				{/* Max Players */}
+				<div>
+					<span id={maxPlayersLabelId} className="mb-2 block text-sm font-medium text-muted">
+						{t("maxPlayers")}
+						{minPlayers && minPlayers > 2 && (
+							<span className="ml-2 text-xs text-muted font-normal">
+								{minimumPlayersLabel(minPlayers)}
+							</span>
+						)}
+					</span>
+					<Controller
+						name="maxPlayers"
+						control={control}
+						render={({ field }) => (
+							<div role="group" aria-labelledby={maxPlayersLabelId} className="flex gap-2">
+								{[2, 3, 4].map((n) => {
+									const disabled =
+										minPlayers && n < minPlayers ? true : false;
+									return (
+										<button
+											key={n}
+											type="button"
+											disabled={disabled}
+											aria-pressed={field.value === n}
+											onClick={() => !disabled && field.onChange(n)}
+											className={`flex-1 py-2 rounded-lg text-sm font-semibold border transition-colors duration-150 ${
+												disabled
+													? "bg-paper/60 border-line text-muted cursor-not-allowed"
+													: field.value === n
+														? "bg-action-blue border-blue-500 text-white cursor-pointer"
+														: "bg-surface border-line text-muted hover:border-field-line cursor-pointer"
+											}`}
+										>
+											{n}
+										</button>
+									);
+								})}
+							</div>
+						)}
+					/>
+				</div>
+
+				<fieldset className="m-0 min-w-0 border-0 p-0">
+					<legend className="mb-2 p-0 text-sm font-medium text-muted">
+						<span className="inline-flex items-center gap-2">
+							{t("firstPlayerMode")}
+							<span className="group relative inline-flex">
+								<button
+									type="button"
+									aria-label={t("firstPlayerModeHelp")}
+									aria-describedby={firstPlayerHelpId}
+									className="cursor-help rounded-full border-0 bg-transparent p-0 text-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-focus-blue"
+								>
+									<Info size={14} aria-hidden="true" className="inline-block" />
+								</button>
+								<span
+									id={firstPlayerHelpId}
+									role="tooltip"
+									className="pointer-events-none invisible absolute top-full -left-16 z-10 mt-2 grid w-64 max-w-[calc(100vw-5rem)] gap-2 rounded-lg border border-line bg-paper p-3 text-xs font-normal text-ink shadow-lg group-hover:visible group-focus-within:visible"
+								>
+									{firstPlayerOptions.map(({ value, label, description }) => (
+										<span key={value}><strong>{label}</strong> · {description}</span>
+									))}
+								</span>
+							</span>
+						</span>
+					</legend>
+					<div className="flex flex-wrap gap-2">
+						{firstPlayerOptions.map(({ value: mode, label }) => (
+							<label key={mode} className="flex min-w-24 flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg border border-line bg-surface px-2 py-2 text-center text-sm font-semibold text-muted has-checked:border-positive-line has-checked:bg-positive-surface has-checked:text-positive">
+								<input className="size-4 shrink-0 accent-action-green" type="radio" value={mode} {...register("firstPlayerMode")} />
+								{label}
+							</label>
+						))}
+					</div>
+				</fieldset>
+
+				<div>
+					<div className="flex items-center justify-between gap-3">
+						<span
+							id={switchLabelId}
+							className="text-sm font-medium text-muted"
+						>
+							{t("allowSpectators")}
+						</span>
+						<Controller
+							name="allowSpectators"
+							control={control}
+							render={({ field }) => (
+								<button
+									type="button"
+									role="switch"
+									aria-labelledby={switchLabelId}
+									aria-checked={field.value}
+									disabled={isSpectator}
+									onClick={() => {
+										const enabled = !field.value;
+										field.onChange(enabled);
+										setRemovalConfirmed(false);
+										if (!enabled && spectators.length > 0)
+											setConfirmation("toggle");
+									}}
+									className="flex cursor-pointer items-center gap-2 rounded border-0 bg-transparent p-0 text-xs font-semibold text-ink disabled:cursor-not-allowed disabled:opacity-50"
+								>
+									<span
+										aria-hidden="true"
+										className={`relative h-6 w-11 rounded-full border border-field-line transition-colors ${field.value ? "bg-action-green" : "bg-raised"}`}
+									>
+										<span
+											className={`absolute left-0.5 top-0.75 h-4 w-4 rounded-full transition-transform ${field.value ? "translate-x-5 bg-white" : "bg-muted"}`}
+										/>
+									</span>
+								</button>
+							)}
+						/>
+					</div>
+					{isSpectator && (
+						<p className="mt-1 text-xs text-muted">{t("hostMustPlay")}</p>
+					)}
+				</div>
+
+				{confirmation && (
+					<dialog
+						ref={confirmationDialog}
+						aria-labelledby={confirmationTitleId}
+						onCancel={(event) => {
+							event.preventDefault();
+							cancelRemoval();
+						}}
+						className="m-auto w-[min(24rem,calc(100vw-2rem))] rounded-xl border border-line bg-paper p-6 text-ink backdrop:bg-black/60"
+					>
+						<p id={confirmationTitleId} className="font-semibold">
+							{t("removeSpectatorsConfirm")}
+						</p>
+						<ul className="my-4 max-h-40 overflow-y-auto text-sm text-muted">
+							{spectators.map((member) => (
+								<li key={member.userId} className="flex items-center gap-2 break-all">
+									<MemberAvatar avatarId={member.avatarId} size={20} />{member.displayName}
+								</li>
+							))}
+						</ul>
+						<div className="flex justify-end gap-3">
+							<button
+								type="button"
+								autoFocus
+								onClick={cancelRemoval}
+								className="cursor-pointer rounded bg-raised px-4 py-2 text-sm"
+							>
+								{t("cancel")}
+							</button>
+							<button
+								type="button"
+								onClick={confirmRemoval}
+								className="cursor-pointer rounded bg-danger-fill px-4 py-2 text-sm"
+							>
+								{t("confirm")}
+							</button>
+						</div>
+					</dialog>
+				)}
+
+				{error && <p role="alert" className="m-0 text-sm text-danger-red">{error}</p>}
+
+				{/* Actions */}
+				<div className="flex gap-3 pt-1">
+					<button
+						type="button"
+						onClick={onClose}
+						disabled={pending}
+						className="flex-1 py-2 px-4 bg-surface hover:bg-raised border border-line text-muted font-semibold rounded-lg transition-colors duration-150 cursor-pointer text-sm"
+					>
+						{t("cancel")}
+					</button>
+					<button
+						type="submit"
+						disabled={pending || disableSubmit}
+						className="flex-1 border-0 py-2 px-4 bg-action-blue hover:enabled:bg-action-blue-hover text-white font-semibold rounded-lg transition-colors duration-150 cursor-pointer text-sm"
+					>
+						{currentSettings ? t("save") : t("create")}
+					</button>
+				</div>
+			</form>
+		</ModalDialog>
+	);
+}

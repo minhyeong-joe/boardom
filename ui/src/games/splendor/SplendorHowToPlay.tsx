@@ -86,6 +86,25 @@ export default function SplendorHowToPlay({
 	banner?: string;
 	rulebookUrl: string;
 }) {
+	return (
+		<article className="mt-5 min-w-0 text-ink">
+			<HowToPlayBanner
+				language={language}
+				title={title}
+				banner={banner}
+				imagePosition="object-bottom sm:object-[center_67%]"
+			/>
+			<div className="mt-3 rounded-2xl border border-line bg-paper px-4 sm:px-8">
+				<SplendorRuleBookContent language={language} rulebookUrl={rulebookUrl} />
+			</div>
+		</article>
+	);
+}
+
+export function SplendorRuleBookContent({ language, rulebookUrl }: {
+	language: Language;
+	rulebookUrl: string;
+}) {
 	const messages = translations[language];
 	const labels = splendorText[language];
 	const rules = splendorRules[language];
@@ -139,223 +158,212 @@ export default function SplendorHowToPlay({
 	);
 
 	return (
-		<article className="mt-5 min-w-0 text-ink">
-			<HowToPlayBanner
-				language={language}
-				title={title}
-				banner={banner}
-				imagePosition="object-bottom sm:object-[center_67%]"
-			/>
-
-			<div className="mt-3 rounded-2xl border border-line bg-paper px-4 sm:px-8">
-				<div className="mx-auto max-w-4xl leading-relaxed">
-					<div className="py-6">
-						<p className="m-0 max-w-2xl text-base text-muted">{rules.intro}</p>
-						<nav
-							className="mt-4 flex flex-wrap gap-2"
-							aria-label={messages.howToPlay}
+		<div className="mx-auto max-w-4xl leading-relaxed text-ink">
+			<div className="py-6">
+				<p className="m-0 max-w-2xl text-base text-muted">{rules.intro}</p>
+				<nav
+					className="mt-4 flex flex-wrap gap-2"
+					aria-label={messages.howToPlay}
+				>
+					{topics.map((topic) => (
+						<a
+							key={topic.id}
+							href={`#${topic.id}`}
+							className="rounded-full border border-line px-3 py-1.5 text-sm font-semibold text-positive no-underline hover:bg-surface hover:underline"
 						>
-							{topics.map((topic) => (
-								<a
-									key={topic.id}
-									href={`#${topic.id}`}
-									className="rounded-full border border-line px-3 py-1.5 text-sm font-semibold text-positive no-underline hover:bg-surface hover:underline"
-								>
-									{labels[topic.label]}
-								</a>
-							))}
-						</nav>
-					</div>
+							{labels[topic.label]}
+						</a>
+					))}
+				</nav>
+			</div>
 
-					<section id="your-turn" className={sectionClass}>
-						<h2 className={headingClass}>{labels.yourTurn}</h2>
-						<p className="text-muted">{rules.oneAction}</p>
-						<ul className="mt-4 grid list-none gap-3 p-0">
-							<li className={actionClass}>
-								<div className={exampleClass}>
-									{gemExample("diamond")}
-									{gemExample("emerald")}
-									{gemExample("sapphire")}
-								</div>
-								<div>
-									<h3 className="font-bold">{rules.takeDifferentTitle}</h3>
-									<p className="text-muted">
-										{rules.takeDifferent(gemAmount("gold"))}
-									</p>
-								</div>
-							</li>
-							<li className={actionClass}>
-								<div className={exampleClass}>
-									{gemExample("ruby")}
-									{gemExample("ruby")}
-								</div>
-								<div>
-									<h3 className="font-bold">{rules.takeSameTitle}</h3>
-									<p className="text-muted">
-										{rules.takeSame(gemAmount("gold"))}
-									</p>
-								</div>
-							</li>
-							<li className={actionClass}>
-								<div className={exampleClass}>
-									<AssetDetails label={labels.level(1)} size="large">
-										<Card tier={1} alt="" className="h-30 w-auto" />
-									</AssetDetails>
-									{gemExample("gold")}
-								</div>
-								<div>
-									<h3 className="font-bold">{rules.reserveTitle}</h3>
-									<p className="text-muted">
-										{rules.reserve(gemAmount("gold", 1))}
-									</p>
-								</div>
-							</li>
-							<li className={actionClass}>
-								<div className={exampleClass}>
-									<AssetDetails
-										label={labels.level(exampleCard.tier)}
-										details={cardDetails}
-										size="large"
-									>
-										<Card
-											{...exampleCard}
-											alt=""
-											className="h-30 w-auto"
-										/>
-									</AssetDetails>
-								</div>
-								<div>
-									<h3 className="font-bold">{rules.buyTitle}</h3>
-									<p className="text-muted">{rules.buy(gemAmount("gold"))}</p>
-								</div>
-							</li>
-						</ul>
-						<p className={reminderClass}>
-							<strong>{labels.reminder}.</strong> {rules.refill}
-						</p>
-						<p className={importantClass}>
-							<strong>{labels.important}.</strong>{" "}
-							{rules.tokenLimit(gemAmount("gold"))}
-						</p>
-					</section>
-
-					<section id="development-cards" className={sectionClass}>
-						<h2 className={headingClass}>{labels.developmentCards}</h2>
-						<div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:gap-8">
-							<div className="relative mx-3 shrink-0">
+			<section id="your-turn" className={sectionClass}>
+				<h2 className={headingClass}>{labels.yourTurn}</h2>
+				<p className="text-muted">{rules.oneAction}</p>
+				<ul className="mt-4 grid list-none gap-3 p-0">
+					<li className={actionClass}>
+						<div className={exampleClass}>
+							{gemExample("diamond")}
+							{gemExample("emerald")}
+							{gemExample("sapphire")}
+						</div>
+						<div>
+							<h3 className="font-bold">{rules.takeDifferentTitle}</h3>
+							<p className="text-muted">
+								{rules.takeDifferent(gemAmount("gold"))}
+							</p>
+						</div>
+					</li>
+					<li className={actionClass}>
+						<div className={exampleClass}>
+							{gemExample("ruby")}
+							{gemExample("ruby")}
+						</div>
+						<div>
+							<h3 className="font-bold">{rules.takeSameTitle}</h3>
+							<p className="text-muted">
+								{rules.takeSame(gemAmount("gold"))}
+							</p>
+						</div>
+					</li>
+					<li className={actionClass}>
+						<div className={exampleClass}>
+							<AssetDetails label={labels.level(1)} size="large">
+								<Card tier={1} alt="" className="h-30 w-auto" />
+							</AssetDetails>
+							{gemExample("gold")}
+						</div>
+						<div>
+							<h3 className="font-bold">{rules.reserveTitle}</h3>
+							<p className="text-muted">
+								{rules.reserve(gemAmount("gold", 1))}
+							</p>
+						</div>
+					</li>
+					<li className={actionClass}>
+						<div className={exampleClass}>
+							<AssetDetails
+								label={labels.level(exampleCard.tier)}
+								details={cardDetails}
+								size="large"
+							>
 								<Card
 									{...exampleCard}
 									alt=""
-									className="block w-36 shadow sm:w-40"
-								/>
-								{anatomy.map((part, index) => (
-									<a
-										key={part.id}
-										href={`#${part.id}`}
-										aria-label={labels[part.label]}
-										className={`${calloutClass} absolute shadow-sm no-underline hover:bg-raised ${part.position}`}
-									>
-										{index + 1}
-									</a>
-								))}
-							</div>
-							<div>
-								<dl className="m-0 space-y-3">
-									{anatomy.map((part, index) => (
-										<div key={part.id} id={part.id} className="scroll-mt-6">
-											<dt className="flex items-center gap-2 font-bold">
-												<span aria-hidden="true" className={calloutClass}>
-													{index + 1}
-												</span>
-												{labels[part.label]}
-											</dt>
-											<dd className="m-0 ms-9 text-muted">
-												{anatomyDescriptions[part.id]}
-											</dd>
-										</div>
-									))}
-								</dl>
-								<p className={reminderClass}>
-									<strong>{labels.reminder}.</strong>{" "}
-									{rules.discountExample(
-										gemAmount(exampleCard.costGem, 2),
-										gemAmount(exampleCard.costGem, exampleCard.cost - 2),
-									)}
-								</p>
-							</div>
-						</div>
-						<ul className="mt-5 flex flex-wrap gap-x-5 gap-y-2 rounded-lg border border-line p-3 text-sm text-muted">
-							{splendorGems.map((gem) => (
-								<li key={gem} className="flex items-center gap-1.5">
-									<Gem gem={gem} alt="" className="size-9 object-contain" />
-									{labels.gems[gem]}
-								</li>
-							))}
-						</ul>
-					</section>
-
-					<section id="nobles" className={sectionClass}>
-						<h2 className={headingClass}>{labels.nobles}</h2>
-						<div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:gap-6">
-							<AssetDetails
-								label={labels.catherine}
-								details={
-									<dl className="m-0 mt-2 grid gap-1 border-t border-line pt-2">
-										<dt>{labels.prestige}</dt>
-										<dd className="m-0 font-bold">{exampleNoble.prestige}</dd>
-										<dt>{labels.requirements}</dt>
-										<dd className="m-0 flex flex-wrap gap-x-2">
-											{nobleRequirements("size-5")}
-										</dd>
-									</dl>
-								}
-							>
-								<Noble
-									noble={exampleNoble.id}
-									label=""
-									className="w-28 shrink-0 rounded-lg shadow sm:w-32"
+									className="h-30 w-auto"
 								/>
 							</AssetDetails>
-							<div className="space-y-2 text-muted">
-								<p className="mt-0">
-									{rules.nobleVisit(
-										<span className="inline-flex flex-wrap gap-x-2 align-middle">
-											{nobleRequirements()}
-										</span>,
-									)}
-								</p>
-								<p>{rules.noblePrestige(exampleNoble.prestige)}</p>
-								<p className={importantClass}>
-									<strong>{labels.important}.</strong> {rules.nobleLimit}
-								</p>
-							</div>
 						</div>
-					</section>
-
-					<section id="winning" className={sectionClass}>
-						<h2 className={headingClass}>{labels.winning}</h2>
-						<div className="space-y-2 text-muted">
-							<p>{rules.score}</p>
-							<p className={importantClass}>
-								<strong>{labels.important}.</strong> {rules.finalRound}
-							</p>
-							<p>{rules.winner}</p>
+						<div>
+							<h3 className="font-bold">{rules.buyTitle}</h3>
+							<p className="text-muted">{rules.buy(gemAmount("gold"))}</p>
 						</div>
-					</section>
+					</li>
+				</ul>
+				<p className={reminderClass}>
+					<strong>{labels.reminder}.</strong> {rules.refill}
+				</p>
+				<p className={importantClass}>
+					<strong>{labels.important}.</strong>{" "}
+					{rules.tokenLimit(gemAmount("gold"))}
+				</p>
+			</section>
 
-					<footer className="border-t border-line py-4">
-						<a
-							href={rulebookUrl}
-							target="_blank"
-							rel="noopener noreferrer"
-							className="inline-flex items-center gap-1.5 text-sm font-semibold text-positive underline underline-offset-4"
-						>
-							{messages.officialRulebook}{" "}
-							<ArrowUpRight size={16} aria-hidden="true" />
-						</a>
-					</footer>
+			<section id="development-cards" className={sectionClass}>
+				<h2 className={headingClass}>{labels.developmentCards}</h2>
+				<div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:gap-8">
+					<div className="relative mx-3 shrink-0">
+						<Card
+							{...exampleCard}
+							alt=""
+							className="block w-36 shadow sm:w-40"
+						/>
+						{anatomy.map((part, index) => (
+							<a
+								key={part.id}
+								href={`#${part.id}`}
+								aria-label={labels[part.label]}
+								className={`${calloutClass} absolute shadow-sm no-underline hover:bg-raised ${part.position}`}
+							>
+								{index + 1}
+							</a>
+						))}
+					</div>
+					<div>
+						<dl className="m-0 space-y-3">
+							{anatomy.map((part, index) => (
+								<div key={part.id} id={part.id} className="scroll-mt-6">
+									<dt className="flex items-center gap-2 font-bold">
+										<span aria-hidden="true" className={calloutClass}>
+											{index + 1}
+										</span>
+										{labels[part.label]}
+									</dt>
+									<dd className="m-0 ms-9 text-muted">
+										{anatomyDescriptions[part.id]}
+									</dd>
+								</div>
+							))}
+						</dl>
+						<p className={reminderClass}>
+							<strong>{labels.reminder}.</strong>{" "}
+							{rules.discountExample(
+								gemAmount(exampleCard.costGem, 2),
+								gemAmount(exampleCard.costGem, exampleCard.cost - 2),
+							)}
+						</p>
+					</div>
 				</div>
-			</div>
-		</article>
+				<ul className="mt-5 flex flex-wrap gap-x-5 gap-y-2 rounded-lg border border-line p-3 text-sm text-muted">
+					{splendorGems.map((gem) => (
+						<li key={gem} className="flex items-center gap-1.5">
+							<Gem gem={gem} alt="" className="size-9 object-contain" />
+							{labels.gems[gem]}
+						</li>
+					))}
+				</ul>
+			</section>
+
+			<section id="nobles" className={sectionClass}>
+				<h2 className={headingClass}>{labels.nobles}</h2>
+				<div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:gap-6">
+					<AssetDetails
+						label={labels.catherine}
+						details={
+							<dl className="m-0 mt-2 grid gap-1 border-t border-line pt-2">
+								<dt>{labels.prestige}</dt>
+								<dd className="m-0 font-bold">{exampleNoble.prestige}</dd>
+								<dt>{labels.requirements}</dt>
+								<dd className="m-0 flex flex-wrap gap-x-2">
+									{nobleRequirements("size-5")}
+								</dd>
+							</dl>
+						}
+					>
+						<Noble
+							noble={exampleNoble.id}
+							label=""
+							className="w-28 shrink-0 rounded-lg shadow sm:w-32"
+						/>
+					</AssetDetails>
+					<div className="space-y-2 text-muted">
+						<p className="mt-0">
+							{rules.nobleVisit(
+								<span className="inline-flex flex-wrap gap-x-2 align-middle">
+									{nobleRequirements()}
+								</span>,
+							)}
+						</p>
+						<p>{rules.noblePrestige(exampleNoble.prestige)}</p>
+						<p className={importantClass}>
+							<strong>{labels.important}.</strong> {rules.nobleLimit}
+						</p>
+					</div>
+				</div>
+			</section>
+
+			<section id="winning" className={sectionClass}>
+				<h2 className={headingClass}>{labels.winning}</h2>
+				<div className="space-y-2 text-muted">
+					<p>{rules.score}</p>
+					<p className={importantClass}>
+						<strong>{labels.important}.</strong> {rules.finalRound}
+					</p>
+					<p>{rules.winner}</p>
+				</div>
+			</section>
+
+			<footer className="border-t border-line py-4">
+				<a
+					href={rulebookUrl}
+					target="_blank"
+					rel="noopener noreferrer"
+					className="inline-flex items-center gap-1.5 text-sm font-semibold text-positive underline underline-offset-4"
+				>
+					{messages.officialRulebook}{" "}
+					<ArrowUpRight size={16} aria-hidden="true" />
+				</a>
+			</footer>
+		</div>
 	);
 }
