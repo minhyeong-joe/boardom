@@ -1,27 +1,3 @@
-.vale-reference-banner {
-  min-height: clamp(8rem, 14vw, 12rem);
-  background: #162923;
-}
-
-.vale-reference-banner img {
-  /* Crop to the illustration below the title printed on the artwork. */
-  height: 250%;
-}
-
-.vale-reference-banner::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -10;
-  background: linear-gradient(180deg, rgb(13 22 25 / 62%), rgb(13 22 25 / 78%));
-}
-
-.vale-reference-banner h1 {
-  margin: 0;
-  max-width: 30ch;
-  overflow-wrap: anywhere;
-}
-
 .vale-reference-tabs [role="tab"] {
   border-bottom: 3px solid transparent;
 }

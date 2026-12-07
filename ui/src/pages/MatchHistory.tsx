@@ -6,6 +6,7 @@ import type { SplendorStanding } from '../../../shared/splendor-match'
 import { getMatchDetail, listMatchHistory } from '../api/matchHistoryApi'
 import { MemberAvatar } from '../components/MemberAvatar'
 import { games } from '../data/games'
+import { splendorText } from '../games/splendor/i18n'
 import { ValeLanguageContext } from '../games/vale-of-eternity/i18n'
 import { VALE_GAME_ID } from '../games/vale-of-eternity/playContext'
 import { formatMatchOutcome } from '../i18n/formatMatchOutcome'
@@ -119,7 +120,7 @@ function HistoryOverview({ stats, game, language }: { stats: NonNullable<MatchHi
     metrics.push({ label: messages.historyAverageRank, value: stats.averageRank })
   }
   if (game === VALE_GAME_ID) metrics.push({ label: messages.historyAverageScore, value: stats.averageScore })
-  if (game === 'splendor') metrics.push({ label: messages.historyAveragePrestige, value: stats.averagePrestige })
+  if (game === 'splendor') metrics.push({ label: splendorText[language].historyAveragePrestige, value: stats.averagePrestige })
   return (
     <dl className="m-0 grid grid-cols-[repeat(auto-fit,minmax(7.5rem,1fr))] gap-2.5 sm:gap-3">
       {metrics.map(({ label, value }) => (

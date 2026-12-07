@@ -3,6 +3,7 @@ import valeBanner from '../assets/vale-of-eternity/banner.jpg'
 import valeCover from '../assets/vale-of-eternity/cover.jpg'
 import splendorBanner from '../assets/splendor/banner.jpg'
 import splendorCover from '../assets/splendor/cover.jpg'
+import { splendorCatalogText } from '../games/splendor/i18n'
 import codenamesBanner from '../assets/codenames/banner.jpg'
 import codenamesCover from '../assets/codenames/cover.jpg'
 import coupBanner from '../assets/coup/banner.png'
@@ -29,7 +30,7 @@ export type Game = {
   developer?: string
   banner?: string
   cover?: string
-  rulebook?: { url: string; phases: LocalizedText[] }
+  rulebook?: { url: string; phases?: LocalizedText[] }
 }
 
 export const games: readonly Game[] = [
@@ -69,11 +70,7 @@ export const games: readonly Game[] = [
   },
   {
     id: 'splendor',
-    title: { en: 'Splendor', ko: '스플렌더' },
-    description: {
-      en: 'Collect gems and buy development cards that make later purchases cheaper. Build a portfolio that earns prestige and attracts nobles.',
-      ko: '보석을 모아 개발 카드를 사세요. 카드가 늘어날수록 구매 비용을 줄이고 귀족의 방문을 받아 명성 점수를 얻을 수 있습니다.',
-    },
+    ...splendorCatalogText,
     players: { min: 2, max: 4 },
     playTime: { min: 30, max: 30, category: 'medium' },
     complexity: 'casual',
@@ -83,6 +80,9 @@ export const games: readonly Game[] = [
     artist: 'Pascal Quidault',
     banner: splendorBanner,
     cover: splendorCover,
+    rulebook: {
+      url: 'https://cdn.svc.asmodee.net/production-spacecowboys/uploads/2025/10/SCSPL01EN_SPLENDOR_RULES_LIGHT.pdf',
+    },
   },
   {
     id: 'codenames',

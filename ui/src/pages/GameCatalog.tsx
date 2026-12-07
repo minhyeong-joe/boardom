@@ -8,6 +8,7 @@ import { translations } from "../i18n/translations";
 import type { Language } from "../i18n/translations";
 
 const ValeHowToPlay = lazy(() => import("../games/vale-of-eternity/ValeHowToPlay"));
+const SplendorHowToPlay = lazy(() => import("../games/splendor/SplendorHowToPlay"));
 
 function range(min: number, max: number) {
 	return min === max ? String(min) : `${min}–${max}`;
@@ -184,6 +185,16 @@ export function GameDetail({
 			</section>
 		);
 	}
+	if (view === "rules" && game.id === "splendor" && game.rulebook) {
+		return (
+			<section className="game-detail min-w-0">
+				<GameBackLink to={`/catalog/${game.id}`} label={messages.backToGame} />
+				<Suspense fallback={<p role="status">{messages.loading}</p>}>
+					<SplendorHowToPlay language={language} title={title} banner={game.banner} rulebookUrl={game.rulebook.url} />
+				</Suspense>
+			</section>
+		);
+	}
 
 	if (view !== "detail") {
 		return (
@@ -194,7 +205,7 @@ export function GameDetail({
 					<>
 						<h2>{messages.howToPlay}</h2>
 						<ol>
-							{game.rulebook.phases.map((phase) => (
+							{game.rulebook.phases?.map((phase) => (
 								<li key={phase.en}>{phase[language]}</li>
 							))}
 						</ol>

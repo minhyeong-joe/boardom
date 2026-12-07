@@ -1,0 +1,309 @@
+import type { ReactNode } from "react";
+import type { SplendorGem } from "../../../../shared/splendor-match";
+
+export type GemName = SplendorGem | "gold";
+
+export const splendorCatalogText = {
+	title: { en: "Splendor", ko: "스플렌더" },
+	description: {
+		en: "Collect gems and buy development cards that make later purchases cheaper. Build a portfolio that earns prestige and attracts nobles.",
+		ko: "보석을 모아 개발 카드를 사세요. 카드가 늘어날수록 구매 비용을 줄이고 귀족의 방문을 받아 명성 점수를 얻을 수 있습니다.",
+	},
+};
+
+const en = {
+	prestige: "Prestige",
+	permanentBonus: "Permanent bonus",
+	cost: "Cost",
+	requirements: "Requirements",
+	catherine: "Catherine de’ Medici",
+	historyAveragePrestige: "Average prestige",
+	historyPrestige: "prestige",
+	purchasedDevelopments: "Purchased developments",
+	historyTier: "Tier",
+	claimedNobles: "Claimed nobles",
+	yourTurn: "Your turn",
+	developmentCards: "Development cards",
+	nobles: "Nobles",
+	winning: "Winning",
+	important: "Important",
+	reminder: "Reminder",
+	level: (tier: number) => `Level ${tier}`,
+	gems: {
+		diamond: "Diamond",
+		sapphire: "Sapphire",
+		emerald: "Emerald",
+		ruby: "Ruby",
+		onyx: "Onyx",
+		gold: "Gold",
+	} satisfies Record<GemName, string>,
+};
+
+const ko: typeof en = {
+	prestige: "명성 점수",
+	permanentBonus: "영구 보너스",
+	cost: "비용",
+	requirements: "방문 조건",
+	catherine: "카트린 드 메디시스",
+	historyAveragePrestige: "평균 명성 점수",
+	historyPrestige: "명성 점수",
+	purchasedDevelopments: "구매한 개발 카드",
+	historyTier: "단계",
+	claimedNobles: "방문한 귀족",
+	yourTurn: "내 차례",
+	developmentCards: "개발 카드",
+	nobles: "귀족",
+	winning: "승리 조건",
+	important: "중요",
+	reminder: "참고",
+	level: (tier: number) => `${tier}레벨`,
+	gems: {
+		diamond: "다이아몬드",
+		sapphire: "사파이어",
+		emerald: "에메랄드",
+		ruby: "루비",
+		onyx: "오닉스",
+		gold: "황금",
+	} satisfies Record<GemName, string>,
+};
+
+export const splendorText = { en, ko };
+export const splendorGems = Object.keys(en.gems) as GemName[];
+
+const enRules = {
+	cardPrestige: (prestige: number) => (
+		<>
+			This card adds <strong>{prestige} prestige</strong> to your
+			score.
+		</>
+	),
+	cardBonus: (bonus: ReactNode) => (
+		<>
+			This card discounts every future purchase by{" "}
+			{bonus}.
+		</>
+	),
+	cardCost: (cost: ReactNode) => (
+		<>
+			This card costs {cost}{" "}
+			before discounts.
+		</>
+	),
+	intro: "Collect gems to buy development cards. Your cards make future purchases cheaper and attract nobles. Earn the most prestige to win.",
+	oneAction: (
+		<>
+			Choose <strong>exactly one action</strong> on your turn.
+		</>
+	),
+	takeDifferentTitle: "Take gems of different colors",
+	takeDifferent: (gold: ReactNode) => (
+		<>
+			Take one gem token from each of{" "}
+			<strong>three different colors</strong>. If fewer colors
+			are available, take one of each available color.{" "}
+			{gold} is excluded.
+		</>
+	),
+	takeSameTitle: "Take two gems of one color",
+	takeSame: (gold: ReactNode) => (
+		<>
+			Choose a gem color with{" "}
+			<strong>at least four tokens</strong> in the supply
+			before you take two. {gold} is excluded.
+		</>
+	),
+	reserve: (gold: ReactNode) => (
+		<>
+			Choose a <strong>face-up card</strong> or secretly draw
+			the top card of any tier deck. Take{" "}
+			{gold} if available. You can hold{" "}
+			<strong>up to three reserved cards</strong>, and buying
+			one is the only way to free a slot. Unbought
+			reservations carry no penalty.
+		</>
+	),
+	buy: (gold: ReactNode) => (
+		<>
+			Buy a face-up card or a card you reserved. Apply your{" "}
+			<strong>permanent bonuses</strong>, then pay the
+			remaining cost. Spent tokens return to the supply. Each{" "}
+			{gold} can stand in for any gem, even if
+			you have that gem.
+		</>
+	),
+	refill: "When someone buys or reserves a face-up card, the market refills from that tier if its deck has cards left.",
+	tokenLimit: (gold: ReactNode) => (
+		<>
+			Your end-of-turn limit is <strong>10 tokens</strong>,
+			including {gold}. If you exceed it, choose which
+			tokens to return.
+		</>
+	),
+	discountExample: (bonuses: ReactNode, cost: ReactNode) => (
+		<>
+			Bonuses of the same color <strong>add up</strong>. With{" "}
+			{bonuses} in bonuses, this card
+			costs{" "}
+			{cost}. If
+			bonuses cover the full cost, the card is free.
+		</>
+	),
+	nobleVisit: (requirements: ReactNode) => (
+		<>
+			A noble visits at the end of your turn if your{" "}
+			<strong>purchased cards</strong> meet its bonus
+			requirements. This noble requires{" "}
+			{requirements}{" "}
+			in bonuses.
+		</>
+	),
+	noblePrestige: (prestige: number) => (
+		<>
+			The visit adds{" "}
+			<strong>{prestige} prestige</strong> and uses
+			neither tokens nor your action.
+		</>
+	),
+	nobleLimit: (
+		<>
+			You can gain <strong>one noble per turn</strong>. If
+			several qualify, choose which one visits.
+		</>
+	),
+	score: "Your score adds up the prestige on your purchased cards and nobles.",
+	finalRound: (
+		<>
+			When someone ends their turn with{" "}
+			<strong>15 or more prestige</strong>, finish the current
+			round so everyone has taken the same number of turns.
+		</>
+	),
+	winner: (
+		<>
+			The highest prestige wins. Among players tied on prestige,
+			the one with the{" "}
+			<strong>fewest purchased development cards</strong> wins. If
+			they still tie, they share the win.
+		</>
+	),
+	reserveTitle: "Reserve a card",
+	buyTitle: "Buy a card",
+};
+
+const koRules: typeof enRules = {
+	cardPrestige: (prestige: number) => (
+		<>
+			이 카드는 <strong>명성 {prestige}점</strong>을 줍니다.
+		</>
+	),
+	cardBonus: (bonus: ReactNode) => (
+		<>
+			이 카드는 이후 구매마다 {bonus}만큼 비용을
+			줄여 줍니다.
+		</>
+	),
+	cardCost: (cost: ReactNode) => (
+		<>
+			할인 전에는 {cost}의 비용이
+			필요합니다.
+		</>
+	),
+	intro: "보석을 모아 개발 카드를 구매하세요. 개발 카드를 모으면 다음 구매 비용이 줄고 귀족의 방문을 받을 수 있습니다. 명성 점수가 가장 높은 플레이어가 승리합니다.",
+	oneAction: (
+		<>
+			내 차례에는 다음 행동 중 <strong>하나만</strong> 선택합니다.
+		</>
+	),
+	takeDifferentTitle: "서로 다른 색의 보석 가져오기",
+	takeDifferent: (gold: ReactNode) => (
+		<>
+			<strong>서로 다른 색</strong>의 보석 토큰을 하나씩, 총
+			3개 가져옵니다. 남은 색이 3가지보다 적으면 가져올 수
+			있는 색마다 하나씩 가져옵니다. {gold}{" "}
+			토큰은 제외합니다.
+		</>
+	),
+	takeSameTitle: "같은 색의 보석 2개 가져오기",
+	takeSame: (gold: ReactNode) => (
+		<>
+			공급처에 토큰이 <strong>4개 이상</strong> 남아 있는 보석
+			색을 골라 2개 가져옵니다. {gold} 토큰은
+			제외합니다.
+		</>
+	),
+	reserve: (gold: ReactNode) => (
+		<>
+			<strong>공개 카드</strong> 1장을 고르거나 원하는 레벨의
+			더미 맨 위 카드 1장을 비공개로 가져옵니다. 황금이 남아
+			있으면 {gold} 토큰을 받습니다. 카드는{" "}
+			<strong>최대 3장</strong>까지 예약할 수 있으며 구매해야
+			자리가 비워집니다. 게임이 끝날 때 남은 예약 카드에
+			불이익은 없습니다.
+		</>
+	),
+	buy: (gold: ReactNode) => (
+		<>
+			공개 카드나 내가 예약한 카드 1장을 구매합니다. 보유한{" "}
+			<strong>영구 보너스</strong>로 비용을 줄이고 남은 비용을
+			지불합니다. 사용한 토큰은 공급처로 돌아갑니다.{" "}
+			{gold} 토큰 1개는 해당 색 보석을 보유하고
+			있어도 원하는 색의 보석 1개로 사용할 수 있습니다.
+		</>
+	),
+	refill: "공개 카드를 구매하거나 예약하면 같은 레벨의 더미에서 카드가 보충됩니다. 더미가 비면 빈자리가 그대로 남습니다.",
+	tokenLimit: (gold: ReactNode) => (
+		<>
+			차례가 끝날 때 {gold} 토큰을 포함해{" "}
+			<strong>최대 10개</strong>까지 보유할 수 있습니다. 초과하면
+			돌려줄 토큰을 고릅니다.
+		</>
+	),
+	discountExample: (bonuses: ReactNode, cost: ReactNode) => (
+		<>
+			같은 색의 보너스는 <strong>합산</strong>합니다.{" "}
+			{bonuses} 보너스가 있으면 비용은{" "}
+			{cost}
+			입니다. 비용을 모두 보너스로 충당하면 토큰 없이 구매할 수
+			있습니다.
+		</>
+	),
+	nobleVisit: (requirements: ReactNode) => (
+		<>
+			내 차례가 끝날 때 <strong>구매한 카드</strong>의 보너스가
+			조건을 충족하면 귀족이 방문합니다. 이 귀족에게는{" "}
+			{requirements}{" "}
+			보너스가 필요합니다.
+		</>
+	),
+	noblePrestige: (prestige: number) => (
+		<>
+			귀족은 방문하면{" "}
+			<strong>명성 {prestige}점</strong>을 주며
+			토큰과 행동은 소모하지 않습니다.
+		</>
+	),
+	nobleLimit: (
+		<>
+			한 차례에 귀족은 <strong>한 명만</strong> 방문합니다.
+			조건을 충족한 귀족이 여러 명이면 한 명을 고릅니다.
+		</>
+	),
+	score: "구매한 개발 카드와 방문한 귀족의 명성 점수를 합산합니다.",
+	finalRound: (
+		<>
+			누군가 차례를 마칠 때 <strong>명성이 15점 이상</strong>이면
+			모두 같은 횟수의 차례를 갖도록 현재 라운드를 마칩니다.
+		</>
+	),
+	winner: (
+		<>
+			명성이 가장 높은 플레이어가 승리합니다. 동점이라면{" "}
+			<strong>구매한 개발 카드가 가장 적은</strong> 플레이어가
+			승리합니다. 그래도 동점이면 공동 승리합니다.
+		</>
+	),
+	reserveTitle: "카드 예약하기",
+	buyTitle: "카드 구매하기",
+};
+
+export const splendorRules = { en: enRules, ko: koRules };
