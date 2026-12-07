@@ -450,6 +450,7 @@ function GameRoom({
 			setGameResult(finalStandings);
 		} else if (reason === "session_expired") {
 			if (exitAfterResult) return;
+			toast.error(t("roomUnavailable"));
 			// Another tab may own the room now; do not reclaim it automatically.
 			navigate(VALE_LOBBY_PATH, {
 				replace: true,
@@ -492,6 +493,7 @@ function GameRoom({
 
 		const onJoined = (payload: RoomJoinedPayload) => {
 			if (payload.roomDetail.id !== roomId) return;
+			if (payload.roomDetail.status !== "in-progress") setSelfReconnectStart(null);
 			const prevPlayers = roomInfoRef.current?.players ?? [];
 			const joined = payload.roomDetail.players.find(
 				(p) => !prevPlayers.some((pp) => pp.userId === p.userId),
@@ -648,6 +650,7 @@ function GameRoom({
 
 		const onGameState = (ss: ServerGameState) => {
 			if (ss.roomId !== roomId) return;
+			setSelfReconnectStart(null);
 			if (ss.phase === "finished") {
 				if (gameStatusRef.current === "in-progress")
 					playAudio(valeAudio.gameEnd);
@@ -866,7 +869,6 @@ function GameRoom({
 		// effect), request a fresh snapshot so we don't miss the server's initial
 		// game:state emission.
 		const onConnectRequestState = () => {
-			setSelfReconnectStart(null);
 			socket.emit(GameEvents.REQUEST_STATE, { roomId });
 			syncIdle();
 		};
@@ -878,7 +880,7 @@ function GameRoom({
 		const onOwnDisconnect = (reason: string) => {
 			setRoomVote(null);
 			setEndEarlyPrompt(false);
-			if (reason === "io server disconnect") return;
+			if (reason === "io server disconnect" || reason === "io client disconnect") return;
 			const now = Date.now();
 			setClock(now);
 			setSelfReconnectStart(now);
@@ -916,6 +918,8 @@ function GameRoom({
 	useEffect(() => {
 		if (
 			!user ||
+			connection !== "connected" ||
+			selfReconnectStart !== null ||
 			gameState.phase !== "resolution" ||
 			gameState.pendingInteraction ||
 			gameStatus === "finished"
@@ -936,12 +940,14 @@ function GameRoom({
 		});
 		if (hasActivatable) return;
 		const timer = setTimeout(() => {
-			socket.emit(GameEvents.END_TURN);
+			if (socket.connected) socket.emit(GameEvents.END_TURN);
 		}, 1000);
 		return () => clearTimeout(timer);
 	}, [
 		user,
 		socket,
+		connection,
+		selfReconnectStart,
 		gameStatus,
 		gameState.phase,
 		gameState.pendingInteraction,
@@ -975,7 +981,7 @@ function GameRoom({
 	}
 
 	if (!roomInfo) {
-		return accountPageOpen ? null : (
+		return accountPageOpen || connection !== "connected" ? null : (
 			<div className="vale-play-board vale-game-surface flex min-h-48 items-center justify-center">
 				<p className="text-muted text-sm animate-pulse">
 					{t("roomConnecting")}
@@ -987,7 +993,11 @@ function GameRoom({
 	// ── Derived values ───────────────────────────────────────────────────────
 
 	const myPlayerId = user.userId;
+	const roomReady = connection === "connected" && selfReconnectStart === null;
 	const reconnectGraceMs = roomInfo.reconnectGraceMs ?? 60_000;
+	const remainingReconnectSeconds = selfReconnectStart === null
+		? 0
+		: reconnectSeconds(clock, selfReconnectStart, reconnectGraceMs);
 	const spectators = roomInfo?.spectators ?? [];
 	const profileMembers = [...roomInfo.players, ...spectators].filter(
 		(member) => member.userId !== myPlayerId,
@@ -1046,7 +1056,7 @@ function GameRoom({
 		event: typeof RoomEvents.VOTE_START | typeof RoomEvents.VOTE_CAST,
 		payload: RoomVoteRequest | { voteId: string; yes: boolean },
 	) => {
-		if (votePending) return;
+		if (!socket.connected || selfReconnectStart !== null || votePending) return;
 		const isEndEarly =
 			("kind" in payload ? payload.kind : roomVote?.kind) === "end-early";
 		setVotePending(true);
@@ -1067,7 +1077,7 @@ function GameRoom({
 	};
 
 	const confirmLeave = async () => {
-		if (!leaveDestination || leavePending.current) return;
+		if (!socket.connected || selfReconnectStart !== null || !leaveDestination || leavePending.current) return;
 		leavePending.current = true;
 		try {
 			const result: RoomCommandResult<RoomLeftPayload> = await socket
@@ -1177,7 +1187,7 @@ function GameRoom({
 
 	// ── Render ───────────────────────────────────────────────────────────────
 
-	const board = accountPageOpen ? null : (
+	const board = accountPageOpen || !roomReady ? null : (
 		<div className="relative flex min-w-0 flex-col">
 			<GameHeader
 				status={gameStatus}
@@ -1430,6 +1440,15 @@ function GameRoom({
 					: "vale-play-board vale-game-surface relative min-w-0 pb-16"
 			}
 		>
+			{!accountPageOpen && selfReconnectStart !== null && connection !== "unavailable" && (
+				<p className="mb-3 text-sm text-muted">
+					{connection === "connected"
+						? t("roomConnecting")
+						: remainingReconnectSeconds > 0
+							? t("roomHeld", { seconds: remainingReconnectSeconds })
+							: t("roomHoldExpired")}
+				</p>
+			)}
 			<GameRoomDock
 				className="vale-game-surface"
 				open={!!openPanel}
@@ -1465,7 +1484,7 @@ function GameRoom({
 			</GameRoomDock>
 
 			{board}
-			{!accountPageOpen && profileMember && (
+			{roomReady && !accountPageOpen && profileMember && (
 				<PlayerProfileDialog
 					language={lang}
 					kickVoteLabel={t("kickVote")}
@@ -1568,7 +1587,7 @@ function GameRoom({
 			)}
 
 			{/* Leave confirmation modal */}
-			{leaveDestination && (
+			{roomReady && leaveDestination && (
 				<LeaveRoomDialog
 					message={t(gameStatus === "in-progress" && !isSpectator ? "leaveForfeitConfirm" : "leaveConfirm")}
 					leaveLabel={t("leave")}
@@ -1580,7 +1599,7 @@ function GameRoom({
 			)}
 
 			{/* Game over modal */}
-			{gameResult && (!accountPageOpen || exitAfterResult) && (
+			{roomReady && gameResult && (!accountPageOpen || exitAfterResult) && (
 				<GameOverModal
 					players={gameResult}
 					onClose={() => {
@@ -1596,7 +1615,7 @@ function GameRoom({
 			)}
 
 			{/* Interaction modal (card effect requires player input) */}
-			{!accountPageOpen && gameState.pendingInteraction && (
+			{roomReady && !accountPageOpen && gameState.pendingInteraction && (
 				<InteractionModal
 					key={
 						gameState.pendingInteraction.interactionId ??
@@ -1613,25 +1632,6 @@ function GameRoom({
 					}
 				/>
 			)}
-
-			{/* Reconnecting overlay */}
-			{!accountPageOpen &&
-				selfReconnectStart !== null &&
-				connection !== "unavailable" && (
-					<div className="vale-game-surface fixed inset-0 z-50 bg-canvas/95 backdrop-blur-sm flex flex-col items-center justify-center gap-3">
-						<div className="w-8 h-8 border-2 border-line border-t-positive rounded-full animate-spin" />
-						<p className="text-ink text-sm font-medium">{t("reconnecting")}</p>
-						<p className="text-muted text-xs">
-							{t("roomHeld", {
-								seconds: reconnectSeconds(
-									clock,
-									selfReconnectStart,
-									reconnectGraceMs,
-								),
-							})}
-						</p>
-					</div>
-				)}
 		</div>
 	);
 }
