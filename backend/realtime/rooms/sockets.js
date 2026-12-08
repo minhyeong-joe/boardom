@@ -47,6 +47,17 @@ export function registerRoomSockets(io, {
 		logSocketEvent("socket:connected", { userId });
 		socket.join("lobby");
 
+		if (acquireMembership) {
+			socket.use((_packet, next) => {
+				const room = getRoomByUserId(userId);
+				const membership =
+					room &&
+					roomMembers(room).find((member) => member.userId === userId)
+						?.membership;
+				if (membership && !membership.isActive()) membership.expire();
+				next();
+			});
+		}
 		const enter = (handler, payload, acknowledge) =>
 			acquireMembership
 				? handleRoomEntry(
@@ -56,6 +67,7 @@ export function registerRoomSockets(io, {
 						acknowledge,
 						handler,
 						acquireMembership,
+						saveMatch,
 					)
 				: handler(io, socket, payload, acknowledge);
 		socket.on(LobbyEvents.GET_ROOMS, () => {

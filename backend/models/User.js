@@ -32,6 +32,10 @@ const userSchema = new mongoose.Schema(
 			},
 		},
 		displayNameClaimed: { type: Boolean, select: false },
+		roomMembership: {
+			type: new mongoose.Schema({ token: String, expiresAt: Date }, { _id: false }),
+			select: false,
+		},
 		avatarId: {
 			type: String,
 			enum: [

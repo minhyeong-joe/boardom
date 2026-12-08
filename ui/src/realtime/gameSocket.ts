@@ -1,7 +1,10 @@
 import { io } from 'socket.io-client'
 import { AuthError, getSocketTicket } from '../api/authApi'
 
-export function createGameSocket(gameId: string) {
+export function createGameSocket(
+  gameId: string,
+  onAuthRejected: (code: 'sessionUnavailable' | 'forbiddenOrigin') => void,
+) {
   const origin = import.meta.env.VITE_SOCKET_URL || window.location.origin
   let attempt = 0
   const socket = io(new URL(`/${encodeURIComponent(gameId)}`, origin).href, {
@@ -22,7 +25,8 @@ export function createGameSocket(gameId: string) {
         (error: unknown) => {
           if (!isCurrentConnection()) return
           if (error instanceof AuthError && (error.code === 'sessionUnavailable' || error.code === 'forbiddenOrigin')) {
-            send({})
+            socket.disconnect()
+            onAuthRejected(error.code)
             return
           }
           // A timeout or upstream failure can happen while the service wakes up.

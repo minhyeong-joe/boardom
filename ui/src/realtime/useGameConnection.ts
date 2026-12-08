@@ -1,14 +1,16 @@
 import { useEffect, useState } from 'react'
 import { createGameSocket } from './gameSocket'
 
-export type GameConnection = 'connecting' | 'connected' | 'reconnecting' | 'slow' | 'unavailable'
+export type GameConnection = 'connecting' | 'connected' | 'reconnecting' | 'slow' | 'unavailable' | 'sessionUnavailable'
 
 const SLOW_CONNECTION_MS = 5_000
 const CONNECTION_DEADLINE_MS = 120_000
 
 export function useGameConnection(gameId: string) {
-  const [socket] = useState(() => createGameSocket(gameId))
   const [connection, setConnection] = useState<GameConnection>('connecting')
+  const [socket] = useState(() => createGameSocket(gameId, (code) => {
+    setConnection(code === 'sessionUnavailable' ? 'sessionUnavailable' : 'unavailable')
+  }))
 
   useEffect(() => {
     const onConnect = () => setConnection('connected')
@@ -37,11 +39,11 @@ export function useGameConnection(gameId: string) {
     return () => window.clearTimeout(timer)
   }, [connection])
 
-  const isTrying = connection !== 'connected' && connection !== 'unavailable'
+  const isTrying = connection === 'connecting' || connection === 'reconnecting' || connection === 'slow'
   useEffect(() => {
     if (!isTrying) return
     const timer = window.setTimeout(() => {
-      if (socket.connected) return
+      if (socket.connected || !socket.active) return
       socket.disconnect()
       setConnection('unavailable')
     }, CONNECTION_DEADLINE_MS)

@@ -35,6 +35,12 @@ export const valeRoomHandlers = createRoomHandlers(valeRooms, {
 			}),
 		};
 	},
+	notifyExpired(socket, room, member, departure) {
+		socket.emit(GameEvents.ENDED, {
+			reason: "session_expired", username: member.username, roomId: room.id,
+			finalStandings: departure?.finalStandings,
+		});
+	},
 });
 
 export const { handleRoomUpdate, removeAccountFromRooms: removeAccountFromVale } = valeRoomHandlers;
