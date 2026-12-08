@@ -1,6 +1,7 @@
 import { randomInt } from 'node:crypto'
 import { SPLENDOR_GEMS, SPLENDOR_MARKET_SIZE, SPLENDOR_TIERS } from '../../../shared/splendor-room.mjs'
 import { developmentCards, nobles } from './catalog.js'
+import { createTurnPlayer } from './turns.js'
 
 const games = new WeakMap()
 
@@ -34,13 +35,20 @@ export function startBoard(room) {
     startedAt: Date.now(),
     firstPlayerId: firstPlayer.userId,
     firstPlayerName: firstPlayer.username,
+    players: [...players.slice(firstSeat), ...players.slice(0, firstSeat)].map(createTurnPlayer),
+    turnNumber: 1,
+    phase: 'action',
     nobles: shuffle(nobles).slice(0, players.length + 1),
     supply: Object.fromEntries(SPLENDOR_GEMS.map((gem) => [gem, gem === 'gold' ? 5 : tokensPerGem])),
   })
 }
 
+export function getBoard(room) {
+  return games.get(room)
+}
+
 export function roomBoard(room) {
-  const game = games.get(room)
+  const game = getBoard(room)
   if (!game) return null
   const { decks, market, nobles, startedAt, firstPlayerId, firstPlayerName, supply } = game
   return {
@@ -50,7 +58,7 @@ export function roomBoard(room) {
     nobles: nobles.map(({ id }) => id),
     market: Object.fromEntries(SPLENDOR_TIERS.map((tier) => [
       tier,
-      market[tier].map(({ tier, bonus, number }) => ({ tier, bonus, number })),
+      market[tier].filter(Boolean).map(({ tier, bonus, number }) => ({ tier, bonus, number })),
     ])),
     remaining: Object.fromEntries(SPLENDOR_TIERS.map((tier) => [tier, decks[tier].length])),
     supply: { ...supply },
