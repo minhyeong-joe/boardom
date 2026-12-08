@@ -66,7 +66,7 @@ function DevelopmentDetails({ card, language, className = '' }: {
     <dl className={`grid gap-y-1.5 text-sm ${className}`}>
       <dt className="text-muted">{labels.prestige}</dt>
       <dd className="m-0 font-semibold">{card.prestigePoints}</dd>
-      <dt className="text-muted">{labels.permanentBonus}</dt>
+      <dt className="text-muted">{labels.bonus}</dt>
       <dd className="m-0"><GemAmount gem={card.bonus} count={1} language={language} /></dd>
       <dt className="text-muted">{labels.cost}</dt>
       <dd className="m-0"><GemAmounts amounts={card.cost} language={language} /></dd>

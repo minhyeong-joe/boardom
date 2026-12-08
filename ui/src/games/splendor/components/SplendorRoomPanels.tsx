@@ -139,9 +139,9 @@ function GemInventory({ state, personal = false }: { state?: PlayerState; person
               <span className="splendor-inventory-count inline-flex items-baseline gap-0.5">
                 {state.tokens[gem]}
                 {bonus > 0 && (
-                  <span title={labels.permanentGemCount(bonus)} className="text-xs text-positive">
+                  <span title={labels.bonusCount(bonus)} className="text-xs text-positive">
                     <span aria-hidden="true">(+{bonus})</span>
-                    <span className="sr-only"> {labels.permanentGemCount(bonus)}</span>
+                    <span className="sr-only"> {labels.bonusCount(bonus)}</span>
                   </span>
                 )}
               </span>
