@@ -9,6 +9,7 @@ export function createGameSocket(
   let attempt = 0
   const socket = io(new URL(`/${encodeURIComponent(gameId)}`, origin).href, {
     autoConnect: false,
+    multiplex: false,
     reconnectionDelay: 1_000,
     reconnectionDelayMax: 10_000,
     randomizationFactor: 0.3,

@@ -45,6 +45,7 @@ export const RoomEvents = {
     /** client -> server | payload: { roomId } | Continue in this room from this connection */
     RESUME: 'room:resume',
     MEMBERSHIP: 'room:membership',
+    SESSION: 'room:session',
     REPLACED: 'room:replaced',
     /** client -> server | payload: none |Emit to toggle player's ready state in the game room. */
     READY:    'room:ready',

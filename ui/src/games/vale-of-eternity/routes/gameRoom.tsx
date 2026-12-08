@@ -1,4 +1,3 @@
-import { useRoomLeaveConfirmation, type RoomNavigationGuard } from "../../../realtime/useRoomLeaveConfirmation";
 import {
 	useState,
 	useEffect,
@@ -32,6 +31,7 @@ import type { InteractionPayload } from "../types/game";
 import { GameHeader } from "../components/GameHeader";
 import { GameEventHistory } from "../components/GameEventHistory";
 import { RoomChat } from "../../../components/RoomChat";
+import type { RoomChatActivity } from "../../../realtime/useRoomSession";
 import { LeaveRoomDialog } from "../../../components/LeaveRoomDialog";
 import { GameRoomDock } from "../../../components/GameRoomDock";
 import { PlayerProfileDialog } from "../../../components/PlayerProfileDialog";
@@ -338,29 +338,29 @@ function computeAnimations(
 }
 
 type GameRoomRouteProps = {
-	roomNavigationGuardRef: RoomNavigationGuard;
 	accountPageOpen: boolean;
+	chatActivity: RoomChatActivity;
 };
 
 export default function GameRoomRoute({
-	roomNavigationGuardRef,
 	accountPageOpen,
+	chatActivity,
 }: GameRoomRouteProps) {
 	const { roomId } = useParams();
 	return roomId ? (
 		<GameRoom
 			key={roomId}
 			roomId={roomId}
-			roomNavigationGuardRef={roomNavigationGuardRef}
 			accountPageOpen={accountPageOpen}
+			chatActivity={chatActivity}
 		/>
 	) : null;
 }
 
 function GameRoom({
 	roomId,
-	roomNavigationGuardRef,
 	accountPageOpen,
+	chatActivity,
 }: GameRoomRouteProps & { roomId: string }) {
 	const location = useLocation();
 	const navigate = useNavigate();
@@ -403,12 +403,7 @@ function GameRoom({
 	const [endEarlyPrompt, setEndEarlyPrompt] = useState(false);
 	const [dismissedVoteId, setDismissedVoteId] = useState<string>();
 	const [votePending, setVotePending] = useState(false);
-	const hasRoom = roomInfo !== null && !kicked;
-	const syncIdle = useEffectEvent(() => {
-		if (socket.connected)
-			socket.emit(RoomEvents.SET_IDLE, { roomId, isIdle: accountPageOpen });
-	});
-	const { leaveDestination, setLeaveDestination } = useRoomLeaveConfirmation(hasRoom, roomNavigationGuardRef);
+	const [leaveDestination, setLeaveDestination] = useState<string | null>(null);
 	const [openPanel, setOpenPanel] = useState<"chat" | "history" | null>(null);
 	const [profileMemberId, setProfileMemberId] = useState<string>();
 	const [selfReconnectStart, setSelfReconnectStart] = useState<number | null>(
@@ -876,7 +871,6 @@ function GameRoom({
 		// game:state emission.
 		const onConnectRequestState = () => {
 			socket.emit(GameEvents.REQUEST_STATE, { roomId });
-			syncIdle();
 		};
 		socket.on("connect", onConnectRequestState);
 		if (socket.connected) {
@@ -915,10 +909,6 @@ function GameRoom({
 			socket.off("disconnect", onOwnDisconnect);
 		};
 	}, [user, roomId, socket, t, cardName, navigate]);
-
-	useEffect(() => {
-		if (hasRoom) syncIdle();
-	}, [accountPageOpen, hasRoom]);
 
 	// Auto-end resolution turn when player has no activatable active effects
 	useEffect(() => {
@@ -1482,6 +1472,7 @@ function GameRoom({
 					}
 					onOpenProfile={setProfileMemberId}
 					open={openPanel === "chat"}
+					chatActivity={chatActivity}
 					onToggle={() =>
 						setOpenPanel((panel) => (panel === "chat" ? null : "chat"))
 					}

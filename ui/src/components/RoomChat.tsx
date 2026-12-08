@@ -4,9 +4,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import type { Socket } from "socket.io-client";
 import type { Language } from "../i18n/translations";
 import { translateRoom, type RoomTextKey } from "../i18n/roomText";
-import answerTone from "../assets/audio/answer-tone.wav";
-import message from "../assets/audio/message.mp3";
-import userEntrance from "../assets/audio/user-entrance.wav";
+import type { RoomChatActivity } from "../realtime/useRoomSession";
 import {
 	ChatEvents,
 	type ChatEntry,
@@ -15,9 +13,6 @@ import {
 	type ChatSendResult,
 } from "../realtime/roomEvents";
 
-const SOUND_KEY = "vale-room-chat-sound";
-const MESSAGE_SOUND = message;
-const MESSAGE_GAIN = 1.2;
 const MAX_MESSAGE_LENGTH = 100;
 const endEarlyVoteMessages = {
 	passed: "endEarlyVotePassed",
@@ -26,18 +21,13 @@ const endEarlyVoteMessages = {
 	cancelled: "endEarlyVoteCancelled",
 } as const;
 
-function notificationSound(entry: ChatEntry) {
-	if (entry.kind === "join") return userEntrance;
-	if (entry.kind === "ready" && entry.isReady) return answerTone;
-	if (entry.kind === "message") return MESSAGE_SOUND;
-}
-
 export function RoomChat({
 	socket,
 	language,
 	roomId,
 	userId,
 	open,
+	chatActivity: { unreadRoomId, markRead, sound: { enabled: soundEnabled, toggle: toggleSound, play } },
 	onToggle,
 	profileMemberIds,
 	onOpenProfile,
@@ -47,6 +37,7 @@ export function RoomChat({
 	roomId: string;
 	userId: string;
 	open: boolean;
+	chatActivity: RoomChatActivity;
 	onToggle: () => void;
 	profileMemberIds: ReadonlySet<string>;
 	onOpenProfile: (userId: string) => void;
@@ -62,11 +53,8 @@ export function RoomChat({
 	const [sendFailed, setSendFailed] = useState(false);
 	const [cooldownUntil, setCooldownUntil] = useState(0);
 	const [secondsLeft, setSecondsLeft] = useState(0);
-	const [unread, setUnread] = useState(false);
-	const [soundEnabled, setSoundEnabled] = useState(() => localStorage.getItem(SOUND_KEY) !== "off");
-	const soundEnabledRef = useRef(soundEnabled);
-	const sounds = useRef(new Map<string, HTMLAudioElement>());
-	const messageAudioContext = useRef<AudioContext | null>(null);
+	const [unreadActivity, setUnreadActivity] = useState(false);
+	const unread = unreadActivity || unreadRoomId === roomId;
 	const viewport = useRef<HTMLDivElement>(null);
 	const isOpen = useRef(false);
 	const following = useRef(true);
@@ -78,16 +66,6 @@ export function RoomChat({
 	}, []);
 
 	useEffect(() => {
-		const clips = sounds.current;
-		return () => {
-			clips.forEach((audio) => audio.pause());
-			clips.clear();
-			void messageAudioContext.current?.close().catch(() => {});
-			messageAudioContext.current = null;
-		};
-	}, []);
-
-	useEffect(() => {
 		isOpen.current = open;
 		following.current = true;
 	}, [open]);
@@ -95,8 +73,9 @@ export function RoomChat({
 	useEffect(() => {
 		if (open && following.current && viewport.current) {
 			viewport.current.scrollTop = viewport.current.scrollHeight;
+			if (status === "ready") markRead(roomId, lastEntryId.current);
 		}
-	}, [entries, open]);
+	}, [entries, markRead, open, roomId, status]);
 
 	useEffect(() => {
 		let generation = 0;
@@ -130,7 +109,7 @@ export function RoomChat({
 								(entry) => entry.id > previousId && entry.userId !== userId,
 							)
 						) {
-							setUnread(true);
+							setUnreadActivity(true);
 						}
 						lastEntryId.current = result.entries.at(-1)?.id ?? 0;
 						setEntries(result.entries);
@@ -146,33 +125,9 @@ export function RoomChat({
 			lastEntryId.current = entry.id;
 			setEntries((previous) => [...previous, entry]);
 			if (entry.userId === userId) return;
-			if (!canSeeLatest()) setUnread(true);
-			const source = notificationSound(entry);
-			if (!soundEnabledRef.current || !source) return;
-			const isMessage = source === MESSAGE_SOUND;
-			let audio = sounds.current.get(source);
-			if (!audio) {
-				audio = new Audio(source);
-				if (isMessage && typeof AudioContext !== "undefined") {
-					// The media element's volume tops out at 1.0.
-					const context = new AudioContext();
-					const gain = context.createGain();
-					gain.gain.value = MESSAGE_GAIN;
-					context
-						.createMediaElementSource(audio)
-						.connect(gain)
-						.connect(context.destination);
-					messageAudioContext.current = context;
-				}
-				audio.volume = isMessage ? 1 : 0.4;
-				sounds.current.set(source, audio);
-			}
-			const context = messageAudioContext.current;
-			if (isMessage && context && context.state !== "running") {
-				void context.resume().catch(() => {});
-			}
-			audio.currentTime = 0;
-			void audio.play().catch(() => {});
+			if (!canSeeLatest()) setUnreadActivity(true);
+			else if (entry.kind === "message") markRead(roomId, entry.id);
+			if (entry.kind === "join" || (entry.kind === "ready" && entry.isReady)) play(entry.kind);
 		};
 		socket.on(ChatEvents.ENTRY, receive);
 		socket.on("connect", load);
@@ -184,7 +139,7 @@ export function RoomChat({
 			socket.off("connect", load);
 			socket.off("disconnect", disconnect);
 		};
-	}, [roomId, userId, historyAttempt, socket, setRetryAfter]);
+	}, [roomId, userId, historyAttempt, socket, setRetryAfter, markRead, play]);
 
 	useEffect(() => {
 		const update = () => {
@@ -199,14 +154,6 @@ export function RoomChat({
 		const timer = window.setInterval(update, 250);
 		return () => window.clearInterval(timer);
 	}, [cooldownUntil]);
-
-	const toggleSound = () => {
-		const enabled = !soundEnabledRef.current;
-		soundEnabledRef.current = enabled;
-		setSoundEnabled(enabled);
-		localStorage.setItem(SOUND_KEY, enabled ? "on" : "off");
-		if (!enabled) sounds.current.forEach((audio) => audio.pause());
-	};
 
 	const canSend =
 		status === "ready" &&
@@ -272,7 +219,7 @@ export function RoomChat({
 				open={open}
 				controls="room-chat"
 				onClick={() => {
-					if (!open) setUnread(false);
+					if (!open) setUnreadActivity(false);
 					onToggle();
 				}}
 			>
@@ -312,7 +259,10 @@ export function RoomChat({
 							const el = event.currentTarget;
 							following.current =
 								el.scrollHeight - el.scrollTop - el.clientHeight < 32;
-							if (following.current) setUnread(false);
+							if (following.current) {
+								setUnreadActivity(false);
+								if (status === "ready") markRead(roomId, lastEntryId.current);
+							}
 						}}
 					>
 						{!entries.length && status === "ready" && (
@@ -390,6 +340,7 @@ export function RoomChat({
 						<div className="flex gap-2">
 							<input
 								type="text"
+								autoFocus
 								aria-label={t("chatMessage")}
 								placeholder={t("chatMessage")}
 								value={draft}

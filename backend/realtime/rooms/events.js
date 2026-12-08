@@ -38,7 +38,7 @@ export const RoomEvents = Object.freeze({
 	/** client -> server | payload: RoomUpdatePayload  | Update room settings (host only, waiting status only) */
 	UPDATE: "room:update",
 	SET_ROLE: "room:set-role",
-	/** client -> server | payload: { roomId, isIdle } | Set account-page presence for this room connection */
+	/** client -> server | payload: { roomId, isIdle } | Set away presence for this room connection */
 	SET_IDLE: "room:set-idle",
 	SPECTATING_DISABLED: "room:spectating-disabled",
 	/** client -> server | payload: none               | Player is ready */
@@ -56,5 +56,7 @@ export const RoomEvents = Object.freeze({
 	/** client -> server | payload: { roomId } | Transfer this account’s place in the room to this connection */
 	RESUME: "room:resume",
 	MEMBERSHIP: "room:membership",
+	/** Request the current connection's room, or restore a disconnected room by ID. The response is RoomInfo or null. */
+	SESSION: "room:session",
 	REPLACED: "room:replaced",
 });

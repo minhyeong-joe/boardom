@@ -118,6 +118,7 @@ export function createRoomHandlers(store, {
 		socket.join(room.id);
 		publishChatEntry(io, room, socket.data, { kind: "join" });
 
+		socket.emit(RoomEvents.SESSION, toRoomInfo(room));
 		reply(socket, acknowledge, RoomEvents.JOINED, { roomDetail: toRoomDetail(room) });
 		io.to("lobby").emit(LobbyEvents.ROOM_ADDED, toRoomInfo(room));
 
@@ -176,6 +177,7 @@ export function createRoomHandlers(store, {
 		publishChatEntry(io, room, socket.data, { kind: "join" });
 
 		const joined = { roomDetail: toRoomDetail(room) };
+		socket.emit(RoomEvents.SESSION, toRoomInfo(room));
 		socket.to(roomId).emit(RoomEvents.JOINED, joined);
 		reply(socket, acknowledge, RoomEvents.JOINED, joined);
 		io.to("lobby").emit(LobbyEvents.ROOM_UPDATED, toRoomInfo(room));
@@ -207,6 +209,7 @@ export function createRoomHandlers(store, {
 		if (member && currentRoom.players.includes(member)) closeRoomVote(io, currentRoom);
 		const { room, deleted, wasPlayer } = removePlayer(roomId, socketId);
 		if (!room) return;
+		io.to(socketId).emit(RoomEvents.SESSION, null);
 		const release = member?.membership?.release();
 		cancelDisconnect(userId, roomId, socketId);
 		const departure = handleGameDeparture(room, { deleted, wasPlayer, kicked, userId, username, member, saveMatch });

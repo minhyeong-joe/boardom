@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { BrowserRouter, matchPath, Navigate, Route, Routes, useLocation } from 'react-router'
 import { Toaster } from 'sonner'
 import { AuthError, authErrorMessage, getSession, logout } from './api/authApi'
@@ -10,8 +10,10 @@ import { DisplayNameSetup } from './pages/DisplayNameSetup'
 import { ProfileScreen } from './pages/ProfileScreen'
 import { translations } from './i18n/translations'
 import type { Language } from './i18n/translations'
-import { VALE_ROOM_PATH } from './games/vale-of-eternity/playContext'
+import { VALE_GAME_ID, VALE_ROOM_PATH } from './games/vale-of-eternity/playContext'
 import { SPLENDOR_GAME_ID, SPLENDOR_ROOM_PATH } from './games/splendor/playContext'
+import { useRoomSession } from './realtime/useRoomSession'
+import { useRoomChatSound } from './realtime/useRoomChatSound'
 import './styles/App.css'
 
 const ValePlay = lazy(() => import('./games/vale-of-eternity/ValePlay'))
@@ -37,9 +39,13 @@ function AppShell() {
   const [sessionAttempt, setSessionAttempt] = useState(0)
   const [loggingOut, setLoggingOut] = useState(false)
   const [logoutError, setLogoutError] = useState<ReturnType<typeof authErrorMessage> | null>(null)
-  const roomNavigationGuardRef = useRef<((destination: string) => void) | null>(null)
   const messages = translations[language]
   const displayName = user?.displayName
+  const accountId = displayName ? user?.id : undefined
+  const roomChatSound = useRoomChatSound()
+  const vale = useRoomSession(VALE_GAME_ID, VALE_ROOM_PATH, accountId, location.pathname, roomChatSound)
+  const splendor = useRoomSession(SPLENDOR_GAME_ID, SPLENDOR_ROOM_PATH, accountId, location.pathname, roomChatSound)
+  const currentRoom = vale.currentRoom ?? splendor.currentRoom
   const home = user ? (displayName ? '/catalog' : '/setup-display-name') : '/'
   const catalogRedirect = <Navigate to={home} replace />
   const onProfilePage = matchPath('/profile', location.pathname) !== null
@@ -53,7 +59,7 @@ function AppShell() {
     : onAccountPage ? lastRoomLocation : null
   if (roomLocation !== lastRoomLocation) setLastRoomLocation(roomLocation)
   const accountPageOpen = onAccountPage && roomLocation !== null
-  const roomPath = accountPageOpen ? roomLocation.pathname : undefined
+  const roomPath = onAccountPage ? currentRoom?.path ?? roomLocation?.pathname : undefined
   const historyScreen = user && displayName ? (
     <Suspense fallback={<p role="status">{messages.historyLoading}</p>}>
       <MatchHistory key={user.id} language={language} roomPath={roomPath} />
@@ -131,7 +137,7 @@ function AppShell() {
           home={home}
           darkMode={darkMode}
           onToggleTheme={toggleTheme}
-          roomNavigationGuardRef={roomNavigationGuardRef}
+          currentRoom={currentRoom}
           activeRoomPath={roomLocation?.pathname}
           displayName={displayName ?? user?.username}
           avatarId={user?.avatarId}
@@ -174,21 +180,21 @@ function AppShell() {
               <Route path="/catalog/:gameId/room" element={displayName ? <GameDetail language={language} view="room" /> : catalogRedirect} />
               <Route path="/vale-of-eternity" element={user && displayName ? (
                 <Suspense fallback={<p role="status">{messages.loading}</p>}>
-                  <ValePlay key={user.id} user={user} language={language} accountPageOpen={accountPageOpen} />
+                  <ValePlay key={user.id} user={user} language={language} accountPageOpen={accountPageOpen} game={vale.game} />
                 </Suspense>
               ) : catalogRedirect}>
                 <Route index element={<Navigate to="lobby" replace />} />
                 <Route path="lobby" element={<ValeLobby />} />
-                <Route path="game-room/:roomId" element={<ValeGameRoom roomNavigationGuardRef={roomNavigationGuardRef} accountPageOpen={accountPageOpen} />} />
+                <Route path="game-room/:roomId" element={<ValeGameRoom accountPageOpen={accountPageOpen} chatActivity={vale.chatActivity} />} />
               </Route>
               <Route path={`/${SPLENDOR_GAME_ID}`} element={user && displayName ? (
                 <Suspense fallback={<p role="status">{messages.loading}</p>}>
-                  <SplendorPlay key={user.id} user={user} language={language} accountPageOpen={accountPageOpen} />
+                  <SplendorPlay key={user.id} user={user} language={language} accountPageOpen={accountPageOpen} game={splendor.game} />
                 </Suspense>
               ) : catalogRedirect}>
                 <Route index element={<Navigate to="lobby" replace />} />
                 <Route path="lobby" element={<SplendorLobby />} />
-                <Route path="game-room/:roomId" element={<SplendorRoom roomNavigationGuardRef={roomNavigationGuardRef} accountPageOpen={accountPageOpen} />} />
+                <Route path="game-room/:roomId" element={<SplendorRoom accountPageOpen={accountPageOpen} chatActivity={splendor.chatActivity} />} />
               </Route>
               <Route path="*" element={<Navigate to={home} replace />} />
             </Routes>
