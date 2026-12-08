@@ -17,6 +17,7 @@ export function createRoomHandlers(store, {
 	logSocketEvent = () => {},
 	handleGameDeparture = () => undefined,
 	notifyExpired = (socket, room) => socket.emit(RoomEvents.LEFT, { roomId: room.id }),
+	onRoomJoin,
 } = {}) {
 	const {
 		createRoom, getRoom, getAllRooms, addPlayer, addSpectator, removePlayer, updateRoom,
@@ -180,6 +181,7 @@ export function createRoomHandlers(store, {
 		socket.emit(RoomEvents.SESSION, toRoomInfo(room));
 		socket.to(roomId).emit(RoomEvents.JOINED, joined);
 		reply(socket, acknowledge, RoomEvents.JOINED, joined);
+		onRoomJoin?.(socket, room);
 		io.to("lobby").emit(LobbyEvents.ROOM_UPDATED, toRoomInfo(room));
 
 		logSocketEvent(RoomEvents.JOIN, { roomId, userId });

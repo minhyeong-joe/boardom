@@ -16,6 +16,7 @@ export function registerRoomSockets(io, {
 	logSocketEvent = () => {},
 	updateGamePlayerSocketId,
 	onConnection,
+	onRoomResume,
 }) {
 	const {
 		getAllRooms, getRoomBySocketId, getRoomByUserId, toRoomDetail, toRoomInfo,
@@ -143,6 +144,7 @@ export function registerRoomSockets(io, {
 				});
 			}
 			acknowledge({ ok: true, roomDetail: toRoomDetail(room) });
+			onRoomResume?.(socket, room);
 			const player = room.players.find((member) => member.userId === userId);
 			if (player) sendRoomVote(io, room, player);
 		});

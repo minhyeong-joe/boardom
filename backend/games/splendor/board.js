@@ -16,9 +16,16 @@ function shuffle(values) {
 
 export function startBoard(room) {
   const { players, firstPlayerMode } = room
-  const firstSeat = firstPlayerMode === 'randomized'
+  const rotatingSeat = ((room.lastStartingSeat ?? -1) + 1) % players.length
+  let firstSeat = firstPlayerMode === 'randomized'
     ? randomInt(players.length)
-    : ((room.lastStartingSeat ?? -1) + 1) % players.length
+    : rotatingSeat
+  if (firstPlayerMode === 'loser-first') {
+    for (let offset = 1; offset < players.length; offset++) {
+      const seat = (rotatingSeat + offset) % players.length
+      if ((players[seat].lastSplendorRank ?? 0) > (players[firstSeat].lastSplendorRank ?? 0)) firstSeat = seat
+    }
+  }
   if (firstPlayerMode !== 'randomized') room.lastStartingSeat = firstSeat
   const firstPlayer = players[firstSeat]
   const decks = {}
@@ -38,6 +45,8 @@ export function startBoard(room) {
     firstPlayerName: firstPlayer.username,
     players: [...players.slice(firstSeat), ...players.slice(0, firstSeat)].map(createTurnPlayer),
     turnNumber: 1,
+    revision: 0,
+    history: [],
     phase: 'action',
     finalRound: null,
     nobles: shuffle(nobles).slice(0, players.length + 1),
@@ -68,7 +77,15 @@ export function roomBoard(room) {
 }
 
 export function clearBoard(room) {
-  if (!games.delete(room)) return
+  const game = getBoard(room)
+  if (!game) return
+  if (game.result) {
+    for (const player of room.players) {
+      player.lastSplendorRank = game.result.players.find(({ userId }) => userId === player.userId)?.rank
+    }
+    for (const spectator of room.spectators) delete spectator.lastSplendorRank
+  }
+  games.delete(room)
   room.status = 'waiting'
   for (const player of room.players) player.isReady = player.userId === room.hostUserId
 }

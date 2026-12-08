@@ -4,6 +4,7 @@ import { completedSplendorMatch, getPrestige } from './results.js'
 const gemColors = SPLENDOR_GEMS.filter((gem) => gem !== 'gold')
 const tokenLimit = 10
 const reservationLimit = 3
+const pairMinimumSupply = 4
 const prestigeTarget = 15
 
 export function createTurnPlayer({ userId, username, avatarId }) {
@@ -21,6 +22,10 @@ export function createTurnPlayer({ userId, username, avatarId }) {
 export function getActivePlayer(game) {
   if (game.phase === 'finished') return null
   return game.players[(game.turnNumber - 1) % game.players.length]
+}
+
+export function getRound(game) {
+  return Math.ceil(game.turnNumber / game.players.length)
 }
 
 export function getBonuses(player) {
@@ -66,12 +71,13 @@ function takeTokens(game, player, { tokens }) {
   if (!counts || counts.gold || !hasCounts(game.supply, counts)) return 'INVALID_TAKE'
   const selected = gemColors.filter((gem) => counts[gem] > 0)
   const total = countTokens(counts)
-  const isPair = selected.length === 1 && total === 2 && game.supply[selected[0]] >= 4
+  const isPair = selected.length === 1 && total === 2 && game.supply[selected[0]] >= pairMinimumSupply
   const distinctCount = Math.min(3, availableColors(game).length)
   const isDistinct = total > 0 && selected.length === total && total === distinctCount
   if (!isPair && !isDistinct) return 'INVALID_TAKE'
 
   transferTokens(game.supply, player.tokens, counts)
+  return { tokens: counts }
 }
 
 function findMarketCard(game, cardId) {
@@ -102,7 +108,9 @@ function reserveCard(game, player, { source, tier, cardId }) {
   }
 
   player.reservedCards.push(card)
-  if (game.supply.gold > 0) transferTokens(game.supply, player.tokens, { gold: 1 })
+  const gold = game.supply.gold > 0 ? 1 : 0
+  if (gold) transferTokens(game.supply, player.tokens, { gold })
+  return { source, tier: card.tier, gold }
 }
 
 function discountedCost(card, bonuses) {
@@ -138,19 +146,46 @@ function purchaseCard(game, player, { source, cardId, payment }) {
   player.purchasedCards.push(card)
   if (target) refillMarket(game, target)
   else player.reservedCards.splice(reservedIndex, 1)
+  return { source, cardId, payment: spent }
+}
+
+function availableActions(game, player) {
+  const colors = availableColors(game)
+  const market = Object.values(game.market).flat().filter(Boolean)
+  const canReserve = player.reservedCards.length < reservationLimit
+  const marketCardIds = canReserve ? market.map(({ id }) => id) : []
+  const deckTiers = canReserve ? SPLENDOR_TIERS.filter((tier) => game.decks[tier].length > 0) : []
+  const bonuses = getBonuses(player)
+  const purchase = []
+  for (const [source, cards] of [['market', market], ['reserved', player.reservedCards]]) {
+    for (const card of cards) {
+      const cost = discountedCost(card, bonuses)
+      const payment = defaultPayment(cost, player.tokens)
+      if (payment.gold <= player.tokens.gold) purchase.push({ source, cardId: card.id, cost, payment })
+    }
+  }
+  return {
+    take: {
+      distinctCount: Math.min(3, colors.length),
+      colors,
+      pairColors: colors.filter((gem) => game.supply[gem] >= pairMinimumSupply),
+    },
+    reserve: { marketCardIds, deckTiers },
+    purchase,
+    canPass: colors.length === 0 && marketCardIds.length === 0 && deckTiers.length === 0 && purchase.length === 0,
+  }
+}
+
+export function getTurnOptions(game, player) {
+  if (getActivePlayer(game) !== player) return null
+  if (game.phase === 'action') return { type: 'action', ...availableActions(game, player) }
+  if (game.phase === 'return-tokens') return { type: 'return-tokens', count: countTokens(player.tokens) - tokenLimit }
+  return { type: 'choose-noble', nobleIds: getEligibleNobles(game, player).map(({ id }) => id) }
 }
 
 function passTurn(game, player) {
-  if (availableColors(game).length) return 'LEGAL_ACTION_AVAILABLE'
-  const market = Object.values(game.market).flat().filter(Boolean)
-  const hasCardToReserve = market.length > 0 || SPLENDOR_TIERS.some((tier) => game.decks[tier].length > 0)
-  if (player.reservedCards.length < reservationLimit && hasCardToReserve) {
-    return 'LEGAL_ACTION_AVAILABLE'
-  }
-  const bonuses = getBonuses(player)
-  if ([...market, ...player.reservedCards].some((card) =>
-    defaultPayment(discountedCost(card, bonuses), player.tokens).gold <= player.tokens.gold,
-  )) return 'LEGAL_ACTION_AVAILABLE'
+  if (!availableActions(game, player).canPass) return 'LEGAL_ACTION_AVAILABLE'
+  return {}
 }
 
 export function getEligibleNobles(game, player) {
@@ -165,7 +200,7 @@ function claimNoble(game, player, noble) {
 
 function finishTurn(game, player) {
   if (game.finalRound === null && getPrestige(player) >= prestigeTarget) {
-    game.finalRound = Math.ceil(game.turnNumber / game.players.length)
+    game.finalRound = getRound(game)
   }
   if (game.finalRound !== null && game.turnNumber === game.finalRound * game.players.length) {
     game.phase = 'finished'
@@ -193,6 +228,20 @@ const actions = new Map([
   ['pass', passTurn],
 ])
 
+function recordAction(game, player, { type }, details, turnNumber, claimedCount) {
+  game.revision++
+  const claimedNobleId = player.claimedNobles[claimedCount]?.id
+  game.history.push({
+    revision: game.revision,
+    turnNumber,
+    userId: player.userId,
+    type,
+    ...details,
+    ...(claimedNobleId && { claimedNobleId }),
+  })
+  return { ok: true }
+}
+
 export function applyTurnAction(game, userId, action) {
   if (!game) return { ok: false, code: 'NO_ACTIVE_GAME' }
   const player = getActivePlayer(game)
@@ -203,6 +252,8 @@ export function applyTurnAction(game, userId, action) {
   }
   if (!isRecord(action)) return { ok: false, code: 'INVALID_ACTION' }
 
+  const { turnNumber } = game
+  const claimedCount = player.claimedNobles.length
   if (game.phase === 'return-tokens') {
     if (action.type !== 'return-tokens') return { ok: false, code: 'RETURN_TOKENS_REQUIRED' }
     const returned = tokenCounts(action.tokens)
@@ -212,7 +263,7 @@ export function applyTurnAction(game, userId, action) {
     }
     transferTokens(player.tokens, game.supply, returned)
     resolveNobleVisit(game, player)
-    return { ok: true }
+    return recordAction(game, player, action, { tokens: returned }, turnNumber, claimedCount)
   }
 
   if (game.phase === 'choose-noble') {
@@ -221,16 +272,16 @@ export function applyTurnAction(game, userId, action) {
     if (!noble) return { ok: false, code: 'NOBLE_UNAVAILABLE' }
     claimNoble(game, player, noble)
     finishTurn(game, player)
-    return { ok: true }
+    return recordAction(game, player, action, {}, turnNumber, claimedCount)
   }
 
   if (game.phase !== 'action') return { ok: false, code: 'INVALID_PHASE' }
   const apply = actions.get(action.type)
   if (!apply) return { ok: false, code: 'INVALID_ACTION' }
-  const code = apply(game, player, action)
-  if (code) return { ok: false, code }
+  const details = apply(game, player, action)
+  if (typeof details === 'string') return { ok: false, code: details }
 
   if (countTokens(player.tokens) > tokenLimit) game.phase = 'return-tokens'
   else resolveNobleVisit(game, player)
-  return { ok: true }
+  return recordAction(game, player, action, details, turnNumber, claimedCount)
 }

@@ -4,17 +4,19 @@ export function getPrestige({ purchasedCards, claimedNobles }) {
   return [...purchasedCards, ...claimedNobles].reduce((total, tile) => total + tile.prestigePoints, 0)
 }
 
+function playerResult({ userId, displayName, avatarId, purchasedCards, claimedNobles }) {
+  const cards = purchasedCards.map(({ bonus, tier, prestigePoints }) => ({ bonus, tier, prestigePoints }))
+  const nobles = claimedNobles.map(({ requirements, prestigePoints }) => ({ requirements: { ...requirements }, prestigePoints }))
+  const prestigePoints = getPrestige({ purchasedCards, claimedNobles })
+  return { userId, displayName, avatarId, details: { prestigePoints, purchasedCards: cards, claimedNobles: nobles } }
+}
+
 /**
  * Project the public tableau after the final round into a versioned result.
  * @param {import('../../../shared/splendor-match').SplendorFinalState} state
  */
 export function completedSplendorMatch(state, completedAt = new Date()) {
-  const standings = state.players.map(({ userId, displayName, avatarId, purchasedCards, claimedNobles }) => {
-    const cards = purchasedCards.map(({ bonus, tier, prestigePoints }) => ({ bonus, tier, prestigePoints }))
-    const nobles = claimedNobles.map(({ requirements, prestigePoints }) => ({ requirements: { ...requirements }, prestigePoints }))
-    const prestigePoints = getPrestige({ purchasedCards, claimedNobles })
-    return { userId, displayName, avatarId, details: { prestigePoints, purchasedCards: cards, claimedNobles: nobles } }
-  })
+  const standings = state.players.map(playerResult)
   const compare = (a, b) => b.details.prestigePoints - a.details.prestigePoints ||
     a.details.purchasedCards.length - b.details.purchasedCards.length
   standings.sort(compare)
@@ -24,7 +26,29 @@ export function completedSplendorMatch(state, completedAt = new Date()) {
     if (index === 0 || compare(standings[index - 1], standing) !== 0) rank = index + 1
     return { ...standing, rank }
   })
+  return splendorMatch(state, completedAt, players)
+}
+
+export function interruptedSplendorMatch(state, departingUserId, completedAt = new Date()) {
+  const players = state.players.map((player) => ({
+    ...playerResult(player),
+    status: player.userId === departingUserId ? 'forfeited' : 'abandoned',
+  }))
+  return splendorMatch(state, completedAt, players)
+}
+
+function splendorMatch(state, completedAt, players) {
   return { _id: state.matchId, gameId: SPLENDOR_GAME_ID, completedAt, resultVersion: 1, players }
+}
+
+export function persistSplendorMatch(saveMatch, match) {
+  if (!saveMatch) return
+  return Promise.resolve().then(() => saveMatch(match)).catch((error) => {
+    console.error(JSON.stringify({
+      timestamp: new Date().toISOString(), event: 'match.historySaveFailed',
+      matchId: match._id, gameId: match.gameId, errorType: error?.name,
+    }))
+  })
 }
 
 export const splendorHistoryStats = {
