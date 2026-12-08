@@ -78,6 +78,53 @@ function request(socket, event, payload) {
   return socket.timeout(1_500).emitWithAck(event, payload)
 }
 
+test('room sessions follow the current connection without taking over a live tab', { timeout: 8_000 }, async (t) => {
+  const { newClient } = await startServer(t, {
+    resolveIdentity: (socket) => {
+      const userId = socket.handshake.auth.ticket
+      return { userId, displayName: userId }
+    },
+  })
+  const open = (ticket) => connect(newClient(`/${VALE_GAME_ID}`, { auth: { ticket } }))
+  const host = await open('session-host')
+  const guest = await open('session-guest')
+  const otherTab = await open('session-host')
+
+  const createdSession = receive(host, RoomEvents.SESSION)
+  const { roomDetail: { id: roomId } } = await request(host, RoomEvents.CREATE, {
+    name: 'Current room', maxPlayers: 2, isPrivate: true, password: 'private room password',
+  })
+  const summary = await createdSession
+  assert.equal(summary.id, roomId)
+  assert.equal(summary.name, 'Current room')
+  assert.equal(summary.status, 'waiting')
+  assert.equal(summary.currentPlayers, 1)
+  assert.equal('password' in summary, false)
+
+  const readSession = (socket) => {
+    const response = receive(socket, RoomEvents.SESSION)
+    socket.emit(RoomEvents.SESSION, { roomId })
+    return response
+  }
+  assert.equal(await readSession(otherTab), null)
+  assert.equal(await readSession(guest), null)
+
+  const joined = receive(host, RoomEvents.JOINED)
+  assert.equal((await request(guest, RoomEvents.JOIN, { roomId, password: 'private room password' })).ok, true)
+  assert.equal((await joined).roomDetail.currentPlayers, 2)
+
+  const disconnected = receive(guest, RoomEvents.PLAYER_RECONNECTING)
+  host.disconnect()
+  await disconnected
+  assert.equal((await readSession(otherTab)).currentPlayers, 2)
+  assert.equal((await readSession(otherTab)).id, roomId)
+
+  const released = receive(otherTab, RoomEvents.SESSION)
+  assert.equal((await request(otherTab, RoomEvents.LEAVE, { roomId })).ok, true)
+  assert.equal(await released, null)
+  await request(guest, RoomEvents.LEAVE, { roomId })
+})
+
 test('Splendor deals a board once after host and readiness checks, and resumes with the same public board', { timeout: 8_000 }, async (t) => {
   const { newClient } = await startServer(t, {
     resolveIdentity: (socket) => {

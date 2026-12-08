@@ -198,6 +198,11 @@ button:disabled:not(:where(.vale-game-surface *, .room-ui *)) {
 	border-bottom: 1px solid var(--line);
 }
 
+@keyframes room-chat-notification {
+	0%, 100% { transform: scale(1); }
+	35% { transform: scale(1.65); }
+}
+
 .site-footer {
 	--language-switch-bottom: max(0.75rem, env(safe-area-inset-bottom));
 	grid-area: footer;

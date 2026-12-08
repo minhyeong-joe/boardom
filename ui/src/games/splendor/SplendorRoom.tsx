@@ -1,4 +1,3 @@
-import { useRoomLeaveConfirmation, type RoomNavigationGuard } from "../../realtime/useRoomLeaveConfirmation";
 import {
 	ArrowLeft,
 	Clock3,
@@ -31,6 +30,7 @@ import {
 	SplendorRoomHistory,
 } from "./components/SplendorRoomPanels";
 import { RoomEvents } from "../../realtime/roomEvents";
+import type { RoomChatActivity } from "../../realtime/useRoomSession";
 import {
 	splendorLobbyText,
 	splendorRoomError,
@@ -45,11 +45,11 @@ import {
 } from "./playContext";
 
 export default function SplendorRoom({
-	roomNavigationGuardRef,
 	accountPageOpen,
+	chatActivity,
 }: {
-	roomNavigationGuardRef: RoomNavigationGuard;
 	accountPageOpen: boolean;
+	chatActivity: RoomChatActivity;
 }) {
 	const { socket, user, language, connection } = useSplendorPlay();
 	const { roomId } = useParams();
@@ -73,13 +73,7 @@ export default function SplendorRoom({
 	const syncFailed = connection === "connected" && currentSync?.ok === false;
 	const roomLabels = splendorRoomText[language];
 
-	useEffect(() => {
-		if (hasRoom && roomReady && socket.connected) {
-			socket.emit(RoomEvents.SET_IDLE, { roomId, isIdle: accountPageOpen });
-		}
-	}, [accountPageOpen, roomReady, hasRoom, roomId, socket]);
-
-	const { leaveDestination, setLeaveDestination } = useRoomLeaveConfirmation(hasRoom, roomNavigationGuardRef);
+	const [leaveDestination, setLeaveDestination] = useState<string | null>(null);
 
 	useEffect(() => {
 		let mounted = true;
@@ -370,7 +364,8 @@ export default function SplendorRoom({
 						language={language}
 						roomId={roomId}
 						userId={user.id}
-						open={panel === "chat"}
+						open={!accountPageOpen && panel === "chat"}
+						chatActivity={chatActivity}
 						onToggle={() => setPanel((current) => current === "chat" ? null : "chat")}
 						profileMemberIds={new Set(members.filter((member) => member.userId !== user.id).map((member) => member.userId))}
 						onOpenProfile={setProfileMemberId}

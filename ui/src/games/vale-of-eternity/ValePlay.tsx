@@ -5,20 +5,21 @@ import type { SessionUser } from '../../api/authApi'
 import { getAvatar } from '../../data/avatars'
 import { translations } from '../../i18n/translations'
 import type { Language } from '../../i18n/translations'
-import { useGameConnection } from '../../realtime/useGameConnection'
+import type { useGameConnection } from '../../realtime/useGameConnection'
 import { ValeLanguageContext } from './i18n'
-import { VALE_GAME_ID, ValePlayContext } from './playContext'
+import { ValePlayContext } from './playContext'
 import './game-ui.css'
 import './sprites.css'
 import './reference.css'
 import './play.css'
 
-export default function ValePlay({ user, language, accountPageOpen }: {
+export default function ValePlay({ user, language, accountPageOpen, game }: {
   user: SessionUser
   language: Language
   accountPageOpen: boolean
+  game: ReturnType<typeof useGameConnection>
 }) {
-  const { socket, connection, retryConnection } = useGameConnection(VALE_GAME_ID)
+  const { socket, connection, retryConnection } = game
 
   const member = useMemo(() => ({
     userId: user.id, displayName: user.displayName ?? user.username, avatarId: getAvatar(user.avatarId).id,

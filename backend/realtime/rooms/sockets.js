@@ -76,6 +76,14 @@ export function registerRoomSockets(io, {
 			const room = getRoomByUserId(userId);
 			socket.emit(RoomEvents.MEMBERSHIP, room ? toRoomInfo(room) : null);
 		});
+		socket.on(RoomEvents.SESSION, (payload) => {
+			const room = getRoomBySocketId(socket.id);
+			if (room) {
+				socket.emit(RoomEvents.SESSION, toRoomInfo(room));
+			} else if (typeof payload?.roomId !== "string" || !restoreRoom(io, socket, payload.roomId, false)) {
+				socket.emit(RoomEvents.SESSION, null);
+			}
+		});
 		socket.on(RoomEvents.CREATE, (payload, acknowledge) =>
 			enter(handleRoomCreate, payload, acknowledge),
 		);
@@ -184,7 +192,8 @@ export function registerRoomSockets(io, {
 		if (!room || (roomId !== undefined && room.id !== roomId)) return null;
 
 		const player = roomMembers(room).find((p) => p.userId === userId);
-		if (player.socketId !== socket.id) {
+		const changingSocket = player.socketId !== socket.id;
+		if (changingSocket) {
 			if (player.isConnected && !allowTakeover) return null;
 			const previousSocketId = player.socketId;
 			const previousSocket = io.sockets.get(previousSocketId);
@@ -212,6 +221,7 @@ export function registerRoomSockets(io, {
 		}
 		socket.leave("lobby");
 		socket.join(room.id);
+		if (changingSocket) socket.emit(RoomEvents.SESSION, toRoomInfo(room));
 		return room;
 	}
 }

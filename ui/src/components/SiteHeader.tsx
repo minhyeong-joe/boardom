@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
-import type { MouseEvent, RefObject } from 'react'
-import { ChevronDown, History, LogOut, Moon, Sun, UserRound } from 'lucide-react'
+import type { MouseEvent } from 'react'
+import { ArrowRight, ChevronDown, History, LogOut, Moon, Sun, UserRound } from 'lucide-react'
 import { Link, useLocation } from 'react-router'
 import type { authErrorMessage } from '../api/authApi'
 import { translations } from '../i18n/translations'
 import type { Language } from '../i18n/translations'
 import { getAvatar } from '../data/avatars'
+import { games } from '../data/games'
+import type { CurrentRoom } from '../realtime/useRoomSession'
 import logo from '../assets/logo.png'
 
 type AccountProps = {
@@ -19,7 +21,7 @@ type AccountProps = {
 }
 
 type HeaderProps = AccountProps & {
-  roomNavigationGuardRef: RefObject<((destination: string) => void) | null>
+  currentRoom: CurrentRoom | null
   home: string
   darkMode: boolean
   onToggleTheme: () => void
@@ -114,20 +116,60 @@ function AccountMenu({ language, displayName, avatarId, onLogout, loggingOut, lo
   )
 }
 
-export function SiteHeader({ home, roomNavigationGuardRef, displayName, darkMode, onToggleTheme, ...accountProps }: HeaderProps) {
+export function SiteHeader({ home, currentRoom, displayName, darkMode, onToggleTheme, ...accountProps }: HeaderProps) {
   const { pathname } = useLocation()
   const messages = translations[accountProps.language]
   const ThemeIcon = darkMode ? Sun : Moon
+  const roomLabels = messages.currentRoom
+  const gameTitle = games.find(({ id }) => id === currentRoom?.gameId)?.title[accountProps.language]
+  const roomClassName = 'order-last col-span-2 flex min-w-0 items-center justify-between gap-3 rounded-xl border border-line bg-surface px-3 py-2 text-ink md:order-none md:col-span-1'
+  const roomSummary = currentRoom && (
+    <span className="grid min-w-0 gap-0.5">
+      <span className="flex min-w-0 items-center gap-2">
+        <span className="truncate text-sm font-semibold" title={gameTitle}>{gameTitle}</span>
+        <span role="status" className="inline-flex shrink-0">
+          {currentRoom.unreadMessageId !== undefined && (
+            <>
+              <span
+                key={`${currentRoom.id}:${currentRoom.unreadMessageId}`}
+                className="size-2.5 rounded-full bg-amber-300 ring-2 ring-paper motion-safe:animate-[room-chat-notification_520ms_ease-out]"
+                title={roomLabels.unreadChat}
+                aria-hidden="true"
+              />
+              <span className="sr-only">{roomLabels.unreadChat}</span>
+            </>
+          )}
+        </span>
+      </span>
+      <span className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted">
+        <span className="inline-flex items-center gap-1.5">
+          <span>{roomLabels.status[currentRoom.status]}</span>
+          <span aria-hidden="true">·</span>
+          <span>{roomLabels.players.replace('{current}', String(currentRoom.currentPlayers)).replace('{max}', String(currentRoom.maxPlayers))}</span>
+        </span>
+        {currentRoom.connection !== 'connected' && <span className="text-warning">
+          {currentRoom.connection === 'unavailable' ? roomLabels.disconnected : roomLabels.reconnecting}
+        </span>}
+      </span>
+    </span>
+  )
 
   return (
-    <header className="site-header flex items-center justify-between gap-4 bg-paper">
-      <Link className="header-logo" to={home} onClick={(event) => {
-        const guard = roomNavigationGuardRef.current
-        if (!guard || !isSameTabClick(event)) return
-        event.preventDefault()
-        guard(home)
-      }}><img src={logo} alt="Boardom" /></Link>
-      <div className="flex min-w-0 items-center gap-2">
+    <header className={`site-header items-center gap-x-4 gap-y-2 bg-paper ${currentRoom
+      ? 'grid grid-cols-[auto_minmax(0,1fr)] md:grid-cols-[minmax(0,1fr)_minmax(0,24rem)_minmax(0,1fr)]'
+      : 'flex justify-between'}`}>
+      <Link className="header-logo" to={home}><img src={logo} alt="Boardom" /></Link>
+      {currentRoom && (pathname === currentRoom.path ? (
+        <div className={roomClassName} role="group" aria-label={roomLabels.label}>{roomSummary}</div>
+      ) : (
+        <Link to={currentRoom.path} className={`${roomClassName} hover:bg-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-blue`}>
+          {roomSummary}
+          <span className="flex shrink-0 items-center gap-1 text-xs font-semibold sm:text-sm">
+            {messages.backToRoom}<ArrowRight size={15} aria-hidden="true" />
+          </span>
+        </Link>
+      ))}
+      <div className="flex min-w-0 items-center justify-end gap-2">
         {displayName && <AccountMenu key={pathname} displayName={displayName} {...accountProps} />}
         <button
           className="theme-toggle"

@@ -6,13 +6,19 @@ export type GameConnection = 'connecting' | 'connected' | 'reconnecting' | 'slow
 const SLOW_CONNECTION_MS = 5_000
 const CONNECTION_DEADLINE_MS = 120_000
 
-export function useGameConnection(gameId: string) {
+export function useGameConnection(gameId: string, accountId: string | undefined) {
+  const [previousAccountId, setPreviousAccountId] = useState(accountId)
   const [connection, setConnection] = useState<GameConnection>('connecting')
   const [socket] = useState(() => createGameSocket(gameId, (code) => {
     setConnection(code === 'sessionUnavailable' ? 'sessionUnavailable' : 'unavailable')
   }))
+  if (previousAccountId !== accountId) {
+    setPreviousAccountId(accountId)
+    setConnection('connecting')
+  }
 
   useEffect(() => {
+    if (!accountId) return
     const onConnect = () => setConnection('connected')
     const onDisconnect = () => setConnection(socket.active ? 'reconnecting' : 'unavailable')
     const onConnectError = () => {
@@ -29,26 +35,26 @@ export function useGameConnection(gameId: string) {
       socket.off('connect_error', onConnectError)
       socket.disconnect()
     }
-  }, [socket])
+  }, [accountId, socket])
 
   useEffect(() => {
-    if (connection !== 'connecting' && connection !== 'reconnecting') return
+    if (!accountId || (connection !== 'connecting' && connection !== 'reconnecting')) return
     const timer = window.setTimeout(() => {
       setConnection((current) => current === connection ? 'slow' : current)
     }, SLOW_CONNECTION_MS)
     return () => window.clearTimeout(timer)
-  }, [connection])
+  }, [accountId, connection])
 
   const isTrying = connection === 'connecting' || connection === 'reconnecting' || connection === 'slow'
   useEffect(() => {
-    if (!isTrying) return
+    if (!accountId || !isTrying) return
     const timer = window.setTimeout(() => {
       if (socket.connected || !socket.active) return
       socket.disconnect()
       setConnection('unavailable')
     }, CONNECTION_DEADLINE_MS)
     return () => window.clearTimeout(timer)
-  }, [isTrying, socket])
+  }, [accountId, isTrying, socket])
 
   function retryConnection() {
     setConnection('connecting')
