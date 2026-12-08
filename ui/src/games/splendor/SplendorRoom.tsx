@@ -23,6 +23,7 @@ import {
 import { GameRoomHeader } from "../../components/GameRoomHeader";
 import { SplendorRoomSettingsDialog } from "./SplendorRoomSettingsDialog";
 import { translateRoom } from "../../i18n/roomText";
+import { translations } from "../../i18n/translations";
 import { SplendorBoard } from "./components/SplendorBoard";
 import {
 	SplendorPlayerArea,
@@ -215,7 +216,7 @@ export default function SplendorRoom({
 			<button type="button" className="secondary-button" onClick={() => {
 				setRoomSync(undefined);
 				setResumeAttempt((attempt) => attempt + 1);
-			}}>{messages.retry}</button>
+			}}>{translations[language].retry}</button>
 		</div>
 	);
 
