@@ -340,6 +340,7 @@ export function RoomChat({
 						<div className="flex gap-2">
 							<input
 								type="text"
+								autoFocus
 								aria-label={t("chatMessage")}
 								placeholder={t("chatMessage")}
 								value={draft}
