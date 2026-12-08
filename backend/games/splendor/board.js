@@ -1,9 +1,8 @@
 import { randomInt } from 'node:crypto'
-import { SPLENDOR_GEMS, SPLENDOR_MARKET_SIZE, SPLENDOR_NOBLES, SPLENDOR_TIERS } from '../../../shared/splendor-room.mjs'
+import { SPLENDOR_GEMS, SPLENDOR_MARKET_SIZE, SPLENDOR_TIERS } from '../../../shared/splendor-room.mjs'
+import { developmentCards, nobles } from './catalog.js'
 
 const games = new WeakMap()
-const cardsPerGem = { 1: 8, 2: 6, 3: 4 }
-const gems = SPLENDOR_GEMS.filter((gem) => gem !== 'gold')
 
 function shuffle(values) {
   const shuffled = [...values]
@@ -24,9 +23,7 @@ export function startBoard(room) {
   const decks = {}
   const market = {}
   for (const tier of SPLENDOR_TIERS) {
-    decks[tier] = shuffle(gems.flatMap((bonus) => Array.from(
-      { length: cardsPerGem[tier] }, (_, index) => ({ tier, bonus, number: index + 1 }),
-    )))
+    decks[tier] = shuffle(developmentCards(tier))
     market[tier] = decks[tier].splice(0, SPLENDOR_MARKET_SIZE)
   }
 
@@ -37,7 +34,7 @@ export function startBoard(room) {
     startedAt: Date.now(),
     firstPlayerId: firstPlayer.userId,
     firstPlayerName: firstPlayer.username,
-    nobles: shuffle(SPLENDOR_NOBLES).slice(0, players.length + 1),
+    nobles: shuffle(nobles).slice(0, players.length + 1),
     supply: Object.fromEntries(SPLENDOR_GEMS.map((gem) => [gem, gem === 'gold' ? 5 : tokensPerGem])),
   })
 }
@@ -45,10 +42,18 @@ export function startBoard(room) {
 export function roomBoard(room) {
   const game = games.get(room)
   if (!game) return null
-  const { decks, ...publicBoard } = game
+  const { decks, market, nobles, startedAt, firstPlayerId, firstPlayerName, supply } = game
   return {
-    ...publicBoard,
+    startedAt,
+    firstPlayerId,
+    firstPlayerName,
+    nobles: nobles.map(({ id }) => id),
+    market: Object.fromEntries(SPLENDOR_TIERS.map((tier) => [
+      tier,
+      market[tier].map(({ tier, bonus, number }) => ({ tier, bonus, number })),
+    ])),
     remaining: Object.fromEntries(SPLENDOR_TIERS.map((tier) => [tier, decks[tier].length])),
+    supply: { ...supply },
   }
 }
 
