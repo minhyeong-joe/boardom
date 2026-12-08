@@ -1,4 +1,4 @@
-import { randomInt } from 'node:crypto'
+import { randomInt, randomUUID } from 'node:crypto'
 import { SPLENDOR_GEMS, SPLENDOR_MARKET_SIZE, SPLENDOR_TIERS } from '../../../shared/splendor-room.mjs'
 import { developmentCards, nobles } from './catalog.js'
 import { createTurnPlayer } from './turns.js'
@@ -30,6 +30,7 @@ export function startBoard(room) {
 
   const tokensPerGem = { 2: 4, 3: 5, 4: 7 }[players.length]
   games.set(room, {
+    matchId: randomUUID(),
     decks,
     market,
     startedAt: Date.now(),
@@ -38,6 +39,7 @@ export function startBoard(room) {
     players: [...players.slice(firstSeat), ...players.slice(0, firstSeat)].map(createTurnPlayer),
     turnNumber: 1,
     phase: 'action',
+    finalRound: null,
     nobles: shuffle(nobles).slice(0, players.length + 1),
     supply: Object.fromEntries(SPLENDOR_GEMS.map((gem) => [gem, gem === 'gold' ? 5 : tokensPerGem])),
   })
