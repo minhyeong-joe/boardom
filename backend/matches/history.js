@@ -2,7 +2,7 @@ import { findActiveSession } from '../auth/sessions.js'
 import { sendAuthError } from '../auth/logging.js'
 import { VALE_GAME_ID } from '../games/vale-of-eternity/socket/game-id.js'
 import { valeHistoryStats } from '../games/vale-of-eternity/results.js'
-import { SPLENDOR_GAME_ID, splendorHistoryStats } from '../games/splendor/results.js'
+import { restoreLegacySplendorArtwork, SPLENDOR_GAME_ID, splendorHistoryStats } from '../games/splendor/results.js'
 import CompletedMatch from '../models/CompletedMatch.js'
 import { findRoomPeer } from '../realtime/room-profile.js'
 import { publicMatchOutcome, publicStandings } from './standings.js'
@@ -63,7 +63,8 @@ export async function getMatchHistoryDetail(req, res) {
   if (player !== undefined && !peer) return sendAuthError(res, 404, 'matchNotFound')
   const match = await CompletedMatch.findOne({ _id: matchId, 'players.userId': peer?.userId ?? session.userId }).lean()
   if (!match || (peer && !findRoomPeer(session.userId, player))) return sendAuthError(res, 404, 'matchNotFound')
-  res.json({
-    gameId: match.gameId, resultVersion: match.resultVersion, players: publicStandings(match.players),
-  })
+  const players = match.gameId === SPLENDOR_GAME_ID && match.resultVersion === 1
+    ? restoreLegacySplendorArtwork(match.players)
+    : match.players
+  res.json({ gameId: match.gameId, resultVersion: match.resultVersion, players: publicStandings(players) })
 }

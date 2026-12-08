@@ -315,5 +315,5 @@ test('Splendor can reach the threshold through a noble choice on the last seat w
   assert.equal(winner.userId, 'three')
   assert.equal(winner.rank, 1)
   assert.equal(winner.details.prestigePoints, 15)
-  assert.deepEqual(winner.details.claimedNobles, [{ requirements: isabella.requirements, prestigePoints: 3 }])
+  assert.deepEqual(winner.details.claimedNobles, [isabella])
 })

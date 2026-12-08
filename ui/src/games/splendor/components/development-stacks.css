@@ -1,0 +1,53 @@
+.splendor-development-stacks { display: flex; flex-wrap: wrap; align-items: flex-start; gap: .35rem; margin-top: .4rem; }
+.splendor-development-stacks[data-large="true"] {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  max-width: 38rem;
+}
+.splendor-development-stack {
+  --header-size: 1.3rem;
+  display: grid;
+  width: 2.9rem;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: .35rem;
+  background: transparent;
+  color: var(--room-ink, var(--ink));
+  text-align: start;
+}
+.splendor-development-stack:where(button) { cursor: pointer; }
+.splendor-development-stacks[data-large="true"] .splendor-development-stack {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+}
+.splendor-stacked-card {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 5 / 7;
+  object-fit: cover;
+  box-shadow: 0 .15rem .35rem var(--piece-shadow, var(--shadow));
+}
+.splendor-stacked-card + .splendor-stacked-card,
+.splendor-inspectable-card + .splendor-inspectable-card { margin-block-start: -111%; }
+.splendor-development-header {
+  position: relative;
+  display: flex;
+  min-height: var(--header-size);
+  align-items: center;
+  justify-content: space-between;
+  gap: .15rem;
+  padding: .05rem .35rem;
+  border: 1px solid var(--room-gold);
+  border-radius: .35rem;
+  background: var(--room-panel);
+  font-size: .78rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.splendor-development-header + .splendor-development-header { margin-top: -.15rem; }
+.splendor-development-header img { width: calc(var(--header-size) - .35rem); height: auto; }
+.splendor-development-stack:hover .splendor-development-header { border-color: var(--room-green); }

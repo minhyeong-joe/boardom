@@ -27,6 +27,10 @@ export function ModalDialog({ children, titleId, className, onClose, dismissible
       ref={dialog}
       aria-labelledby={titleId}
       className={className}
+      closedby={dismissible ? undefined : 'none'}
+      onKeyDown={(event) => {
+        if (!dismissible && event.key === 'Escape') event.preventDefault()
+      }}
       onCancel={(event) => {
         event.preventDefault()
         if (dismissible) onClose()

@@ -58,7 +58,7 @@ function MatchDetails({ matchId, playerId, language }: { matchId: string; player
       </Suspense>
     )
   }
-  if (match.gameId === 'splendor' && match.resultVersion === 1) {
+  if (match.gameId === 'splendor' && (match.resultVersion === 1 || match.resultVersion === 2)) {
     return (
       <Suspense fallback={loading}>
         <SplendorStandings players={match.players as SplendorStanding[]} language={language} />

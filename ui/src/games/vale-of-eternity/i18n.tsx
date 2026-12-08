@@ -1,7 +1,6 @@
 import { createContext, useContext, useMemo } from "react";
 import type { Card, Family, Phase } from "./types/game";
 import type { Language } from "../../i18n/translations";
-import type { EndEarlyVoteOutcome } from "./sockets/contract";
 
 export const ValeLanguageContext = createContext<Language>("en");
 
@@ -557,13 +556,6 @@ const TEXT = {
 } as const;
 
 export type TextKey = keyof typeof TEXT.en;
-
-export const endEarlyVoteMessages = {
-	passed: "endEarlyVotePassed",
-	rejected: "endEarlyVoteRejected",
-	expired: "endEarlyVoteExpired",
-	cancelled: "endEarlyVoteCancelled",
-} as const satisfies Record<EndEarlyVoteOutcome, TextKey>;
 
 function format(template: string, values?: Record<string, TemplateValue>) {
 	if (!values) return template;

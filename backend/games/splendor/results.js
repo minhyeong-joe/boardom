@@ -1,3 +1,6 @@
+import { SPLENDOR_TIERS } from '../../../shared/splendor-room.mjs'
+import { developmentCards, nobles } from './catalog.js'
+
 export const SPLENDOR_GAME_ID = 'splendor'
 
 export function getPrestige({ purchasedCards, claimedNobles }) {
@@ -5,10 +8,12 @@ export function getPrestige({ purchasedCards, claimedNobles }) {
 }
 
 function playerResult({ userId, displayName, avatarId, purchasedCards, claimedNobles }) {
-  const cards = purchasedCards.map(({ bonus, tier, prestigePoints }) => ({ bonus, tier, prestigePoints }))
-  const nobles = claimedNobles.map(({ requirements, prestigePoints }) => ({ requirements: { ...requirements }, prestigePoints }))
+  const cards = purchasedCards.map(({ id, bonus, tier, number, prestigePoints, cost }) => (
+    { id, bonus, tier, number, prestigePoints, cost: { ...cost } }
+  ))
+  const visited = claimedNobles.map(({ id, requirements, prestigePoints }) => ({ id, requirements: { ...requirements }, prestigePoints }))
   const prestigePoints = getPrestige({ purchasedCards, claimedNobles })
-  return { userId, displayName, avatarId, details: { prestigePoints, purchasedCards: cards, claimedNobles: nobles } }
+  return { userId, displayName, avatarId, details: { prestigePoints, purchasedCards: cards, claimedNobles: visited } }
 }
 
 /**
@@ -38,7 +43,29 @@ export function interruptedSplendorMatch(state, departingUserId, completedAt = n
 }
 
 function splendorMatch(state, completedAt, players) {
-  return { _id: state.matchId, gameId: SPLENDOR_GAME_ID, completedAt, resultVersion: 1, players }
+  return { _id: state.matchId, gameId: SPLENDOR_GAME_ID, completedAt, resultVersion: 2, players }
+}
+
+const legacyCardKey = ({ tier, bonus, prestigePoints }) => `${tier}:${bonus}:${prestigePoints}`
+const legacyCards = new Map()
+for (const card of SPLENDOR_TIERS.flatMap(developmentCards)) {
+  const key = legacyCardKey(card)
+  legacyCards.set(key, legacyCards.has(key) ? null : card)
+}
+
+const nobleKey = ({ prestigePoints, requirements }) => JSON.stringify([prestigePoints, Object.entries(requirements).sort()])
+const legacyNobles = new Map(nobles.map((noble) => [nobleKey(noble), noble]))
+
+export function restoreLegacySplendorArtwork(players) {
+  return players.map((player) => ({
+    ...player,
+    details: {
+      ...player.details,
+      // Multiple development cards can have the same recorded tier, bonus and prestige.
+      purchasedCards: player.details.purchasedCards.map((card) => legacyCards.get(legacyCardKey(card)) ?? card),
+      claimedNobles: player.details.claimedNobles.map((noble) => legacyNobles.get(nobleKey(noble)) ?? noble),
+    },
+  }))
 }
 
 export function persistSplendorMatch(saveMatch, match) {

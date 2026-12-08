@@ -4,7 +4,7 @@ import { publicStandings } from '../../matches/standings.js'
 import { roomMembers } from '../../realtime/rooms/store.js'
 import { getBoard } from './board.js'
 import { getPrestige } from './results.js'
-import { getActivePlayer, getBonuses, getRound, getTurnOptions } from './turns.js'
+import { getActivePlayer, getAffordableCardIds, getBonuses, getRound, getTurnOptions } from './turns.js'
 
 function publicState(room, game) {
   const { matchId, revision, startedAt, firstPlayerId, turnNumber, phase, finalRound, market, supply, nobles, history } = game
@@ -31,6 +31,9 @@ function publicState(room, game) {
       bonuses: getBonuses(player),
       prestigePoints: getPrestige(player),
       reservedCount: player.reservedCards.length,
+      reservations: player.reservedCards.map((card) =>
+        player.revealedReservations.has(card.id) ? { card } : { tier: card.tier },
+      ),
     })),
     history,
     ...(game.result && { finalStandings: publicStandings(game.result.players) }),
@@ -39,9 +42,20 @@ function publicState(room, game) {
 
 function playerState(state, game, userId) {
   const player = game.players.find((entry) => entry.userId === userId)
-  return player
-    ? { ...state, you: { userId, reservedCards: player.reservedCards, turnOptions: getTurnOptions(game, player) } }
-    : { ...state, you: null }
+  if (!player) return { ...state, you: null }
+  const reservedCards = player.reservedCards.map((card) => ({
+    ...card,
+    hidden: !player.revealedReservations.has(card.id),
+  }))
+  return {
+    ...state,
+    you: {
+      userId,
+      reservedCards,
+      ...getAffordableCardIds(game, player),
+      turnOptions: getTurnOptions(game, player),
+    },
+  }
 }
 
 export function gameView(room, userId) {

@@ -5,19 +5,7 @@ import type { ValeStanding } from '../../../../../shared/match-history';
 
 // ********** Room Payload Types **********
 
-export type RoomVoteRequest = { kind: 'kick'; targetUserId: string } | { kind: 'end-early' };
-export type EndEarlyVoteOutcome = 'passed' | 'rejected' | 'expired' | 'cancelled';
-
-export interface RoomVoteState {
-    roomId: string;
-    vote: {
-        id: string;
-        kind: RoomVoteRequest['kind'];
-        targetName?: string;
-        remainingMs: number;
-        hasVoted: boolean;
-    } | null;
-}
+export type { EndEarlyVoteOutcome, RoomVoteRequest, RoomVoteState } from '../../../../../shared/room-votes.mjs';
 
 export type FirstPlayerMode = 'rotating' | 'randomized';
 

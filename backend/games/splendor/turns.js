@@ -1,8 +1,7 @@
-import { SPLENDOR_GEMS, SPLENDOR_TIERS } from '../../../shared/splendor-room.mjs'
+import { SPLENDOR_GEMS, SPLENDOR_TIERS, SPLENDOR_TOKEN_LIMIT } from '../../../shared/splendor-room.mjs'
 import { completedSplendorMatch, getPrestige } from './results.js'
 
 const gemColors = SPLENDOR_GEMS.filter((gem) => gem !== 'gold')
-const tokenLimit = 10
 const reservationLimit = 3
 const pairMinimumSupply = 4
 const prestigeTarget = 15
@@ -14,6 +13,7 @@ export function createTurnPlayer({ userId, username, avatarId }) {
     avatarId,
     tokens: Object.fromEntries(SPLENDOR_GEMS.map((gem) => [gem, 0])),
     reservedCards: [],
+    revealedReservations: new Set(),
     purchasedCards: [],
     claimedNobles: [],
   }
@@ -24,8 +24,8 @@ export function getActivePlayer(game) {
   return game.players[(game.turnNumber - 1) % game.players.length]
 }
 
-export function getRound(game) {
-  return Math.ceil(game.turnNumber / game.players.length)
+export function getRound(game, turnNumber = game.turnNumber) {
+  return Math.ceil(turnNumber / game.players.length)
 }
 
 export function getBonuses(player) {
@@ -42,7 +42,7 @@ function tokenCounts(value) {
   if (!isRecord(value)) return null
   const counts = Object.entries(value)
   if (counts.some(([gem, count]) =>
-    !SPLENDOR_GEMS.includes(gem) || !Number.isSafeInteger(count) || count < 0 || count > tokenLimit,
+    !SPLENDOR_GEMS.includes(gem) || !Number.isSafeInteger(count) || count < 0 || count > SPLENDOR_TOKEN_LIMIT,
   )) return null
   return Object.fromEntries(counts)
 }
@@ -108,9 +108,10 @@ function reserveCard(game, player, { source, tier, cardId }) {
   }
 
   player.reservedCards.push(card)
+  if (source === 'market') player.revealedReservations.add(card.id)
   const gold = game.supply.gold > 0 ? 1 : 0
   if (gold) transferTokens(game.supply, player.tokens, { gold })
-  return { source, tier: card.tier, gold }
+  return { source, tier: card.tier, gold, ...(source === 'market' && { card }) }
 }
 
 function discountedCost(card, bonuses) {
@@ -123,6 +124,23 @@ function defaultPayment(cost, tokens) {
   const payment = Object.fromEntries(gemColors.map((gem) => [gem, Math.min(cost[gem], tokens[gem])]))
   payment.gold = countTokens(cost) - countTokens(payment)
   return payment
+}
+
+function affordablePurchase(card, tokens, bonuses) {
+  const cost = discountedCost(card, bonuses)
+  const payment = defaultPayment(cost, tokens)
+  return payment.gold <= tokens.gold ? { cost, payment } : null
+}
+
+export function getAffordableCardIds(game, player) {
+  const bonuses = getBonuses(player)
+  const affordableIds = (cards) => cards.flatMap((card) =>
+    card && affordablePurchase(card, player.tokens, bonuses) ? [card.id] : [],
+  )
+  return {
+    affordableMarketCardIds: affordableIds(Object.values(game.market).flat()),
+    affordableReservedCardIds: affordableIds(player.reservedCards),
+  }
 }
 
 function isValidPayment(cost, inventory, payment) {
@@ -145,8 +163,11 @@ function purchaseCard(game, player, { source, cardId, payment }) {
   transferTokens(player.tokens, game.supply, spent)
   player.purchasedCards.push(card)
   if (target) refillMarket(game, target)
-  else player.reservedCards.splice(reservedIndex, 1)
-  return { source, cardId, payment: spent }
+  else {
+    player.reservedCards.splice(reservedIndex, 1)
+    player.revealedReservations.delete(cardId)
+  }
+  return { source, cardId, card, payment: spent }
 }
 
 function availableActions(game, player) {
@@ -159,9 +180,8 @@ function availableActions(game, player) {
   const purchase = []
   for (const [source, cards] of [['market', market], ['reserved', player.reservedCards]]) {
     for (const card of cards) {
-      const cost = discountedCost(card, bonuses)
-      const payment = defaultPayment(cost, player.tokens)
-      if (payment.gold <= player.tokens.gold) purchase.push({ source, cardId: card.id, cost, payment })
+      const quote = affordablePurchase(card, player.tokens, bonuses)
+      if (quote) purchase.push({ source, cardId: card.id, ...quote })
     }
   }
   return {
@@ -179,7 +199,7 @@ function availableActions(game, player) {
 export function getTurnOptions(game, player) {
   if (getActivePlayer(game) !== player) return null
   if (game.phase === 'action') return { type: 'action', ...availableActions(game, player) }
-  if (game.phase === 'return-tokens') return { type: 'return-tokens', count: countTokens(player.tokens) - tokenLimit }
+  if (game.phase === 'return-tokens') return { type: 'return-tokens', count: countTokens(player.tokens) - SPLENDOR_TOKEN_LIMIT }
   return { type: 'choose-noble', nobleIds: getEligibleNobles(game, player).map(({ id }) => id) }
 }
 
@@ -230,14 +250,15 @@ const actions = new Map([
 
 function recordAction(game, player, { type }, details, turnNumber, claimedCount) {
   game.revision++
-  const claimedNobleId = player.claimedNobles[claimedCount]?.id
+  const claimedNoble = player.claimedNobles[claimedCount]
   game.history.push({
     revision: game.revision,
     turnNumber,
+    round: getRound(game, turnNumber),
     userId: player.userId,
     type,
     ...details,
-    ...(claimedNobleId && { claimedNobleId }),
+    ...(claimedNoble && { claimedNobleId: claimedNoble.id, claimedNoble }),
   })
   return { ok: true }
 }
@@ -257,7 +278,7 @@ export function applyTurnAction(game, userId, action) {
   if (game.phase === 'return-tokens') {
     if (action.type !== 'return-tokens') return { ok: false, code: 'RETURN_TOKENS_REQUIRED' }
     const returned = tokenCounts(action.tokens)
-    const excess = countTokens(player.tokens) - tokenLimit
+    const excess = countTokens(player.tokens) - SPLENDOR_TOKEN_LIMIT
     if (!returned || countTokens(returned) !== excess || !hasCounts(player.tokens, returned)) {
       return { ok: false, code: 'INVALID_RETURN' }
     }
@@ -281,7 +302,7 @@ export function applyTurnAction(game, userId, action) {
   const details = apply(game, player, action)
   if (typeof details === 'string') return { ok: false, code: details }
 
-  if (countTokens(player.tokens) > tokenLimit) game.phase = 'return-tokens'
+  if (countTokens(player.tokens) > SPLENDOR_TOKEN_LIMIT) game.phase = 'return-tokens'
   else resolveNobleVisit(game, player)
   return recordAction(game, player, action, details, turnNumber, claimedCount)
 }

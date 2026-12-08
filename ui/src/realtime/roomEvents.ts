@@ -1,3 +1,5 @@
+import type { EndEarlyVoteOutcome } from '../../../shared/room-votes.mjs'
+
 // ********** Lobby Events **********
 
 export const LobbyEvents = {
@@ -55,8 +57,6 @@ export const ChatEvents = {
   SEND: 'chat:send',
   ENTRY: 'chat:entry',
 } as const
-
-type EndEarlyVoteOutcome = 'passed' | 'rejected' | 'expired' | 'cancelled';
 
 export type ChatEntry = {
     id: number;

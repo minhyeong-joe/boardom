@@ -1,4 +1,5 @@
-import type { SplendorDevelopment, SplendorGem, SplendorNoble, SplendorStanding } from './splendor-match'
+import type { MatchStanding } from './match-history'
+import type { SplendorDevelopment, SplendorGem, SplendorNoble } from './splendor-match'
 import type { SplendorCardReference, SplendorNobleId, SplendorTier, SplendorToken } from './splendor-room.mjs'
 
 export const SplendorGameEvents: Readonly<{
@@ -38,6 +39,13 @@ export type SplendorCard = SplendorCardReference & SplendorDevelopment & {
   cost: Partial<Record<SplendorGem, number>>
 }
 export type SplendorNobleTile = SplendorNoble & { id: SplendorNobleId }
+export type SplendorPublicReservation = { card: SplendorCard; tier?: never } | { tier: SplendorTier; card?: never }
+export type SplendorOwnedReservation = SplendorCard & { hidden: boolean }
+export type SplendorGameStanding = MatchStanding<{
+  prestigePoints: number
+  purchasedCards: SplendorCard[]
+  claimedNobles: SplendorNobleTile[]
+}>
 
 type TurnOptions =
   | {
@@ -53,13 +61,16 @@ type TurnOptions =
 export type SplendorHistoryEntry = {
   revision: number
   turnNumber: number
+  round: number
   userId: string
   claimedNobleId?: SplendorNobleId
+  claimedNoble?: SplendorNobleTile
 } & (
   | { type: 'take-tokens' | 'return-tokens'; tokens: TokenCounts }
-  | { type: 'reserve-card'; source: 'market' | 'deck'; tier: SplendorTier; gold: 0 | 1 }
-  | { type: 'purchase-card'; source: PurchaseSource; cardId: string; payment: TokenCounts }
-  | { type: 'choose-noble'; claimedNobleId: SplendorNobleId }
+  | { type: 'reserve-card'; source: 'market'; tier: SplendorTier; card: SplendorCard; gold: 0 | 1 }
+  | { type: 'reserve-card'; source: 'deck'; tier: SplendorTier; gold: 0 | 1 }
+  | { type: 'purchase-card'; source: PurchaseSource; cardId: string; card: SplendorCard; payment: TokenCounts }
+  | { type: 'choose-noble'; claimedNobleId: SplendorNobleId; claimedNoble: SplendorNobleTile }
   | { type: 'pass' }
 )
 
@@ -86,11 +97,20 @@ export type SplendorGameState = {
     bonuses: Record<SplendorGem, number>
     prestigePoints: number
     reservedCount: number
+    /** A blind reservation exposes only which tier was drawn. */
+    reservations: SplendorPublicReservation[]
   }[]
   history: SplendorHistoryEntry[]
   /** Null for spectators. Turn options are only sent to the active player. */
-  you: { userId: string; reservedCards: SplendorCard[]; turnOptions: TurnOptions | null } | null
-  finalStandings?: SplendorStanding[]
+  you: {
+    userId: string
+    reservedCards: SplendorOwnedReservation[]
+    /** Affordable with the current inventory, even outside this player's turn. */
+    affordableMarketCardIds: string[]
+    affordableReservedCardIds: string[]
+    turnOptions: TurnOptions | null
+  } | null
+  finalStandings?: SplendorGameStanding[]
 }
 
 export type SplendorGameEnded = {
@@ -98,7 +118,7 @@ export type SplendorGameEnded = {
   matchId: string
   reason: 'player_left' | 'ended_early' | 'session_expired'
   username?: string
-  finalStandings?: SplendorStanding[]
+  finalStandings?: SplendorGameStanding[]
 }
 
 /** Clients receive state on start, after an action, and when joining or resuming an active room. */

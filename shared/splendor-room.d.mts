@@ -2,12 +2,13 @@ import type { SplendorGem } from './splendor-match'
 
 export const SPLENDOR_START_EVENT: 'game:start'
 export const SPLENDOR_TIERS: readonly [3, 2, 1]
-export const SPLENDOR_GEMS: readonly ['sapphire', 'diamond', 'emerald', 'ruby', 'onyx', 'gold']
+export const SPLENDOR_GEMS: readonly ['diamond', 'sapphire', 'emerald', 'ruby', 'onyx', 'gold']
 export const SPLENDOR_NOBLES: readonly [
   'catherine', 'elisabeth', 'isabella', 'machiavelli', 'suleiman', 'anne', 'charles', 'francis', 'henry', 'mary',
 ]
 export const SPLENDOR_MARKET_SIZE: 4
 export const SPLENDOR_MAX_NOBLES: 5
+export const SPLENDOR_TOKEN_LIMIT: 10
 
 export type SplendorTier = typeof SPLENDOR_TIERS[number]
 export type SplendorToken = typeof SPLENDOR_GEMS[number]
