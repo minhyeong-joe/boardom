@@ -4,7 +4,7 @@ import type { Language } from "../i18n/translations";
 import type { GameConnection } from "../realtime/useGameConnection";
 import type { LobbyRoom } from "../realtime/useRoomLobby";
 
-type LobbyLabel = "gameConnecting" | "searchRooms" | "createRoom" | "rooms" | "roomName" | "host" | "players" | "firstPlayerMode" | "status" | "access" | "spectators" | "waiting" | "private" | "public" | "noRooms" | "waitingForRooms" | "join" | "joinAsSpectator" | "inProgress" | "gameOver";
+type LobbyLabel = "searchRooms" | "createRoom" | "rooms" | "roomName" | "host" | "players" | "firstPlayerMode" | "status" | "access" | "spectators" | "waiting" | "private" | "public" | "noRooms" | "join" | "joinAsSpectator" | "inProgress" | "gameOver";
 
 export function RoomLobbyList<Room extends LobbyRoom>({
 	rooms, language, connection, busy = false, className = "p-3 sm:p-6", t, roomsAvailable, firstPlayerLabel, onCreate, onJoin,
@@ -108,7 +108,7 @@ export function RoomLobbyList<Room extends LobbyRoom>({
 			<div className="rounded-xl border border-line bg-paper p-3 shadow-sm sm:p-6">
 				<div className="mb-4 flex flex-wrap items-center justify-between gap-3 sm:mb-6">
 					<p className="m-0 text-sm text-muted" role="status">
-						{connection === "connected" ? roomsAvailable(filteredRooms.length) : t("gameConnecting")}
+						{connection === "connected" && roomsAvailable(filteredRooms.length)}
 					</p>
 					<div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:gap-3">
 						<div className="relative min-w-28 flex-1 sm:flex-none">
@@ -143,12 +143,12 @@ export function RoomLobbyList<Room extends LobbyRoom>({
 							</tr>
 						</thead>
 						<tbody className="divide-y divide-line">
-							{filteredRooms.length === 0 && (
+							{connection === "connected" && filteredRooms.length === 0 && (
 								<tr>
 									<td colSpan={7} className="py-9 text-center text-sm text-muted">
 										<div className="flex flex-col items-center gap-2">
 											<SearchX size={26} aria-hidden="true" />
-											<span>{t(connection === "connected" ? "noRooms" : "waitingForRooms")}</span>
+											<span>{t("noRooms")}</span>
 										</div>
 									</td>
 								</tr>

@@ -143,7 +143,7 @@ export default function Lobby() {
 					rooms={rooms}
 					language={lang}
 					connection={connection}
-					t={(key) => t(key === "rooms" ? "roomName" : key === "waitingForRooms" ? "gameConnecting" : key)}
+					t={(key) => t(key === "rooms" ? "roomName" : key)}
 					roomsAvailable={(count) => t("roomsAvailable", { count, plural: count === 1 ? "" : "s" })}
 					firstPlayerLabel={(mode) => t(mode ?? "rotating")}
 					onCreate={handleCreateRoom}

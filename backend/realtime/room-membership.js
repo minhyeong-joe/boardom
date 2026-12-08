@@ -48,8 +48,11 @@ export async function acquireRoomMembership(userId, onExpire) {
 
   function expire() {
     if (releaseRequest) return
-    onExpire()
-    void release()
+    try {
+      onExpire()
+    } finally {
+      void release()
+    }
   }
 
   function isActive() {

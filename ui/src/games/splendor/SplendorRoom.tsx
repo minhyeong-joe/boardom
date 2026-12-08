@@ -58,6 +58,8 @@ export default function SplendorRoom({
 	const [room, setRoom] = useState<SplendorRoomDetail | null>(() =>
 		state?.roomDetail?.id === roomId ? state.roomDetail : null,
 	);
+	const [resumeAttempt, setResumeAttempt] = useState(0);
+	const [roomSync, setRoomSync] = useState<{ roomId: string | undefined; socketId: string; ok: boolean }>();
 	const [leaving, setLeaving] = useState(false);
 	const [starting, setStarting] = useState(false);
 	const [editing, setEditing] = useState(false);
@@ -66,14 +68,17 @@ export default function SplendorRoom({
 	const [profileMemberId, setProfileMemberId] = useState<string>();
 	const dockPanelId = useId();
 	const hasRoom = room?.id === roomId;
+	const currentSync = roomSync?.roomId === roomId && roomSync?.socketId === socket.id ? roomSync : undefined;
+	const roomReady = connection === "connected" && currentSync?.ok === true;
+	const syncFailed = connection === "connected" && currentSync?.ok === false;
 	const roomLabels = splendorRoomText[language];
 	const messages = translations[language];
 
 	useEffect(() => {
-		if (hasRoom && connection === "connected" && socket.connected) {
+		if (hasRoom && roomReady && socket.connected) {
 			socket.emit(RoomEvents.SET_IDLE, { roomId, isIdle: accountPageOpen });
 		}
-	}, [accountPageOpen, connection, hasRoom, roomId, socket]);
+	}, [accountPageOpen, roomReady, hasRoom, roomId, socket]);
 
 	useEffect(() => {
 		if (!hasRoom) return;
@@ -127,17 +132,23 @@ export default function SplendorRoom({
 			if (event.roomId === roomId) returnToLobby("SPECTATING_DISABLED");
 		};
 		const resume = async () => {
+			const socketId = socket.id;
+			if (!socketId) return;
 			try {
 				const result: RoomResult<{ roomDetail: SplendorRoomDetail }> =
 					await socket
 						.timeout(5_000)
 						.emitWithAck(RoomEvents.RESUME, { roomId });
-				if (!mounted) return;
-				if (result.ok) update(result);
-				else returnToLobby(result.code);
+				if (!mounted || socket.id !== socketId) return;
+				if (result.ok) {
+					update(result);
+					setRoomSync({ roomId, socketId, ok: true });
+				} else {
+					returnToLobby(result.code);
+				}
 			} catch {
-				if (mounted && socket.connected)
-					toast.error(labels.roomRequestTimeout, { position: "top-right" });
+				if (mounted && socket.id === socketId)
+					setRoomSync({ roomId, socketId, ok: false });
 			}
 		};
 
@@ -163,10 +174,10 @@ export default function SplendorRoom({
 			socket.off(RoomEvents.PLAYER_RECONNECTING, reconnecting);
 			socket.off("connect", resume);
 		};
-	}, [labels.roomRequestTimeout, language, navigate, roomId, socket]);
+	}, [language, navigate, resumeAttempt, roomId, socket]);
 
 	async function start() {
-		if (!socket.connected || starting) return;
+		if (!socket.connected || !roomReady || starting) return;
 		setStarting(true);
 		try {
 			const result: RoomResult<{ roomDetail: SplendorRoomDetail }> =
@@ -186,7 +197,7 @@ export default function SplendorRoom({
 	}
 
 	async function leave(destination: string) {
-		if (!socket.connected || leaving) return;
+		if (!socket.connected || !roomReady || leaving) return;
 		setLeaving(true);
 		try {
 			const result: RoomResult = await socket
@@ -206,13 +217,23 @@ export default function SplendorRoom({
 		}
 	}
 
+	const syncError = syncFailed && (
+		<div className="mb-3 flex flex-wrap items-center gap-3 rounded-lg border border-line bg-paper p-3">
+			<p role="status" className="m-0">{labels.roomRequestTimeout}</p>
+			<button type="button" className="secondary-button" onClick={() => {
+				setRoomSync(undefined);
+				setResumeAttempt((attempt) => attempt + 1);
+			}}>{messages.retry}</button>
+		</div>
+	);
+
 	if (!hasRoom || !room)
 		return (
 			<>
 				<Link className="game-back-link" to={SPLENDOR_LOBBY_PATH}>
 					<ArrowLeft size={18} aria-hidden="true" /> {labels.backToLobby}
 				</Link>
-				<p role="status">{labels.gameConnecting}</p>
+				{syncError || (connection === "connected" && <p role="status">{labels.roomConnecting}</p>)}
 			</>
 		);
 
@@ -220,7 +241,7 @@ export default function SplendorRoom({
 	const members = [...room.players, ...room.spectators];
 	const profileMember = members.find((member) => member.userId === profileMemberId);
 	const spectator = room.spectators.some((member) => member.userId === user.id);
-	const connected = connection === "connected" && !leaving;
+	const connected = roomReady && !leaving;
 	const role = player ? "spectator" : "player";
 
 	const board = room.board ?? null;
@@ -248,6 +269,7 @@ export default function SplendorRoom({
 
 	return (
 		<>
+			{syncError}
 			{!accountPageOpen && <GameRoomHeader
 				identity={
 					<>
@@ -348,7 +370,7 @@ export default function SplendorRoom({
 						setPanel((current) => (current === "history" ? null : "history"))
 					}
 				/>
-				{roomId && (
+				{roomId && roomReady && (
 					<RoomChat
 						key={roomId}
 						socket={socket}

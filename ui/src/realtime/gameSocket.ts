@@ -1,7 +1,10 @@
 import { io } from 'socket.io-client'
-import { getSocketTicket } from '../api/authApi'
+import { AuthError, getSocketTicket } from '../api/authApi'
 
-export function createGameSocket(gameId: string) {
+export function createGameSocket(
+  gameId: string,
+  onAuthRejected: (code: 'sessionUnavailable' | 'forbiddenOrigin') => void,
+) {
   const origin = import.meta.env.VITE_SOCKET_URL || window.location.origin
   let attempt = 0
   const socket = io(new URL(`/${encodeURIComponent(gameId)}`, origin).href, {
@@ -12,14 +15,24 @@ export function createGameSocket(gameId: string) {
     auth(send) {
       const connection = ++attempt
       const engine = socket.io.engine
-      const sendForCurrentConnection = (auth: { ticket?: string }) => {
-        if (connection === attempt && socket.active && socket.io.engine === engine && engine.readyState === 'open') {
-          send(auth)
-        }
-      }
+      const isCurrentConnection = () =>
+        connection === attempt && socket.active && socket.io.engine === engine && engine.readyState === 'open'
+
       void getSocketTicket().then(
-        (ticket) => sendForCurrentConnection({ ticket }),
-        () => sendForCurrentConnection({}),
+        (ticket) => {
+          if (isCurrentConnection()) send({ ticket })
+        },
+        (error: unknown) => {
+          if (!isCurrentConnection()) return
+          if (error instanceof AuthError && (error.code === 'sessionUnavailable' || error.code === 'forbiddenOrigin')) {
+            socket.disconnect()
+            onAuthRejected(error.code)
+            return
+          }
+          // A timeout or upstream failure can happen while the service wakes up.
+          // Close the transport so the Manager retries with a fresh ticket.
+          engine.close()
+        },
       )
     },
   })

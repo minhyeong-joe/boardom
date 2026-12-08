@@ -475,7 +475,7 @@ test('expired tickets are rejected and established sockets close when their acco
   assert.equal((await postAuth(origin, 'socket-ticket', expiring.cookie)).status, 401)
 })
 
-test('shared room membership blocks renames and room entry refreshes older lobby identities', { timeout: 8_000 }, async (t) => {
+test('room entry honors remote leases and refreshes older lobby identities', { timeout: 8_000 }, async (t) => {
   const createSession = testAccounts(t)
   const host = { id: 'name-host', displayName: 'Host' }
   const viewer = { id: 'name-viewer', displayName: 'Viewer' }
@@ -491,17 +491,21 @@ test('shared room membership blocks renames and room entry refreshes older lobby
     : { collation: async () => null })
   t.mock.method(User, 'findOneAndUpdate', async ({ _id, $expr }, update) => {
     assert.deepEqual($expr, outsideRoomFilter.$expr)
-    if (memberships.has(_id)) return null
+    const now = Date.now()
+    if (memberships.get(_id)?.expiresAt > now) return null
     const user = users.get(_id)
     if (Array.isArray(update)) {
-      memberships.set(_id, update[0].$set.roomMembership.token)
+      const { token, expiresAt } = update[0].$set.roomMembership
+      const [clock, duration] = expiresAt.$add
+      assert.equal(clock, '$$NOW')
+      memberships.set(_id, { token, expiresAt: now + duration })
       return { ...user }
     }
     return Object.assign(user, update.$set)
   })
   t.mock.method(User, 'updateOne', async ({ _id, 'roomMembership.token': token }, { $unset }) => {
     assert.equal($unset.roomMembership, 1)
-    if (memberships.get(_id) === token) memberships.delete(_id)
+    if (memberships.get(_id)?.token === token) memberships.delete(_id)
   })
   t.mock.method(User, 'findByIdAndUpdate', async (_id, { $set }) => Object.assign(host, $set))
   const { origin, newClient } = await startServer(t, { socketAccess: createSocketAccess(), acquireMembership: acquireRoomMembership })
@@ -517,13 +521,13 @@ test('shared room membership blocks renames and room entry refreshes older lobby
     })
   }
 
-  memberships.set(host.id, 'room-on-another-worker')
+  memberships.set(host.id, { token: 'room-on-another-worker', expiresAt: Date.now() + 90_000 })
   const remoteRename = await edit(otherHostSession, { displayName: 'New Name' })
   assert.equal(remoteRename.status, 409)
   assert.deepEqual(await remoteRename.json(), { error: 'displayNameChangeUnavailable' })
   const remoteRoom = await request(hostSocket, RoomEvents.CREATE, { name: 'Remote membership check' })
   assert.equal(remoteRoom.code, 'ROOM_MEMBERSHIP_UNAVAILABLE')
-  memberships.delete(host.id)
+  memberships.get(host.id).expiresAt = Date.now() - 1
 
   const { roomDetail: { id: roomId } } = await request(hostSocket, RoomEvents.CREATE, {
     name: 'Display names', maxPlayers: 2, allowSpectators: true,
