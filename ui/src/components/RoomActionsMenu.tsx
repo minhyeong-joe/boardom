@@ -60,7 +60,7 @@ export function RoomActionsMenu({ info, t, disabled, onSettings, onEndEarly, onL
             </button>
           )}
           {onEndEarly && (
-            <button type="button" className={actionClass} aria-haspopup="dialog" onClick={() => runAction(onEndEarly)}>
+            <button type="button" className={actionClass} aria-haspopup="dialog" disabled={disabled} onClick={() => runAction(onEndEarly)}>
               {t("endEarly")}
             </button>
           )}

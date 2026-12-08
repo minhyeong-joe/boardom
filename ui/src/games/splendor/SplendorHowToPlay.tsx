@@ -1,4 +1,5 @@
 import { ArrowUpRight } from "lucide-react";
+import { SPLENDOR_GEMS } from "../../../../shared/splendor-room.mjs";
 import { HowToPlayBanner } from "../../components/HowToPlayBanner";
 import { translations, type Language } from "../../i18n/translations";
 import { AssetDetails } from "./components/AssetDetails";
@@ -6,7 +7,6 @@ import { Card } from "./components/Card";
 import { Gem } from "./components/Gem";
 import { Noble } from "./components/Noble";
 import {
-	splendorGems,
 	splendorRules,
 	splendorText,
 	type GemName,
@@ -23,7 +23,7 @@ const exampleCard = {
 const exampleNoble = {
 	id: "catherine",
 	prestige: 3,
-	requirements: ["emerald", "sapphire", "ruby"],
+	requirements: ["sapphire", "emerald", "ruby"],
 	amount: 3,
 } as const;
 
@@ -184,8 +184,8 @@ export function SplendorRuleBookContent({ language, rulebookUrl }: {
 					<li className={actionClass}>
 						<div className={exampleClass}>
 							{gemExample("diamond")}
-							{gemExample("emerald")}
 							{gemExample("sapphire")}
+							{gemExample("emerald")}
 						</div>
 						<div>
 							<h3 className="font-bold">{rules.takeDifferentTitle}</h3>
@@ -281,13 +281,18 @@ export function SplendorRuleBookContent({ language, rulebookUrl }: {
 									</dt>
 									<dd className="m-0 ms-9 text-muted">
 										{anatomyDescriptions[part.id]}
+										{part.id === "card-bonus" && (
+											<p className="mt-2 mb-0 rounded-md border border-line bg-raised p-2 text-sm text-ink">
+												{rules.bonusRuleNote}
+											</p>
+										)}
 									</dd>
 								</div>
 							))}
 						</dl>
 						<p className={reminderClass}>
 							<strong>{labels.reminder}.</strong>{" "}
-							{rules.discountExample(
+							{rules.paymentExample(
 								gemAmount(exampleCard.costGem, 2),
 								gemAmount(exampleCard.costGem, exampleCard.cost - 2),
 							)}
@@ -295,7 +300,7 @@ export function SplendorRuleBookContent({ language, rulebookUrl }: {
 					</div>
 				</div>
 				<ul className="mt-5 flex flex-wrap gap-x-5 gap-y-2 rounded-lg border border-line p-3 text-sm text-muted">
-					{splendorGems.map((gem) => (
+					{SPLENDOR_GEMS.map((gem) => (
 						<li key={gem} className="flex items-center gap-1.5">
 							<Gem gem={gem} alt="" className="size-9 object-contain" />
 							{labels.gems[gem]}
@@ -308,7 +313,7 @@ export function SplendorRuleBookContent({ language, rulebookUrl }: {
 				<h2 className={headingClass}>{labels.nobles}</h2>
 				<div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:gap-6">
 					<AssetDetails
-						label={labels.catherine}
+						label={labels.nobleNames.catherine}
 						details={
 							<dl className="m-0 mt-2 grid gap-1 border-t border-line pt-2">
 								<dt>{labels.prestige}</dt>

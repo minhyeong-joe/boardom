@@ -1,4 +1,12 @@
+import type { EndEarlyVoteOutcome } from "../../../shared/room-votes.mjs";
 import type { Language } from "./translations";
+
+export const endEarlyVoteMessages = {
+  passed: "endEarlyVotePassed",
+  rejected: "endEarlyVoteRejected",
+  expired: "endEarlyVoteExpired",
+  cancelled: "endEarlyVoteCancelled",
+} as const satisfies Record<EndEarlyVoteOutcome, RoomTextKey>;
 
 export const roomText = {
   en: {
@@ -23,6 +31,8 @@ export const roomText = {
     chatUnread: "New chat activity",
     closeMenu: "Close menu",
     endEarly: "End Early",
+    endEarlyQuestion: "End the game early? If every player agrees, the game will be discarded with no match history entry or forfeit penalty.",
+    endEarlyVoteStarted: "A vote to end the game early has started.",
     endEarlyVoteCancelled: "The vote to end the game early was cancelled.",
     endEarlyVoteExpired: "The vote to end the game early timed out. Unanswered votes counted as No.",
     endEarlyVotePassed: "The vote to end the game early passed. The match was discarded without a result or forfeit.",
@@ -30,6 +40,9 @@ export const roomText = {
     firstPlayerMode: "First player",
     host: "Host",
     hostBadge: "HOST",
+    kickVote: "Kick Vote",
+    kickVoteQuestion: "Kick {name} out of the room? Every other player must agree.",
+    kickVoteInGameQuestion: "Kick {name} out of the room? If every other player agrees, the match will be discarded with no match history entry or forfeit penalty.",
     leave: "Leave",
     leaveConfirm: "Are you sure you want to leave?",
     memberIdle: "Away from the room",
@@ -49,7 +62,14 @@ export const roomText = {
     spectatorsAllowed: "Spectators allowed",
     spectatorsNotAllowed: "Spectators not allowed",
     startGame: "Start Game",
+    startVote: "Start vote",
     takeSeat: "Take a seat",
+    voteActive: "A vote is already in progress.",
+    voteNo: "No",
+    voteTimeRemaining: "Seconds left to vote",
+    voteUnavailable: "This vote is no longer available.",
+    voteWaiting: "Waiting for the other players to vote…",
+    voteYes: "Yes",
   },
   ko: {
     cancel: "취소",
@@ -73,6 +93,8 @@ export const roomText = {
     chatUnread: "새 채팅 활동",
     closeMenu: "메뉴 닫기",
     endEarly: "조기 종료",
+    endEarlyQuestion: "게임을 조기 종료할까요? 모든 플레이어가 동의하면 게임이 폐기되며 경기 기록이나 탈주 페널티가 남지 않습니다.",
+    endEarlyVoteStarted: "게임 조기 종료 투표가 시작되었습니다.",
     endEarlyVoteCancelled: "게임 조기 종료 투표가 취소되었습니다.",
     endEarlyVoteExpired: "게임 조기 종료 투표 시간이 끝났습니다. 응답하지 않은 표는 반대로 처리되었습니다.",
     endEarlyVotePassed: "게임 조기 종료 투표가 가결되었습니다. 경기 기록이나 탈주 기록 없이 게임이 폐기되었습니다.",
@@ -80,6 +102,9 @@ export const roomText = {
     firstPlayerMode: "선 플레이어",
     host: "방장",
     hostBadge: "방장",
+    kickVote: "강퇴 투표",
+    kickVoteQuestion: "{name} 님을 방에서 내보낼까요? 대상자를 제외한 모든 플레이어가 동의해야 합니다.",
+    kickVoteInGameQuestion: "{name} 님을 방에서 내보낼까요? 다른 모든 플레이어가 동의하면 게임이 폐기되며 경기 기록이나 탈주 페널티가 남지 않습니다.",
     leave: "나가기",
     leaveConfirm: "정말 방을 나가시겠습니까?",
     memberIdle: "방에서 자리 비움",
@@ -99,7 +124,14 @@ export const roomText = {
     spectatorsAllowed: "관전 허용",
     spectatorsNotAllowed: "관전 불가",
     startGame: "게임 시작",
+    startVote: "투표 시작",
     takeSeat: "플레이어로 참가",
+    voteActive: "이미 투표가 진행 중입니다.",
+    voteNo: "반대",
+    voteTimeRemaining: "투표 남은 시간(초)",
+    voteUnavailable: "이 투표는 더 이상 진행할 수 없습니다.",
+    voteWaiting: "다른 플레이어의 투표를 기다리는 중…",
+    voteYes: "찬성",
   },
 };
 

@@ -1,9 +1,10 @@
 export const SPLENDOR_START_EVENT = 'game:start'
 export const SPLENDOR_TIERS = Object.freeze([3, 2, 1])
-export const SPLENDOR_GEMS = Object.freeze(['sapphire', 'diamond', 'emerald', 'ruby', 'onyx', 'gold'])
+export const SPLENDOR_GEMS = Object.freeze(['diamond', 'sapphire', 'emerald', 'ruby', 'onyx', 'gold'])
 export const SPLENDOR_NOBLES = Object.freeze([
   'catherine', 'elisabeth', 'isabella', 'machiavelli', 'suleiman',
   'anne', 'charles', 'francis', 'henry', 'mary',
 ])
 export const SPLENDOR_MARKET_SIZE = 4
 export const SPLENDOR_MAX_NOBLES = 5
+export const SPLENDOR_TOKEN_LIMIT = 10

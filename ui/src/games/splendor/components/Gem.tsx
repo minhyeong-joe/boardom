@@ -8,10 +8,11 @@ import sapphire from '../../../assets/splendor/gems/preview/gem_sapphire.png'
 
 const gemImages = { diamond, emerald, gold, onyx, ruby, sapphire }
 
-export function Gem({ gem, alt, className }: {
+export function Gem({ gem, alt, className, motionKey }: {
   gem: SplendorGem | 'gold'
   alt: string
   className?: string
+  motionKey?: string
 }) {
-  return <img src={gemImages[gem]} alt={alt} className={className} />
+  return <img src={gemImages[gem]} alt={alt} className={className} data-splendor-motion={motionKey} />
 }

@@ -1,6 +1,6 @@
 import { Server } from 'socket.io'
 import { SPLENDOR_GAME_ID } from '../games/splendor/results.js'
-import { registerSplendorRoomSockets, removeAccountFromSplendor, splendorRooms } from '../games/splendor/rooms.js'
+import { registerSplendorRoomSockets, removeAccountFromSplendor, splendorRooms, updateSplendorPlayerAvatar } from '../games/splendor/rooms.js'
 import { broadcastGameState } from '../games/vale-of-eternity/socket/broadcast.js'
 import { VALE_GAME_ID } from '../games/vale-of-eternity/socket/game-id.js'
 import { removeAccountFromVale } from '../games/vale-of-eternity/socket/handlers/room.js'
@@ -26,13 +26,13 @@ export function attachGameSockets(httpServer, { uiOrigin, resolveIdentity, acqui
   })
 
   registerSocketHandlers(io.of(`/${VALE_GAME_ID}`), resolveIdentity, acquireMembership, saveMatch)
-  registerSplendorRoomSockets(io.of(`/${SPLENDOR_GAME_ID}`), resolveIdentity, acquireMembership)
+  registerSplendorRoomSockets(io.of(`/${SPLENDOR_GAME_ID}`), resolveIdentity, acquireMembership, saveMatch)
   return io
 }
 
 export function removeGameAccount(io, userId, saveMatch) {
   removeAccountFromVale(io.of(`/${VALE_GAME_ID}`), userId, saveMatch)
-  removeAccountFromSplendor(io.of(`/${SPLENDOR_GAME_ID}`), userId)
+  removeAccountFromSplendor(io.of(`/${SPLENDOR_GAME_ID}`), userId, saveMatch)
 }
 
 function updateRoomAvatar(namespace, store, userId, avatarId) {
@@ -51,7 +51,8 @@ function updateRoomAvatar(namespace, store, userId, avatarId) {
 }
 
 export function updateGameAvatar(io, userId, avatarId) {
-  updateRoomAvatar(io.of(`/${SPLENDOR_GAME_ID}`), splendorRooms, userId, avatarId)
+  const splendor = updateRoomAvatar(io.of(`/${SPLENDOR_GAME_ID}`), splendorRooms, userId, avatarId)
+  if (splendor) updateSplendorPlayerAvatar(splendor.room, userId, avatarId)
   const vale = io.of(`/${VALE_GAME_ID}`)
   const updated = updateRoomAvatar(vale, valeRooms, userId, avatarId)
   if (!updated) return

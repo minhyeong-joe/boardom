@@ -35,7 +35,7 @@ import type { RoomChatActivity } from "../../../realtime/useRoomSession";
 import { LeaveRoomDialog } from "../../../components/LeaveRoomDialog";
 import { GameRoomDock } from "../../../components/GameRoomDock";
 import { PlayerProfileDialog } from "../../../components/PlayerProfileDialog";
-import { RoomVoteDialog, VoteCountdown } from "../components/RoomVoteDialog";
+import { RoomVoteDialog, VoteButtons, VoteCountdown } from "../../../components/RoomVoteDialog";
 import { GameBoard } from "../components/GameBoard";
 import { PlayerArea } from "../components/PlayerArea";
 import { InteractionModal } from "../components/InteractionModal";
@@ -52,7 +52,8 @@ import type {
 } from "../types/game";
 import { CardRepo as C } from "../data/CardRepo";
 import type { RoomSettingsFormData } from "../components/RoomSettingsModal";
-import { endEarlyVoteMessages, useI18n } from "../i18n";
+import { endEarlyVoteMessages } from "../../../i18n/roomText";
+import { useI18n } from "../i18n";
 
 function playAudio(src: string) {
 	new Audio(src).play().catch(() => {});
@@ -1245,7 +1246,7 @@ function GameRoom({
 						</button>
 					)}
 					<div className="w-40 max-w-full">
-						<VoteCountdown deadline={roomVote.deadline} />
+						<VoteCountdown deadline={roomVote.deadline} label={t("voteTimeRemaining")} />
 					</div>
 				</div>
 			)}
@@ -1540,37 +1541,14 @@ function GameRoom({
 					onDismiss={() => setDismissedVoteId(roomVote.id)}
 				>
 					<div className="mt-4">
-						<VoteCountdown deadline={roomVote.deadline} />
+						<VoteCountdown deadline={roomVote.deadline} label={t("voteTimeRemaining")} />
 					</div>
-					<div className="mt-3 flex gap-2">
-						<button
-							type="button"
-							className={`${VOTE_BUTTON} bg-action-green text-white hover:bg-action-green-hover`}
-							disabled={votePending}
-							onClick={() =>
-								void sendVoteCommand(RoomEvents.VOTE_CAST, {
-									voteId: roomVote.id,
-									yes: true,
-								})
-							}
-						>
-							{t("voteYes")}
-						</button>
-						<button
-							type="button"
-							autoFocus
-							className={`${VOTE_BUTTON} bg-raised hover:bg-interactive`}
-							disabled={votePending}
-							onClick={() =>
-								void sendVoteCommand(RoomEvents.VOTE_CAST, {
-									voteId: roomVote.id,
-									yes: false,
-								})
-							}
-						>
-							{t("voteNo")}
-						</button>
-					</div>
+					<VoteButtons
+						yesLabel={t("voteYes")}
+						noLabel={t("voteNo")}
+						disabled={votePending}
+						onVote={(yes) => void sendVoteCommand(RoomEvents.VOTE_CAST, { voteId: roomVote.id, yes })}
+					/>
 				</RoomVoteDialog>
 			)}
 			{roomReady && !accountPageOpen && (

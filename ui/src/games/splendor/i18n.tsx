@@ -1,26 +1,27 @@
 import type { ReactNode } from "react";
-import type { SplendorGem } from "../../../../shared/splendor-match";
+import type { SplendorToken } from "../../../../shared/splendor-room.mjs";
 
-export type GemName = SplendorGem | "gold";
+export type GemName = SplendorToken;
 
 export const splendorCatalogText = {
 	title: { en: "Splendor", ko: "스플렌더" },
 	description: {
-		en: "Collect gems and buy development cards that make later purchases cheaper. Build a portfolio that earns prestige and attracts nobles.",
-		ko: "보석을 모아 개발 카드를 사세요. 카드가 늘어날수록 구매 비용을 줄이고 귀족의 방문을 받아 명성 점수를 얻을 수 있습니다.",
+		en: "Collect gems and buy development cards that give you permanent gems for future purchases. Earn prestige and attract nobles.",
+		ko: "보석을 모아 개발 카드를 사세요. 개발 카드는 다음 구매에 쓸 수 있는 영구 보석을 제공하고 귀족의 방문과 명성 점수에도 도움이 됩니다.",
 	},
 };
 
 const en = {
 	prestige: "Prestige",
-	permanentBonus: "Permanent bonus",
+	permanentBonus: "Permanent gem",
 	cost: "Cost",
 	requirements: "Requirements",
-	catherine: "Catherine de’ Medici",
+	nobleNames: {
+		catherine: "Catherine de’ Medici", elisabeth: "Elisabeth of Austria", isabella: "Isabella I of Castile",
+		machiavelli: "Niccolò Machiavelli", suleiman: "Suleiman the Magnificent", anne: "Anne of Brittany",
+		charles: "Charles V", francis: "Francis I of France", henry: "Henry VIII", mary: "Mary Stuart",
+	},
 	historyAveragePrestige: "Average prestige",
-	historyPrestige: "prestige",
-	purchasedDevelopments: "Purchased developments",
-	historyTier: "Tier",
 	claimedNobles: "Claimed nobles",
 	yourTurn: "Your turn",
 	developmentCards: "Development cards",
@@ -41,14 +42,15 @@ const en = {
 
 const ko: typeof en = {
 	prestige: "명성 점수",
-	permanentBonus: "영구 보너스",
+	permanentBonus: "영구 보석",
 	cost: "비용",
 	requirements: "방문 조건",
-	catherine: "카트린 드 메디시스",
+	nobleNames: {
+		catherine: "카트린 드 메디시스", elisabeth: "오스트리아의 엘리자베트", isabella: "카스티야의 이사벨 1세",
+		machiavelli: "니콜로 마키아벨리", suleiman: "쉴레이만 대제", anne: "브르타뉴의 안",
+		charles: "카를 5세", francis: "프랑수아 1세", henry: "헨리 8세", mary: "메리 스튜어트",
+	},
 	historyAveragePrestige: "평균 명성 점수",
-	historyPrestige: "명성 점수",
-	purchasedDevelopments: "구매한 개발 카드",
-	historyTier: "단계",
 	claimedNobles: "방문한 귀족",
 	yourTurn: "내 차례",
 	developmentCards: "개발 카드",
@@ -68,7 +70,6 @@ const ko: typeof en = {
 };
 
 export const splendorText = { en, ko };
-export const splendorGems = Object.keys(en.gems) as GemName[];
 
 const lobbyEn = {
 	lobby: "Lobby",
@@ -222,18 +223,34 @@ export const splendorLobbyText = { en: lobbyEn, ko: lobbyKo };
 
 const roomEn = {
 	board: "Game board",
+	gameSound: "Game sound",
 	nobles: "Nobles",
 	supply: "Gem supply",
 	reserved: "Reserved cards",
 	developments: "Development cards",
 	ownedGems: "Your gems",
+	permanentGemCount: (count: number) => `plus ${count} permanent ${count === 1 ? "gem" : "gems"}`,
+	tokenTotal: (count: number, limit: number) => `${count} tokens out of a ${limit}-token limit`,
+	affordable: "Affordable",
 	prestige: "Prestige",
 	hostBadge: "Host",
 	emptyCards: "No development cards",
 	emptyReservations: "No reserved cards",
+	visitedNobles: "Visited nobles",
+	emptyVisitedNobles: "No noble visits yet",
+	legacyArtwork: "This older match did not record the exact card.",
+	developmentCollection: (name: string) => `${name}’s development cards`,
+	openDevelopmentStack: (color: string, count: number) => `View developments. ${color} stack, ${count} cards.`,
+	blindReservation: "Reserved from the deck",
+	privateReservation: "Only you can see this card.",
 	personalArea: (name: string) => `${name}’s area`,
 	start: "Start game",
-	firstTurn: (name: string) => `${name} goes first`,
+	turn: (name: string) => `${name}’s turn`,
+	currentTurn: "Current turn",
+	round: (number: number) => `Round ${number}`,
+	finalRound: "Final round",
+	deckCount: (tierLabel: string, count: number) => `${tierLabel} deck, ${count} remaining`,
+	gameSyncing: "Syncing the game…",
 	needPlayers: "At least two seated players are needed.",
 	noSpectators: "No spectators",
 	waitingForReady: "All seated players must be connected and ready.",
@@ -257,18 +274,34 @@ const roomEn = {
 
 const roomKo: typeof roomEn = {
 	board: "게임 보드",
+	gameSound: "게임 효과음",
 	nobles: "귀족",
 	supply: "보석 공급처",
 	reserved: "예약한 카드",
 	developments: "개발 카드",
 	ownedGems: "보유한 보석",
+	permanentGemCount: (count) => `영구 보석 ${count}개 추가`,
+	tokenTotal: (count, limit) => `보유 토큰 ${count}개, 한도 ${limit}개`,
+	affordable: "구매 가능",
 	prestige: "명성 점수",
 	hostBadge: "방장",
 	emptyCards: "획득한 개발 카드가 없습니다.",
 	emptyReservations: "예약한 카드가 없습니다.",
+	visitedNobles: "방문한 귀족",
+	emptyVisitedNobles: "아직 방문한 귀족이 없습니다.",
+	legacyArtwork: "이전 경기 기록에는 정확한 카드 정보가 없습니다.",
+	developmentCollection: (name) => `${name}님의 개발 카드`,
+	openDevelopmentStack: (color, count) => `개발 카드 보기. ${color} 카드 ${count}장.`,
+	blindReservation: "덱에서 예약한 카드",
+	privateReservation: "이 카드의 앞면은 나만 볼 수 있습니다.",
 	personalArea: (name) => `${name}님의 영역`,
 	start: "게임 시작",
-	firstTurn: (name) => `${name}님이 먼저 시작합니다.`,
+	turn: (name) => `${name}님의 차례`,
+	currentTurn: "현재 차례",
+	round: (number) => `${number}라운드`,
+	finalRound: "마지막 라운드",
+	deckCount: (tierLabel, count) => `${tierLabel} 덱, ${count}장 남음`,
+	gameSyncing: "게임 정보를 불러오는 중…",
 	needPlayers: "플레이어가 두 명 이상 필요합니다.",
 	noSpectators: "관전자가 없습니다.",
 	waitingForReady: "모든 플레이어가 연결 및 준비 상태여야 합니다.",
@@ -292,6 +325,161 @@ const roomKo: typeof roomEn = {
 
 export const splendorRoomText = { en: roomEn, ko: roomKo };
 
+const reviewEn = {
+	unknownPlayer: "Player",
+	taken: "Took gems",
+	returned: "Returned gems",
+	reservedMarket: (player: string) => `${player} reserved a market card`,
+	reservedDeck: (player: string) => `${player} reserved from the deck`,
+	boughtMarket: (player: string, paid: boolean) => `${player} bought a market card ${paid ? "with" : "without spending tokens"}`,
+	boughtReserved: (player: string, paid: boolean) => `${player} bought a reserved card ${paid ? "with" : "without spending tokens"}`,
+	nobleVisited: (player: string, noble: string) => `${noble} visited ${player}`,
+	prestigeEarned: (points: number) => `+${points} prestige`,
+	passed: "Passed",
+	results: "Match results",
+	viewResults: "View results",
+	interrupted: "A player left before the match finished.",
+	discarded: "The match ended early.",
+	sessionExpired: "Your room session expired before the match finished.",
+};
+
+const reviewKo: typeof reviewEn = {
+	unknownPlayer: "플레이어",
+	taken: "보석 가져옴",
+	returned: "보석 반납함",
+	reservedMarket: (player) => `${player}님이 시장의 카드를 예약함`,
+	reservedDeck: (player) => `${player}님이 덱에서 카드를 예약함`,
+	boughtMarket: (player, paid) => `${player}님이 시장의 카드를 구매함 · ${paid ? "지불한 보석" : "토큰 사용 없음"}`,
+	boughtReserved: (player, paid) => `${player}님이 예약한 카드를 구매함 · ${paid ? "지불한 보석" : "토큰 사용 없음"}`,
+	nobleVisited: (player, noble) => `${noble}이(가) ${player}님을 방문함`,
+	prestigeEarned: (points) => `명성 +${points}`,
+	passed: "차례를 넘김",
+	results: "경기 결과",
+	viewResults: "결과 보기",
+	interrupted: "경기가 끝나기 전에 플레이어가 나갔습니다.",
+	discarded: "경기가 조기 종료되었습니다.",
+	sessionExpired: "경기가 끝나기 전에 방 세션이 만료되었습니다.",
+};
+
+export const splendorReviewText = { en: reviewEn, ko: reviewKo };
+
+const turnResolutionEn = {
+	returnTitle: "Return excess gems",
+	returnHint: (limit: number) => `Choose gems from your inventory to return to the supply. You can keep up to ${limit} tokens, including gold.`,
+	viewMarket: "View market",
+	resumeReturn: "Resume gem return",
+	returnProgress: (selected: number, required: number) => `${selected} of ${required} gems selected to return`,
+	remaining: (count: number) => `${count} left to select`,
+	held: (count: number) => `${count} held`,
+	returnOne: (gem: string) => `Return one ${gem}`,
+	undoReturn: (gem: string) => `Keep one ${gem}`,
+	confirmReturn: "Return gems",
+	nobleTitle: "Choose a noble",
+	nobleHint: "More than one noble can visit you. Choose one to receive their prestige.",
+	confirmNoble: "Confirm noble",
+	passTitle: "Pass your turn",
+	passHint: "You have no legal moves this turn.",
+	confirmPass: "Pass turn",
+	actionFailed: "That choice could not be applied. Try again.",
+	actionTimeout: "The server did not confirm your choice. Try again.",
+};
+
+const turnResolutionKo: typeof turnResolutionEn = {
+	returnTitle: "초과 보석 반납",
+	returnHint: (limit) => `보유한 보석 중 공급처에 반납할 보석을 선택하세요. 황금을 포함해 토큰을 최대 ${limit}개까지 보유할 수 있습니다.`,
+	viewMarket: "시장 보기",
+	resumeReturn: "보석 반납 계속하기",
+	returnProgress: (selected, required) => `반납할 보석 ${required}개 중 ${selected}개 선택`,
+	remaining: (count) => `${count}개 더 선택`,
+	held: (count) => `${count}개 보유`,
+	returnOne: (gem) => `${gem} 1개 반납 선택`,
+	undoReturn: (gem) => `${gem} 1개 반납 선택 취소`,
+	confirmReturn: "보석 반납",
+	nobleTitle: "방문할 귀족 선택",
+	nobleHint: "여러 귀족이 방문할 수 있습니다. 명성 점수를 받을 귀족 한 명을 선택하세요.",
+	confirmNoble: "귀족 선택 확인",
+	passTitle: "차례 넘기기",
+	passHint: "이번 차례에는 할 수 있는 행동이 없습니다.",
+	confirmPass: "차례 넘기기",
+	actionFailed: "선택을 적용할 수 없습니다. 다시 시도하세요.",
+	actionTimeout: "서버에서 선택을 확인하지 못했습니다. 다시 시도하세요.",
+};
+
+export const splendorTurnResolutionText = { en: turnResolutionEn, ko: turnResolutionKo };
+
+const takeGemsEn = {
+	title: "Take gems",
+	goldHelp: "Gold. Take one when reserving a card, if available.",
+	stack: (name: string, available: number, selected: number) =>
+		`${name}. ${available} available. ${selected} selected.`,
+	unselect: (name: string) => `Remove ${name} from selection`,
+	quantity: "Quantity",
+	gemCount: (count: number) => `${count} ${count === 1 ? "gem" : "gems"}`,
+	pairUnavailable: "You need at least 4 gems in that stack to take two.",
+	useDifferentColor: "Choose a different color, or remove the other selection to take a pair.",
+	takeRejected: "That selection is no longer available.",
+	takeTimeout: "Couldn’t confirm the selection. Try again.",
+};
+
+const takeGemsKo: typeof takeGemsEn = {
+	title: "보석 가져오기",
+	goldHelp: "황금. 카드를 예약할 때 공급처에 남아 있으면 1개를 받습니다.",
+	stack: (name, available, selected) => `${name}. ${available}개 남음. ${selected}개 선택됨.`,
+	unselect: (name) => `${name} 선택 취소`,
+	quantity: "수량",
+	gemCount: (count) => `${count}개`,
+	pairUnavailable: "같은 색 보석 2개를 가져오려면 그 색이 4개 이상 남아 있어야 합니다.",
+	useDifferentColor: "다른 색을 선택하거나, 같은 색 2개를 가져오려면 나머지 선택을 취소하세요.",
+	takeRejected: "이 보석 조합은 더 이상 가져갈 수 없습니다.",
+	takeTimeout: "보석 선택을 확인하지 못했습니다. 다시 시도하세요.",
+};
+
+export const splendorTakeGemsText = { en: takeGemsEn, ko: takeGemsKo };
+
+const cardActionsEn = {
+	buy: "Buy card",
+	reserve: "Reserve card",
+	reserveFromDeck: (level: string) => `Reserve from the ${level} deck`,
+	blindCard: "You’ll see the card after it’s added to your reservations.",
+	goldAvailable: "+1 Gold on reserve",
+	noGold: "No Gold available on reserve",
+	reservationLimit: "You already have 3 reserved cards.",
+	bonus: "Bonus",
+	choosePayment: "Choose payment",
+	confirmPayment: "Confirm purchase",
+	cannotAfford: "You don’t have enough gems to buy this card.",
+	paymentHint: "Reduce a gem payment to spend gold in its place.",
+	useMore: (gem: string) => `Spend one more ${gem}`,
+	useLess: (gem: string) => `Use gold instead of one ${gem}`,
+	cardUnavailable: "This card is no longer available.",
+	paymentRejected: "That payment is no longer valid.",
+	actionFailed: "That action is no longer available.",
+	actionTimeout: "Couldn’t confirm the card action. Try again.",
+};
+
+const cardActionsKo: typeof cardActionsEn = {
+	buy: "카드 구매",
+	reserve: "카드 예약",
+	reserveFromDeck: (level) => `${level} 덱에서 카드 예약`,
+	blindCard: "예약한 카드 목록에 추가된 후 카드를 볼 수 있습니다.",
+	goldAvailable: "예약 시 황금 +1",
+	noGold: "예약 시 받을 황금 없음",
+	reservationLimit: "이미 카드 3장을 예약했습니다.",
+	bonus: "보너스",
+	choosePayment: "지불할 토큰 선택",
+	confirmPayment: "구매 확인",
+	cannotAfford: "이 카드를 구매할 보석이 부족합니다.",
+	paymentHint: "보석 사용량을 줄이면 그만큼 황금으로 지불합니다.",
+	useMore: (gem) => `${gem} 1개 더 사용`,
+	useLess: (gem) => `${gem} 1개 대신 황금 사용`,
+	cardUnavailable: "이 카드는 더 이상 사용할 수 없습니다.",
+	paymentRejected: "이 토큰 조합으로는 지불할 수 없습니다.",
+	actionFailed: "이 행동은 더 이상 수행할 수 없습니다.",
+	actionTimeout: "카드 행동을 확인할 수 없습니다. 다시 시도하세요.",
+};
+
+export const splendorCardActionsText = { en: cardActionsEn, ko: cardActionsKo };
+
 export function splendorRoomError(language: keyof typeof splendorLobbyText, code: string) {
 	const { errors } = splendorLobbyText[language];
 	if (code === "NEED_PLAYERS") return splendorRoomText[language].needPlayers;
@@ -308,17 +496,16 @@ const enRules = {
 	),
 	cardBonus: (bonus: ReactNode) => (
 		<>
-			This card discounts every future purchase by{" "}
-			{bonus}.
+			Boardom displays this bonus as {bonus} in your permanent gems.
 		</>
 	),
+	bonusRuleNote: "In the official Splendor rules, each development bonus gives a discount of one gem of its color on future purchases. You spend the same tokens either way.",
 	cardCost: (cost: ReactNode) => (
 		<>
-			This card costs {cost}{" "}
-			before discounts.
+			This card costs {cost}.
 		</>
 	),
-	intro: "Collect gems to buy development cards. Your cards make future purchases cheaper and attract nobles. Earn the most prestige to win.",
+	intro: "Collect gems to buy development cards. Your cards provide permanent gems for future purchases and attract nobles. Earn the most prestige to win.",
 	oneAction: (
 		<>
 			Choose <strong>exactly one action</strong> on your turn.
@@ -353,9 +540,10 @@ const enRules = {
 	),
 	buy: (gold: ReactNode) => (
 		<>
-			Buy a face-up card or a card you reserved. Apply your{" "}
-			<strong>permanent bonuses</strong>, then pay the
-			remaining cost. Spent tokens return to the supply. Each{" "}
+			Buy a face-up card or a card you reserved. Count your{" "}
+			<strong>permanent gems</strong> toward its printed cost
+			and cover the rest with tokens. You keep the permanent gems,
+			and spent tokens return to the supply. Each{" "}
 			{gold} can stand in for any gem, even if
 			you have that gem.
 		</>
@@ -365,16 +553,16 @@ const enRules = {
 		<>
 			Your end-of-turn limit is <strong>10 tokens</strong>,
 			including {gold}. If you exceed it, choose which
-			tokens to return.
+			tokens to return. Permanent gems stay with your cards and do
+			not count toward the limit.
 		</>
 	),
-	discountExample: (bonuses: ReactNode, cost: ReactNode) => (
+	paymentExample: (bonuses: ReactNode, remainder: ReactNode) => (
 		<>
-			Bonuses of the same color <strong>add up</strong>. With{" "}
-			{bonuses} in bonuses, this card
-			costs{" "}
-			{cost}. If
-			bonuses cover the full cost, the card is free.
+			Permanent gems of the same color <strong>add up</strong>. With{" "}
+			{bonuses} in permanent gems, you supply{" "}
+			{remainder} in tokens for this card. If your permanent gems cover
+			the full cost, you can buy the card without spending tokens.
 		</>
 	),
 	nobleVisit: (requirements: ReactNode) => (
@@ -427,17 +615,16 @@ const koRules: typeof enRules = {
 	),
 	cardBonus: (bonus: ReactNode) => (
 		<>
-			이 카드는 이후 구매마다 {bonus}만큼 비용을
-			줄여 줍니다.
+			보드옴에서는 이 보너스를 영구 보석 {bonus}로 표시합니다.
 		</>
 	),
+	bonusRuleNote: "스플렌더 공식 규칙에서는 개발 카드의 보너스 1개당 이후 구매 비용이 같은 색 보석 1개만큼 줄어듭니다. 보드옴의 표시 방식으로 계산해도 실제로 지불하는 토큰은 같습니다.",
 	cardCost: (cost: ReactNode) => (
 		<>
-			할인 전에는 {cost}의 비용이
-			필요합니다.
+			이 카드의 비용은 {cost}입니다.
 		</>
 	),
-	intro: "보석을 모아 개발 카드를 구매하세요. 개발 카드를 모으면 다음 구매 비용이 줄고 귀족의 방문을 받을 수 있습니다. 명성 점수가 가장 높은 플레이어가 승리합니다.",
+	intro: "보석을 모아 개발 카드를 구매하세요. 개발 카드는 다음 구매에 쓸 영구 보석을 제공하고 귀족의 방문을 받을 수 있게 해 줍니다. 명성 점수가 가장 높은 플레이어가 승리합니다.",
 	oneAction: (
 		<>
 			내 차례에는 다음 행동 중 <strong>하나만</strong> 선택합니다.
@@ -472,9 +659,9 @@ const koRules: typeof enRules = {
 	),
 	buy: (gold: ReactNode) => (
 		<>
-			공개 카드나 내가 예약한 카드 1장을 구매합니다. 보유한{" "}
-			<strong>영구 보너스</strong>로 비용을 줄이고 남은 비용을
-			지불합니다. 사용한 토큰은 공급처로 돌아갑니다.{" "}
+			공개 카드나 내가 예약한 카드 1장을 구매합니다. 카드에 표시된 비용에{" "}
+			<strong>영구 보석</strong>을 먼저 적용하고 나머지는 토큰으로
+			지불합니다. 영구 보석은 그대로 보유하고 사용한 토큰은 공급처로 돌아갑니다.{" "}
 			{gold} 토큰 1개는 해당 색 보석을 보유하고
 			있어도 원하는 색의 보석 1개로 사용할 수 있습니다.
 		</>
@@ -484,16 +671,14 @@ const koRules: typeof enRules = {
 		<>
 			차례가 끝날 때 {gold} 토큰을 포함해{" "}
 			<strong>최대 10개</strong>까지 보유할 수 있습니다. 초과하면
-			돌려줄 토큰을 고릅니다.
+			돌려줄 토큰을 고릅니다. 개발 카드의 영구 보석은 이 한도에 포함되지 않습니다.
 		</>
 	),
-	discountExample: (bonuses: ReactNode, cost: ReactNode) => (
+	paymentExample: (bonuses: ReactNode, remainder: ReactNode) => (
 		<>
-			같은 색의 보너스는 <strong>합산</strong>합니다.{" "}
-			{bonuses} 보너스가 있으면 비용은{" "}
-			{cost}
-			입니다. 비용을 모두 보너스로 충당하면 토큰 없이 구매할 수
-			있습니다.
+			같은 색의 영구 보석은 <strong>합산</strong>합니다.{" "}
+			{bonuses}의 영구 보석이 있으면 이 카드를 살 때 토큰은{" "}
+			{remainder}를 지불합니다. 영구 보석으로 비용을 모두 충당하면 토큰 없이 구매할 수 있습니다.
 		</>
 	),
 	nobleVisit: (requirements: ReactNode) => (

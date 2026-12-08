@@ -174,8 +174,11 @@ body {
 		outline-offset: 3px;
 	}
 }
+button:is(:disabled, [aria-disabled="true"]) {
+	cursor: not-allowed;
+}
+
 button:disabled:not(:where(.vale-game-surface *, .room-ui *)) {
-	cursor: wait;
 	opacity: 0.65;
 }
 
@@ -319,7 +322,6 @@ button:disabled:not(:where(.vale-game-surface *, .room-ui *)) {
 }
 
 .account-options button:disabled {
-	cursor: default;
 	opacity: 0.75;
 }
 .account-options a:hover {
@@ -330,9 +332,6 @@ button:disabled:not(:where(.vale-game-surface *, .room-ui *)) {
 }
 .account-logout:hover {
 	background: var(--surface);
-}
-.account-logout[aria-disabled="true"] {
-	cursor: wait;
 }
 .account-options .form-error {
 	padding: 0 0.65rem;
@@ -929,11 +928,7 @@ form .primary-button {
 	flex-shrink: 0;
 	color: var(--positive);
 }
-.profile-name-trigger[aria-disabled="true"] {
-	cursor: wait;
-}
 .profile-name-trigger[data-locked="true"] {
-	cursor: not-allowed;
 	background: transparent;
 	color: var(--muted);
 }
@@ -958,9 +953,6 @@ form .primary-button {
 }
 .profile-avatar-trigger:hover {
 	border-color: var(--positive);
-}
-.profile-avatar-trigger[aria-disabled="true"] {
-	cursor: wait;
 }
 .profile-avatar-pencil {
 	position: absolute;

@@ -1,61 +1,52 @@
-import type { SplendorGem, SplendorStanding } from '../../../../shared/splendor-match'
-import { MemberAvatar } from '../../components/MemberAvatar'
+import { Trophy } from 'lucide-react'
+import type { SplendorStanding } from '../../../../shared/splendor-match'
 import { MatchStandingsList } from '../../components/MatchStandingsList'
+import { MemberAvatar } from '../../components/MemberAvatar'
 import type { Language } from '../../i18n/translations'
-import { splendorText } from './i18n'
-
-const gemSwatches = {
-  diamond: '#e0e6eb',
-  sapphire: '#447cc4',
-  emerald: '#459471',
-  ruby: '#be505c',
-  onyx: '#3d4149',
-} satisfies Record<SplendorGem, string>
-
-function GemDot({ gem }: { gem: SplendorGem }) {
-  return <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full border border-black/20" style={{ backgroundColor: gemSwatches[gem] }} />
-}
+import { AssetDetails } from './components/AssetDetails'
+import { ResultDevelopmentStacks } from './components/DevelopmentStacks'
+import { GemAmounts, NoblePiece } from './components/GamePieces'
+import { splendorRoomText, splendorText } from './i18n'
 
 export default function SplendorStandings({ players, language }: { players: SplendorStanding[]; language: Language }) {
-  const labels = splendorText[language]
+  const labels = splendorRoomText[language]
+  const text = splendorText[language]
   return (
-    <MatchStandingsList
-      players={players}
-      language={language}
-      itemClassName="border-line bg-paper"
-      renderPlayer={(player, { outcome, displayName }) => (
+    <MatchStandingsList players={players} language={language} itemClassName="border-line bg-paper"
+      renderPlayer={({ avatarId, details }, { outcome, displayName }) => (
         <>
-          <div className="flex items-center gap-2">
-            <span className="shrink-0 text-xs font-bold text-muted">{outcome}</span>
-            {player.avatarId && <MemberAvatar avatarId={player.avatarId} size={28} />}
-            <strong className="min-w-0 flex-1 wrap-anywhere text-sm">{displayName}</strong>
-            <span className="shrink-0 text-sm text-muted">
-              <strong className="mr-1 text-lg text-warning">{player.details.prestigePoints}</strong>{labels.historyPrestige}
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <span className="font-bold text-muted">{outcome}</span>
+            {avatarId && <MemberAvatar avatarId={avatarId} size={28} />}
+            <strong className="min-w-0 flex-1 wrap-anywhere">{displayName}</strong>
+            <span className="inline-flex shrink-0 items-center gap-1.5 font-semibold text-warning">
+              <Trophy size={16} aria-hidden="true" />{labels.prestige} {details.prestigePoints}
             </span>
           </div>
-          <h4 className="mb-1.5 mt-3 text-xs font-semibold text-muted">{labels.purchasedDevelopments} ({player.details.purchasedCards.length})</h4>
-          <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0">
-            {player.details.purchasedCards.map(({ bonus, tier, prestigePoints }, cardIndex) => (
-              <li key={cardIndex} className="inline-flex items-center gap-1 rounded-md border border-line bg-surface px-2 py-1 text-xs">
-                <GemDot gem={bonus} />
-                {labels.gems[bonus]} · {labels.historyTier} {tier} · {prestigePoints} {labels.historyPrestige}
-              </li>
-            ))}
-          </ul>
-          <h4 className="mb-1.5 mt-3 text-xs font-semibold text-muted">{labels.claimedNobles} ({player.details.claimedNobles.length})</h4>
-          {player.details.claimedNobles.length > 0 && (
-            <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0">
-              {player.details.claimedNobles.map(({ requirements, prestigePoints }, nobleIndex) => (
-                <li key={nobleIndex} className="inline-flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md border border-warning-line bg-warning-surface px-2 py-1 text-xs">
-                  {Object.entries(requirements).map(([key, count]) => {
-                    const gem = key as SplendorGem
-                    return <span key={gem} className="inline-flex items-center gap-1"><GemDot gem={gem} />{count} {labels.gems[gem]}</span>
-                  })}
-                  <strong>{prestigePoints} {labels.historyPrestige}</strong>
-                </li>
+          <h3 className="mt-3 mb-1 text-xs font-semibold text-muted">{labels.developments} ({details.purchasedCards.length})</h3>
+          {details.purchasedCards.length > 0
+            ? <ResultDevelopmentStacks cards={details.purchasedCards} language={language} />
+            : <p className="m-0 text-xs text-muted">{labels.emptyCards}</p>}
+          <h3 className="mt-3 mb-1 text-xs font-semibold text-muted">{labels.visitedNobles} ({details.claimedNobles.length})</h3>
+          {details.claimedNobles.length > 0 ? (
+            <div className="flex flex-wrap gap-1.5">
+              {details.claimedNobles.map((noble, index) => 'id' in noble ? (
+                <NoblePiece key={noble.id} noble={noble} language={language} className="w-12 rounded-md sm:w-16" />
+              ) : (
+                <AssetDetails key={index} label={labels.legacyArtwork} details={(
+                  <div className="mt-2 grid gap-1">
+                    <span>{text.prestige} {noble.prestigePoints}</span>
+                    <span>{text.requirements}</span>
+                    <GemAmounts amounts={noble.requirements} language={language} />
+                  </div>
+                )}>
+                  <span className="grid aspect-square w-12 place-items-center rounded-md border border-line bg-surface text-warning sm:w-16">
+                    <Trophy size={18} aria-hidden="true" />
+                  </span>
+                </AssetDetails>
               ))}
-            </ul>
-          )}
+            </div>
+          ) : <p className="m-0 text-xs text-muted">{labels.emptyVisitedNobles}</p>}
         </>
       )}
     />

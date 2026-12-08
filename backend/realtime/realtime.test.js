@@ -8,7 +8,11 @@ import mongoose from 'mongoose'
 import { io as connectSocket } from 'socket.io-client'
 import { hashPassword } from '../auth/passwords.js'
 import { tokenHash } from '../auth/sessions.js'
+import { getBoard } from '../games/splendor/board.js'
+import { developmentCards, nobles } from '../games/splendor/catalog.js'
 import { SPLENDOR_GAME_ID } from '../games/splendor/results.js'
+import { splendorRooms } from '../games/splendor/rooms.js'
+import { SplendorGameEvents } from '../../shared/splendor-game.mjs'
 import { SPLENDOR_START_EVENT } from '../../shared/splendor-room.mjs'
 import { ChatEvents, GameEvents, LobbyEvents, RoomEvents } from '../games/vale-of-eternity/socket/contracts.js'
 import { VALE_GAME_ID } from '../games/vale-of-eternity/socket/game-id.js'
@@ -175,6 +179,300 @@ test('Splendor deals a board once after host and readiness checks, and resumes w
   assert.equal(waiting.board, null)
   await request(watcher, RoomEvents.LEAVE, { roomId })
   await request(host, RoomEvents.LEAVE, { roomId })
+})
+
+async function splendorSocketRoom(t, options) {
+  const { newClient } = await startServer(t, {
+    resolveIdentity: (socket) => {
+      const userId = socket.handshake.auth.ticket
+      return { userId, displayName: userId }
+    },
+    saveMatch: options?.saveMatch,
+  })
+  const open = (ticket) => connect(newClient(`/${SPLENDOR_GAME_ID}`, { auth: { ticket } }))
+  const host = await open('socket-host')
+  const guest = await open('socket-guest')
+  const created = await request(host, RoomEvents.CREATE, {
+    name: 'Splendor gameplay', maxPlayers: 2, allowSpectators: true, ...options?.settings,
+  })
+  const roomId = created.roomDetail.id
+  const join = (socket) => request(socket, RoomEvents.JOIN, { roomId })
+  const state = async (socket) => {
+    const reply = await request(socket, SplendorGameEvents.REQUEST_STATE, { roomId })
+    assert.equal(reply.ok, true)
+    return reply.state
+  }
+  const start = async () => {
+    const ready = receive(host, RoomEvents.UPDATED)
+    guest.emit(RoomEvents.READY)
+    await ready
+    const pushed = receive(host, SplendorGameEvents.STATE)
+    const guestPushed = receive(guest, SplendorGameEvents.STATE)
+    assert.equal((await request(host, SPLENDOR_START_EVENT, { roomId })).ok, true)
+    await guestPushed
+    return pushed
+  }
+  assert.equal((await join(guest)).ok, true)
+  const act = (socket, { matchId, revision }, action) =>
+    request(socket, SplendorGameEvents.ACTION, { roomId, matchId, revision, action })
+  return { open, host, guest, roomId, join, state, start, act }
+}
+
+test('Splendor gameplay sockets protect private cards, reject stale actions, and restore a pending choice', { timeout: 8_000 }, async (t) => {
+  const { open, host, guest, roomId, join, state, start, act } = await splendorSocketRoom(t)
+  const initial = await start()
+  assert.equal(initial.revision, 0)
+  assert.equal(initial.you.turnOptions.type, 'action')
+  assert.deepEqual(initial.you.turnOptions.reserve.deckTiers, [3, 2, 1])
+  assert.equal(initial.you.turnOptions.reserve.marketCardIds.length, 12)
+  assert.equal(initial.market[1][0].cost !== undefined, true)
+  assert.equal('decks' in initial, false)
+  const watcher = await open('socket-watcher')
+  assert.deepEqual(await request(watcher, SplendorGameEvents.REQUEST_STATE, { roomId }), { ok: false, code: 'NOT_IN_ROOM' })
+  const joinView = receive(watcher, SplendorGameEvents.STATE)
+  assert.equal((await join(watcher)).ok, true)
+  assert.equal((await joinView).you, null)
+  assert.deepEqual(await request(host, SplendorGameEvents.ACTION, null), { ok: false, code: 'INVALID_PAYLOAD' })
+
+  const game = getBoard(splendorRooms.getRoom(roomId))
+  const hostPlayer = game.players.find(({ userId }) => userId === 'socket-host')
+  const startingTokens = { ...hostPlayer.tokens }
+  const plannedCard = game.market[1][0]
+  const [missingGem] = Object.keys(plannedCard.cost)
+  // The blind reservation will grant the Gold token that makes this card affordable.
+  Object.assign(hostPlayer.tokens, plannedCard.cost)
+  hostPlayer.tokens[missingGem]--
+  assert.equal((await state(host)).you.affordableMarketCardIds.includes(plannedCard.id), false)
+
+  const reserve = { type: 'reserve-card', source: 'deck', tier: 3 }
+  assert.deepEqual(await act(watcher, initial, reserve), { ok: false, code: 'NOT_PLAYER' })
+  assert.deepEqual(await act(guest, initial, reserve), { ok: false, code: 'NOT_YOUR_TURN' })
+  const updated = receive(watcher, SplendorGameEvents.STATE)
+  assert.deepEqual(await act(host, initial, reserve), { ok: true, matchId: initial.matchId, revision: 1 })
+  const publicView = await updated
+  assert.equal(publicView.you, null)
+  assert.equal(publicView.remaining[3], 15)
+  assert.equal(publicView.supply.gold, 4)
+  assert.equal(publicView.players[0].reservedCount, 1)
+  assert.deepEqual(publicView.players[0].reservations, [{ tier: 3 }])
+  assert.equal(publicView.players[0].tokens.gold, 1)
+  assert.deepEqual(publicView.history, [{
+    revision: 1, turnNumber: 1, round: 1, userId: 'socket-host', type: 'reserve-card', source: 'deck', tier: 3, gold: 1,
+  }])
+  const hostView = await state(host)
+  const [hidden] = hostView.you.reservedCards
+  assert.equal(hidden.tier, 3)
+  assert.equal(hidden.hidden, true)
+  assert.equal(hostView.you.turnOptions, null)
+  assert.equal(hostView.you.affordableMarketCardIds.includes(plannedCard.id), true)
+  assert.equal(hostView.you.affordableMarketCardIds.includes(hidden.id), false)
+  assert.deepEqual(await act(host, hostView, {
+    type: 'purchase-card', source: 'market', cardId: plannedCard.id,
+  }), { ok: false, code: 'NOT_YOUR_TURN' })
+  assert.equal(JSON.stringify(publicView).includes(hidden.id), false)
+  const guestView = await state(guest)
+  assert.deepEqual(guestView.you.reservedCards, [])
+  assert.equal(JSON.stringify(guestView).includes(hidden.id), false)
+  assert.deepEqual(await act(host, initial, reserve), { ok: false, code: 'STALE_STATE' })
+
+  Object.assign(hostPlayer.tokens, { ...startingTokens, gold: hostPlayer.tokens.gold })
+  const guestPlayer = game.players.find(({ userId }) => userId === 'socket-guest')
+  // Bring the guest to the token limit to exercise the reconnect prompt over the wire.
+  Object.assign(guestPlayer.tokens, { sapphire: 4, ruby: 4, gold: 2 })
+  Object.assign(game.supply, { sapphire: 0, ruby: 0, gold: 2 })
+  assert.deepEqual(await act(guest, guestView, { type: 'take-tokens', tokens: { diamond: 2 } }), {
+    ok: true, matchId: initial.matchId, revision: 2,
+  })
+  const guestTab = await open('socket-guest')
+  assert.deepEqual(await request(guestTab, SplendorGameEvents.REQUEST_STATE, { roomId }), { ok: false, code: 'NOT_IN_ROOM' })
+  const privateState = receive(guestTab, SplendorGameEvents.STATE)
+  const replaced = receive(guest, RoomEvents.REPLACED)
+  assert.equal((await request(guestTab, RoomEvents.RESUME, { roomId })).ok, true)
+  assert.equal((await replaced).roomId, roomId)
+  const pending = await privateState
+  assert.deepEqual(pending.you.turnOptions, { type: 'return-tokens', count: 2 })
+  assert.equal(pending.activePlayerId, 'socket-guest')
+  const watcherView = await state(watcher)
+  assert.equal(watcherView.phase, 'return-tokens')
+  assert.equal(watcherView.you, null)
+  const returned = { type: 'return-tokens', tokens: { sapphire: 1, diamond: 1 } }
+  assert.deepEqual(await act(guest, pending, returned), { ok: false, code: 'NOT_IN_ROOM' })
+  assert.deepEqual(await act(guestTab, pending, returned), { ok: true, matchId: initial.matchId, revision: 3 })
+  const hostTurn = await state(host)
+  assert.equal(hostTurn.activePlayerId, 'socket-host')
+  assert.equal(hostTurn.round, 2)
+  assert.deepEqual(hostTurn.history.map(({ round }) => round), [1, 1, 1])
+  const marketCard = hostTurn.market[1][0]
+  assert.equal((await act(host, hostTurn, { type: 'reserve-card', source: 'market', cardId: marketCard.id })).ok, true)
+  Object.assign(hostPlayer.tokens, marketCard.cost)
+  for (const socket of [watcher, guestTab]) {
+    const view = await state(socket)
+    assert.deepEqual(view.players[0].reservations, [{ tier: 3 }, { card: marketCard }])
+    assert.deepEqual(view.history.at(-1), {
+      revision: 4, turnNumber: 3, round: 2, userId: 'socket-host', type: 'reserve-card', source: 'market',
+      tier: marketCard.tier, card: marketCard, gold: 1,
+    })
+    assert.deepEqual(view.you?.affordableReservedCardIds, socket === watcher ? undefined : [])
+    assert.equal(JSON.stringify(view).includes(hidden.id), false)
+  }
+  const ownerView = await state(host)
+  assert.deepEqual(ownerView.you.reservedCards, [hidden, { ...marketCard, hidden: false }])
+  assert.equal(ownerView.you.turnOptions, null)
+  assert.equal(ownerView.you.affordableReservedCardIds.includes(marketCard.id), true)
+  assert.equal(ownerView.you.affordableMarketCardIds.includes(marketCard.id), false)
+
+  const guestTurn = await state(guestTab)
+  const purchase = guestTurn.market[1][0]
+  Object.assign(guestPlayer.tokens, startingTokens, purchase.cost)
+  assert.equal((await act(guestTab, guestTurn, {
+    type: 'purchase-card', source: 'market', cardId: purchase.id, payment: purchase.cost,
+  })).ok, true)
+  const purchaseView = await state(watcher)
+  assert.deepEqual(purchaseView.history.at(-1), {
+    revision: 5, turnNumber: 4, round: 2, userId: 'socket-guest', type: 'purchase-card', source: 'market',
+    cardId: purchase.id, card: purchase, payment: purchase.cost,
+  })
+  assert.equal(JSON.stringify(purchaseView).includes(hidden.id), false)
+  for (const socket of [watcher, guestTab, host]) await request(socket, RoomEvents.LEAVE, { roomId })
+})
+
+test('Splendor sockets save completed results once and seat the previous loser first on the next deal', { timeout: 8_000 }, async (t) => {
+  const saved = []
+  const { host, guest, roomId, state, start, act } = await splendorSocketRoom(t, {
+    saveMatch: (match) => saved.push(match),
+    settings: { firstPlayerMode: 'loser-first' },
+  })
+  const initial = await start()
+  assert.equal(initial.firstPlayerId, 'socket-host')
+  const game = getBoard(splendorRooms.getRoom(roomId))
+  game.turnNumber = 2
+  const guestPlayer = game.players[1]
+  game.nobles = nobles.filter(({ id }) => id === 'isabella' || id === 'machiavelli')
+  const colors = ['diamond', 'sapphire', 'onyx']
+  guestPlayer.purchasedCards = colors.flatMap((bonus) => [
+    developmentCards(3).find((card) => card.bonus === bonus && card.number === 1),
+    ...developmentCards(1).filter((card) => card.bonus === bonus && card.prestigePoints === 0).slice(0, 3),
+  ])
+  const pendingChoice = receive(guest, SplendorGameEvents.STATE)
+  assert.equal((await act(guest, initial, { type: 'take-tokens', tokens: { ruby: 2 } })).ok, true)
+  const choosing = await pendingChoice
+  assert.deepEqual(choosing.you.turnOptions, { type: 'choose-noble', nobleIds: ['isabella', 'machiavelli'] })
+  assert.equal((await state(host)).you.turnOptions, null)
+
+  const finished = receive(host, SplendorGameEvents.STATE)
+  const waiting = receive(host, RoomEvents.UPDATED)
+  assert.equal((await act(guest, choosing, { type: 'choose-noble', nobleId: 'isabella' })).ok, true)
+  const finalState = await finished
+  assert.equal(finalState.phase, 'finished')
+  assert.equal(finalState.finalRound, 1)
+  assert.equal(finalState.activePlayerId, null)
+  assert.equal(finalState.finalStandings[0].displayName, 'socket-guest')
+  assert.equal(finalState.finalStandings[0].details.prestigePoints, 15)
+  const isabella = nobles.find(({ id }) => id === 'isabella')
+  assert.deepEqual(finalState.history.at(-1).claimedNoble, isabella)
+  assert.deepEqual(finalState.finalStandings[0].details.claimedNobles, [isabella])
+  assert.deepEqual(finalState.finalStandings[0].details.purchasedCards, guestPlayer.purchasedCards)
+  assert.equal('userId' in finalState.finalStandings[0], false)
+  assert.equal((await waiting).roomDetail.status, 'waiting')
+  assert.equal(await state(host), null)
+  assert.equal(saved.length, 1)
+  assert.equal(saved[0]._id, initial.matchId)
+  assert.equal(saved[0].resultVersion, 2)
+  assert.deepEqual(saved[0].players[0].details, finalState.finalStandings[0].details)
+  assert.deepEqual(saved[0].players.map(({ userId, rank }) => [userId, rank]), [
+    ['socket-guest', 1], ['socket-host', 2],
+  ])
+  assert.deepEqual(await act(guest, choosing, { type: 'choose-noble', nobleId: 'isabella' }), {
+    ok: false, code: 'NO_ACTIVE_GAME',
+  })
+
+  const next = await start()
+  assert.equal(next.firstPlayerId, 'socket-host')
+  assert.notEqual(next.matchId, initial.matchId)
+  assert.deepEqual(await act(host, initial, { type: 'take-tokens', tokens: { diamond: 2 } }), {
+    ok: false, code: 'STALE_STATE',
+  })
+  const ended = receive(host, SplendorGameEvents.ENDED)
+  getBoard(splendorRooms.getRoom(roomId)).players[1].purchasedCards.push(guestPlayer.purchasedCards[0])
+  const left = await request(guest, RoomEvents.LEAVE, { roomId })
+  assert.equal(left.ok, true)
+  assert.deepEqual(left.finalStandings.map(({ status }) => status), ['abandoned', 'forfeited'])
+  assert.deepEqual(left.finalStandings[1].details.purchasedCards, [guestPlayer.purchasedCards[0]])
+  const interrupted = await ended
+  assert.equal(interrupted.reason, 'player_left')
+  assert.deepEqual(interrupted.finalStandings, left.finalStandings)
+  assert.equal(saved.length, 2)
+  assert.equal(saved[1]._id, next.matchId)
+  assert.equal(saved[1].resultVersion, 2)
+  assert.deepEqual(saved[1].players[1].details, left.finalStandings[1].details)
+  assert.deepEqual(saved[1].players.map(({ userId, status }) => [userId, status]), [
+    ['socket-host', 'abandoned'], ['socket-guest', 'forfeited'],
+  ])
+  await request(host, RoomEvents.LEAVE, { roomId })
+  assert.equal(saved.length, 2)
+})
+
+test('Splendor End Early vote resets the room without saving history', { timeout: 8_000 }, async (t) => {
+  const saved = []
+  const { host, guest, roomId, start, state, act } = await splendorSocketRoom(t, { saveMatch: (match) => saved.push(match) })
+  const started = await start()
+  const ballot = receive(guest, RoomEvents.VOTE_STATE)
+  assert.equal((await request(host, RoomEvents.VOTE_START, { roomId, kind: 'end-early' })).ok, true)
+  const { vote } = await ballot
+  const ended = receive(host, SplendorGameEvents.ENDED)
+  const waiting = receive(host, RoomEvents.UPDATED)
+  assert.equal((await request(guest, RoomEvents.VOTE_CAST, { roomId, voteId: vote.id, yes: true })).ok, true)
+  assert.deepEqual(await ended, { roomId, matchId: started.matchId, reason: 'ended_early' })
+  assert.equal((await waiting).roomDetail.status, 'waiting')
+  assert.equal(await state(host), null)
+  assert.deepEqual(await act(host, started, { type: 'take-tokens', tokens: { ruby: 2 } }), {
+    ok: false, code: 'NO_ACTIVE_GAME',
+  })
+  await request(guest, RoomEvents.LEAVE, { roomId })
+  await request(host, RoomEvents.LEAVE, { roomId })
+  assert.deepEqual(saved, [])
+})
+
+test('Splendor kick votes require three seated players and agreement from everyone except the target', { timeout: 8_000 }, async (t) => {
+  const saved = []
+  const { open, host, guest, roomId, join, start, state } = await splendorSocketRoom(t, {
+    settings: { maxPlayers: 3 },
+    saveMatch: (match) => saved.push(match),
+  })
+  const kick = { roomId, kind: 'kick', targetUserId: 'socket-guest' }
+  const unavailable = { ok: false, code: 'UNAVAILABLE' }
+  assert.deepEqual(await request(host, RoomEvents.VOTE_START, kick), unavailable)
+
+  const third = await open('socket-third')
+  assert.equal((await join(third)).ok, true)
+  const ready = receive(host, RoomEvents.UPDATED)
+  third.emit(RoomEvents.READY)
+  await ready
+  await start()
+
+  const ballot = receive(third, RoomEvents.VOTE_STATE)
+  assert.equal((await request(host, RoomEvents.VOTE_START, kick)).ok, true)
+  const { vote } = await ballot
+  assert.equal(vote.kind, 'kick')
+  assert.equal(vote.targetName, 'socket-guest')
+  assert.equal(vote.hasVoted, false)
+  assert.equal((await state(host)).phase, 'action')
+  const cast = { roomId, voteId: vote.id, yes: true }
+  assert.deepEqual(await request(guest, RoomEvents.VOTE_CAST, cast), unavailable)
+
+  const kicked = receive(guest, RoomEvents.KICKED)
+  const ended = receive(host, SplendorGameEvents.ENDED)
+  const waiting = receive(host, RoomEvents.LEFT)
+  assert.equal((await request(third, RoomEvents.VOTE_CAST, cast)).ok, true)
+  assert.deepEqual(await kicked, { roomId })
+  assert.equal((await ended).reason, 'ended_early')
+  const { roomDetail } = await waiting
+  assert.equal(roomDetail.status, 'waiting')
+  assert.deepEqual(roomDetail.players.map(({ userId }) => userId), ['socket-host', 'socket-third'])
+  assert.equal(await state(host), null)
+  await request(third, RoomEvents.LEAVE, { roomId })
+  await request(host, RoomEvents.LEAVE, { roomId })
+  assert.deepEqual(saved, [])
 })
 
 test('vote events acknowledge missing and non-object payloads', async (t) => {
@@ -768,6 +1066,18 @@ test('match history limits the latest results by game and applies the signed-in 
   }))
   const valeMatches = makeMatches(VALE_GAME_ID, 20, 0)
   const splendorMatches = makeMatches('splendor', 15, 1)
+  const exactCard = developmentCards(1).find(({ bonus, prestigePoints }) => bonus === 'diamond' && prestigePoints === 1)
+  const isabella = nobles.find(({ id }) => id === 'isabella')
+  const ambiguousCard = { tier: 1, bonus: 'diamond', prestigePoints: 0 }
+  const legacyDetails = {
+    prestigePoints: 4,
+    purchasedCards: [{ tier: 1, bonus: 'diamond', prestigePoints: 1 }, ambiguousCard],
+    claimedNobles: [{ prestigePoints: 3, requirements: { diamond: 4, onyx: 4 } }],
+  }
+  const fullDetails = { prestigePoints: 4, purchasedCards: [exactCard], claimedNobles: [isabella] }
+  splendorMatches.at(-1).resultVersion = 2
+  splendorMatches.at(-1).players = [{ ...players[1], details: fullDetails }]
+  splendorMatches.at(-2).players = [{ ...players[1], details: legacyDetails }]
   const matches = [...valeMatches, ...splendorMatches]
   valeMatches.at(-2).players = forfeited
   valeMatches.at(-3).players = abandoned
@@ -782,7 +1092,7 @@ test('match history limits the latest results by game and applies the signed-in 
           .filter((match) => filter.gameId === undefined || match.gameId === filter.gameId)
           .sort((a, b) => b.completedAt - a.completedAt)
           .slice(0, limit)
-          .map((match) => ({ ...match, players: [match.players[1]] })) }
+          .map((match) => ({ ...match, players: [match.players.find(({ userId }) => userId === filter['players.userId'])] })) }
       } }
     } }
   })
@@ -806,7 +1116,7 @@ test('match history limits the latest results by game and applies the signed-in 
   t.mock.method(CompletedMatch, 'findOne', ({ _id, 'players.userId': userId }) => ({
     lean: async () => {
       const match = matches.find((entry) => entry._id === _id && entry.players.some((standing) => standing.userId === userId))
-      return match && { ...match, resultVersion: 1 }
+      return match && { resultVersion: 1, ...match }
     },
   }))
 
@@ -835,6 +1145,14 @@ test('match history limits the latest results by game and applies the signed-in 
   assert.deepEqual(splendor.matches.map(({ id, gameId }) => [id, gameId]),
     splendorMatches.toReversed().map(({ _id }) => [_id, 'splendor']))
   assert.deepEqual(splendor.stats, { gamesPlayed: 15, averageRank: 2, averagePrestige: 13 })
+  const fullResult = await (await get(`/${splendor.matches[0].id}`, player)).json()
+  assert.equal(fullResult.resultVersion, 2)
+  assert.deepEqual(fullResult.players[0].details, fullDetails)
+  const legacyResult = await (await get(`/${splendor.matches[1].id}`, player)).json()
+  assert.equal(legacyResult.resultVersion, 1)
+  assert.deepEqual(legacyResult.players[0].details, {
+    prestigePoints: 4, purchasedCards: [exactCard, ambiguousCard], claimedNobles: [isabella],
+  })
   const matchPath = `/${vale.matches[0].id}`
   assert.equal((await get(matchPath, spectator)).status, 404)
   const details = await (await get(matchPath, player)).json()

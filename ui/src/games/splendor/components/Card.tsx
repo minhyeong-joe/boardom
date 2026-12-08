@@ -21,12 +21,13 @@ type CardProps = {
   tier: SplendorDevelopment['tier']
   alt: string
   className?: string
+  motionKey?: string
 } & ({ bonus: SplendorGem; number: number } | { bonus?: never; number?: never })
 
-export function Card({ tier, bonus, number, alt, className }: CardProps) {
+export function Card({ tier, bonus, number, alt, className, motionKey }: CardProps) {
   const src = bonus === undefined
     ? cardBacks[tier]
     : cardImages[`../../../assets/splendor/development_cards/${cardColors[bonus]}-L${tier}-${String(number).padStart(2, '0')}.png`]
 
-  return <img src={src} alt={alt} className={`rounded-[8%/6%] ${className ?? ''}`} />
+  return <img src={src} alt={alt} className={`rounded-[8%/6%] ${className ?? ''}`} data-splendor-motion={motionKey} />
 }
