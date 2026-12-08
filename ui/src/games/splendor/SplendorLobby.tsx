@@ -1,12 +1,13 @@
-import { RotateCcw } from 'lucide-react'
+import { ReturnToRoomButton } from '../../components/ReturnToRoomButton'
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { toast } from 'sonner'
 import { RoomLobbyList } from '../../components/RoomLobbyList'
 import { ModalDialog } from '../../components/ModalDialog'
-import { RoomSettingsDialog } from '../../components/RoomSettingsDialog'
+import { SplendorRoomSettingsDialog } from './SplendorRoomSettingsDialog'
 import { translations } from '../../i18n/translations'
-import { LobbyEvents, RoomEvents } from '../../realtime/roomEvents'
+import { RoomEvents } from '../../realtime/roomEvents'
+import { refreshLobbyRooms, useAutoResumeRoom, useLobbyRoomCommand } from '../../realtime/useLobbyRoomCommand'
 import { useRoomLobby } from '../../realtime/useRoomLobby'
 import { splendorLobbyText, splendorRoomError } from './i18n'
 import { SplendorGameResources } from './SplendorGameResources'
@@ -26,9 +27,7 @@ export default function SplendorLobby() {
   const [dialog, setDialog] = useState<RoomDialog | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const pending = useRef(false)
   const activeLobby = useRef(false)
-  const autoResumeAttempted = useRef(false)
   const navigate = useNavigate()
   const { state } = useLocation()
   const labels = splendorLobbyText[language]
@@ -38,48 +37,48 @@ export default function SplendorLobby() {
     return () => { activeLobby.current = false }
   }, [])
 
-  const send = useCallback(async ({ event, payload }: Command, automatic = false, fromDialog = false) => {
-    if (!socket.connected || pending.current) return
-    pending.current = true
-    setBusy(true)
-    setError('')
-
+  const sendRoomCommand = useLobbyRoomCommand<RoomResult<{ roomDetail: SplendorRoomDetail }>>(socket)
+  const send = useCallback(({ event, payload }: Command, automatic = false, fromDialog = false) => {
     function showError(message: string) {
       if (fromDialog) setError(message)
       else toast.error(message, { position: 'top-right' })
     }
 
-    try {
-      const result: RoomResult<{ roomDetail: SplendorRoomDetail }> = await socket.timeout(5_000).emitWithAck(event, payload)
-      if (!activeLobby.current) return
-      if (result.ok) {
-        void navigate(`${SPLENDOR_ROOM_PATH}/${result.roomDetail.id}`, {
-          replace: automatic, state: { roomDetail: result.roomDetail },
-        })
-        return
-      }
-      if (result.code === 'ALREADY_IN_ROOM' && result.roomId) {
-        setDialog(null)
-        setMembership({ id: result.roomId })
-        return
-      }
-      if (event === RoomEvents.RESUME && result.code === 'NOT_IN_ROOM') setMembership(null)
-      showError(splendorRoomError(language, result.code))
-    } catch {
-      if (!activeLobby.current) return
-      showError(labels.roomRequestTimeout)
-      if (socket.connected) socket.emit(LobbyEvents.GET_ROOMS)
-    } finally {
-      pending.current = false
-      if (activeLobby.current) setBusy(false)
-    }
-  }, [labels.roomRequestTimeout, language, navigate, setMembership, socket])
+    return sendRoomCommand(event, payload, {
+      onStart() {
+        setBusy(true)
+        setError('')
+      },
+      onResult(result) {
+        if (!activeLobby.current) return
+        if (result.ok) {
+          void navigate(`${SPLENDOR_ROOM_PATH}/${result.roomDetail.id}`, {
+            replace: automatic, state: { roomDetail: result.roomDetail },
+          })
+          return
+        }
+        if (result.code === 'ALREADY_IN_ROOM' && result.roomId) {
+          setDialog(null)
+          setMembership({ id: result.roomId })
+          return
+        }
+        if (event === RoomEvents.RESUME && result.code === 'NOT_IN_ROOM') setMembership(null)
+        showError(splendorRoomError(language, result.code))
+      },
+      onTimeout() {
+        if (!activeLobby.current) return
+        showError(labels.roomRequestTimeout)
+        refreshLobbyRooms(socket)
+      },
+      onFinish() {
+        if (activeLobby.current) setBusy(false)
+      },
+    })
+  }, [labels.roomRequestTimeout, language, navigate, sendRoomCommand, setMembership, socket])
 
-  useEffect(() => {
-    if (connection !== 'connected' || !membership || state?.skipAutoResume || autoResumeAttempted.current) return
-    autoResumeAttempted.current = true
-    void send({ event: RoomEvents.RESUME, payload: { roomId: membership.id } }, true)
-  }, [connection, membership, send, state])
+  useAutoResumeRoom(membership?.id, connection === 'connected' && !state?.skipAutoResume, (roomId) => {
+    void send({ event: RoomEvents.RESUME, payload: { roomId } }, true)
+  })
 
   function openDialog(next: RoomDialog) {
     setError('')
@@ -92,10 +91,12 @@ export default function SplendorLobby() {
       {membership && (
         <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-paper p-4">
           <p className="m-0 font-semibold">{labels.existingRoom}</p>
-          <button type="button" className="secondary-button inline-flex items-center gap-2" disabled={busy || connection !== 'connected'}
-            onClick={() => void send({ event: RoomEvents.RESUME, payload: { roomId: membership.id } })}>
-            <RotateCcw size={16} aria-hidden="true" /> {labels.returnToRoom}
-          </button>
+          <ReturnToRoomButton
+            className="secondary-button inline-flex items-center gap-2"
+            disabled={busy || connection !== 'connected'}
+            label={labels.returnToRoom}
+            onClick={() => void send({ event: RoomEvents.RESUME, payload: { roomId: membership.id } })}
+          />
         </div>
       )}
       <RoomLobbyList
@@ -112,13 +113,8 @@ export default function SplendorLobby() {
           ? void send({ event: RoomEvents.JOIN, payload: { roomId: room.id } })
           : openDialog({ kind: 'join', room })}
       />
-      {dialog?.kind === 'create' && <RoomSettingsDialog
+      {dialog?.kind === 'create' && <SplendorRoomSettingsDialog
         defaultRoomName={labels.defaultRoomName(user.displayName ?? user.username)}
-        t={(key) => key === 'cancel' ? translations[language].cancel : labels[key]}
-        minimumPlayersLabel={labels.minimumRoomPlayers}
-        firstPlayerOptions={(['rotating', 'randomized', 'loser-first'] as const).map((value) => ({
-          value, label: labels.firstPlayerModes[value], description: labels.firstPlayerDescriptions[value],
-        }))}
         pending={busy}
         disableSubmit={connection !== 'connected'}
         error={error}

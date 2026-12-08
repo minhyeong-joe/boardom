@@ -1,11 +1,5 @@
 .page-content:has(> .vale-play) {
 	display: flex;
-	align-items: stretch;
-	padding: 0;
-}
-
-.app-shell:has(.vale-play) > .site-footer {
-	min-height: 0;
 }
 
 .vale-play {
@@ -60,20 +54,6 @@
 	background-image:
 		linear-gradient(rgb(12 20 32 / 57%), rgb(12 20 32 / 75%)),
 		url("../../assets/vale-of-eternity/cover.jpg");
-}
-
-.vale-play-table th {
-	white-space: nowrap;
-}
-
-.vale-play-table td {
-	overflow-wrap: anywhere;
-}
-
-:root[data-theme="dark"] .vale-play .title-glow {
-	text-shadow:
-		0 0 15px rgb(212 165 116 / 50%),
-		0 0 25px rgb(201 146 46 / 35%);
 }
 
 @media (prefers-reduced-motion: no-preference) {

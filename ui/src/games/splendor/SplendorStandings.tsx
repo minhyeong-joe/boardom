@@ -1,7 +1,7 @@
 import type { SplendorGem, SplendorStanding } from '../../../../shared/splendor-match'
 import { MemberAvatar } from '../../components/MemberAvatar'
-import { formatMatchOutcome } from '../../i18n/formatMatchOutcome'
-import { translations, type Language } from '../../i18n/translations'
+import { MatchStandingsList } from '../../components/MatchStandingsList'
+import type { Language } from '../../i18n/translations'
 import { splendorText } from './i18n'
 
 const gemSwatches = {
@@ -19,13 +19,16 @@ function GemDot({ gem }: { gem: SplendorGem }) {
 export default function SplendorStandings({ players, language }: { players: SplendorStanding[]; language: Language }) {
   const labels = splendorText[language]
   return (
-    <ol className="m-0 flex list-none flex-col gap-3 p-0">
-      {players.map((player, index) => (
-        <li key={index} className="rounded-lg border border-line bg-paper p-3 sm:p-4">
+    <MatchStandingsList
+      players={players}
+      language={language}
+      itemClassName="border-line bg-paper"
+      renderPlayer={(player, { outcome, displayName }) => (
+        <>
           <div className="flex items-center gap-2">
-            <span className="shrink-0 text-xs font-bold text-muted">{formatMatchOutcome(player, language)}</span>
+            <span className="shrink-0 text-xs font-bold text-muted">{outcome}</span>
             {player.avatarId && <MemberAvatar avatarId={player.avatarId} size={28} />}
-            <strong className="min-w-0 flex-1 wrap-anywhere text-sm">{player.displayName ?? translations[language].deletedPlayer}</strong>
+            <strong className="min-w-0 flex-1 wrap-anywhere text-sm">{displayName}</strong>
             <span className="shrink-0 text-sm text-muted">
               <strong className="mr-1 text-lg text-warning">{player.details.prestigePoints}</strong>{labels.historyPrestige}
             </span>
@@ -53,8 +56,8 @@ export default function SplendorStandings({ players, language }: { players: Sple
               ))}
             </ul>
           )}
-        </li>
-      ))}
-    </ol>
+        </>
+      )}
+    />
   )
 }

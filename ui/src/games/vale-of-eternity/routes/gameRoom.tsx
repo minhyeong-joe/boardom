@@ -1,9 +1,9 @@
+import { useRoomLeaveConfirmation, type RoomNavigationGuard } from "../../../realtime/useRoomLeaveConfirmation";
 import {
 	useState,
 	useEffect,
 	useEffectEvent,
 	useRef,
-	type RefObject,
 } from "react";
 import { useNavigate, useLocation, useParams } from "react-router";
 import { toast } from "sonner";
@@ -338,7 +338,7 @@ function computeAnimations(
 }
 
 type GameRoomRouteProps = {
-	roomNavigationGuardRef: RefObject<((destination: string) => void) | null>;
+	roomNavigationGuardRef: RoomNavigationGuard;
 	accountPageOpen: boolean;
 };
 
@@ -396,7 +396,6 @@ function GameRoom({
 		useState<ServerGameState["finalStandings"]>();
 	const [exitAfterResult, setExitAfterResult] = useState<string | null>(null);
 	const leavePending = useRef(false);
-	const [leaveDestination, setLeaveDestination] = useState<string | null>(null);
 	const [kicked, setKicked] = useState(false);
 	const [roomVote, setRoomVote] = useState<
 		(NonNullable<RoomVoteState["vote"]> & { deadline: number }) | null
@@ -409,13 +408,7 @@ function GameRoom({
 		if (socket.connected)
 			socket.emit(RoomEvents.SET_IDLE, { roomId, isIdle: accountPageOpen });
 	});
-	useEffect(() => {
-		if (!hasRoom) return;
-		roomNavigationGuardRef.current = setLeaveDestination;
-		return () => {
-			roomNavigationGuardRef.current = null;
-		};
-	}, [hasRoom, roomNavigationGuardRef]);
+	const { leaveDestination, setLeaveDestination } = useRoomLeaveConfirmation(hasRoom, roomNavigationGuardRef);
 	const [openPanel, setOpenPanel] = useState<"chat" | "history" | null>(null);
 	const [profileMemberId, setProfileMemberId] = useState<string>();
 	const [selfReconnectStart, setSelfReconnectStart] = useState<number | null>(

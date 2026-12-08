@@ -1,3 +1,4 @@
+import { useRoomLeaveConfirmation, type RoomNavigationGuard } from "../../realtime/useRoomLeaveConfirmation";
 import {
 	ArrowLeft,
 	Clock3,
@@ -5,7 +6,7 @@ import {
 	Settings2,
 } from "lucide-react";
 import { SPLENDOR_START_EVENT } from "../../../../shared/splendor-room.mjs";
-import { useEffect, useId, useState, type RefObject } from "react";
+import { useEffect, useId, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { toast } from "sonner";
 import { LeaveRoomDialog } from "../../components/LeaveRoomDialog";
@@ -20,9 +21,9 @@ import {
 	GameRoomDockButton,
 } from "../../components/GameRoomDock";
 import { GameRoomHeader } from "../../components/GameRoomHeader";
-import { RoomSettingsDialog } from "../../components/RoomSettingsDialog";
-import { translations } from "../../i18n/translations";
+import { SplendorRoomSettingsDialog } from "./SplendorRoomSettingsDialog";
 import { translateRoom } from "../../i18n/roomText";
+import { translations } from "../../i18n/translations";
 import { SplendorBoard } from "./components/SplendorBoard";
 import {
 	SplendorPlayerArea,
@@ -47,7 +48,7 @@ export default function SplendorRoom({
 	roomNavigationGuardRef,
 	accountPageOpen,
 }: {
-	roomNavigationGuardRef: RefObject<((destination: string) => void) | null>;
+	roomNavigationGuardRef: RoomNavigationGuard;
 	accountPageOpen: boolean;
 }) {
 	const { socket, user, language, connection } = useSplendorPlay();
@@ -64,7 +65,6 @@ export default function SplendorRoom({
 	const [starting, setStarting] = useState(false);
 	const [editing, setEditing] = useState(false);
 	const [panel, setPanel] = useState<"chat" | "history" | null>(null);
-	const [leaveDestination, setLeaveDestination] = useState<string | null>(null);
 	const [profileMemberId, setProfileMemberId] = useState<string>();
 	const dockPanelId = useId();
 	const hasRoom = room?.id === roomId;
@@ -72,7 +72,6 @@ export default function SplendorRoom({
 	const roomReady = connection === "connected" && currentSync?.ok === true;
 	const syncFailed = connection === "connected" && currentSync?.ok === false;
 	const roomLabels = splendorRoomText[language];
-	const messages = translations[language];
 
 	useEffect(() => {
 		if (hasRoom && roomReady && socket.connected) {
@@ -80,13 +79,7 @@ export default function SplendorRoom({
 		}
 	}, [accountPageOpen, roomReady, hasRoom, roomId, socket]);
 
-	useEffect(() => {
-		if (!hasRoom) return;
-		roomNavigationGuardRef.current = setLeaveDestination;
-		return () => {
-			roomNavigationGuardRef.current = null;
-		};
-	}, [hasRoom, roomNavigationGuardRef]);
+	const { leaveDestination, setLeaveDestination } = useRoomLeaveConfirmation(hasRoom, roomNavigationGuardRef);
 
 	useEffect(() => {
 		let mounted = true;
@@ -223,7 +216,7 @@ export default function SplendorRoom({
 			<button type="button" className="secondary-button" onClick={() => {
 				setRoomSync(undefined);
 				setResumeAttempt((attempt) => attempt + 1);
-			}}>{messages.retry}</button>
+			}}>{translations[language].retry}</button>
 		</div>
 	);
 
@@ -392,16 +385,7 @@ export default function SplendorRoom({
 				)}
 			</GameRoomDock>
 			{!accountPageOpen && editing && waiting && (
-				<RoomSettingsDialog
-					t={(key) => (key === "cancel" ? messages.cancel : labels[key])}
-					firstPlayerOptions={(
-						["rotating", "randomized", "loser-first"] as const
-					).map((value) => ({
-						value,
-						label: labels.firstPlayerModes[value],
-						description: labels.firstPlayerDescriptions[value],
-					}))}
-					minimumPlayersLabel={labels.minimumRoomPlayers}
+				<SplendorRoomSettingsDialog
 					currentSettings={{
 						name: room.name,
 						maxPlayers: room.maxPlayers,

@@ -17,10 +17,28 @@ const roomSettingsSchema = z.object({
 export type RoomSettings = z.infer<typeof roomSettingsSchema>;
 type Mode = RoomSettings["firstPlayerMode"];
 
-type SettingsLabel = "roomSettings" | "createRoom" | "close" | "roomName" | "roomNameRequired" |
-	"private" | "public" | "changeRoomPassword" | "password" | "publicRoomHint" |
-	"optionalPassword" | "maxPlayers" | "firstPlayerMode" | "firstPlayerModeHelp" |
-	"allowSpectators" | "hostMustPlay" | "removeSpectatorsConfirm" | "cancel" | "confirm" | "save" | "create";
+type SettingsLabel =
+	| "roomSettings"
+	| "createRoom"
+	| "close"
+	| "roomName"
+	| "roomNameRequired"
+	| "private"
+	| "public"
+	| "changeRoomPassword"
+	| "password"
+	| "publicRoomHint"
+	| "optionalPassword"
+	| "maxPlayers"
+	| "firstPlayerMode"
+	| "firstPlayerModeHelp"
+	| "allowSpectators"
+	| "hostMustPlay"
+	| "removeSpectatorsConfirm"
+	| "cancel"
+	| "confirm"
+	| "save"
+	| "create";
 
 export interface RoomSettingsDialogProps {
 	t: (key: SettingsLabel) => string;
@@ -38,10 +56,7 @@ export interface RoomSettingsDialogProps {
 	spectators?: { userId: string; displayName: string; avatarId: string }[];
 	isSpectator?: boolean;
 	onClose: () => void;
-	onSave: (
-		data: RoomSettings,
-		confirmRemoveSpectators?: boolean,
-	) => void;
+	onSave: (data: RoomSettings, confirmRemoveSpectators?: boolean) => void;
 }
 
 export function RoomSettingsDialog({
@@ -100,8 +115,14 @@ export function RoomSettingsDialog({
 		setConfirmation(null);
 	};
 
-	const saveSettings = (data: RoomSettings, confirmRemoveSpectators: boolean) => {
-		onSave({ ...data, password: showPasswordInput ? data.password : undefined }, confirmRemoveSpectators);
+	const saveSettings = (
+		data: RoomSettings,
+		confirmRemoveSpectators: boolean,
+	) => {
+		onSave(
+			{ ...data, password: showPasswordInput ? data.password : undefined },
+			confirmRemoveSpectators,
+		);
 	};
 
 	const confirmRemoval = () => {
@@ -122,10 +143,17 @@ export function RoomSettingsDialog({
 		>
 			{/* Header */}
 			<div className="flex items-center justify-between px-6 py-4 border-b border-line/50">
-				<h2 id={titleId} className="m-0 flex items-center gap-2 text-lg font-bold text-ink">
+				<h2
+					id={titleId}
+					className="m-0 flex items-center gap-2 text-lg font-bold text-ink"
+				>
 					{currentSettings ? (
 						<>
-							<Settings size={14} aria-hidden="true" className="inline-block text-muted text-base" />
+							<Settings
+								size={14}
+								aria-hidden="true"
+								className="inline-block text-muted text-base"
+							/>
 							{t("roomSettings")}
 						</>
 					) : (
@@ -135,7 +163,7 @@ export function RoomSettingsDialog({
 				<button
 					type="button"
 					onClick={onClose}
-						disabled={pending}
+					disabled={pending}
 					className="cursor-pointer rounded border-0 bg-transparent p-1 text-muted hover:text-ink"
 					aria-label={t("close")}
 				>
@@ -162,7 +190,10 @@ export function RoomSettingsDialog({
 			>
 				{/* Room Name */}
 				<div>
-					<label htmlFor={roomNameId} className="block text-sm font-medium text-muted mb-2">
+					<label
+						htmlFor={roomNameId}
+						className="block text-sm font-medium text-muted mb-2"
+					>
 						{t("roomName")}
 					</label>
 					<input
@@ -172,7 +203,9 @@ export function RoomSettingsDialog({
 						className="w-full px-4 py-2 bg-field border border-field-line rounded-lg text-ink placeholder-muted focus:outline-none focus:border-focus-blue focus:ring-1 focus:ring-focus-blue text-sm"
 					/>
 					{errors.name && (
-						<p className="text-danger-red text-xs mt-1">{t("roomNameRequired")}</p>
+						<p className="text-danger-red text-xs mt-1">
+							{t("roomNameRequired")}
+						</p>
 					)}
 				</div>
 
@@ -181,34 +214,51 @@ export function RoomSettingsDialog({
 					<div className="flex items-center justify-between gap-3 text-sm text-muted">
 						<span>{t(isPrivate ? "private" : "public")}</span>
 						<label className="flex cursor-pointer items-center gap-2">
-							<input className="accent-action-green" type="checkbox" checked={editPassword} onChange={(event) => setEditPassword(event.target.checked)} />
+							<input
+								className="accent-action-green"
+								type="checkbox"
+								checked={editPassword}
+								onChange={(event) => setEditPassword(event.target.checked)}
+							/>
 							{t("changeRoomPassword")}
 						</label>
 					</div>
 				)}
-				{showPasswordInput && <div>
-					<label htmlFor={passwordId} className="block text-sm font-medium text-muted mb-2">
-						{t("password")}
-						<span className="ml-2 text-xs text-muted font-normal">
-							{t("publicRoomHint")}
-						</span>
-					</label>
-					<div className="relative">
-						<Lock size={14} aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
-						<input
-							id={passwordId}
-							{...register("password")}
-							type="password"
-							autoComplete="new-password"
-							placeholder={t("optionalPassword")}
-							className="w-full pl-9 pr-4 py-2 bg-field border border-field-line rounded-lg text-ink placeholder-muted focus:outline-none focus:border-focus-blue focus:ring-1 focus:ring-focus-blue text-sm"
-						/>
+				{showPasswordInput && (
+					<div>
+						<label
+							htmlFor={passwordId}
+							className="block text-sm font-medium text-muted mb-2"
+						>
+							{t("password")}
+							<span className="ml-2 text-xs text-muted font-normal">
+								{t("publicRoomHint")}
+							</span>
+						</label>
+						<div className="relative">
+							<Lock
+								size={14}
+								aria-hidden="true"
+								className="absolute left-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none"
+							/>
+							<input
+								id={passwordId}
+								{...register("password")}
+								type="password"
+								autoComplete="new-password"
+								placeholder={t("optionalPassword")}
+								className="w-full pl-9 pr-4 py-2 bg-field border border-field-line rounded-lg text-ink placeholder-muted focus:outline-none focus:border-focus-blue focus:ring-1 focus:ring-focus-blue text-sm"
+							/>
+						</div>
 					</div>
-				</div>}
+				)}
 
 				{/* Max Players */}
 				<div>
-					<span id={maxPlayersLabelId} className="mb-2 block text-sm font-medium text-muted">
+					<span
+						id={maxPlayersLabelId}
+						className="mb-2 block text-sm font-medium text-muted"
+					>
 						{t("maxPlayers")}
 						{minPlayers && minPlayers > 2 && (
 							<span className="ml-2 text-xs text-muted font-normal">
@@ -220,10 +270,13 @@ export function RoomSettingsDialog({
 						name="maxPlayers"
 						control={control}
 						render={({ field }) => (
-							<div role="group" aria-labelledby={maxPlayersLabelId} className="flex gap-2">
+							<div
+								role="group"
+								aria-labelledby={maxPlayersLabelId}
+								className="flex gap-2"
+							>
 								{[2, 3, 4].map((n) => {
-									const disabled =
-										minPlayers && n < minPlayers ? true : false;
+									const disabled = minPlayers && n < minPlayers ? true : false;
 									return (
 										<button
 											key={n}
@@ -267,7 +320,9 @@ export function RoomSettingsDialog({
 									className="pointer-events-none invisible absolute top-full -left-16 z-10 mt-2 grid w-64 max-w-[calc(100vw-5rem)] gap-2 rounded-lg border border-line bg-paper p-3 text-xs font-normal text-ink shadow-lg group-hover:visible group-focus-within:visible"
 								>
 									{firstPlayerOptions.map(({ value, label, description }) => (
-										<span key={value}><strong>{label}</strong> · {description}</span>
+										<span key={value}>
+											<strong>{label}</strong> · {description}
+										</span>
 									))}
 								</span>
 							</span>
@@ -275,8 +330,16 @@ export function RoomSettingsDialog({
 					</legend>
 					<div className="flex flex-wrap gap-2">
 						{firstPlayerOptions.map(({ value: mode, label }) => (
-							<label key={mode} className="flex min-w-24 flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg border border-line bg-surface px-2 py-2 text-center text-sm font-semibold text-muted has-checked:border-positive-line has-checked:bg-positive-surface has-checked:text-positive">
-								<input className="size-4 shrink-0 accent-action-green" type="radio" value={mode} {...register("firstPlayerMode")} />
+							<label
+								key={mode}
+								className="flex min-w-24 flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg border border-line bg-surface px-2 py-2 text-center text-sm font-semibold text-muted has-checked:border-positive-line has-checked:bg-positive-surface has-checked:text-positive"
+							>
+								<input
+									className="size-4 shrink-0 accent-action-green"
+									type="radio"
+									value={mode}
+									{...register("firstPlayerMode")}
+								/>
 								{label}
 							</label>
 						))}
@@ -284,11 +347,8 @@ export function RoomSettingsDialog({
 				</fieldset>
 
 				<div>
-					<div className="flex items-center justify-between gap-3">
-						<span
-							id={switchLabelId}
-							className="text-sm font-medium text-muted"
-						>
+					<div className="flex items-center justify-between gap-3 mt-5">
+						<span id={switchLabelId} className="text-sm font-medium text-muted">
 							{t("allowSpectators")}
 						</span>
 						<Controller
@@ -342,8 +402,12 @@ export function RoomSettingsDialog({
 						</p>
 						<ul className="my-4 max-h-40 overflow-y-auto text-sm text-muted">
 							{spectators.map((member) => (
-								<li key={member.userId} className="flex items-center gap-2 break-all">
-									<MemberAvatar avatarId={member.avatarId} size={20} />{member.displayName}
+								<li
+									key={member.userId}
+									className="flex items-center gap-2 break-all"
+								>
+									<MemberAvatar avatarId={member.avatarId} size={20} />
+									{member.displayName}
 								</li>
 							))}
 						</ul>
@@ -367,7 +431,11 @@ export function RoomSettingsDialog({
 					</dialog>
 				)}
 
-				{error && <p role="alert" className="m-0 text-sm text-danger-red">{error}</p>}
+				{error && (
+					<p role="alert" className="m-0 text-sm text-danger-red">
+						{error}
+					</p>
+				)}
 
 				{/* Actions */}
 				<div className="flex gap-3 pt-1">

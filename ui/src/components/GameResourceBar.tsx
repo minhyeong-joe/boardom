@@ -1,16 +1,17 @@
 import { ArrowLeft, X, type LucideIcon } from 'lucide-react'
 import { Suspense, useId, useState, type MouseEvent, type ReactNode } from 'react'
 import { Link } from 'react-router'
+import { GameBanner } from './GameBanner'
 import { ModalDialog } from './ModalDialog'
 
-type Resource = {
+export type GameResource = {
   id: string
   label: string
   icon: LucideIcon
   content: ReactNode
 }
 
-export type GameLobbyHeader = {
+type GameLobbyHeader = {
   backTo: string
   backLabel: string
   gameTitle: string
@@ -34,7 +35,7 @@ function followDialogAnchor(event: MouseEvent<HTMLDivElement>) {
 }
 
 export function GameResourceBar({ resources, closeLabel, loadingLabel, lobby, dialogClassName = '' }: {
-  resources: Resource[]
+  resources: GameResource[]
   closeLabel: string
   loadingLabel: string
   lobby?: GameLobbyHeader
@@ -72,14 +73,13 @@ export function GameResourceBar({ resources, closeLabel, loadingLabel, lobby, di
         </div>
       </nav>
       {lobby && (
-        <header className="relative isolate overflow-hidden rounded-2xl bg-[#101f31] px-5 py-7 text-white sm:px-9 sm:py-10">
-          {lobby.banner && <img src={lobby.banner} alt="" className={`absolute inset-0 -z-20 size-full object-cover ${lobby.imagePosition ?? 'object-bottom'}`} />}
-          <div className="absolute inset-0 -z-10 bg-linear-to-r from-[#101b2a] via-[#101b2a]/85 to-[#101b2a]/25" />
-          <h1 className="m-0! text-left!">
-            <span className="block text-sm font-semibold text-[#f5d793]">{lobby.gameTitle}</span>
-            <span className="mt-1 block text-3xl sm:text-4xl">{lobby.lobbyTitle}</span>
-          </h1>
-        </header>
+        <GameBanner
+          variant="lobby"
+          title={lobby.gameTitle}
+          heading={lobby.lobbyTitle}
+          banner={lobby.banner}
+          imagePosition={lobby.imagePosition}
+        />
       )}
       {active && (
         <ModalDialog

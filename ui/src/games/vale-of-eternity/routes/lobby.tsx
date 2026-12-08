@@ -1,11 +1,11 @@
-import { RotateCcw } from "lucide-react";
+import { ReturnToRoomButton } from "../../../components/ReturnToRoomButton";
 import { RoomLobbyList } from "../../../components/RoomLobbyList";
+import { refreshLobbyRooms, useAutoResumeRoom, useLobbyRoomCommand } from "../../../realtime/useLobbyRoomCommand";
 import { useRoomLobby } from "../../../realtime/useRoomLobby";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { toast } from "sonner";
 import {
-	LobbyEvents,
 	RoomEvents,
 	type RoomCreatePayload,
 	type RoomJoinPayload,
@@ -33,8 +33,6 @@ export default function Lobby() {
 	const [pendingJoinRoom, setPendingJoinRoom] = useState<RoomInfo | null>(null);
 
 	const membershipDialogRef = useRef<HTMLDialogElement>(null);
-	const pendingCommand = useRef(false);
-	const autoResumeAttempted = useRef(false);
 	const skipAutoResume = location.state?.skipAutoResume === true;
 
 	useEffect(() => {
@@ -57,56 +55,40 @@ export default function Lobby() {
 		emitJoin(room.id, undefined);
 	};
 
-	const sendRoomCommand = useCallback(
-		async (
-			event:
-				| typeof RoomEvents.CREATE
-				| typeof RoomEvents.JOIN
-				| typeof RoomEvents.RESUME,
-			payload: RoomCreatePayload | RoomJoinPayload,
-			automatic = false,
-		) => {
-			if (!socket.connected || pendingCommand.current) return;
-			pendingCommand.current = true;
-			try {
-				const result: RoomCommandResult<RoomJoinedPayload> = await socket
-					.timeout(5000)
-					.emitWithAck(event, payload);
-				if (result.ok) {
-					navigate(`${VALE_ROOM_PATH}/${result.roomDetail.id}`, {
-						replace: automatic,
-						state: { roomDetail: result.roomDetail },
-					});
-					return;
-				}
-				if (result.code === "ALREADY_IN_ROOM" && result.roomId) {
-					setMembership({ id: result.roomId });
-				} else if (event === RoomEvents.RESUME) {
-					setMembership(null);
-				}
-				toast.error(
-					result.code === "WRONG_PASSWORD"
-						? t("incorrectRoomPassword")
-						: result.message,
-				);
-			} catch {
-				toast.error(t("roomRequestTimeout"));
-				if (socket.connected) socket.emit(LobbyEvents.GET_ROOMS);
-			} finally {
-				pendingCommand.current = false;
+	const sendCommand = useLobbyRoomCommand<RoomCommandResult<RoomJoinedPayload>>(socket);
+	const sendRoomCommand = (
+		event: typeof RoomEvents.CREATE | typeof RoomEvents.JOIN | typeof RoomEvents.RESUME,
+		payload: RoomCreatePayload | RoomJoinPayload,
+		automatic = false,
+	) => sendCommand(event, payload, {
+		onResult(result) {
+			if (result.ok) {
+				navigate(`${VALE_ROOM_PATH}/${result.roomDetail.id}`, {
+					replace: automatic,
+					state: { roomDetail: result.roomDetail },
+				});
+				return;
 			}
+			if (result.code === "ALREADY_IN_ROOM" && result.roomId) {
+				setMembership({ id: result.roomId });
+			} else if (event === RoomEvents.RESUME) {
+				setMembership(null);
+			}
+			toast.error(
+				result.code === "WRONG_PASSWORD"
+					? t("incorrectRoomPassword")
+					: result.message,
+			);
 		},
-		[navigate, setMembership, socket, t],
-	);
+		onTimeout() {
+			toast.error(t("roomRequestTimeout"));
+			refreshLobbyRooms(socket);
+		},
+	});
 
-	useEffect(() => {
-		if (!user || !membership || skipAutoResume || autoResumeAttempted.current)
-			return;
-		// Attempt once per lobby visit. A failed request keeps the manual retry
-		// available instead of repeatedly taking the room from another tab.
-		autoResumeAttempted.current = true;
-		void sendRoomCommand(RoomEvents.RESUME, { roomId: membership.id }, true);
-	}, [user, membership, skipAutoResume, sendRoomCommand]);
+	useAutoResumeRoom(membership?.id, !!user && !skipAutoResume, (roomId) => {
+		void sendRoomCommand(RoomEvents.RESUME, { roomId }, true);
+	});
 
 	if (!user) return null;
 
@@ -164,17 +146,16 @@ export default function Lobby() {
 					>
 						{t("existingRoom")}
 					</p>
-					<button
-						type="button"
+					<ReturnToRoomButton
 						autoFocus
+						label={t("returnToRoom")}
+						iconSize={14}
+						iconClassName="inline-block"
 						onClick={() =>
 							void sendRoomCommand(RoomEvents.RESUME, { roomId: membership.id })
 						}
 						className="inline-flex cursor-pointer items-center justify-center gap-2.5 rounded-lg bg-action-blue px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-blue-950/40 transition-colors hover:bg-action-blue-hover focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-focus-blue"
-					>
-						<RotateCcw size={14} aria-hidden="true" className="inline-block" />
-						{t("returnToRoom")}
-					</button>
+					/>
 				</dialog>
 			)}
 
