@@ -1,7 +1,7 @@
 import { CircleDot, Crosshair, Hourglass, Zap } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useState } from "react";
-import { IdleIndicator } from "./IdleIndicator";
+import { IdleIndicator } from "../../../components/IdleIndicator";
 import type { Phase, Player, GameStatus } from "../types/game";
 import { RoomSettingsModal } from "./RoomSettingsModal";
 import type { RoomSettingsFormData } from "./RoomSettingsModal";
@@ -127,7 +127,7 @@ export function GameHeader({
         canStartGame={canStartGame}
         amIReady={amIReady}
         resources={<GameReference />}
-        idleIndicator={<IdleIndicator />}
+        idleIndicator={<IdleIndicator label={t("memberIdle")} />}
         onOpenProfile={onOpenProfile}
         onSwitchRole={onSwitchRole}
         onStartGame={onStartGame}

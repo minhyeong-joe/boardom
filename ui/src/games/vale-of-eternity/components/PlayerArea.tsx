@@ -1,7 +1,7 @@
 import { Trash2, Zap } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { IdleIndicator } from "./IdleIndicator";
+import { IdleIndicator } from "../../../components/IdleIndicator";
 import type {
 	Card,
 	Player,
@@ -171,7 +171,7 @@ function CompactPlayerArea({
 						<PlayerProfileTrigger onOpen={onOpenProfile} className="text-ink text-xs font-semibold truncate">
 							{player.username}
 						</PlayerProfileTrigger>
-						{isIdle && <IdleIndicator />}
+						{isIdle && <IdleIndicator label={t("memberIdle")} />}
 						{gameStatus === "waiting" &&
 							(isHost ? (
 								<span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-positive-surface text-positive border border-positive-line">
@@ -455,7 +455,7 @@ function FullPlayerArea({
 				<div className="flex flex-col gap-0.5">
 					<div className="flex items-center gap-2 flex-wrap">
 						<PlayerProfileTrigger onOpen={onOpenProfile} className="text-ink font-bold">{player.username}</PlayerProfileTrigger>
-						{isIdle && <IdleIndicator />}
+						{isIdle && <IdleIndicator label={t("memberIdle")} />}
 						{gameStatus === "waiting" &&
 							(isHost ? (
 								<span className="text-xs font-bold px-2 py-0.5 rounded-full bg-positive-surface text-positive border border-positive-line">
