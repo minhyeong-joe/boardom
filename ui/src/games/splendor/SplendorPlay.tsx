@@ -15,7 +15,7 @@ export default function SplendorPlay({ user, language, accountPageOpen, game }: 
   const { socket, connection, retryConnection } = game
   const room = useMatch(`${SPLENDOR_ROOM_PATH}/:roomId`)
   return (
-    <section className={room ? 'splendor-room-shell min-w-0' : 'game-detail min-w-0'} hidden={accountPageOpen}>
+    <section className={room ? 'splendor-room-shell min-w-0' : 'game-lobby'} hidden={accountPageOpen}>
       <GameConnectionStatus connection={connection} language={language} onRetry={retryConnection} />
       <Outlet context={{ socket, connection, language, user }} />
     </section>

@@ -340,12 +340,17 @@ button:disabled:not(:where(.vale-game-surface *, .room-ui *)) {
 
 .game-catalog,
 .game-detail,
+.game-lobby,
 .game-subpage {
 	align-self: start;
 }
 .game-catalog,
-.game-detail {
+.game-detail,
+.game-lobby {
 	width: min(100%, 76rem);
+}
+.game-lobby {
+	min-width: 0;
 }
 .vale-how-to-play {
 	width: min(100%, 96rem);
