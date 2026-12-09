@@ -94,17 +94,17 @@ export function JoinRoomModal({ roomName, onClose, onJoin }: JoinRoomModalProps)
 
                     <div className="flex gap-3 pt-1">
                         <button
+                            type="submit"
+                            className="flex-1 py-2 px-4 bg-action-blue hover:bg-action-blue-hover text-white font-semibold rounded-lg transition-colors duration-150 cursor-pointer text-sm"
+                        >
+                            {t("joinRoom")}
+                        </button>
+                        <button
                             type="button"
                             onClick={onClose}
                             className="flex-1 py-2 px-4 bg-surface hover:bg-raised border border-line text-muted font-semibold rounded-lg transition-colors duration-150 cursor-pointer text-sm"
                         >
                             {t("cancel")}
-                        </button>
-                        <button
-                            type="submit"
-                            className="flex-1 py-2 px-4 bg-action-blue hover:bg-action-blue-hover text-white font-semibold rounded-lg transition-colors duration-150 cursor-pointer text-sm"
-                        >
-                            {t("joinRoom")}
                         </button>
                     </div>
                 </form>

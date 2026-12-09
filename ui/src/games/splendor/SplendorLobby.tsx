@@ -169,8 +169,8 @@ function JoinRoomDialog({ room, busy, error, connected, onClose, onJoin }: {
         </label>
         {error && <p role="alert" className="m-0 text-sm text-danger-red">{error}</p>}
         <div className="flex flex-wrap justify-end gap-2">
-          <button type="button" className="secondary-button" onClick={onClose} disabled={busy}>{translations[language].cancel}</button>
           <button type="submit" className="primary-button" disabled={!connected || busy}>{labels.joinRoom}</button>
+          <button type="button" className="secondary-button" onClick={onClose} disabled={busy}>{translations[language].cancel}</button>
         </div>
       </form>
     </ModalDialog>

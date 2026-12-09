@@ -63,6 +63,7 @@ export function ProfileScreen({
 	const [pending, setPending] = useState<Action | null>(null);
 	const [feedback, setFeedback] = useState<Feedback | null>(null);
 	const deleteDialog = useRef<HTMLDialogElement>(null);
+	const cancelDeletionButton = useRef<HTMLButtonElement>(null);
 	const avatarDialog = useRef<HTMLDialogElement>(null);
 	const nameDialog = useRef<HTMLDialogElement>(null);
 	const busy = pending !== null || loggingOut;
@@ -363,6 +364,7 @@ export function ProfileScreen({
 							onClick={() => {
 								setFeedback(null);
 								deleteDialog.current?.showModal();
+								cancelDeletionButton.current?.focus();
 							}}
 						>
 							{messages.deleteAccount}
@@ -398,19 +400,19 @@ export function ProfileScreen({
 					/>
 					<div className="flex flex-wrap justify-end gap-2 pt-2">
 						<button
+							className="primary-button"
+							type="submit"
+							disabled={busy || !displayNameChanged}
+						>
+							{pending === "name" ? messages.working : messages.saveDisplayName}
+						</button>
+						<button
 							className="secondary-button"
 							type="button"
 							disabled={busy}
 							onClick={() => nameDialog.current?.close()}
 						>
 							{messages.cancel}
-						</button>
-						<button
-							className="primary-button"
-							type="submit"
-							disabled={busy || !displayNameChanged}
-						>
-							{pending === "name" ? messages.working : messages.saveDisplayName}
 						</button>
 					</div>
 				</form>
@@ -464,19 +466,19 @@ export function ProfileScreen({
 					{messageFor("avatar")}
 					<div className="flex flex-wrap justify-end gap-2 pt-2">
 						<button
+							className="primary-button"
+							type="submit"
+							disabled={busy || !avatarChanged}
+						>
+							{pending === "avatar" ? messages.working : messages.saveAvatar}
+						</button>
+						<button
 							className="secondary-button"
 							type="button"
 							disabled={busy}
 							onClick={() => avatarDialog.current?.close()}
 						>
 							{messages.cancel}
-						</button>
-						<button
-							className="primary-button"
-							type="submit"
-							disabled={busy || !avatarChanged}
-						>
-							{pending === "avatar" ? messages.working : messages.saveAvatar}
 						</button>
 					</div>
 				</form>
@@ -503,14 +505,6 @@ export function ProfileScreen({
 					{messageFor("delete")}
 					<div className="flex flex-wrap justify-end gap-2">
 						<button
-							className="secondary-button"
-							type="button"
-							disabled={busy}
-							onClick={() => deleteDialog.current?.close()}
-						>
-							{messages.cancel}
-						</button>
-						<button
 							className="profile-delete-confirm"
 							type="submit"
 							disabled={busy}
@@ -518,6 +512,15 @@ export function ProfileScreen({
 							{pending === "delete"
 								? messages.working
 								: messages.deletePermanently}
+						</button>
+						<button
+							className="secondary-button"
+							type="button"
+							disabled={busy}
+							ref={cancelDeletionButton}
+							onClick={() => deleteDialog.current?.close()}
+						>
+							{messages.cancel}
 						</button>
 					</div>
 				</form>

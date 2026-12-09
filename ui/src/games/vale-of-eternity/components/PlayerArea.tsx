@@ -333,8 +333,10 @@ function EndTurnConfirmation({
 }) {
 	const { t } = useI18n();
 	const dialog = useRef<HTMLDialogElement>(null);
+	const cancelButton = useRef<HTMLButtonElement>(null);
 	useEffect(() => {
 		dialog.current?.showModal();
+		cancelButton.current?.focus();
 	}, []);
 	return createPortal(
 		<dialog
@@ -349,18 +351,18 @@ function EndTurnConfirmation({
 			<div className="flex justify-end gap-3">
 				<button
 					type="button"
-					autoFocus
-					onClick={onCancel}
-					className="cursor-pointer rounded-lg bg-raised px-4 py-2 text-sm hover:bg-interactive"
-				>
-					{t("cancel")}
-				</button>
-				<button
-					type="button"
 					onClick={onConfirm}
 					className="cursor-pointer rounded-lg bg-action-green px-4 py-2 text-sm font-semibold text-white hover:bg-action-green-hover"
 				>
 					{t("confirm")}
+				</button>
+				<button
+					type="button"
+					ref={cancelButton}
+					onClick={onCancel}
+					className="cursor-pointer rounded-lg bg-raised px-4 py-2 text-sm hover:bg-interactive"
+				>
+					{t("cancel")}
 				</button>
 			</div>
 		</dialog>,

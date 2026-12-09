@@ -83,6 +83,7 @@ export function RoomSettingsDialog({
 	const firstPlayerHelpId = useId();
 	const confirmationTitleId = useId();
 	const confirmationDialog = useRef<HTMLDialogElement>(null);
+	const cancelRemovalButton = useRef<HTMLButtonElement>(null);
 	const [confirmation, setConfirmation] = useState<"toggle" | "save" | null>(
 		null,
 	);
@@ -107,7 +108,9 @@ export function RoomSettingsDialog({
 	});
 
 	useEffect(() => {
-		if (confirmation) confirmationDialog.current?.showModal();
+		if (!confirmation) return;
+		confirmationDialog.current?.showModal();
+		cancelRemovalButton.current?.focus();
 	}, [confirmation]);
 
 	const cancelRemoval = () => {
@@ -414,18 +417,18 @@ export function RoomSettingsDialog({
 						<div className="flex justify-end gap-3">
 							<button
 								type="button"
-								autoFocus
-								onClick={cancelRemoval}
-								className="cursor-pointer rounded bg-raised px-4 py-2 text-sm"
-							>
-								{t("cancel")}
-							</button>
-							<button
-								type="button"
 								onClick={confirmRemoval}
 								className="cursor-pointer rounded bg-danger-fill px-4 py-2 text-sm"
 							>
 								{t("confirm")}
+							</button>
+							<button
+								type="button"
+								ref={cancelRemovalButton}
+								onClick={cancelRemoval}
+								className="cursor-pointer rounded bg-raised px-4 py-2 text-sm"
+							>
+								{t("cancel")}
 							</button>
 						</div>
 					</dialog>
@@ -440,19 +443,19 @@ export function RoomSettingsDialog({
 				{/* Actions */}
 				<div className="flex gap-3 pt-1">
 					<button
+						type="submit"
+						disabled={pending || disableSubmit}
+						className="flex-1 border-0 py-2 px-4 bg-action-blue hover:enabled:bg-action-blue-hover text-white font-semibold rounded-lg transition-colors duration-150 cursor-pointer text-sm"
+					>
+						{currentSettings ? t("save") : t("create")}
+					</button>
+					<button
 						type="button"
 						onClick={onClose}
 						disabled={pending}
 						className="flex-1 py-2 px-4 bg-surface hover:bg-raised border border-line text-muted font-semibold rounded-lg transition-colors duration-150 cursor-pointer text-sm"
 					>
 						{t("cancel")}
-					</button>
-					<button
-						type="submit"
-						disabled={pending || disableSubmit}
-						className="flex-1 border-0 py-2 px-4 bg-action-blue hover:enabled:bg-action-blue-hover text-white font-semibold rounded-lg transition-colors duration-150 cursor-pointer text-sm"
-					>
-						{currentSettings ? t("save") : t("create")}
 					</button>
 				</div>
 			</form>

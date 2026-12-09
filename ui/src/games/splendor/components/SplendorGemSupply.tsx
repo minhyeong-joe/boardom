@@ -180,10 +180,10 @@ export function SplendorGemSupply({ game, language, onTake }: {
           )}
           {error && <p role="alert" className="mb-3 text-sm font-semibold">{error}</p>}
           <div className="grid grid-cols-2 gap-3">
-            <button type="button" className="secondary-button" disabled={pending} onClick={cancel}>{translateRoom(language, 'cancel')}</button>
             <button type="button" className="primary-button" data-confirm disabled={pending} onClick={() => void confirm()}>
               {splendorLobbyText[language].confirm}
             </button>
+            <button type="button" className="secondary-button" disabled={pending} onClick={cancel}>{translateRoom(language, 'cancel')}</button>
           </div>
         </ModalDialog>
       )}

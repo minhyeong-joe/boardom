@@ -119,6 +119,11 @@ export function SplendorCardActions({ target, game, language, onSubmit, onClose 
   }
 
   const level = text.level(tier)
+  const cancelButton = (
+    <button type="button" className="secondary-button" disabled={pending} onClick={onClose} data-card-close>
+      {translateRoom(language, 'cancel')}
+    </button>
+  )
   return (
     <ModalDialog
       titleId={titleId}
@@ -203,18 +208,16 @@ export function SplendorCardActions({ target, game, language, onSubmit, onClose 
       {error && <p role="alert" className="mt-3 mb-0 text-sm font-semibold text-danger-red">{error}</p>}
       {choosingPayment ? (
         <div className="mt-4 grid grid-cols-2 gap-2">
-          <button type="button" className="secondary-button" disabled={pending} onClick={backToCard}>
-            {translations[language].back}
-          </button>
           <button type="button" className="primary-button disabled:opacity-50" disabled={pending} onClick={buy}>
             {labels.confirmPayment}
+          </button>
+          <button type="button" className="secondary-button" disabled={pending} onClick={backToCard}>
+            {translations[language].back}
           </button>
         </div>
       ) : (
         <div className={`mt-4 grid gap-2 ${target.source === 'market' ? 'grid-cols-3' : 'grid-cols-2'}`}>
-          <button type="button" className="secondary-button" disabled={pending} onClick={onClose} data-card-close>
-            {translateRoom(language, 'cancel')}
-          </button>
+          {target.source === 'market' && cancelButton}
           {target.source !== 'reserved' && (
             <button
               type="button"
@@ -233,6 +236,7 @@ export function SplendorCardActions({ target, game, language, onSubmit, onClose 
               onClick={startPurchase}
             >{labels.buy}</button>
           )}
+          {target.source !== 'market' && cancelButton}
         </div>
       )}
     </ModalDialog>
