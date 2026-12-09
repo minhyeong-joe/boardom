@@ -2,6 +2,7 @@ import { Layers, Trophy } from 'lucide-react'
 import type { ReactNode } from 'react'
 import type { SplendorGameState, SplendorPublicReservation } from '../../../../../shared/splendor-game.mjs'
 import { SPLENDOR_GEMS, SPLENDOR_TOKEN_LIMIT } from '../../../../../shared/splendor-room.mjs'
+import { IdleIndicator } from '../../../components/IdleIndicator'
 import { MemberAvatar } from '../../../components/MemberAvatar'
 import { translateRoom } from '../../../i18n/roomText'
 import type { Language } from '../../../i18n/translations'
@@ -53,7 +54,7 @@ export function SplendorPlayers({ players, hostId, game, waiting, onOpenProfile 
                     {player.displayName}
                   </button>
                 )}
-                {player.isIdle && <span className="ml-1" title={translateRoom(language, "memberIdle")}>…</span>}
+                {player.isIdle && <span className="ml-1"><IdleIndicator label={translateRoom(language, "memberIdle")} /></span>}
                 {player.userId === hostId && <span className="splendor-host">{translateRoom(language, "hostBadge")}</span>}
                 {isTurn && (
                   <span className="splendor-turn-badge" data-splendor-motion={`turn:${player.userId}`}>

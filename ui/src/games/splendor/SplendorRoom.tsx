@@ -38,6 +38,7 @@ import { translations } from "../../i18n/translations";
 import { SplendorBoard } from "./components/SplendorBoard";
 import { SplendorCardActions, type CardActionTarget } from "./components/SplendorCardActions";
 import { SplendorFlights } from "./components/SplendorFlights";
+import { IdleIndicator } from "../../components/IdleIndicator";
 import { SplendorResultsDialog, SplendorRoomHistory, type SplendorRoomReview } from "./components/SplendorMatchReview";
 import { SplendorTurnResolution } from "./components/SplendorTurnResolution";
 import type { GemSelection } from "./components/SplendorGemSupply";
@@ -492,7 +493,7 @@ export default function SplendorRoom({
 							label={labels.spectators}
 							myPlayerId={user.id}
 							onOpenProfile={setProfileMemberId}
-							idleIndicator={<span title={translateRoom(language, "memberIdle")}>…</span>}
+							idleIndicator={<IdleIndicator label={translateRoom(language, "memberIdle")} />}
 						/>
 					</>
 				}
