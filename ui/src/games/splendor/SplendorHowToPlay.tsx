@@ -29,7 +29,7 @@ const exampleNoble = {
 
 const anatomy = [
 	{ id: "card-prestige", label: "prestige", position: "top-[8%] -left-3" },
-	{ id: "card-bonus", label: "permanentBonus", position: "top-[8%] -right-3" },
+	{ id: "card-bonus", label: "bonus", position: "top-[8%] -right-3" },
 	{ id: "card-cost", label: "cost", position: "bottom-[8%] -left-3" },
 ] as const;
 
@@ -137,7 +137,7 @@ export function SplendorRuleBookContent({ language, rulebookUrl }: {
 		<dl className="m-0 mt-3 grid grid-cols-[auto_auto] items-center gap-x-5 gap-y-1.5 border-t border-line pt-3">
 			<dt>{labels.prestige}</dt>
 			<dd className="m-0 font-bold">{exampleCard.prestige}</dd>
-			<dt>{labels.permanentBonus}</dt>
+			<dt>{labels.bonus}</dt>
 			<dd className="m-0">
 				<GemAmount
 					gem={exampleCard.bonus}

@@ -190,12 +190,6 @@ export function PaymentModal({
 
 				<div className="flex gap-3 w-full">
 					<button
-						onClick={onCancel}
-						className="flex-1 py-2 rounded-lg bg-raised hover:bg-interactive border border-line text-muted hover:text-ink text-xs font-medium transition-colors cursor-pointer"
-					>
-						{t("cancel")}
-					</button>
-					<button
 						disabled={!FREE && !canConfirm}
 						onClick={() =>
 							onConfirm(FREE ? { red: 0, blue: 0, purple: 0 } : paid)
@@ -204,6 +198,12 @@ export function PaymentModal({
 					>
 						{destructive && <Trash2 aria-hidden="true" size={14} className="inline-block mr-2" />}
 						{confirmLabel ?? t("confirm")}
+					</button>
+					<button
+						onClick={onCancel}
+						className="flex-1 py-2 rounded-lg bg-raised hover:bg-interactive border border-line text-muted hover:text-ink text-xs font-medium transition-colors cursor-pointer"
+					>
+						{t("cancel")}
 					</button>
 				</div>
 			</div>

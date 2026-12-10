@@ -1,7 +1,7 @@
-import { X } from 'lucide-react'
 import { useEffect, useId, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import type { ValeStanding } from '../../../../../shared/match-history'
+import { ResultCloseButton } from '../../../components/ResultCloseButton'
 import { useI18n } from '../i18n'
 import { ValeStandings } from './ValeStandings'
 
@@ -23,11 +23,9 @@ export function GameOverModal({ players, onClose }: { players: ValeStanding[]; o
       onClick={(event) => { if (event.target === event.currentTarget) onClose() }}
       onCancel={(event) => { event.preventDefault(); onClose() }}
     >
-      <div className="flex items-center justify-between border-b border-line/60 px-6 py-4">
+      <div className="flex items-center justify-between gap-3 border-b border-line/60 px-6 py-4">
         <h2 id={title} className="text-lg font-bold text-ink">{t('gameOver')}</h2>
-        <button type="button" aria-label={t('close')} onClick={onClose} className="cursor-pointer text-muted hover:text-ink">
-          <X size={14} aria-hidden="true" className="inline-block" />
-        </button>
+        <ResultCloseButton label={t('close')} onClose={onClose} />
       </div>
       <div className="px-6 py-4"><ValeStandings players={players} /></div>
       <div className="flex justify-end border-t border-line/60 px-6 py-4">

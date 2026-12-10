@@ -1,7 +1,7 @@
 import { Trash2, Zap } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { IdleIndicator } from "./IdleIndicator";
+import { IdleIndicator } from "../../../components/IdleIndicator";
 import type {
 	Card,
 	Player,
@@ -171,7 +171,7 @@ function CompactPlayerArea({
 						<PlayerProfileTrigger onOpen={onOpenProfile} className="text-ink text-xs font-semibold truncate">
 							{player.username}
 						</PlayerProfileTrigger>
-						{isIdle && <IdleIndicator />}
+						{isIdle && <IdleIndicator label={t("memberIdle")} />}
 						{gameStatus === "waiting" &&
 							(isHost ? (
 								<span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-positive-surface text-positive border border-positive-line">
@@ -333,8 +333,10 @@ function EndTurnConfirmation({
 }) {
 	const { t } = useI18n();
 	const dialog = useRef<HTMLDialogElement>(null);
+	const cancelButton = useRef<HTMLButtonElement>(null);
 	useEffect(() => {
 		dialog.current?.showModal();
+		cancelButton.current?.focus();
 	}, []);
 	return createPortal(
 		<dialog
@@ -349,18 +351,18 @@ function EndTurnConfirmation({
 			<div className="flex justify-end gap-3">
 				<button
 					type="button"
-					autoFocus
-					onClick={onCancel}
-					className="cursor-pointer rounded-lg bg-raised px-4 py-2 text-sm hover:bg-interactive"
-				>
-					{t("cancel")}
-				</button>
-				<button
-					type="button"
 					onClick={onConfirm}
 					className="cursor-pointer rounded-lg bg-action-green px-4 py-2 text-sm font-semibold text-white hover:bg-action-green-hover"
 				>
 					{t("confirm")}
+				</button>
+				<button
+					type="button"
+					ref={cancelButton}
+					onClick={onCancel}
+					className="cursor-pointer rounded-lg bg-raised px-4 py-2 text-sm hover:bg-interactive"
+				>
+					{t("cancel")}
 				</button>
 			</div>
 		</dialog>,
@@ -453,7 +455,7 @@ function FullPlayerArea({
 				<div className="flex flex-col gap-0.5">
 					<div className="flex items-center gap-2 flex-wrap">
 						<PlayerProfileTrigger onOpen={onOpenProfile} className="text-ink font-bold">{player.username}</PlayerProfileTrigger>
-						{isIdle && <IdleIndicator />}
+						{isIdle && <IdleIndicator label={t("memberIdle")} />}
 						{gameStatus === "waiting" &&
 							(isHost ? (
 								<span className="text-xs font-bold px-2 py-0.5 rounded-full bg-positive-surface text-positive border border-positive-line">

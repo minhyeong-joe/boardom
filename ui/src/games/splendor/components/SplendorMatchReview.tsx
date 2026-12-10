@@ -2,6 +2,7 @@ import { Trophy, X } from 'lucide-react'
 import { useId, useLayoutEffect, useRef, type ReactNode } from 'react'
 import type { SplendorGameEnded, SplendorGameStanding, SplendorHistoryEntry } from '../../../../../shared/splendor-game.mjs'
 import { ModalDialog } from '../../../components/ModalDialog'
+import { ResultCloseButton } from '../../../components/ResultCloseButton'
 import type { Language } from '../../../i18n/translations'
 import { splendorLobbyText, splendorReviewText, splendorRoomText, splendorText } from '../i18n'
 import SplendorStandings from '../SplendorStandings'
@@ -220,8 +221,7 @@ export function SplendorResultsDialog({ ending, language, onClose }: {
         <h2 id={titleId} tabIndex={-1} data-results-title className="m-0 flex items-center gap-2 text-lg font-bold">
           <Trophy size={20} aria-hidden="true" className="text-warning" />{splendorReviewText[language].results}
         </h2>
-        <button type="button" className="flex size-9 cursor-pointer items-center justify-center rounded-lg hover:bg-raised"
-          aria-label={splendorLobbyText[language].close} onClick={onClose}><X size={18} aria-hidden="true" /></button>
+        <ResultCloseButton label={splendorLobbyText[language].close} onClose={onClose} />
       </header>
       <div className="px-4 py-3 sm:px-6">
         {message && <p className="m-0 mb-3 text-sm text-muted">{message}</p>}

@@ -263,14 +263,16 @@ export function InteractionModal({
 							</div>
 						))}
 					</div>
-					<button
-						disabled={!canConfirm}
-						onClick={() => onRespond(kept)}
-						className={confirmClass}
-					>
-						{t("confirm")}
-					</button>
-					{cancelButton}
+					<div className={cancelButton ? "flex gap-3" : "contents"}>
+						<button
+							disabled={!canConfirm}
+							onClick={() => onRespond(kept)}
+							className={confirmClass}
+						>
+							{t("confirm")}
+						</button>
+						{cancelButton}
+					</div>
 				</div>
 			</div>,
 			document.body,
@@ -443,16 +445,18 @@ export function InteractionModal({
 							);
 						})}
 					</div>
-					{isMulti && (
-						<button
-							disabled={selectedOptions.length !== pickCount}
-							onClick={() => onRespond(selectedOptions)}
-							className={confirmClass}
-						>
-							{isDiscard && discardIcon}{t("confirm")}
-						</button>
-					)}
-					{cancelButton}
+					<div className={isMulti && cancelButton ? "flex gap-3" : "contents"}>
+						{isMulti && (
+							<button
+								disabled={selectedOptions.length !== pickCount}
+								onClick={() => onRespond(selectedOptions)}
+								className={confirmClass}
+							>
+								{isDiscard && discardIcon}{t("confirm")}
+							</button>
+						)}
+						{cancelButton}
+					</div>
 				</div>
 			</div>,
 			document.body,
@@ -504,17 +508,19 @@ export function InteractionModal({
 							/>
 						))}
 					</div>
-					<button
-						disabled={selectedCards.length === 0}
-						onClick={() => {
-							onRespond(selectedCards[0]);
-							setSelectedCards([]);
-						}}
-						className={confirmClass}
-					>
-						{isDiscard && discardIcon}{t("confirm")}
-					</button>
-					{cancelButton}
+					<div className={cancelButton ? "flex gap-3" : "contents"}>
+						<button
+							disabled={selectedCards.length === 0}
+							onClick={() => {
+								onRespond(selectedCards[0]);
+								setSelectedCards([]);
+							}}
+							className={confirmClass}
+						>
+							{isDiscard && discardIcon}{t("confirm")}
+						</button>
+						{cancelButton}
+					</div>
 				</div>
 			</div>,
 			document.body,
@@ -547,14 +553,16 @@ export function InteractionModal({
 							/>
 						))}
 					</div>
-					<button
-						disabled={selectedCards.length === 0}
-						onClick={() => onRespond(selectedCards)}
-						className={confirmClass}
-					>
-						{isDiscard && discardIcon}{t("confirm")}
-					</button>
-					{cancelButton}
+					<div className={cancelButton ? "flex gap-3" : "contents"}>
+						<button
+							disabled={selectedCards.length === 0}
+							onClick={() => onRespond(selectedCards)}
+							className={confirmClass}
+						>
+							{isDiscard && discardIcon}{t("confirm")}
+						</button>
+						{cancelButton}
+					</div>
 				</div>
 			</div>,
 			document.body,

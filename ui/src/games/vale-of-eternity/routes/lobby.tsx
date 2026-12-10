@@ -116,12 +116,11 @@ export default function Lobby() {
 
 	return (
 		<>
-			<div className="vale-game-surface min-w-0 flex-1 pb-16">
-				<div className="px-3 pt-4 sm:px-6">
-					<GameReference lobby />
-				</div>
+			<div className="vale-game-surface">
+				<GameReference lobby />
 
 				<RoomLobbyList
+					className="mt-3"
 					rooms={rooms}
 					language={lang}
 					connection={connection}

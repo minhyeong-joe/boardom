@@ -7,14 +7,14 @@ export type GemName = SplendorToken;
 export const splendorCatalogText = {
 	title: { en: "Splendor", ko: "스플렌더" },
 	description: {
-		en: "Collect gems and buy development cards that give you permanent gems for future purchases. Earn prestige and attract nobles.",
-		ko: "보석을 모아 개발 카드를 사세요. 개발 카드는 다음 구매에 쓸 수 있는 영구 보석을 제공하고 귀족의 방문과 명성 점수에도 도움이 됩니다.",
+		en: "Collect gems and buy development cards that give you bonuses for future purchases. Earn prestige and attract nobles.",
+		ko: "보석을 모아 개발 카드를 사세요. 개발 카드는 다음 구매에 쓸 수 있는 보너스를 제공하고 귀족의 방문과 명성 점수에도 도움이 됩니다.",
 	},
 };
 
 const en = {
 	prestige: "Prestige",
-	permanentBonus: "Permanent gem",
+	bonus: "Bonus",
 	cost: "Cost",
 	requirements: "Requirements",
 	nobleNames: {
@@ -43,7 +43,7 @@ const en = {
 
 const ko: typeof en = {
 	prestige: "명성 점수",
-	permanentBonus: "영구 보석",
+	bonus: "보너스",
 	cost: "비용",
 	requirements: "방문 조건",
 	nobleNames: {
@@ -134,7 +134,7 @@ const roomEn = {
 	reserved: "Reserved cards",
 	developments: "Development cards",
 	ownedGems: "Your gems",
-	permanentGemCount: (count: number) => `plus ${count} permanent ${count === 1 ? "gem" : "gems"}`,
+	bonusCount: (count: number) => `plus ${count} ${count === 1 ? "bonus" : "bonuses"}`,
 	tokenTotal: (count: number, limit: number) => `${count} tokens out of a ${limit}-token limit`,
 	affordable: "Affordable",
 	prestige: "Prestige",
@@ -185,7 +185,7 @@ const roomKo: typeof roomEn = {
 	reserved: "예약한 카드",
 	developments: "개발 카드",
 	ownedGems: "보유한 보석",
-	permanentGemCount: (count) => `영구 보석 ${count}개 추가`,
+	bonusCount: (count) => `보너스 ${count}개 추가`,
 	tokenTotal: (count, limit) => `보유 토큰 ${count}개, 한도 ${limit}개`,
 	affordable: "구매 가능",
 	prestige: "명성 점수",
@@ -401,16 +401,16 @@ const enRules = {
 	),
 	cardBonus: (bonus: ReactNode) => (
 		<>
-			Boardom displays this bonus as {bonus} in your permanent gems.
+			This bonus is treated as having {bonus} permanently.
 		</>
 	),
-	bonusRuleNote: "In the official Splendor rules, each development bonus gives a discount of one gem of its color on future purchases. You spend the same tokens either way.",
+	bonusRuleNote: "The official rules treat bonuses as discounts. You spend the same number of tokens either way.",
 	cardCost: (cost: ReactNode) => (
 		<>
 			This card costs {cost}.
 		</>
 	),
-	intro: "Collect gems to buy development cards. Your cards provide permanent gems for future purchases and attract nobles. Earn the most prestige to win.",
+	intro: "Collect gems to buy development cards. Your cards provide bonuses for future purchases and attract nobles. Earn the most prestige to win.",
 	oneAction: (
 		<>
 			Choose <strong>exactly one action</strong> on your turn.
@@ -446,8 +446,8 @@ const enRules = {
 	buy: (gold: ReactNode) => (
 		<>
 			Buy a face-up card or a card you reserved. Count your{" "}
-			<strong>permanent gems</strong> toward its printed cost
-			and cover the rest with tokens. You keep the permanent gems,
+			<strong>bonuses</strong> toward its printed cost
+			and cover the rest with tokens. You keep the bonuses,
 			and spent tokens return to the supply. Each{" "}
 			{gold} can stand in for any gem, even if
 			you have that gem.
@@ -458,15 +458,15 @@ const enRules = {
 		<>
 			Your end-of-turn limit is <strong>10 tokens</strong>,
 			including {gold}. If you exceed it, choose which
-			tokens to return. Permanent gems stay with your cards and do
+			tokens to return. Bonuses stay with your cards and do
 			not count toward the limit.
 		</>
 	),
 	paymentExample: (bonuses: ReactNode, remainder: ReactNode) => (
 		<>
-			Permanent gems of the same color <strong>add up</strong>. With{" "}
-			{bonuses} in permanent gems, you supply{" "}
-			{remainder} in tokens for this card. If your permanent gems cover
+			Bonuses of the same color <strong>add up</strong>. With{" "}
+			{bonuses} in bonuses, you supply{" "}
+			{remainder} in tokens for this card. If your bonuses cover
 			the full cost, you can buy the card without spending tokens.
 		</>
 	),
@@ -520,16 +520,16 @@ const koRules: typeof enRules = {
 	),
 	cardBonus: (bonus: ReactNode) => (
 		<>
-			보드옴에서는 이 보너스를 영구 보석 {bonus}로 표시합니다.
+			이 보너스는 {bonus}를 계속 가진 것으로 계산합니다.
 		</>
 	),
-	bonusRuleNote: "스플렌더 공식 규칙에서는 개발 카드의 보너스 1개당 이후 구매 비용이 같은 색 보석 1개만큼 줄어듭니다. 보드옴의 표시 방식으로 계산해도 실제로 지불하는 토큰은 같습니다.",
+	bonusRuleNote: "공식 규칙에서는 보너스만큼 구매 비용을 줄입니다. 어느 방식이든 지불하는 토큰 수는 같습니다.",
 	cardCost: (cost: ReactNode) => (
 		<>
 			이 카드의 비용은 {cost}입니다.
 		</>
 	),
-	intro: "보석을 모아 개발 카드를 구매하세요. 개발 카드는 다음 구매에 쓸 영구 보석을 제공하고 귀족의 방문을 받을 수 있게 해 줍니다. 명성 점수가 가장 높은 플레이어가 승리합니다.",
+	intro: "보석을 모아 개발 카드를 구매하세요. 개발 카드는 다음 구매에 쓸 보너스를 제공하고 귀족의 방문을 받을 수 있게 해 줍니다. 명성 점수가 가장 높은 플레이어가 승리합니다.",
 	oneAction: (
 		<>
 			내 차례에는 다음 행동 중 <strong>하나만</strong> 선택합니다.
@@ -565,8 +565,8 @@ const koRules: typeof enRules = {
 	buy: (gold: ReactNode) => (
 		<>
 			공개 카드나 내가 예약한 카드 1장을 구매합니다. 카드에 표시된 비용에{" "}
-			<strong>영구 보석</strong>을 먼저 적용하고 나머지는 토큰으로
-			지불합니다. 영구 보석은 그대로 보유하고 사용한 토큰은 공급처로 돌아갑니다.{" "}
+			<strong>보너스</strong>을 먼저 적용하고 나머지는 토큰으로
+			지불합니다. 보너스는 그대로 유지되고 사용한 토큰은 공급처로 돌아갑니다.{" "}
 			{gold} 토큰 1개는 해당 색 보석을 보유하고
 			있어도 원하는 색의 보석 1개로 사용할 수 있습니다.
 		</>
@@ -576,14 +576,14 @@ const koRules: typeof enRules = {
 		<>
 			차례가 끝날 때 {gold} 토큰을 포함해{" "}
 			<strong>최대 10개</strong>까지 보유할 수 있습니다. 초과하면
-			돌려줄 토큰을 고릅니다. 개발 카드의 영구 보석은 이 한도에 포함되지 않습니다.
+			돌려줄 토큰을 고릅니다. 개발 카드의 보너스는 이 한도에 포함되지 않습니다.
 		</>
 	),
 	paymentExample: (bonuses: ReactNode, remainder: ReactNode) => (
 		<>
-			같은 색의 영구 보석은 <strong>합산</strong>합니다.{" "}
-			{bonuses}의 영구 보석이 있으면 이 카드를 살 때 토큰은{" "}
-			{remainder}를 지불합니다. 영구 보석으로 비용을 모두 충당하면 토큰 없이 구매할 수 있습니다.
+			같은 색의 보너스는 <strong>합산</strong>합니다.{" "}
+			보너스가 {bonuses}만큼 있으면 이 카드를 살 때 토큰은{" "}
+			{remainder}를 지불합니다. 보너스로 비용을 모두 충당하면 토큰 없이 구매할 수 있습니다.
 		</>
 	),
 	nobleVisit: (requirements: ReactNode) => (
