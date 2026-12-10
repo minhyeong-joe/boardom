@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { SplendorCard, SplendorGameState, SplendorHistoryEntry, SplendorNobleTile } from '../../../../shared/splendor-game.mjs'
 import { SPLENDOR_GEMS, type SplendorTier, type SplendorToken } from '../../../../shared/splendor-room.mjs'
+import turnNotification from '../../assets/audio/turn-notification.wav'
 import { valeAudio } from '../vale-of-eternity/data/audio'
 
 type Piece =
@@ -23,6 +24,8 @@ type Anchors = Map<string, Anchor>
 type Transition = { before: SplendorGameState; after: SplendorGameState; anchors?: Anchors }
 
 const soundKey = 'splendor-game-sound'
+const soundVolume = 0.4
+const playbackCheckMs = 50
 const motionQuery = '(prefers-reduced-motion: reduce)'
 
 function readAnchors(board: HTMLElement): Anchors {
@@ -125,13 +128,17 @@ export function useSplendorFeedback(game: SplendorGameState | null, socketId: st
   const [soundEnabled, setSoundEnabled] = useState(() => localStorage.getItem(soundKey) !== 'off')
   const soundOn = useRef(soundEnabled)
   const clip = useRef<HTMLAudioElement>(null)
+  const turnClip = useRef<HTMLAudioElement>(null)
+  const lastTurn = useRef<string | null>(null)
   const lastEnding = useRef<string>(undefined)
+  const turnKey = game?.you?.turnOptions ? `${game.matchId}:${game.turnNumber}` : null
 
   const play = useCallback((source: string) => {
     if (!soundOn.current || document.hidden) return
+    turnClip.current?.pause()
     const audio = clip.current ??= new Audio()
     if (audio.getAttribute('src') !== source) audio.src = source
-    audio.volume = 0.4
+    audio.volume = soundVolume
     audio.currentTime = 0
     void audio.play().catch(() => {})
   }, [])
@@ -141,7 +148,10 @@ export function useSplendorFeedback(game: SplendorGameState | null, socketId: st
     soundOn.current = enabled
     setSoundEnabled(enabled)
     localStorage.setItem(soundKey, enabled ? 'on' : 'off')
-    if (!enabled) clip.current?.pause()
+    if (!enabled) {
+      clip.current?.pause()
+      turnClip.current?.pause()
+    }
   }
 
   useEffect(() => () => clip.current?.pause(), [])
@@ -155,6 +165,35 @@ export function useSplendorFeedback(game: SplendorGameState | null, socketId: st
     lastEnding.current = endedMatchId
     if (visible) play(valeAudio.gameEnd)
   }, [endedMatchId, play, visible])
+
+  useEffect(() => {
+    if (!turnKey || !visible || !soundEnabled || endedMatchId) {
+      lastTurn.current = turnKey
+      return
+    }
+    if (lastTurn.current === turnKey) return
+
+    let timer: number
+    const notification = turnClip.current ??= new Audio(turnNotification)
+    function playWhenQuiet() {
+      const action = clip.current
+      if (action && !action.paused && !action.ended) {
+        timer = window.setTimeout(playWhenQuiet, playbackCheckMs)
+        return
+      }
+      if (!soundOn.current) return
+      lastTurn.current = turnKey
+      notification.volume = soundVolume
+      notification.currentTime = 0
+      void notification.play().catch(() => {})
+    }
+    // The action effect starts in the layout effect for this same state update.
+    timer = window.setTimeout(playWhenQuiet, 0)
+    return () => {
+      window.clearTimeout(timer)
+      notification.pause()
+    }
+  }, [endedMatchId, soundEnabled, turnKey, visible])
 
   const capture = useCallback((incoming: SplendorGameState, connectionId: string) => {
     const previous = committed.current
