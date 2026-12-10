@@ -15,6 +15,7 @@ import { splendorRooms } from '../games/splendor/rooms.js'
 import { SplendorGameEvents } from '../../shared/splendor-game.mjs'
 import { SPLENDOR_START_EVENT } from '../../shared/splendor-room.mjs'
 import { CODENAMES_GAME_ID, CODENAMES_STARTED_EVENT, CODENAMES_WAITING_EVENT } from '../../shared/codenames-room.mjs'
+import { CodenamesGameEvents } from '../../shared/codenames-game.mjs'
 import { ChatEvents, GameEvents, LobbyEvents, RoomEvents } from '../games/vale-of-eternity/socket/contracts.js'
 import { VALE_GAME_ID } from '../games/vale-of-eternity/socket/game-id.js'
 import { createGame, getGame } from '../games/vale-of-eternity/socket/store/game.js'
@@ -69,6 +70,17 @@ function receive(socket, event) {
   return new Promise((resolve) => socket.once(event, resolve))
 }
 
+function receiveCodenamesPhase(socket, phase) {
+  return new Promise((resolve) => {
+    const listener = ({ state }) => {
+      if (state?.phase !== phase) return
+      socket.off(CodenamesGameEvents.STATE, listener)
+      resolve(state)
+    }
+    socket.on(CodenamesGameEvents.STATE, listener)
+  })
+}
+
 async function connect(socket) {
   const connected = new Promise((resolve, reject) => {
     socket.once('connect', resolve)
@@ -104,6 +116,7 @@ test('Codenames lists, joins, and updates live rooms with its own settings', { t
   const info = await listed
   assert.equal(info.maxPlayers, 7)
   assert.equal(info.firstPlayerMode, 'blue-first')
+  assert.equal(info.wordLanguage, 'en')
   assert.equal('password' in info, false)
   assert.equal('pace' in info, false)
 
@@ -113,17 +126,22 @@ test('Codenames lists, joins, and updates live rooms with its own settings', { t
   assert.equal((await request(guest, RoomEvents.UPDATE, { roomId, maxPlayers: 8 })).code, 'NOT_HOST')
 
   const updated = receive(guest, RoomEvents.UPDATED)
-  assert.equal((await request(host, RoomEvents.UPDATE, { roomId, maxPlayers: 8, firstPlayerMode: 'red-first' })).ok, true)
+  assert.equal((await request(host, RoomEvents.UPDATE, { roomId, wordLanguage: 'fr' })).code, 'INVALID_PAYLOAD')
+  assert.equal((await request(host, RoomEvents.UPDATE, { roomId, maxPlayers: 8, firstPlayerMode: 'red-first', wordLanguage: 'ko' })).ok, true)
   const { roomDetail } = await updated
   assert.equal(roomDetail.maxPlayers, 8)
   assert.equal(roomDetail.firstPlayerMode, 'red-first')
-  assert.equal((await request(guest, RoomEvents.RESUME, { roomId })).ok, true)
+  assert.equal(roomDetail.wordLanguage, 'ko')
+  assert.equal((await request(host, RoomEvents.UPDATE, { roomId, name: 'Renamed room' })).ok, true)
+  assert.equal((await request(guest, RoomEvents.RESUME, { roomId })).roomDetail.wordLanguage, 'ko')
   await request(guest, RoomEvents.LEAVE, { roomId })
   await request(host, RoomEvents.LEAVE, { roomId })
 })
 
 test('Codenames waiting room preserves team choices on resume and checks both teams before starting', { timeout: 8_000 }, async (t) => {
+  const results = []
   const { newClient } = await startServer(t, {
+    saveMatch: (match) => results.push(match),
     resolveIdentity(socket) {
       const userId = socket.handshake.auth.ticket
       return { userId, displayName: userId }
@@ -183,7 +201,70 @@ test('Codenames waiting room preserves team choices on resume and checks both te
   const started = receive(extra, CODENAMES_STARTED_EVENT)
   assert.equal((await action(host, 'start')).ok, true)
   assert.deepEqual(await started, { roomId })
-  assert.equal((await snapshot()).status, 'waiting')
+  assert.equal((await snapshot()).status, 'in-progress')
+  const read = async (socket) => (await request(socket, CodenamesGameEvents.REQUEST_STATE, { roomId })).state
+  const observer = await read(extra)
+  assert.equal(observer.automatedTeam, null)
+  assert.equal(observer.tiles.length, 25)
+  assert.equal(observer.tiles.some((tile) => 'identity' in tile), false)
+  const sockets = { 'team-host': host, 'team-red': red, 'team-blue': blue, 'team-guest': replacement }
+  const active = observer.players.filter(({ team }) => team === observer.currentTeam)
+  const spymaster = sockets[active.find(({ role }) => role === 'spymaster').userId]
+  const operative = sockets[active.find(({ role }) => role === 'operative').userId]
+  const key = await read(spymaster)
+  const assassin = key.tiles.find(({ identity }) => identity === 'assassin')
+  async function play(socket, action) {
+    return request(socket, CodenamesGameEvents.ACTION, { roomId, matchId: key.matchId, action })
+  }
+  assert.equal((await play(spymaster, { type: 'clue', word: 'Ocean', number: 1, turnNumber: 1 })).ok, true)
+  const { roundId } = await read(operative)
+  assert.equal((await play(operative, { type: 'select', roundId, choice: { type: 'tile', tileId: assassin.id } })).ok, true)
+  const suspense = receiveCodenamesPhase(extra, 'resolving')
+  const lastReveal = receiveCodenamesPhase(extra, 'revealing')
+  const finished = receiveCodenamesPhase(extra, 'game-over')
+  assert.equal((await play(operative, { type: 'confirm', roundId })).ok, true)
+  const pending = await suspense
+  assert.equal(pending.pendingTileId, assassin.id)
+  assert.equal(pending.tiles.find(({ id }) => id === assassin.id).identity, undefined)
+  const revealed = await lastReveal
+  assert.equal(revealed.terminalReveal, true)
+  assert.equal(revealed.winner, null)
+  assert.equal(revealed.tiles.find(({ id }) => id === assassin.id).identity, 'assassin')
+  assert.equal(revealed.tiles.filter((tile) => 'identity' in tile).length, 1)
+  assert.equal(results.length, 0)
+  const ended = await finished
+  assert.equal(ended.phase, 'game-over')
+  assert.equal(ended.endReason, 'assassin')
+  assert.equal(ended.tiles.every((tile) => 'identity' in tile), true)
+  assert.equal(ended.tiles.filter(({ revealed }) => revealed).length, 1)
+  assert.equal(results.length, 1)
+  assert.equal(results[0].players.filter(({ rank }) => rank === 1).length, 2)
+  assert.equal(results[0].players.length, 4)
+  assert.equal((await play(replacement, { type: 'return-to-waiting' })).ok, true)
+  const partial = await snapshot()
+  assert.equal(partial.status, 'finished')
+  assert.equal((await read(replacement)), null)
+  assert.equal((await read(host)).phase, 'game-over')
+  assert.deepEqual(partial.players.filter(({ team }) => team === null).map(({ userId }) => userId), ['team-guest'])
+  assert.equal((await action(host, 'start')).code, 'WAITING_FOR_RETURNS')
+  assert.equal((await action(replacement, 'team', { team: 'red' })).ok, true)
+  assert.equal((await action(replacement, 'team', { team: null })).ok, true)
+  for (const socket of [blue, host, red]) {
+    assert.equal((await play(socket, { type: 'return-to-waiting' })).ok, true)
+  }
+  const reset = await snapshot()
+  assert.equal(reset.status, 'waiting')
+  assert.deepEqual(reset.players.map(({ userId }) => userId), ['team-guest', 'team-blue', 'team-host', 'team-red'])
+  assert.equal(reset.players.every(({ team }) => team === null), true)
+  assert.equal(reset.players.some(({ wantsSpymaster }) => wantsSpymaster), false)
+  assert.equal(reset.players.some(({ isReady }) => isReady), false)
+  assert.equal((await read(extra)).phase, 'game-over')
+  assert.equal((await play(extra, { type: 'return-to-waiting' })).ok, true)
+  assert.equal((await read(extra)), null)
+
+  for (const [socket, team] of [[host, 'red'], [red, 'red'], [blue, 'blue'], [replacement, 'blue']]) {
+    assert.equal((await action(socket, 'team', { team })).ok, true)
+  }
 
   assert.equal((await request(host, RoomEvents.UPDATE, { roomId, maxPlayers: 8 })).ok, true)
   const [sixth, seventh, eighth, ninth] = await Promise.all(['sixth', 'seventh', 'eighth', 'ninth'].map(open))
@@ -203,6 +284,109 @@ test('Codenames waiting room preserves team choices on resume and checks both te
   for (const socket of [extra, replacement, blue, red, sixth, seventh, eighth, host]) {
     await request(socket, RoomEvents.LEAVE, { roomId })
   }
+})
+
+test('Codenames two-player test runs an automated turn against a spymaster and operative', { timeout: 10_000 }, async (t) => {
+  const previousFlag = process.env.CODENAMES_TEST_DUET
+  const previousDebug = process.env.CODENAMES_DEBUG_STATE
+  const previousMode = process.env.NODE_ENV
+  process.env.CODENAMES_TEST_DUET = '1'
+  process.env.CODENAMES_DEBUG_STATE = '1'
+  process.env.NODE_ENV = 'development'
+  const debug = t.mock.method(console, 'debug', () => {})
+  t.after(() => {
+    if (previousFlag === undefined) delete process.env.CODENAMES_TEST_DUET
+    else process.env.CODENAMES_TEST_DUET = previousFlag
+    if (previousDebug === undefined) delete process.env.CODENAMES_DEBUG_STATE
+    else process.env.CODENAMES_DEBUG_STATE = previousDebug
+    if (previousMode === undefined) delete process.env.NODE_ENV
+    else process.env.NODE_ENV = previousMode
+  })
+  const results = []
+  const { newClient } = await startServer(t, {
+    saveMatch: (match) => results.push(match),
+    resolveIdentity(socket) {
+      const userId = socket.handshake.auth.ticket
+      return { userId, displayName: userId }
+    },
+  })
+  const open = (ticket) => connect(newClient(`/${CODENAMES_GAME_ID}`, { auth: { ticket } }))
+  const [host, guest] = await Promise.all([open('duet-host'), open('duet-guest')])
+  const { roomDetail } = await request(host, RoomEvents.CREATE, { name: 'Duet test', firstPlayerMode: 'blue-first', wordLanguage: 'ko' })
+  assert.equal(roomDetail.duetTestEnabled, true)
+  const roomId = roomDetail.id
+  await request(guest, RoomEvents.JOIN, { roomId })
+  const waiting = (socket, action, details) => request(socket, CODENAMES_WAITING_EVENT, { roomId, action, ...details })
+  await waiting(host, 'team', { team: 'red' })
+  await waiting(guest, 'team', { team: 'blue' })
+  await waiting(guest, 'ready', { isReady: true })
+  assert.equal((await waiting(host, 'start')).code, 'TEAMS_INVALID')
+  await waiting(guest, 'team', { team: 'red' })
+  await waiting(host, 'volunteer', { wantsSpymaster: true })
+  await waiting(guest, 'ready', { isReady: true })
+  process.env.NODE_ENV = 'production'
+  assert.equal((await waiting(host, 'start')).code, 'TEAMS_INVALID')
+  process.env.NODE_ENV = 'development'
+
+  const firstHumanTurn = new Promise((resolve) => {
+    const listener = ({ state }) => {
+      if (state?.phase !== 'clue-giving') return
+      guest.off(CodenamesGameEvents.STATE, listener)
+      resolve(state)
+    }
+    guest.on(CodenamesGameEvents.STATE, listener)
+  })
+  assert.equal((await waiting(host, 'start')).ok, true)
+  const logs = debug.mock.calls.map(({ arguments: [message] }) => JSON.parse(message))
+  assert.equal(logs.length, 1)
+  assert.equal(logs[0].event, 'codenames.match.initialState')
+  assert.equal(logs[0].state.phase, 'automated-turn')
+  assert.equal(logs[0].state.tiles.every((tile) => !tile.revealed && tile.identity), true)
+  const first = await firstHumanTurn
+  assert.equal(first.automatedTeam, 'blue')
+  assert.equal(first.wordLanguage, 'ko')
+  assert.equal(new Set(first.tiles.map(({ word }) => word)).size, 25)
+  assert.ok(first.tiles.every(({ word }) => /^[가-힣]+(?: [가-힣]+)*$/u.test(word)))
+  assert.equal(first.currentTeam, 'red')
+  assert.equal(first.turnNumber, 2)
+  assert.deepEqual(first.history.filter(({ type }) => type === 'reveal').map(({ identity, automated }) => ({ identity, automated })),
+    [{ identity: 'blue', automated: true }])
+  assert.equal(first.remainingAgents.blue, 8)
+  assert.equal(first.tiles.filter((tile) => 'identity' in tile).length, 1)
+  const read = async (socket) => (await request(socket, CodenamesGameEvents.REQUEST_STATE, { roomId })).state
+  const key = await read(host)
+  assert.equal(key.players.find(({ userId }) => userId === 'duet-host').role, 'spymaster')
+  assert.equal(key.players.find(({ userId }) => userId === 'duet-guest').role, 'operative')
+  const play = (socket, action) => request(socket, CodenamesGameEvents.ACTION, { roomId, matchId: key.matchId, action })
+  assert.equal((await play(guest, { type: 'clue', word: 'Sea', number: 2, turnNumber: 2 })).code, 'CLUE_UNAVAILABLE')
+  assert.equal((await play(host, { type: 'clue', word: 'Sea-life', number: 2, turnNumber: 2 })).code, 'INVALID_CLUE')
+  assert.equal((await play(host, { type: 'clue', word: 'Sea', number: 2, turnNumber: 2 })).ok, true)
+  const { roundId } = await read(guest)
+  const correct = key.tiles.find(({ identity }) => identity === 'red')
+  const assassin = key.tiles.find(({ identity }) => identity === 'assassin')
+  assert.equal((await play(guest, { type: 'confirm', roundId: 'stale' })).code, 'STALE_ROUND')
+  assert.equal((await play(guest, { type: 'select', roundId, choice: { type: 'tile', tileId: correct.id } })).ok, true)
+  const continuedVote = new Promise((resolve) => {
+    const listener = ({ state }) => {
+      if (state?.phase !== 'voting' || state.roundId === roundId) return
+      guest.off(CodenamesGameEvents.STATE, listener)
+      resolve(state)
+    }
+    guest.on(CodenamesGameEvents.STATE, listener)
+  })
+  assert.equal((await play(guest, { type: 'confirm', roundId })).ok, true)
+  const nextVote = await continuedVote
+  assert.equal(nextVote.phase, 'voting')
+  assert.equal(nextVote.clue.word, 'Sea')
+  assert.equal(nextVote.guessesRemaining, 2)
+  assert.equal((await play(guest, { type: 'select', roundId: nextVote.roundId, choice: { type: 'end-turn' } })).ok, true)
+  assert.equal((await play(guest, { type: 'select', roundId: nextVote.roundId, choice: { type: 'tile', tileId: assassin.id } })).ok, true)
+  const finished = receiveCodenamesPhase(guest, 'game-over')
+  assert.equal((await play(guest, { type: 'confirm', roundId: nextVote.roundId })).ok, true)
+  assert.equal((await finished).winner, 'blue')
+  assert.equal(results.length, 0)
+  await request(guest, RoomEvents.LEAVE, { roomId })
+  await request(host, RoomEvents.LEAVE, { roomId })
 })
 
 test('room sessions follow the current connection without taking over a live tab', { timeout: 8_000 }, async (t) => {
@@ -533,6 +717,62 @@ test('Splendor sockets save completed results once and seat the previous loser f
   ])
   await request(host, RoomEvents.LEAVE, { roomId })
   assert.equal(saved.length, 2)
+})
+
+test('Codenames saves an approved End Early vote with the team rosters and scores', { timeout: 8_000 }, async (t) => {
+  const saved = []
+  const { newClient } = await startServer(t, {
+    saveMatch: (match) => saved.push(match),
+    resolveIdentity(socket) {
+      const userId = socket.handshake.auth.ticket
+      return { userId, displayName: userId }
+    },
+  })
+  const open = (ticket) => connect(newClient(`/${CODENAMES_GAME_ID}`, { auth: { ticket } }))
+  const [host, red, blue, guest, spectator] = await Promise.all(
+    ['early-host', 'early-red', 'early-blue', 'early-guest', 'early-spectator'].map(open),
+  )
+  const { roomDetail: { id: roomId } } = await request(host, RoomEvents.CREATE, {
+    name: 'End Early', firstPlayerMode: 'red-first', maxPlayers: 4, allowSpectators: true,
+  })
+  for (const socket of [red, blue, guest, spectator]) assert.equal((await request(socket, RoomEvents.JOIN, { roomId })).ok, true)
+  const waiting = (socket, action, fields) => request(socket, CODENAMES_WAITING_EVENT, { roomId, action, ...fields })
+  for (const [socket, team] of [[host, 'red'], [red, 'red'], [blue, 'blue'], [guest, 'blue']]) {
+    assert.equal((await waiting(socket, 'team', { team })).ok, true)
+    if (socket !== host) assert.equal((await waiting(socket, 'ready', { isReady: true })).ok, true)
+  }
+  assert.equal((await waiting(host, 'start')).ok, true)
+  const startVote = (socket) => request(socket, RoomEvents.VOTE_START, { roomId, kind: 'end-early' })
+  const cast = (socket, voteId, yes) => request(socket, RoomEvents.VOTE_CAST, { roomId, voteId, yes })
+  assert.equal((await startVote(spectator)).code, 'UNAVAILABLE')
+  const rejected = receive(red, RoomEvents.VOTE_STATE)
+  const initialBlueBallot = receive(blue, RoomEvents.VOTE_STATE)
+  assert.equal((await startVote(host)).ok, true)
+  assert.ok((await initialBlueBallot).vote)
+  const closed = receive(blue, RoomEvents.VOTE_STATE)
+  assert.equal((await cast(red, (await rejected).vote.id, false)).ok, true)
+  assert.equal((await closed).vote, null)
+  assert.equal(saved.length, 0)
+
+  const ballot = receive(blue, RoomEvents.VOTE_STATE)
+  assert.equal((await startVote(red)).ok, true)
+  const { vote } = await ballot
+  const ended = receiveCodenamesPhase(host, 'game-over')
+  for (const socket of [host, blue]) assert.equal((await cast(socket, vote.id, true)).ok, true)
+  assert.equal(saved.length, 0)
+  assert.equal((await cast(guest, vote.id, true)).ok, true)
+  const result = await ended
+  assert.equal(result.endReason, 'aborted')
+  assert.equal(result.winner, null)
+  assert.equal(saved.length, 1)
+  assert.equal(saved[0]._id, result.matchId)
+  assert.equal(saved[0].players.length, 4)
+  assert.ok(saved[0].players.every((player) => player.status === 'abandoned' && player.rank === undefined))
+  assert.deepEqual(saved[0].players.map(({ details }) => [details.team, details.role]).sort(),
+    [['blue', 'operative'], ['blue', 'spymaster'], ['red', 'operative'], ['red', 'spymaster']])
+  for (const { details } of saved[0].players) assert.deepEqual(details.remainingAgents, { red: 9, blue: 8 })
+  for (const socket of [spectator, guest, blue, red, host]) await request(socket, RoomEvents.LEAVE, { roomId })
+  assert.equal(saved.length, 1)
 })
 
 test('Splendor End Early vote resets the room without saving history', { timeout: 8_000 }, async (t) => {
@@ -1189,6 +1429,12 @@ test('match history limits the latest results by game and applies the signed-in 
   }))
   const valeMatches = makeMatches(VALE_GAME_ID, 20, 0)
   const splendorMatches = makeMatches('splendor', 15, 1)
+  const codenamesMatches = makeMatches(CODENAMES_GAME_ID, 1, 40)
+  const earlyPlayers = [
+    { userId: 'player', displayName: 'Player', status: 'abandoned', details: { team: 'red', role: 'spymaster', endReason: 'aborted', remainingAgents: { red: 6, blue: 7 } } },
+    { userId: 'other', displayName: 'Other', status: 'abandoned', details: { team: 'blue', role: 'operative', endReason: 'aborted', remainingAgents: { red: 6, blue: 7 } } },
+  ]
+  codenamesMatches[0].players = earlyPlayers
   const exactCard = developmentCards(1).find(({ bonus, prestigePoints }) => bonus === 'diamond' && prestigePoints === 1)
   const isabella = nobles.find(({ id }) => id === 'isabella')
   const ambiguousCard = { tier: 1, bonus: 'diamond', prestigePoints: 0 }
@@ -1201,7 +1447,7 @@ test('match history limits the latest results by game and applies the signed-in 
   splendorMatches.at(-1).resultVersion = 2
   splendorMatches.at(-1).players = [{ ...players[1], details: fullDetails }]
   splendorMatches.at(-2).players = [{ ...players[1], details: legacyDetails }]
-  const matches = [...valeMatches, ...splendorMatches]
+  const matches = [...valeMatches, ...splendorMatches, ...codenamesMatches]
   valeMatches.at(-2).players = forfeited
   valeMatches.at(-3).players = abandoned
   t.mock.method(CompletedMatch, 'find', (filter, projection) => {
@@ -1220,6 +1466,19 @@ test('match history limits the latest results by game and applies the signed-in 
     } }
   })
   t.mock.method(CompletedMatch, 'aggregate', async (pipeline) => {
+    if (pipeline[0].$match.gameId === CODENAMES_GAME_ID) {
+      assert.deepEqual(pipeline[1], { $unwind: '$players' })
+      assert.deepEqual(pipeline[2], { $match: { 'players.userId': 'player', 'players.status': { $ne: 'abandoned' } } })
+      const stats = pipeline[3].$group
+      assert.deepEqual(stats.gamesPlayed, { $sum: 1 })
+      assert.equal(stats.averageRank, undefined)
+      for (const [metric, role] of [['winsAsSpymaster', 'spymaster'], ['winsAsOperative', 'operative']]) {
+        assert.deepEqual(stats[metric], { $sum: { $cond: [{
+          $and: [{ $eq: ['$players.rank', 1] }, { $eq: ['$players.details.role', role] }],
+        }, 1, 0] } })
+      }
+      return [{ gamesPlayed: 5, winsAsSpymaster: 2, winsAsOperative: 1 }]
+    }
     assert.deepEqual(pipeline[1], { $set: { playerCount: { $size: '$players' } } })
     assert.deepEqual(pipeline[2], { $unwind: '$players' })
     assert.deepEqual(pipeline[3], { $match: { 'players.userId': 'player', 'players.status': { $ne: 'abandoned' } } })
@@ -1268,6 +1527,12 @@ test('match history limits the latest results by game and applies the signed-in 
   assert.deepEqual(splendor.matches.map(({ id, gameId }) => [id, gameId]),
     splendorMatches.toReversed().map(({ _id }) => [_id, 'splendor']))
   assert.deepEqual(splendor.stats, { gamesPlayed: 15, averageRank: 2, averagePrestige: 13 })
+  const codenames = await (await get(`?game=${CODENAMES_GAME_ID}`, player)).json()
+  assert.deepEqual(codenames.stats, { gamesPlayed: 5, winsAsSpymaster: 2, winsAsOperative: 1 })
+  assert.equal(codenames.matches[0].endReason, 'aborted')
+  assert.equal(codenames.matches[0].status, 'abandoned')
+  const codenamesDetails = await (await get(`/${codenames.matches[0].id}`, player)).json()
+  assert.deepEqual(codenamesDetails.players, earlyPlayers.map(({ userId: _userId, ...standing }) => standing))
   const fullResult = await (await get(`/${splendor.matches[0].id}`, player)).json()
   assert.equal(fullResult.resultVersion, 2)
   assert.deepEqual(fullResult.players[0].details, fullDetails)

@@ -1,12 +1,16 @@
 import {
-  CODENAMES_FIRST_TURNS, CODENAMES_PLAYER_COUNTS, CODENAMES_STARTED_EVENT, CODENAMES_TEAMS,
-  CODENAMES_WAITING_EVENT, codenamesStartIssue, codenamesTeamCapacity,
+  CODENAMES_FIRST_TURNS, CODENAMES_PLAYER_COUNTS, CODENAMES_STARTED_EVENT, CODENAMES_TEAMS, CODENAMES_WORD_LANGUAGES,
+  CODENAMES_WAITING_EVENT, codenamesAutomatedTeam, codenamesStartIssue, codenamesTeamCapacity,
 } from '../../../shared/codenames-room.mjs'
+import { CodenamesGameEvents } from '../../../shared/codenames-game.mjs'
 import { publishChatEntry } from '../../realtime/rooms/chat.js'
-import { RoomEvents } from '../../realtime/rooms/events.js'
+import { LobbyEvents, RoomEvents } from '../../realtime/rooms/events.js'
 import { createRoomHandlers } from '../../realtime/rooms/handlers.js'
 import { registerRoomSockets } from '../../realtime/rooms/sockets.js'
-import { createRoomStore } from '../../realtime/rooms/store.js'
+import { createRoomStore, roomMembers } from '../../realtime/rooms/store.js'
+import { closeRoomVote } from '../../realtime/rooms/votes.js'
+import { advanceCodenamesGame, applyCodenamesAction, codenamesGameView, createCodenamesGame, finishCodenamesGame } from './game.js'
+import { persistCodenamesResult } from './results.js'
 
 const minPlayers = CODENAMES_PLAYER_COUNTS[0]
 const maxPlayers = CODENAMES_PLAYER_COUNTS.at(-1)
@@ -15,6 +19,17 @@ const limits = { minPlayers, maxPlayers }
 // therefore starts with a clean team and spymaster preference.
 const teamPreferences = new WeakMap()
 const playerDetails = (player) => teamPreferences.get(player) ?? { team: null, wantsSpymaster: false }
+const games = new WeakMap()
+const matchReviews = new WeakMap()
+const transitions = new WeakMap()
+const duetTestEnabled = () => process.env.NODE_ENV !== 'production' && process.env.CODENAMES_TEST_DUET === '1'
+const transitionDelaysMs = {
+  'automated-turn': 900,
+  resolving: 950,
+  revealing: 800,
+}
+// Include the outcome clip duration plus a short beat before the results.
+const terminalRevealDelaysMs = { success: 3500, failure: 1550 }
 
 export const codenamesRooms = createRoomStore({
   ...limits,
@@ -22,7 +37,13 @@ export const codenamesRooms = createRoomStore({
   defaultFirstPlayerMode: 'randomized',
   defaultMaxPlayers: maxPlayers,
   hostReadyByDefault: false,
+  gameSettings: ({ wordLanguage }, room) => ({ wordLanguage: wordLanguage ?? room?.wordLanguage ?? 'en' }),
+  describeSettings: (room) => ({ wordLanguage: room.wordLanguage }),
   playerDetails,
+  detailSettings: (room) => ({
+    duetTestEnabled: duetTestEnabled(),
+    reviewingUserIds: [...(matchReviews.get(room)?.keys() ?? [])],
+  }),
 })
 
 const handlers = createRoomHandlers(codenamesRooms, {
@@ -30,11 +51,33 @@ const handlers = createRoomHandlers(codenamesRooms, {
   acknowledgeUpdates: true,
   acknowledgeRoles: true,
   canToggleReady: () => false,
+  onRoomJoin: sendGameState,
+  handleGameDeparture(room, { wasPlayer, kicked, deleted, userId, saveMatch }) {
+    matchReviews.get(room)?.delete(userId)
+    reopenWaitingRoom(room)
+    const game = games.get(room)
+    if (!game || game.phase === 'game-over') return
+    if (game.pendingResult) {
+      if (deleted) {
+        cancelTransition(room)
+        advanceCodenamesGame(game)
+        persistCodenamesResult(game, saveMatch)
+      }
+      return
+    }
+    if (!wasPlayer) return
+    cancelTransition(room)
+    finishCodenamesGame(game, null, kicked ? 'aborted' : 'forfeit')
+    openMatchReviews(room, game)
+    if (!kicked) persistCodenamesResult(game, saveMatch, userId)
+    return { notify: (io) => publishGame(io, room, game) }
+  },
   parseSettings(payload, room) {
     if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return null
-    const { name, firstPlayerMode, maxPlayers, allowSpectators, password, isPublic, isPrivate, confirmRemoveSpectators } = payload
+    const { name, firstPlayerMode, maxPlayers, allowSpectators, password, isPublic, isPrivate, confirmRemoveSpectators, wordLanguage } = payload
     if (name !== undefined && (typeof name !== 'string' || !name.trim())) return null
     if (firstPlayerMode !== undefined && !CODENAMES_FIRST_TURNS.includes(firstPlayerMode)) return null
+    if (wordLanguage !== undefined && !CODENAMES_WORD_LANGUAGES.includes(wordLanguage)) return null
     if (maxPlayers !== undefined && !CODENAMES_PLAYER_COUNTS.includes(maxPlayers)) return null
     if (maxPlayers !== undefined && room && CODENAMES_TEAMS.some((team) =>
       room.players.filter((player) => playerDetails(player).team === team).length > codenamesTeamCapacity(maxPlayers)
@@ -49,7 +92,7 @@ const handlers = createRoomHandlers(codenamesRooms, {
     const privateRoom = privacy ?? room?.isPrivate ?? false
     if (privateRoom && !(password ?? room?.password)?.trim()) return null
     return {
-      name, firstPlayerMode, maxPlayers, allowSpectators, isPrivate: privacy, confirmRemoveSpectators,
+      name, firstPlayerMode, maxPlayers, allowSpectators, isPrivate: privacy, confirmRemoveSpectators, wordLanguage,
       password: privateRoom ? password : null,
     }
   },
@@ -57,28 +100,75 @@ const handlers = createRoomHandlers(codenamesRooms, {
 
 export const removeAccountFromCodenames = handlers.removeAccountFromRooms
 
-export function registerCodenamesRooms(io, resolveIdentity, acquireMembership) {
+export function registerCodenamesRooms(io, resolveIdentity, acquireMembership, saveMatch) {
   registerRoomSockets(io, {
-    store: codenamesRooms, handlers, resolveIdentity, acquireMembership,
-    onConnection(socket) {
-      socket.on(CODENAMES_WAITING_EVENT, (payload, acknowledge) => {
-        if (typeof acknowledge !== 'function') return
-        const room = codenamesRooms.getRoomBySocketId(socket.id)
-        if (!room || room.id !== payload?.roomId || room.status !== 'waiting') {
-          return acknowledge({ ok: false, code: 'NOT_IN_ROOM' })
+    store: codenamesRooms, handlers, resolveIdentity, acquireMembership, saveMatch,
+    onRoomResume: sendGameState,
+    voteOptions: {
+      getGame: (roomId) => {
+        const game = games.get(codenamesRooms.getRoom(roomId))
+        return game?.phase === 'game-over' || game?.pendingResult ? { phase: 'finished' } : game
+      },
+      discardGame(namespace, room) {
+        const game = games.get(room)
+        if (!game || game.phase === 'game-over' || game.pendingResult) return
+        cancelTransition(room)
+        finishCodenamesGame(game, null, 'aborted')
+        publishTransition(namespace, room, game, saveMatch)
+      },
+    },
+    onConnection(socket, restoreRoom) {
+      registerRequest(socket, CODENAMES_WAITING_EVENT, (payload, room) => {
+        if (!room || room.id !== payload.roomId) return { ok: false, code: 'NOT_IN_ROOM' }
+        if (room.status === 'in-progress') return { ok: false, code: 'GAME_IN_PROGRESS' }
+        if (matchReviews.get(room)?.has(socket.data.userId) || (payload.action === 'start' && room.status !== 'waiting')) {
+          return { ok: false, code: 'WAITING_FOR_RETURNS' }
         }
-        const code = applyWaitingAction(io, socket, room, payload)
-        acknowledge(code ? { ok: false, code } : { ok: true })
+        const code = applyWaitingAction(io, socket, room, payload, saveMatch)
+        return code ? { ok: false, code } : { ok: true }
+      })
+      registerRequest(socket, CodenamesGameEvents.REQUEST_STATE, ({ roomId }) => {
+        if (typeof roomId !== 'string') return { ok: false, code: 'INVALID_PAYLOAD' }
+        const room = restoreRoom(roomId, false)
+        if (!room) return { ok: false, code: 'NOT_IN_ROOM' }
+        return { ok: true, state: viewForMember(room, socket.data.userId) }
+      })
+      registerRequest(socket, CodenamesGameEvents.ACTION, ({ roomId, matchId, action }, room) => {
+        if (!room || room.id !== roomId) return { ok: false, code: 'NOT_IN_ROOM' }
+        if (action?.type === 'return-to-waiting') {
+          return returnToWaiting(io, socket, room, matchId)
+        }
+        const game = games.get(room)
+        if (!game || game.matchId !== matchId) return { ok: false, code: 'STALE_MATCH' }
+        if (!room.players.some((member) => member.socketId === socket.id)) return { ok: false, code: 'NOT_A_PLAYER' }
+        const code = applyCodenamesAction(game, socket.data.userId, action)
+        if (code) return { ok: false, code }
+        publishTransition(io, room, game, saveMatch)
+        return { ok: true, revision: game.revision }
       })
     },
   })
 }
 
-function applyWaitingAction(io, socket, room, payload) {
+function applyWaitingAction(io, socket, room, payload, saveMatch) {
   if (payload.action === 'start') {
     if (room.hostSocketId !== socket.id) return 'NOT_HOST'
-    const issue = codenamesStartIssue(codenamesRooms.toRoomDetail(room).players, room.maxPlayers, room.hostUserId)
+    const { players } = codenamesRooms.toRoomDetail(room)
+    const testEnabled = duetTestEnabled()
+    const issue = codenamesStartIssue(players, room.maxPlayers, room.hostUserId, testEnabled)
     if (issue) return issue
+    const game = createCodenamesGame({
+      roomId: room.id, players, firstPlayerMode: room.firstPlayerMode, wordLanguage: room.wordLanguage,
+      automatedTeam: codenamesAutomatedTeam(players, testEnabled),
+    })
+    if (process.env.NODE_ENV !== 'production' && process.env.CODENAMES_DEBUG_STATE === '1') {
+      console.debug(JSON.stringify({ event: 'codenames.match.initialState', state: game }, null, 2))
+    }
+    games.set(room, game)
+    closeRoomVote(io, room)
+    room.status = 'in-progress'
+    publishRoom(io, room)
+    publishTransition(io, room, game, saveMatch)
     io.to(room.id).emit(CODENAMES_STARTED_EVENT, { roomId: room.id })
     return
   }
@@ -92,7 +182,8 @@ function applyWaitingAction(io, socket, room, payload) {
       const { team } = payload
       if (team !== null && !CODENAMES_TEAMS.includes(team)) return 'INVALID_PAYLOAD'
       if (team === current.team) return
-      if (team && room.players.filter((member) => playerDetails(member).team === team).length >= codenamesTeamCapacity(room.maxPlayers)) {
+      if (team && room.players.filter((member) => !matchReviews.get(room)?.has(member.userId) &&
+        playerDetails(member).team === team).length >= codenamesTeamCapacity(room.maxPlayers)) {
         return 'TEAM_FULL'
       }
       teamPreferences.set(player, { team, wantsSpymaster: false })
@@ -118,4 +209,102 @@ function applyWaitingAction(io, socket, room, payload) {
   }
 
   io.to(room.id).emit(RoomEvents.UPDATED, { roomDetail: codenamesRooms.toRoomDetail(room) })
+}
+
+function registerRequest(socket, event, handler) {
+  socket.on(event, (payload, acknowledge) => {
+    const reply = acknowledge ?? payload
+    if (typeof reply !== 'function') return
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+      return reply({ ok: false, code: 'INVALID_PAYLOAD' })
+    }
+    reply(handler(payload, codenamesRooms.getRoomBySocketId(socket.id)))
+  })
+}
+
+function openMatchReviews(room, game) {
+  const reviews = matchReviews.get(room) ?? new Map()
+  for (const member of roomMembers(room)) {
+    if (!reviews.has(member.userId)) reviews.set(member.userId, game)
+  }
+  matchReviews.set(room, reviews)
+  room.status = 'finished'
+  reopenWaitingRoom(room)
+}
+
+function reopenWaitingRoom(room) {
+  if (room.status !== 'finished' || room.players.some(({ userId }) => matchReviews.get(room)?.has(userId))) return
+  games.delete(room)
+  room.status = 'waiting'
+}
+
+function returnToWaiting(io, socket, room, matchId) {
+  const { userId } = socket.data
+  const reviews = matchReviews.get(room)
+  const review = reviews?.get(userId)
+  if (!review) return { ok: false, code: 'STALE_MATCH' }
+  if (review.matchId !== matchId) return { ok: false, code: 'STALE_MATCH' }
+  reviews.delete(userId)
+  const index = room.players.findIndex((player) => player.userId === userId)
+  if (index !== -1) {
+    const [player] = room.players.splice(index, 1)
+    teamPreferences.delete(player)
+    player.isReady = false
+    room.players.push(player)
+  }
+  reopenWaitingRoom(room)
+  publishRoom(io, room)
+  sendGameState(socket, room)
+  return { ok: true }
+}
+
+function viewForMember(room, userId) {
+  const review = matchReviews.get(room)?.get(userId)
+  const game = review ?? (room.status === 'in-progress' ? games.get(room) : undefined)
+  return codenamesGameView(game, userId)
+}
+
+function sendGameState(socket, room) {
+  socket.emit(CodenamesGameEvents.STATE, { roomId: room.id, state: viewForMember(room, socket.data.userId) })
+}
+
+function publishRoom(io, room) {
+  io.to(room.id).emit(RoomEvents.UPDATED, { roomDetail: codenamesRooms.toRoomDetail(room) })
+  io.to('lobby').emit(LobbyEvents.ROOM_UPDATED, codenamesRooms.toRoomInfo(room))
+}
+
+function publishGame(io, room, game) {
+  if (game) game.revision++
+  for (const member of roomMembers(room)) {
+    const socket = io.sockets.get(member.socketId)
+    if (socket) sendGameState(socket, room)
+  }
+}
+
+function cancelTransition(room) {
+  clearTimeout(transitions.get(room))
+  transitions.delete(room)
+}
+
+function publishTransition(io, room, game, saveMatch) {
+  cancelTransition(room)
+  if (game.phase === 'game-over') {
+    openMatchReviews(room, game)
+    persistCodenamesResult(game, saveMatch)
+    closeRoomVote(io, room)
+    publishRoom(io, room)
+  }
+  if (game.pendingResult) closeRoomVote(io, room)
+  publishGame(io, room, game)
+  const delay = game.pendingResult
+    ? terminalRevealDelaysMs[game.pendingResult.winner === game.currentTeam ? 'success' : 'failure']
+    : transitionDelaysMs[game.phase]
+  if (delay === undefined) return
+
+  const timer = setTimeout(() => {
+    if (transitions.get(room) !== timer || codenamesRooms.getRoom(room.id) !== room || games.get(room) !== game) return
+    if (advanceCodenamesGame(game)) publishTransition(io, room, game, saveMatch)
+  }, delay)
+  transitions.set(room, timer)
+  timer.unref()
 }

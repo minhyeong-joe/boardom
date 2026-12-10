@@ -1,10 +1,11 @@
-import { CircleCheck, Clock3, X } from 'lucide-react'
+import { CircleCheck, Clock3, Languages, X } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { toast } from 'sonner'
+import { CodenamesGameEvents, type CodenamesAction, type CodenamesGameView } from '../../../../shared/codenames-game.mjs'
 import {
   CODENAMES_FIRST_TURNS, CODENAMES_PLAYER_COUNTS, CODENAMES_STARTED_EVENT,
-  CODENAMES_WAITING_EVENT, codenamesStartIssue, type CodenamesWaitingAction,
+  CODENAMES_WAITING_EVENT, codenamesAutomatedTeam, codenamesStartIssue, type CodenamesWaitingAction,
 } from '../../../../shared/codenames-room.mjs'
 import { GameRoomDock, GameRoomDockButton } from '../../components/GameRoomDock'
 import { LeaveRoomDialog } from '../../components/LeaveRoomDialog'
@@ -18,9 +19,13 @@ import { translations } from '../../i18n/translations'
 import { RoomEvents } from '../../realtime/roomEvents'
 import type { RoomChatActivity } from '../../realtime/useRoomSession'
 import { CodenamesResources } from './CodenamesLobby'
+import { CodenamesGameStatus, CodenamesMatch } from './components/CodenamesMatch'
+import { CodenamesHistory } from './components/CodenamesHistory'
 import { CodenamesTeams } from './components/CodenamesTeams'
-import { codenamesLobbyText, codenamesRoomError, codenamesWaitingText } from './i18n'
+import { codenamesLobbyText, codenamesMatchText, codenamesRoomError, codenamesWaitingText, codenamesWordLanguageNames, codenamesWordListOptions } from './i18n'
 import { CODENAMES_LOBBY_PATH, CODENAMES_ROOM_PATH, useCodenamesPlay, type CodenamesRoomDetail } from './playContext'
+import { useCodenamesSound } from './useCodenamesSound'
+import { useCodenamesEndEarly } from './useCodenamesEndEarly'
 
 type RoomResponse = { ok: true; roomDetail: CodenamesRoomDetail } | { ok: false; code: string }
 
@@ -36,6 +41,7 @@ export default function CodenamesWaitingRoom({ chatActivity, accountPageOpen }: 
   const waitingLabels = codenamesWaitingText[language]
   const t = (key: RoomHeaderLabel) => key === 'firstPlayerMode' ? labels.firstPlayerMode : translateRoom(language, key)
   const [snapshot, setSnapshot] = useState<{ socketId: string; room: CodenamesRoomDetail }>()
+  const [gameSnapshot, setGameSnapshot] = useState<{ socketId: string; game: CodenamesGameView }>()
   const [retry, setRetry] = useState(0)
   const [syncFailed, setSyncFailed] = useState(false)
   const [activeDialog, setActiveDialog] = useState<'settings' | 'leave'>()
@@ -46,7 +52,15 @@ export default function CodenamesWaitingRoom({ chatActivity, accountPageOpen }: 
   const historyId = useId()
   const pending = useRef(false)
   const room = snapshot?.room.id === roomId ? snapshot?.room : undefined
+  const game = gameSnapshot?.game.roomId === roomId ? gameSnapshot?.game : undefined
   const ready = !!room && connection === 'connected' && snapshot?.socketId === socket.id && !syncFailed
+  const matchReady = ready && gameSnapshot?.socketId === socket.id
+  const sound = useCodenamesSound(game, gameSnapshot?.socketId, user.id, matchReady && !accountPageOpen)
+  const endEarly = useCodenamesEndEarly(roomId,
+    room?.status === 'in-progress' && !!game && game.phase !== 'game-over' && !game.terminalReveal
+      && room.players.some((member) => member.userId === user.id),
+    matchReady, accountPageOpen || !!activeDialog,
+  )
   const returnToLobby = () => navigate(CODENAMES_LOBBY_PATH, { replace: true, state: { skipAutoResume: true } })
 
   useEffect(() => {
@@ -87,7 +101,13 @@ export default function CodenamesWaitingRoom({ chatActivity, accountPageOpen }: 
           player.userId === userId ? { ...player, isConnected: false } : player) },
       } : current)
     }
+    function receiveGame({ roomId: gameRoomId, state }: { roomId: string; state: CodenamesGameView | null }) {
+      if (gameRoomId === requestedRoomId) {
+        setGameSnapshot(state && socket.id ? { game: state, socketId: socket.id } : undefined)
+      }
+    }
     socket.on('connect', resume)
+    socket.on(CodenamesGameEvents.STATE, receiveGame)
     socket.on(RoomEvents.JOINED, receive)
     socket.on(RoomEvents.UPDATED, receive)
     socket.on(RoomEvents.LEFT, memberLeft)
@@ -99,6 +119,7 @@ export default function CodenamesWaitingRoom({ chatActivity, accountPageOpen }: 
     return () => {
       mounted = false
       socket.off('connect', resume)
+      socket.off(CodenamesGameEvents.STATE, receiveGame)
       socket.off(RoomEvents.JOINED, receive)
       socket.off(RoomEvents.UPDATED, receive)
       socket.off(RoomEvents.LEFT, memberLeft)
@@ -118,7 +139,7 @@ export default function CodenamesWaitingRoom({ chatActivity, accountPageOpen }: 
   }, [roomId, socket, waitingLabels.gameStarted])
 
   async function submit(
-    event: typeof RoomEvents.UPDATE | typeof RoomEvents.LEAVE | typeof RoomEvents.SET_ROLE | typeof CODENAMES_WAITING_EVENT,
+    event: typeof RoomEvents.UPDATE | typeof RoomEvents.LEAVE | typeof RoomEvents.SET_ROLE | typeof CODENAMES_WAITING_EVENT | typeof CodenamesGameEvents.ACTION,
     settings?: object,
   ) {
     if (!ready || pending.current) return
@@ -162,16 +183,29 @@ export default function CodenamesWaitingRoom({ chatActivity, accountPageOpen }: 
   const isHost = room.hostUserId === user.id
   const isSpectator = room.spectators.some(({ userId }) => userId === user.id)
   const player = room.players.find(({ userId }) => userId === user.id)
-  const issue = codenamesStartIssue(room.players, room.maxPlayers, room.hostUserId)
+  const reviewers = new Set(room.reviewingUserIds)
+  const reviewing = reviewers.has(user.id)
+  const waiting = !reviewing && room.status !== 'in-progress'
+  const wordLanguage = (waiting ? room.wordLanguage : game?.wordLanguage ?? room.wordLanguage) ?? 'en'
+  const wordLanguageName = codenamesWordLanguageNames[wordLanguage]
+  const roomOpen = room.status === 'waiting' && !reviewing
+  const waitingRoom = { ...room, players: room.players.filter((member) => !reviewers.has(member.userId)) }
+  const automatedTeam = codenamesAutomatedTeam(room.players, room.duetTestEnabled)
+  const issue = room.status === 'finished' ? 'WAITING_FOR_RETURNS'
+    : codenamesStartIssue(room.players, room.maxPlayers, room.hostUserId, room.duetTestEnabled)
   const members = [...room.players, ...room.spectators]
+  const profileMemberIds = new Set(members.filter((member) => member.userId !== user.id).map((member) => member.userId))
   const profileMember = members.find(({ userId }) => userId === profileMemberId)
   const waitingAction = (action: CodenamesWaitingAction) => { void submit(CODENAMES_WAITING_EVENT, action) }
+  const gameAction = (action: CodenamesAction) => {
+    if (game && matchReady) void submit(CodenamesGameEvents.ACTION, { matchId: game.matchId, action })
+  }
   const togglePanel = (next: 'chat' | 'history') => setPanel((current) => current === next ? null : next)
 
   return (
     <>
       <StandardRoomHeader
-        status="waiting"
+        status={reviewing ? 'finished' : waiting ? 'waiting' : 'in-progress'}
         roomName={room.name}
         roomHost={room.hostUsername}
         isPrivate={room.isPrivate}
@@ -179,37 +213,62 @@ export default function CodenamesWaitingRoom({ chatActivity, accountPageOpen }: 
         isSpectator={isSpectator}
         spectators={room.allowSpectators ? room.spectators : undefined}
         myPlayerId={user.id}
-        settings={{ allowSpectators: !!room.allowSpectators, firstPlayerLabel: labels.firstTurns[firstTurn].label }}
+        settings={{
+          allowSpectators: !!room.allowSpectators,
+          firstPlayerLabel: labels.firstTurns[firstTurn].label,
+          language: { label: messages.language, code: wordLanguage, name: wordLanguageName },
+        }}
         canPlay={room.currentPlayers < room.maxPlayers}
         canStartGame={issue === null}
         startDisabledHint={issue ? codenamesRoomError(language, issue) : undefined}
         amIReady={player?.isReady}
         disabled={!ready || busy}
         resources={<CodenamesResources />}
-        gameProgress={null}
+        gameProgress={game ? <>
+          <CodenamesGameStatus game={game} language={language} />
+          {endEarly.waiting && <span role="status" className="text-xs text-muted">{translateRoom(language, 'voteWaiting')}</span>}
+        </> : null}
         idleIndicator={<span title={translateRoom(language, 'memberIdle')}>…</span>}
         onOpenProfile={setProfileMemberId}
-        onSwitchRole={room.allowSpectators ? () => void submit(RoomEvents.SET_ROLE, { role: isSpectator ? 'player' : 'spectator' }) : undefined}
-        onStartGame={() => waitingAction({ action: 'start' })}
-        onReady={!isHost && player?.team ? () => waitingAction({ action: 'ready', isReady: !player.isReady }) : undefined}
-        onSettings={() => openDialog('settings')}
+        onSwitchRole={roomOpen && room.allowSpectators ? () => void submit(RoomEvents.SET_ROLE, { role: isSpectator ? 'player' : 'spectator' }) : undefined}
+        onStartGame={waiting ? () => waitingAction({ action: 'start' }) : undefined}
+        onReady={waiting && !isHost && player?.team ? () => waitingAction({ action: 'ready', isReady: !player.isReady }) : undefined}
+        onSettings={roomOpen ? () => openDialog('settings') : undefined}
         onLeave={() => openDialog('leave')}
+        onEndEarly={endEarly.onEndEarly}
         t={t}
       />
       <div className="room-ui mx-auto grid w-full max-w-5xl gap-4 px-4 pt-5 pb-20 sm:px-6 sm:pt-8">
-        <CodenamesTeams room={room} player={player} language={language} disabled={!ready || busy} onAction={waitingAction} onOpenProfile={setProfileMemberId} />
-        {isHost && issue && <p role="status" className="m-0 text-center text-sm text-muted">{codenamesRoomError(language, issue)}</p>}
-        {!issue && <p role="status" className="m-0 inline-flex justify-self-center items-center gap-2 rounded-full border border-positive-line bg-positive-surface px-3 py-1.5 text-sm font-semibold text-positive">
-          <CircleCheck size={16} aria-hidden="true" />{waitingLabels.allReady}
-        </p>}
+        {waiting ? <>
+          <p className="m-0 inline-flex justify-self-center items-center gap-2 rounded-full border border-line bg-paper px-3 py-1.5 text-sm text-muted">
+            <Languages size={15} aria-hidden="true" />{messages.language}
+            <strong lang={wordLanguage} className="text-ink">{wordLanguageName}</strong>
+          </p>
+          <CodenamesTeams room={waitingRoom} player={player} language={language} disabled={!ready || busy} onAction={waitingAction} onOpenProfile={setProfileMemberId} />
+          {isHost && issue && <p role="status" className="m-0 text-center text-sm text-muted">{codenamesRoomError(language, issue)}</p>}
+          {room.duetTestEnabled && !automatedTeam && <p className="m-0 text-center text-sm text-muted">{waitingLabels.duetTest}</p>}
+          {!issue && <p role="status" className="m-0 inline-flex justify-self-center items-center gap-2 rounded-full border border-positive-line bg-positive-surface px-3 py-1.5 text-sm font-semibold text-positive">
+            <CircleCheck size={16} aria-hidden="true" />{automatedTeam ? waitingLabels.duetReady : waitingLabels.allReady}
+          </p>}
+        </> : game ? (
+          <CodenamesMatch key={game.matchId} game={game} language={language} userId={user.id}
+            disabled={!matchReady || busy} sound={sound} onAction={gameAction} profileMemberIds={profileMemberIds} onOpenProfile={setProfileMemberId}
+            onReturn={game.phase === 'game-over' ? () => gameAction({ type: 'return-to-waiting' }) : undefined}
+          />
+        ) : (
+          <div className="rounded-xl border border-line bg-paper p-5 text-center">
+            <p role="status" className="m-0 font-semibold">{messages.loading}</p>
+          </div>
+        )}
         {syncFailed && <p role="alert" className="m-0 text-danger-red">{labels.roomRequestTimeout} <button type="button" className="secondary-button" onClick={() => setRetry(retry + 1)}>{messages.retry}</button></p>}
       </div>
       {!accountPageOpen && <GameRoomDock open={panel !== null} onClose={() => setPanel(null)}>
         <GameRoomDockButton label={waitingLabels.gameHistory} icon={Clock3} open={panel === 'history'} controls={historyId} onClick={() => togglePanel('history')} />
         <RoomChat key={room.id} socket={socket} language={language} roomId={room.id} userId={user.id}
           open={panel === 'chat'} chatActivity={chatActivity} onToggle={() => togglePanel('chat')}
-          profileMemberIds={new Set(members.filter((member) => member.userId !== user.id).map((member) => member.userId))}
+          profileMemberIds={profileMemberIds}
           onOpenProfile={setProfileMemberId}
+          endEarlyPassedMessage={codenamesMatchText[language].endEarlyPassed}
         />
         {panel === 'history' && <section id={historyId} aria-labelledby={`${historyId}-title`}
           className="absolute right-0 bottom-full mb-2 w-[min(24rem,calc(100vw-1.5rem))] rounded-xl border border-line bg-canvas shadow-2xl">
@@ -220,7 +279,8 @@ export default function CodenamesWaitingRoom({ chatActivity, accountPageOpen }: 
               <X size={16} aria-hidden="true" />
             </button>
           </header>
-          <p className="m-0 p-3 text-sm text-muted">{waitingLabels.noHistory}</p>
+          {game?.history.length ? <CodenamesHistory game={game} language={language} />
+            : <p className="m-0 p-3 text-sm text-muted">{waitingLabels.noHistory}</p>}
         </section>}
       </GameRoomDock>}
       {!accountPageOpen && profileMember && <PlayerProfileDialog
@@ -230,10 +290,14 @@ export default function CodenamesWaitingRoom({ chatActivity, accountPageOpen }: 
       {!accountPageOpen && activeDialog === 'settings' && isHost && <RoomSettingsDialog
         t={(key) => key === 'cancel' ? messages.cancel : labels[key]}
         minimumPlayersLabel={labels.minimumRoomPlayers}
-        currentSettings={{ name: room.name, maxPlayers: room.maxPlayers, firstPlayerMode: firstTurn, allowSpectators: room.allowSpectators ?? false }}
+        currentSettings={{
+          name: room.name, maxPlayers: room.maxPlayers, firstPlayerMode: firstTurn,
+          allowSpectators: room.allowSpectators ?? false, wordLanguage: room.wordLanguage,
+        }}
         firstPlayerOptions={CODENAMES_FIRST_TURNS.map((value) => ({ value, ...labels.firstTurns[value] }))}
         playerCounts={CODENAMES_PLAYER_COUNTS}
         playerCountDropdown
+        wordList={{ label: labels.wordList, options: codenamesWordListOptions }}
         isPrivate={room.isPrivate}
         minPlayers={room.players.length}
         spectators={room.spectators}
@@ -255,6 +319,7 @@ export default function CodenamesWaitingRoom({ chatActivity, accountPageOpen }: 
         onClose={() => setActiveDialog(undefined)}
         onConfirm={() => void submit(RoomEvents.LEAVE)}
       />}
+      {endEarly.dialogs}
     </>
   )
 }

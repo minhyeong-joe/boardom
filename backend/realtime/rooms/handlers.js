@@ -99,7 +99,7 @@ export function createRoomHandlers(store, {
 		if (!settings) {
 			return reply(socket, acknowledge, RoomEvents.ERROR, { code: "INVALID_PAYLOAD", message: "Invalid room settings" });
 		}
-		const { name, pace, firstPlayerMode, isPrivate, password, maxPlayers, allowSpectators } = settings;
+		const { name } = settings;
 		const { userId, username, avatarId } = socket.data;
 
 		if (typeof name !== "string" || !name.trim()) {
@@ -110,13 +110,8 @@ export function createRoomHandlers(store, {
 		}
 
 		const room = createRoom(socket.id, userId, username, {
+			...settings,
 			name: name.trim(),
-			pace,
-			firstPlayerMode,
-			isPrivate,
-			password,
-			maxPlayers,
-			allowSpectators,
 		}, avatarId);
 
 		if (!room) return;
@@ -279,7 +274,7 @@ export function createRoomHandlers(store, {
 		if (!settings || (settings.name !== undefined && typeof settings.name !== "string")) {
 			return reply(socket, acknowledge, RoomEvents.ERROR, { code: "INVALID_PAYLOAD", message: "Invalid room settings" });
 		}
-		const { name, pace, firstPlayerMode, isPrivate, maxPlayers, password, allowSpectators, confirmRemoveSpectators } = settings;
+		const { name, maxPlayers, allowSpectators, confirmRemoveSpectators } = settings;
 
 		if (maxPlayers !== undefined && maxPlayers < room.players.length) {
 			return reply(socket, acknowledge, RoomEvents.ERROR, {
@@ -318,13 +313,9 @@ export function createRoomHandlers(store, {
 				: undefined;
 
 		updateRoom(roomId, {
+			...settings,
 			name: name?.trim(),
-			pace,
-			firstPlayerMode,
-			isPrivate,
 			maxPlayers: clampedMaxPlayers,
-			allowSpectators,
-			password,
 		});
 
 		io.to(roomId).emit(RoomEvents.UPDATED, { roomDetail: toRoomDetail(room) });

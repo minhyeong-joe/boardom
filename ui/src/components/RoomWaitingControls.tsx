@@ -35,7 +35,7 @@ export function RoomWaitingControls({
       {status !== "in-progress" && !isHost && !isSpectator && onReady && (
         <RoomReadyButton ready={ready} readyLabel={t("ready")} cancelLabel={t("cancelReady")} disabled={disabled} onToggle={onReady} />
       )}
-      {status !== "in-progress" && isHost && (
+      {status !== "in-progress" && isHost && onStartGame && (
         <button
           type="button"
           onClick={onStartGame}

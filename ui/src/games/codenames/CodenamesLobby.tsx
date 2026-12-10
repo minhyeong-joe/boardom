@@ -6,7 +6,7 @@ import { MultiplayerLobby } from '../../components/MultiplayerLobby'
 import { games } from '../../data/games'
 import { roomLobbyText } from '../../i18n/roomLobbyText'
 import { translations } from '../../i18n/translations'
-import { codenamesLobbyText, codenamesRoomError } from './i18n'
+import { codenamesLobbyText, codenamesRoomError, codenamesWordListOptions } from './i18n'
 import { CODENAMES_ROOM_PATH, useCodenamesPlay } from './playContext'
 
 const game = games.find(({ id }) => id === CODENAMES_GAME_ID)
@@ -48,6 +48,7 @@ export default function CodenamesLobby() {
       firstPlayerOptions={CODENAMES_FIRST_TURNS.map((value) => ({ value, ...labels.firstTurns[value] }))}
       playerCounts={CODENAMES_PLAYER_COUNTS}
       playerCountDropdown
+      wordList={{ label: labels.wordList, options: codenamesWordListOptions }}
       resources={<CodenamesResources lobby />}
     />
   )
