@@ -19,6 +19,8 @@ export function createRoomHandlers(store, {
 	notifyExpired = (socket, room) => socket.emit(RoomEvents.LEFT, { roomId: room.id }),
 	onRoomJoin,
 	acknowledgeUpdates = false,
+	acknowledgeRoles = false,
+	canToggleReady = (room, userId) => room.hostUserId !== userId,
 	minPlayers = 2,
 	maxPlayers: playerLimit = 4,
 } = {}) {
@@ -346,7 +348,7 @@ export function createRoomHandlers(store, {
 			});
 		}
 
-		if (room.status !== "waiting" || room.hostUserId === userId) return;
+		if (room.status !== "waiting" || !canToggleReady(room, userId)) return;
 		const success = togglePlayerReady(room.id, userId);
 		if (!success) {
 			return socket.emit(RoomEvents.ERROR, {
@@ -363,28 +365,32 @@ export function createRoomHandlers(store, {
 		logSocketEvent(RoomEvents.READY, { roomId: room.id, userId });
 	}
 
-	function handleRoomRole(io, socket, payload) {
+	function handleRoomRole(io, socket, payload, response) {
+		const acknowledge = acknowledgeRoles && typeof response === "function" ? response : undefined;
 		const room = getRoomBySocketId(socket.id);
-		if (!room || room.id !== payload?.roomId || room.status !== "waiting") return;
+		if (!room || room.id !== payload?.roomId || room.status !== "waiting") {
+			return acknowledge?.({ ok: false, code: "NOT_IN_ROOM" });
+		}
 		const { role } = payload;
-		if (role !== "player" && role !== "spectator") return;
+		if (role !== "player" && role !== "spectator") return acknowledge?.({ ok: false, code: "INVALID_PAYLOAD" });
 		const from = role === "player" ? room.spectators : room.players;
 		const index = from.findIndex((member) => member.socketId === socket.id);
-		if (index === -1) return;
+		if (index === -1) return acknowledge?.({ ok: true });
 		if (role === "player" && room.players.length >= room.maxPlayers) {
-			return socket.emit(RoomEvents.ERROR, { code: "ROOM_FULL", message: "No player seats are available." });
+			return reply(socket, acknowledge, RoomEvents.ERROR, { code: "ROOM_FULL", message: "No player seats are available." });
 		}
-		if (role === "spectator" && !room.allowSpectators) return;
+		if (role === "spectator" && !room.allowSpectators) return acknowledge?.({ ok: false, code: "SPECTATING_DISABLED" });
 		closeRoomVote(io, room);
 		const [member] = from.splice(index, 1);
 		if (role === "player") {
-			room.players.push({ ...member, viewedPlayerId: undefined, isReady: room.hostUserId === member.userId });
+			room.players.push({ ...member, viewedPlayerId: undefined, isReady: store.hostReadyByDefault && room.hostUserId === member.userId });
 		} else {
 			room.spectators.push({ ...member, isReady: undefined });
 		}
 		publishChatEntry(io, room, member, { kind: "role", role });
 		io.to(room.id).emit(RoomEvents.UPDATED, { roomDetail: toRoomDetail(room) });
 		io.to("lobby").emit(LobbyEvents.ROOM_UPDATED, toRoomInfo(room));
+		acknowledge?.({ ok: true });
 	}
 
 	return {

@@ -103,8 +103,8 @@ export function registerRoomSockets(io, {
 		socket.on(RoomEvents.UPDATE, (payload, acknowledge) =>
 			handleRoomUpdate(io, socket, payload, acknowledge),
 		);
-		socket.on(RoomEvents.SET_ROLE, (payload) =>
-			handleRoomRole(io, socket, payload),
+		socket.on(RoomEvents.SET_ROLE, (payload, acknowledge) =>
+			handleRoomRole(io, socket, payload, acknowledge),
 		);
 		socket.on(RoomEvents.SET_IDLE, (payload) => {
 			if (typeof payload?.isIdle !== "boolean") return;

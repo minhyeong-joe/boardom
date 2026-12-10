@@ -32,6 +32,9 @@ export function RoomWaitingControls({
           {t(isSpectator ? "takeSeat" : "spectate")}
         </button>
       )}
+      {status !== "in-progress" && !isHost && !isSpectator && onReady && (
+        <RoomReadyButton ready={ready} readyLabel={t("ready")} cancelLabel={t("cancelReady")} disabled={disabled} onToggle={onReady} />
+      )}
       {status !== "in-progress" && isHost && (
         <button
           type="button"
@@ -43,9 +46,6 @@ export function RoomWaitingControls({
           <Play size={14} aria-hidden="true" />
           {t(status === "finished" ? "newGame" : "startGame")}
         </button>
-      )}
-      {status !== "in-progress" && !isHost && !isSpectator && onReady && (
-        <RoomReadyButton ready={ready} readyLabel={t("ready")} cancelLabel={t("cancelReady")} disabled={disabled} onToggle={onReady} />
       )}
     </>
   );

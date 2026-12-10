@@ -23,6 +23,8 @@ export function createRoomStore({
 	gameSettings = () => ({}),
 	describeSettings = () => ({}),
 	detailSettings = () => ({}),
+	playerDetails = () => ({}),
+	hostReadyByDefault = true,
 } = {}) {
 	/** @type {Map<string, object>} */
 	const rooms = new Map();
@@ -67,7 +69,7 @@ export function createRoomStore({
 					username,
 					avatarId,
 					isConnected: true,
-					isReady: true,
+					isReady: hostReadyByDefault,
 					chatStartIndex: 0,
 				},
 			],
@@ -148,7 +150,7 @@ export function createRoomStore({
 			room.hostSocketId = successor.socketId;
 			room.hostUserId = successor.userId;
 			room.hostUsername = successor.username;
-			if (room.players.includes(successor)) successor.isReady = true;
+			if (hostReadyByDefault && room.players.includes(successor)) successor.isReady = true;
 		}
 
 		return { room, deleted: false, wasPlayer };
@@ -221,10 +223,11 @@ export function createRoomStore({
 			reconnectGraceMs: RECONNECT_GRACE_MS,
 			...detailSettings(room),
 			spectators: room.spectators.map(toRoomMember),
-			players: room.players.map(({ isConnected, isReady, ...member }) => ({
+			players: room.players.map((member) => ({
 				...toRoomMember(member),
-				isConnected,
-				isReady,
+				isConnected: member.isConnected,
+				isReady: member.isReady,
+				...playerDetails(member),
 			})),
 		};
 	}
@@ -306,6 +309,6 @@ export function createRoomStore({
 	return {
 		createRoom, getRoom, getAllRooms, addSpectator, addPlayer, removePlayer,
 		updateRoom, getRoomBySocketId, toRoomInfo, toRoomDetail, getRoomByUserId,
-		updatePlayerSocketId, setPlayerConnected, togglePlayerReady,
+		updatePlayerSocketId, setPlayerConnected, togglePlayerReady, hostReadyByDefault,
 	};
 }

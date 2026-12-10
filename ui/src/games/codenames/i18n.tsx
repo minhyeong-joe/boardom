@@ -13,6 +13,13 @@ export const codenamesLobbyText = {
 		},
 		leaveQuestion: "Leave this room?",
 		errors: {
+			TEAM_FULL: "That team is full.",
+			NOT_HOST: "Only the host can do that.",
+			NOT_A_PLAYER: "Take a seat to join a team.",
+			SPECTATING_DISABLED: "Spectating is turned off.",
+			TEAMS_UNASSIGNED: "Everyone needs to join a team.",
+			TEAMS_INVALID: "Each team needs at least two players.",
+			PLAYERS_NOT_READY: "Everyone must be connected, and guests must mark themselves ready.",
 			WRONG_PASSWORD: "Incorrect room password.",
 			ROOM_NOT_FOUND: "This room is no longer available.",
 			ROOM_FULL: "This room is full.",
@@ -32,6 +39,13 @@ export const codenamesLobbyText = {
 		},
 		leaveQuestion: "이 방에서 나가시겠어요?",
 		errors: {
+			TEAM_FULL: "이 팀은 인원이 가득 찼습니다.",
+			NOT_HOST: "방장만 할 수 있습니다.",
+			NOT_A_PLAYER: "팀에 참가하려면 먼저 플레이어로 참가하세요.",
+			SPECTATING_DISABLED: "관전이 꺼져 있습니다.",
+			TEAMS_UNASSIGNED: "모든 플레이어가 팀에 참가해야 합니다.",
+			TEAMS_INVALID: "각 팀에 최소 2명이 필요합니다.",
+			PLAYERS_NOT_READY: "모든 플레이어가 접속하고, 방장을 제외한 플레이어는 준비를 마쳐야 합니다.",
 			WRONG_PASSWORD: "방 비밀번호가 올바르지 않습니다.",
 			ROOM_NOT_FOUND: "더 이상 이용할 수 없는 방입니다.",
 			ROOM_FULL: "이 방은 인원이 가득 찼습니다.",
@@ -53,6 +67,37 @@ export function codenamesRoomError(language: Language, code: string) {
 	const errors: Record<string, string> = codenamesLobbyText[language].errors;
 	return errors[code] ?? errors.default;
 }
+
+export const codenamesWaitingText = {
+	en: {
+		waitingArea: "Waiting area",
+		teams: { red: "Red Team", blue: "Blue Team" },
+		joinTeam: { red: "Join Red Team", blue: "Join Blue Team" },
+		openSlot: "Open slot",
+		waitingCount: (count: number) => `${count} ${count === 1 ? "player" : "players"} waiting to join a team`,
+		allReady: "Both teams are ready",
+		returnToWaiting: "Return to waiting",
+		volunteer: "Volunteer for spymaster",
+		volunteered: "Spymaster volunteer",
+		gameStarted: "Game started",
+		gameHistory: "Game History",
+		noHistory: "No game history yet.",
+	},
+	ko: {
+		waitingArea: "대기 중인 플레이어",
+		teams: { red: "빨간 팀", blue: "파란 팀" },
+		joinTeam: { red: "빨간 팀 참가", blue: "파란 팀 참가" },
+		openSlot: "빈 자리",
+		waitingCount: (count: number) => `${count}명이 팀 참가 대기 중`,
+		allReady: "양 팀이 준비되었습니다",
+		returnToWaiting: "대기 상태로 돌아가기",
+		volunteer: "팀장 지원",
+		volunteered: "팀장 지원 중",
+		gameStarted: "게임이 시작되었습니다",
+		gameHistory: "게임 기록",
+		noHistory: "아직 게임 기록이 없습니다.",
+	},
+};
 
 export const codenamesText = {
 	en: {

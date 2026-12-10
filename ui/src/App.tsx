@@ -203,7 +203,7 @@ function AppShell() {
                 <Route path="game-room/:roomId" element={<SplendorRoom accountPageOpen={accountPageOpen} chatActivity={splendor.chatActivity} />} />
               </Route>
               <Route path={`/${CODENAMES_GAME_ID}`} element={user && displayName ? (
-                <section className="game-detail min-w-0" hidden={accountPageOpen}>
+                <section className={onRoomPage || accountPageOpen ? 'codenames-room-shell w-full min-w-0' : 'game-detail min-w-0'} hidden={accountPageOpen}>
                   <GameConnectionStatus connection={codenames.game.connection} language={language} onRetry={codenames.game.retryConnection} />
                   <Suspense fallback={<p role="status">{messages.loading}</p>}>
                     <Outlet context={{ socket: codenames.game.socket, connection: codenames.game.connection, language, user }} />
@@ -212,7 +212,7 @@ function AppShell() {
               ) : catalogRedirect}>
                 <Route index element={<Navigate to="lobby" replace />} />
                 <Route path="lobby" element={<CodenamesLobby />} />
-                <Route path="game-room/:roomId" element={<CodenamesWaitingRoom />} />
+                <Route path="game-room/:roomId" element={<CodenamesWaitingRoom accountPageOpen={accountPageOpen} chatActivity={codenames.chatActivity} />} />
               </Route>
               <Route path="*" element={<Navigate to={home} replace />} />
             </Routes>
