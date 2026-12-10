@@ -12,8 +12,13 @@ export type CodenamesWaitingAction =
   | { action: 'ready'; isReady: boolean }
   | { action: 'start' }
 export function codenamesTeamCapacity(maxPlayers: number): number
+export function codenamesAutomatedTeam(
+  players: readonly { team: CodenamesTeam | null }[],
+  duetTestEnabled?: boolean,
+): CodenamesTeam | null
 export function codenamesStartIssue(
   players: readonly { userId: string; team: CodenamesTeam | null; isReady: boolean; isConnected: boolean }[],
   maxPlayers: number,
   hostUserId: string,
+  duetTestEnabled?: boolean,
 ): 'TEAMS_UNASSIGNED' | 'TEAMS_INVALID' | 'PLAYERS_NOT_READY' | null

@@ -15,6 +15,7 @@ import { splendorRooms } from '../games/splendor/rooms.js'
 import { SplendorGameEvents } from '../../shared/splendor-game.mjs'
 import { SPLENDOR_START_EVENT } from '../../shared/splendor-room.mjs'
 import { CODENAMES_GAME_ID, CODENAMES_STARTED_EVENT, CODENAMES_WAITING_EVENT } from '../../shared/codenames-room.mjs'
+import { CodenamesGameEvents } from '../../shared/codenames-game.mjs'
 import { ChatEvents, GameEvents, LobbyEvents, RoomEvents } from '../games/vale-of-eternity/socket/contracts.js'
 import { VALE_GAME_ID } from '../games/vale-of-eternity/socket/game-id.js'
 import { createGame, getGame } from '../games/vale-of-eternity/socket/store/game.js'
@@ -123,7 +124,9 @@ test('Codenames lists, joins, and updates live rooms with its own settings', { t
 })
 
 test('Codenames waiting room preserves team choices on resume and checks both teams before starting', { timeout: 8_000 }, async (t) => {
+  const results = []
   const { newClient } = await startServer(t, {
+    saveMatch: (match) => results.push(match),
     resolveIdentity(socket) {
       const userId = socket.handshake.auth.ticket
       return { userId, displayName: userId }
@@ -183,7 +186,38 @@ test('Codenames waiting room preserves team choices on resume and checks both te
   const started = receive(extra, CODENAMES_STARTED_EVENT)
   assert.equal((await action(host, 'start')).ok, true)
   assert.deepEqual(await started, { roomId })
-  assert.equal((await snapshot()).status, 'waiting')
+  assert.equal((await snapshot()).status, 'in-progress')
+  const read = async (socket) => (await request(socket, CodenamesGameEvents.REQUEST_STATE, { roomId })).state
+  const observer = await read(extra)
+  assert.equal(observer.automatedTeam, null)
+  assert.equal(observer.tiles.length, 25)
+  assert.equal(observer.tiles.some((tile) => 'identity' in tile), false)
+  const sockets = { 'team-host': host, 'team-red': red, 'team-blue': blue, 'team-guest': replacement }
+  const active = observer.players.filter(({ team }) => team === observer.currentTeam)
+  const spymaster = sockets[active.find(({ role }) => role === 'spymaster').userId]
+  const operative = sockets[active.find(({ role }) => role === 'operative').userId]
+  const key = await read(spymaster)
+  const assassin = key.tiles.find(({ identity }) => identity === 'assassin')
+  async function play(socket, action) {
+    return request(socket, CodenamesGameEvents.ACTION, { roomId, matchId: key.matchId, action })
+  }
+  assert.equal((await play(spymaster, { type: 'clue', word: 'Ocean', number: 1, turnNumber: 1 })).ok, true)
+  const { roundId } = await read(operative)
+  assert.equal((await play(operative, { type: 'select', roundId, choice: { type: 'tile', tileId: assassin.id } })).ok, true)
+  assert.equal((await play(operative, { type: 'confirm', roundId })).ok, true)
+  const ended = await read(extra)
+  assert.equal(ended.phase, 'game-over')
+  assert.equal(ended.endReason, 'assassin')
+  assert.equal(ended.tiles.every((tile) => 'identity' in tile), true)
+  assert.equal(ended.tiles.filter(({ revealed }) => revealed).length, 1)
+  assert.equal(results.length, 1)
+  assert.equal(results[0].players.filter(({ rank }) => rank === 1).length, 2)
+  assert.equal(results[0].players.length, 4)
+  assert.equal((await play(host, { type: 'return-to-waiting' })).ok, true)
+  const reset = await snapshot()
+  assert.equal(reset.status, 'waiting')
+  assert.equal(reset.players.find(({ userId }) => userId === 'team-guest').wantsSpymaster, true)
+  assert.equal(reset.players.some(({ isReady }) => isReady), false)
 
   assert.equal((await request(host, RoomEvents.UPDATE, { roomId, maxPlayers: 8 })).ok, true)
   const [sixth, seventh, eighth, ninth] = await Promise.all(['sixth', 'seventh', 'eighth', 'ninth'].map(open))
@@ -203,6 +237,89 @@ test('Codenames waiting room preserves team choices on resume and checks both te
   for (const socket of [extra, replacement, blue, red, sixth, seventh, eighth, host]) {
     await request(socket, RoomEvents.LEAVE, { roomId })
   }
+})
+
+test('Codenames two-player test runs an automated turn against a spymaster and operative', { timeout: 10_000 }, async (t) => {
+  const previousFlag = process.env.CODENAMES_TEST_DUET
+  const previousDebug = process.env.CODENAMES_DEBUG_STATE
+  const previousMode = process.env.NODE_ENV
+  process.env.CODENAMES_TEST_DUET = '1'
+  process.env.CODENAMES_DEBUG_STATE = '1'
+  process.env.NODE_ENV = 'development'
+  const debug = t.mock.method(console, 'debug', () => {})
+  t.after(() => {
+    if (previousFlag === undefined) delete process.env.CODENAMES_TEST_DUET
+    else process.env.CODENAMES_TEST_DUET = previousFlag
+    if (previousDebug === undefined) delete process.env.CODENAMES_DEBUG_STATE
+    else process.env.CODENAMES_DEBUG_STATE = previousDebug
+    if (previousMode === undefined) delete process.env.NODE_ENV
+    else process.env.NODE_ENV = previousMode
+  })
+  const results = []
+  const { newClient } = await startServer(t, {
+    saveMatch: (match) => results.push(match),
+    resolveIdentity(socket) {
+      const userId = socket.handshake.auth.ticket
+      return { userId, displayName: userId }
+    },
+  })
+  const open = (ticket) => connect(newClient(`/${CODENAMES_GAME_ID}`, { auth: { ticket } }))
+  const [host, guest] = await Promise.all([open('duet-host'), open('duet-guest')])
+  const { roomDetail } = await request(host, RoomEvents.CREATE, { name: 'Duet test', firstPlayerMode: 'blue-first' })
+  assert.equal(roomDetail.duetTestEnabled, true)
+  const roomId = roomDetail.id
+  await request(guest, RoomEvents.JOIN, { roomId })
+  const waiting = (socket, action, details) => request(socket, CODENAMES_WAITING_EVENT, { roomId, action, ...details })
+  await waiting(host, 'team', { team: 'red' })
+  await waiting(guest, 'team', { team: 'blue' })
+  await waiting(guest, 'ready', { isReady: true })
+  assert.equal((await waiting(host, 'start')).code, 'TEAMS_INVALID')
+  await waiting(guest, 'team', { team: 'red' })
+  await waiting(host, 'volunteer', { wantsSpymaster: true })
+  await waiting(guest, 'ready', { isReady: true })
+  process.env.NODE_ENV = 'production'
+  assert.equal((await waiting(host, 'start')).code, 'TEAMS_INVALID')
+  process.env.NODE_ENV = 'development'
+
+  const firstHumanTurn = new Promise((resolve) => {
+    const listener = ({ state }) => {
+      if (state?.phase !== 'clue-giving') return
+      guest.off(CodenamesGameEvents.STATE, listener)
+      resolve(state)
+    }
+    guest.on(CodenamesGameEvents.STATE, listener)
+  })
+  assert.equal((await waiting(host, 'start')).ok, true)
+  const logs = debug.mock.calls.map(({ arguments: [message] }) => JSON.parse(message))
+  assert.equal(logs.length, 1)
+  assert.equal(logs[0].event, 'codenames.match.initialState')
+  assert.equal(logs[0].state.phase, 'automated-turn')
+  assert.equal(logs[0].state.tiles.every((tile) => !tile.revealed && tile.identity), true)
+  const first = await firstHumanTurn
+  assert.equal(first.automatedTeam, 'blue')
+  assert.equal(first.currentTeam, 'red')
+  assert.equal(first.turnNumber, 2)
+  assert.deepEqual(first.history.filter(({ type }) => type === 'reveal').map(({ identity, automated }) => ({ identity, automated })),
+    [{ identity: 'blue', automated: true }])
+  assert.equal(first.remainingAgents.blue, 8)
+  assert.equal(first.tiles.filter((tile) => 'identity' in tile).length, 1)
+  const read = async (socket) => (await request(socket, CodenamesGameEvents.REQUEST_STATE, { roomId })).state
+  const key = await read(host)
+  assert.equal(key.players.find(({ userId }) => userId === 'duet-host').role, 'spymaster')
+  assert.equal(key.players.find(({ userId }) => userId === 'duet-guest').role, 'operative')
+  const play = (socket, action) => request(socket, CodenamesGameEvents.ACTION, { roomId, matchId: key.matchId, action })
+  assert.equal((await play(guest, { type: 'clue', word: 'Sea', number: 2, turnNumber: 2 })).code, 'CLUE_UNAVAILABLE')
+  assert.equal((await play(host, { type: 'clue', word: 'Sea-life', number: 2, turnNumber: 2 })).code, 'INVALID_CLUE')
+  assert.equal((await play(host, { type: 'clue', word: 'Sea', number: 2, turnNumber: 2 })).ok, true)
+  const { roundId } = await read(guest)
+  const assassin = key.tiles.find(({ identity }) => identity === 'assassin')
+  assert.equal((await play(guest, { type: 'confirm', roundId: 'stale' })).code, 'STALE_ROUND')
+  assert.equal((await play(guest, { type: 'select', roundId, choice: { type: 'tile', tileId: assassin.id } })).ok, true)
+  assert.equal((await play(guest, { type: 'confirm', roundId })).ok, true)
+  assert.equal((await read(guest)).winner, 'blue')
+  assert.equal(results.length, 0)
+  await request(guest, RoomEvents.LEAVE, { roomId })
+  await request(host, RoomEvents.LEAVE, { roomId })
 })
 
 test('room sessions follow the current connection without taking over a live tab', { timeout: 8_000 }, async (t) => {

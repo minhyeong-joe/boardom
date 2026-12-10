@@ -2,9 +2,10 @@ import { CircleCheck, Clock3, X } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { toast } from 'sonner'
+import { CodenamesGameEvents, type CodenamesGameView } from '../../../../shared/codenames-game.mjs'
 import {
   CODENAMES_FIRST_TURNS, CODENAMES_PLAYER_COUNTS, CODENAMES_STARTED_EVENT,
-  CODENAMES_WAITING_EVENT, codenamesStartIssue, type CodenamesWaitingAction,
+  CODENAMES_WAITING_EVENT, codenamesAutomatedTeam, codenamesStartIssue, type CodenamesWaitingAction,
 } from '../../../../shared/codenames-room.mjs'
 import { GameRoomDock, GameRoomDockButton } from '../../components/GameRoomDock'
 import { LeaveRoomDialog } from '../../components/LeaveRoomDialog'
@@ -36,6 +37,7 @@ export default function CodenamesWaitingRoom({ chatActivity, accountPageOpen }: 
   const waitingLabels = codenamesWaitingText[language]
   const t = (key: RoomHeaderLabel) => key === 'firstPlayerMode' ? labels.firstPlayerMode : translateRoom(language, key)
   const [snapshot, setSnapshot] = useState<{ socketId: string; room: CodenamesRoomDetail }>()
+  const [game, setGame] = useState<CodenamesGameView | null>(null)
   const [retry, setRetry] = useState(0)
   const [syncFailed, setSyncFailed] = useState(false)
   const [activeDialog, setActiveDialog] = useState<'settings' | 'leave'>()
@@ -87,7 +89,11 @@ export default function CodenamesWaitingRoom({ chatActivity, accountPageOpen }: 
           player.userId === userId ? { ...player, isConnected: false } : player) },
       } : current)
     }
+    function receiveGame({ roomId: gameRoomId, state }: { roomId: string; state: CodenamesGameView | null }) {
+      if (gameRoomId === requestedRoomId) setGame(state)
+    }
     socket.on('connect', resume)
+    socket.on(CodenamesGameEvents.STATE, receiveGame)
     socket.on(RoomEvents.JOINED, receive)
     socket.on(RoomEvents.UPDATED, receive)
     socket.on(RoomEvents.LEFT, memberLeft)
@@ -99,6 +105,7 @@ export default function CodenamesWaitingRoom({ chatActivity, accountPageOpen }: 
     return () => {
       mounted = false
       socket.off('connect', resume)
+      socket.off(CodenamesGameEvents.STATE, receiveGame)
       socket.off(RoomEvents.JOINED, receive)
       socket.off(RoomEvents.UPDATED, receive)
       socket.off(RoomEvents.LEFT, memberLeft)
@@ -118,7 +125,7 @@ export default function CodenamesWaitingRoom({ chatActivity, accountPageOpen }: 
   }, [roomId, socket, waitingLabels.gameStarted])
 
   async function submit(
-    event: typeof RoomEvents.UPDATE | typeof RoomEvents.LEAVE | typeof RoomEvents.SET_ROLE | typeof CODENAMES_WAITING_EVENT,
+    event: typeof RoomEvents.UPDATE | typeof RoomEvents.LEAVE | typeof RoomEvents.SET_ROLE | typeof CODENAMES_WAITING_EVENT | typeof CodenamesGameEvents.ACTION,
     settings?: object,
   ) {
     if (!ready || pending.current) return
@@ -162,7 +169,10 @@ export default function CodenamesWaitingRoom({ chatActivity, accountPageOpen }: 
   const isHost = room.hostUserId === user.id
   const isSpectator = room.spectators.some(({ userId }) => userId === user.id)
   const player = room.players.find(({ userId }) => userId === user.id)
-  const issue = codenamesStartIssue(room.players, room.maxPlayers, room.hostUserId)
+  const waiting = room.status === 'waiting'
+  const automatedTeam = codenamesAutomatedTeam(room.players, room.duetTestEnabled)
+  const issue = codenamesStartIssue(room.players, room.maxPlayers, room.hostUserId, room.duetTestEnabled)
+  const canReturn = room.status === 'finished' && game?.roomId === room.id && game.phase === 'game-over'
   const members = [...room.players, ...room.spectators]
   const profileMember = members.find(({ userId }) => userId === profileMemberId)
   const waitingAction = (action: CodenamesWaitingAction) => { void submit(CODENAMES_WAITING_EVENT, action) }
@@ -171,7 +181,7 @@ export default function CodenamesWaitingRoom({ chatActivity, accountPageOpen }: 
   return (
     <>
       <StandardRoomHeader
-        status="waiting"
+        status={room.status}
         roomName={room.name}
         roomHost={room.hostUsername}
         isPrivate={room.isPrivate}
@@ -190,18 +200,29 @@ export default function CodenamesWaitingRoom({ chatActivity, accountPageOpen }: 
         idleIndicator={<span title={translateRoom(language, 'memberIdle')}>…</span>}
         onOpenProfile={setProfileMemberId}
         onSwitchRole={room.allowSpectators ? () => void submit(RoomEvents.SET_ROLE, { role: isSpectator ? 'player' : 'spectator' }) : undefined}
-        onStartGame={() => waitingAction({ action: 'start' })}
+        onStartGame={waiting ? () => waitingAction({ action: 'start' }) : undefined}
         onReady={!isHost && player?.team ? () => waitingAction({ action: 'ready', isReady: !player.isReady }) : undefined}
         onSettings={() => openDialog('settings')}
         onLeave={() => openDialog('leave')}
         t={t}
       />
       <div className="room-ui mx-auto grid w-full max-w-5xl gap-4 px-4 pt-5 pb-20 sm:px-6 sm:pt-8">
-        <CodenamesTeams room={room} player={player} language={language} disabled={!ready || busy} onAction={waitingAction} onOpenProfile={setProfileMemberId} />
-        {isHost && issue && <p role="status" className="m-0 text-center text-sm text-muted">{codenamesRoomError(language, issue)}</p>}
-        {!issue && <p role="status" className="m-0 inline-flex justify-self-center items-center gap-2 rounded-full border border-positive-line bg-positive-surface px-3 py-1.5 text-sm font-semibold text-positive">
-          <CircleCheck size={16} aria-hidden="true" />{waitingLabels.allReady}
-        </p>}
+        {waiting ? <>
+          <CodenamesTeams room={room} player={player} language={language} disabled={!ready || busy} onAction={waitingAction} onOpenProfile={setProfileMemberId} />
+          {isHost && issue && <p role="status" className="m-0 text-center text-sm text-muted">{codenamesRoomError(language, issue)}</p>}
+          {room.duetTestEnabled && !automatedTeam && <p className="m-0 text-center text-sm text-muted">{waitingLabels.duetTest}</p>}
+          {!issue && <p role="status" className="m-0 inline-flex justify-self-center items-center gap-2 rounded-full border border-positive-line bg-positive-surface px-3 py-1.5 text-sm font-semibold text-positive">
+            <CircleCheck size={16} aria-hidden="true" />{automatedTeam ? waitingLabels.duetReady : waitingLabels.allReady}
+          </p>}
+        </> : (
+          <div className="rounded-xl border border-line bg-paper p-5 text-center">
+            <p role="status" className="m-0 font-semibold">{room.status === 'finished' ? waitingLabels.matchFinished : waitingLabels.matchInProgress}</p>
+            {isHost && canReturn && <button type="button" disabled={!ready || busy} className="secondary-button mt-3"
+              onClick={() => void submit(CodenamesGameEvents.ACTION, { matchId: game.matchId, action: { type: 'return-to-waiting' } })}>
+              {waitingLabels.returnToWaitingRoom}
+            </button>}
+          </div>
+        )}
         {syncFailed && <p role="alert" className="m-0 text-danger-red">{labels.roomRequestTimeout} <button type="button" className="secondary-button" onClick={() => setRetry(retry + 1)}>{messages.retry}</button></p>}
       </div>
       {!accountPageOpen && <GameRoomDock open={panel !== null} onClose={() => setPanel(null)}>

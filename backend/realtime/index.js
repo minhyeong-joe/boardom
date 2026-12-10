@@ -29,14 +29,14 @@ export function attachGameSockets(httpServer, { uiOrigin, resolveIdentity, acqui
 
   registerSocketHandlers(io.of(`/${VALE_GAME_ID}`), resolveIdentity, acquireMembership, saveMatch)
   registerSplendorRoomSockets(io.of(`/${SPLENDOR_GAME_ID}`), resolveIdentity, acquireMembership, saveMatch)
-  registerCodenamesRooms(io.of(`/${CODENAMES_GAME_ID}`), resolveIdentity, acquireMembership)
+  registerCodenamesRooms(io.of(`/${CODENAMES_GAME_ID}`), resolveIdentity, acquireMembership, saveMatch)
   return io
 }
 
 export function removeGameAccount(io, userId, saveMatch) {
   removeAccountFromVale(io.of(`/${VALE_GAME_ID}`), userId, saveMatch)
   removeAccountFromSplendor(io.of(`/${SPLENDOR_GAME_ID}`), userId, saveMatch)
-  removeAccountFromCodenames(io.of(`/${CODENAMES_GAME_ID}`), userId)
+  removeAccountFromCodenames(io.of(`/${CODENAMES_GAME_ID}`), userId, saveMatch)
 }
 
 function updateRoomAvatar(namespace, store, userId, avatarId) {

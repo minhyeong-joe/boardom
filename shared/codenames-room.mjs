@@ -9,10 +9,20 @@ export function codenamesTeamCapacity(maxPlayers) {
   return Math.ceil(maxPlayers / 2)
 }
 
-export function codenamesStartIssue(players, maxPlayers, hostUserId) {
+export function codenamesAutomatedTeam(players, duetTestEnabled) {
+  if (duetTestEnabled && players.length === 2 && players[0].team && players[0].team === players[1].team) {
+    return players[0].team === 'red' ? 'blue' : 'red'
+  }
+  return null
+}
+
+export function codenamesStartIssue(players, maxPlayers, hostUserId, duetTestEnabled = false) {
   const counts = CODENAMES_TEAMS.map((team) => players.filter((player) => player.team === team).length)
   if (players.some((player) => !player.team)) return 'TEAMS_UNASSIGNED'
-  if (players.length > maxPlayers || counts.some((count) => count < 2 || count > codenamesTeamCapacity(maxPlayers))) {
+  const automatedTeam = codenamesAutomatedTeam(players, duetTestEnabled)
+  if (players.length > maxPlayers || counts.some((count, index) =>
+    (count < 2 && CODENAMES_TEAMS[index] !== automatedTeam) || count > codenamesTeamCapacity(maxPlayers)
+  )) {
     return 'TEAMS_INVALID'
   }
   if (players.some((player) => !player.isConnected || (player.userId !== hostUserId && !player.isReady))) {

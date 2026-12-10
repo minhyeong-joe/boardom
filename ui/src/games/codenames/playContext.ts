@@ -19,6 +19,7 @@ export type CodenamesRoomPlayer = RoomMemberIdentity & {
 }
 
 export type CodenamesRoomDetail = LobbyRoom<CodenamesFirstTurn> & {
+  duetTestEnabled?: boolean
   players: CodenamesRoomPlayer[]
   spectators: (RoomMemberIdentity & { isIdle?: boolean })[]
 }
