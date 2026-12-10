@@ -46,7 +46,7 @@ function StoneBtn({
 			<button
 				onClick={onInc}
 				disabled={count >= available || canConfirm}
-				className="w-6 h-6 rounded bg-interactive hover:bg-raised disabled:opacity-30 disabled:cursor-not-allowed text-xs font-bold transition-colors cursor-pointer"
+				className="size-9 rounded sm:size-6 bg-interactive hover:bg-raised disabled:opacity-30 disabled:cursor-not-allowed text-xs font-bold transition-colors cursor-pointer"
 			>
 				+
 			</button>
@@ -56,7 +56,7 @@ function StoneBtn({
 			<button
 				onClick={onDec}
 				disabled={count <= 0}
-				className="w-6 h-6 rounded bg-interactive hover:bg-raised disabled:opacity-30 disabled:cursor-not-allowed text-xs font-bold transition-colors cursor-pointer"
+				className="size-9 rounded sm:size-6 bg-interactive hover:bg-raised disabled:opacity-30 disabled:cursor-not-allowed text-xs font-bold transition-colors cursor-pointer"
 			>
 				−
 			</button>
@@ -133,8 +133,8 @@ export function PaymentModal({
 		>
 			<div className="absolute inset-0 bg-black/70 backdrop-blur-sm" />
 			<div
-				className="relative bg-surface/98 border border-line/80 rounded-xl shadow-2xl p-5 flex flex-col items-center gap-4"
-				style={{ minWidth: 260 }}
+				className="vale-game-overlay-panel relative bg-surface/98 border border-line/80 rounded-xl shadow-2xl p-5 flex flex-col items-center gap-4"
+				style={{ minWidth: "min(260px, 100%)" }}
 				onClick={(e) => e.stopPropagation()}
 			>
 				<h3 className={`${destructive ? "text-danger-red" : "text-ink"} font-bold text-sm`}>
@@ -172,7 +172,7 @@ export function PaymentModal({
 
 				{/* Only show stone pickers when there's an actual cost */}
 				{!FREE && (
-					<div className="flex gap-5 px-2">
+					<div className="flex flex-wrap justify-center gap-3 sm:gap-5">
 						{(["red", "blue", "purple"] as const).map((t) => (
 							<StoneBtn
 								key={t}
@@ -194,14 +194,14 @@ export function PaymentModal({
 						onClick={() =>
 							onConfirm(FREE ? { red: 0, blue: 0, purple: 0 } : paid)
 						}
-						className={`flex-1 py-2 rounded-lg ${destructive ? "bg-danger-fill hover:bg-danger-fill-hover border-red-500/70" : "bg-action-gold hover:bg-action-gold-hover border-amber-500/70"} disabled:opacity-40 disabled:cursor-not-allowed border text-white text-xs font-semibold transition-colors cursor-pointer`}
+						className={`min-h-11 flex-1 py-2 rounded-lg ${destructive ? "bg-danger-fill hover:bg-danger-fill-hover border-red-500/70" : "bg-action-gold hover:bg-action-gold-hover border-amber-500/70"} disabled:opacity-40 disabled:cursor-not-allowed border text-white text-xs font-semibold transition-colors cursor-pointer`}
 					>
 						{destructive && <Trash2 aria-hidden="true" size={14} className="inline-block mr-2" />}
 						{confirmLabel ?? t("confirm")}
 					</button>
 					<button
 						onClick={onCancel}
-						className="flex-1 py-2 rounded-lg bg-raised hover:bg-interactive border border-line text-muted hover:text-ink text-xs font-medium transition-colors cursor-pointer"
+						className="min-h-11 flex-1 py-2 rounded-lg bg-raised hover:bg-interactive border border-line text-muted hover:text-ink text-xs font-medium transition-colors cursor-pointer"
 					>
 						{t("cancel")}
 					</button>

@@ -8,6 +8,7 @@ import { ModalDialog } from '../../../components/ModalDialog'
 import { translateRoom } from '../../../i18n/roomText'
 import type { Language } from '../../../i18n/translations'
 import { splendorLobbyText, splendorRoomText, splendorTakeGemsText, splendorText } from '../i18n'
+import { AssetDetails } from './AssetDetails'
 import { Gem } from './Gem'
 
 export type GemSelection = Partial<Record<SplendorGem, number>>
@@ -94,14 +95,19 @@ export function SplendorGemSupply({ game, language, onTake }: {
           const available = game?.supply[gem]
           if (gem === 'gold') {
             return (
-              <li key={gem} className="splendor-gold-stack" title={labels.goldHelp}>
-                <div className="relative">
-                  <Gem gem={gem} alt={labels.goldHelp} motionKey={`supply:${gem}`} />
-                  {available !== undefined && <span className="splendor-token-count">{available}</span>}
+              <li key={gem} className="splendor-gold-stack">
+                <AssetDetails
+                  language={language}
+                  label={available === undefined ? names.gold : labels.available(names.gold, available)}
+                  details={<p className="mt-2 mb-0 text-sm text-muted">{labels.goldHelp}</p>}
+                  wrapperClassName="relative"
+                >
+                  <Gem gem={gem} alt="" motionKey={`supply:${gem}`} />
+                  {available !== undefined && <span className="splendor-token-count" aria-hidden="true">{available}</span>}
                   <span aria-hidden="true" className="absolute -top-1 -left-1 grid size-5 place-items-center rounded-full border border-warning-line bg-paper text-warning shadow-sm">
                     <Sparkles size={12} />
                   </span>
-                </div>
+                </AssetDetails>
               </li>
             )
           }
@@ -128,17 +134,21 @@ export function SplendorGemSupply({ game, language, onTake }: {
                     )}
                   </button>
                 ) : (
-                  <>
-                    <Gem gem={gem} alt={names[gem]} motionKey={`supply:${gem}`} />
-                    {available !== undefined && <span className="splendor-token-count">{available}</span>}
-                  </>
+                  <AssetDetails
+                    language={language}
+                    label={available === undefined ? names[gem] : labels.available(names[gem], available)}
+                    wrapperClassName="w-full"
+                  >
+                    <Gem gem={gem} alt="" motionKey={`supply:${gem}`} />
+                    {available !== undefined && <span className="splendor-token-count" aria-hidden="true">{available}</span>}
+                  </AssetDetails>
                 )}
               </div>
               <button
                 type="button"
                 aria-label={unselectLabel}
                 title={selected > 0 ? unselectLabel : undefined}
-                className="mx-auto mt-1.5 grid size-9 max-w-full cursor-pointer place-items-center rounded-full border border-line bg-paper p-0 text-ink enabled:hover:border-positive enabled:hover:text-positive disabled:cursor-default disabled:opacity-30"
+                className="mx-auto mt-1.5 grid h-11 w-11 max-w-full sm:size-9 cursor-pointer place-items-center rounded-full border border-line bg-paper p-0 text-ink enabled:hover:border-positive enabled:hover:text-positive disabled:cursor-default disabled:opacity-30"
                 disabled={!selectable || selected === 0}
                 onClick={() => unselectGem(gem)}
               >

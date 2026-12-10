@@ -237,7 +237,7 @@ export function RoomChat({
 				<section
 					id="room-chat"
 					aria-label={t("roomChat")}
-					className="absolute bottom-full right-0 mb-2 flex w-[min(24rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-xl border border-line bg-canvas/95 shadow-2xl"
+					className="game-room-dock-panel absolute bottom-full right-0 mb-2 flex w-[min(24rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-xl border border-line bg-canvas/95 shadow-2xl"
 				>
 					<div className="flex items-center justify-between border-b border-line px-3 py-1">
 						<h2 className="text-sm font-semibold">{t("roomChat")}</h2>
@@ -257,7 +257,7 @@ export function RoomChat({
 						role="log"
 						aria-label={t("roomChat")}
 						tabIndex={0}
-						className="h-[min(18rem,35dvh)] overflow-y-auto overscroll-contain px-3 py-2 text-sm"
+						className="h-[min(18rem,35dvh)] min-h-0 overflow-y-auto overscroll-contain px-3 py-2 text-sm"
 						onScroll={(event) => {
 							const el = event.currentTarget;
 							following.current =
@@ -343,7 +343,6 @@ export function RoomChat({
 						<div className="flex gap-2">
 							<input
 								type="text"
-								autoFocus
 								aria-label={t("chatMessage")}
 								placeholder={t("chatMessage")}
 								value={draft}
@@ -354,7 +353,7 @@ export function RoomChat({
 									setSendFailed(false);
 									setDraft(event.target.value);
 								}}
-								className="min-w-0 flex-1 rounded-lg border border-field-line bg-field px-2 py-2 text-sm text-ink placeholder-muted"
+								className="min-h-11 min-w-0 flex-1 rounded-lg border border-field-line bg-field px-2 py-2 text-sm text-ink placeholder-muted"
 							/>
 							<button
 								type="submit"

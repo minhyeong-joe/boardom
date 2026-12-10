@@ -100,6 +100,7 @@ export function RoomSettingsDialog<FirstTurn extends string = Mode>({
 	);
 	const [removalConfirmed, setRemovalConfirmed] = useState(false);
 	const [editPassword, setEditPassword] = useState(false);
+	const [showFirstPlayerHelp, setShowFirstPlayerHelp] = useState(false);
 	const showPasswordInput = !currentSettings || editPassword;
 	const {
 		register,
@@ -361,29 +362,23 @@ export function RoomSettingsDialog<FirstTurn extends string = Mode>({
 					<legend className="mb-2 p-0 text-sm font-medium text-muted">
 						<span className="inline-flex items-center gap-2">
 							{t("firstPlayerMode")}
-							<span className="group relative inline-flex">
-								<button
-									type="button"
-									aria-label={t("firstPlayerModeHelp")}
-									aria-describedby={firstPlayerHelpId}
-									className="cursor-help rounded-full border-0 bg-transparent p-0 text-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-focus-blue"
-								>
-									<Info size={14} aria-hidden="true" className="inline-block" />
-								</button>
-								<span
-									id={firstPlayerHelpId}
-									role="tooltip"
-									className="pointer-events-none invisible absolute top-full -left-16 z-10 mt-2 grid w-64 max-w-[calc(100vw-5rem)] gap-2 rounded-lg border border-line bg-paper p-3 text-xs font-normal text-ink shadow-lg group-hover:visible group-focus-within:visible"
-								>
-									{firstPlayerOptions.map(({ value, label, description }) => (
-										<span key={value}>
-											<strong>{label}</strong> · {description}
-										</span>
-									))}
-								</span>
-							</span>
+							<button
+								type="button"
+								aria-label={t("firstPlayerModeHelp")}
+								aria-expanded={showFirstPlayerHelp}
+								aria-controls={firstPlayerHelpId}
+								onClick={() => setShowFirstPlayerHelp((open) => !open)}
+								className="grid size-9 place-items-center rounded-full border-0 bg-raised text-muted hover:text-ink"
+							>
+								<Info size={16} aria-hidden="true" />
+							</button>
 						</span>
 					</legend>
+					<div id={firstPlayerHelpId} hidden={!showFirstPlayerHelp} className="mb-2 space-y-2 rounded-lg border border-line bg-paper p-3 text-xs text-ink">
+						{firstPlayerOptions.map(({ value, label, description }) => (
+							<p key={value} className="m-0"><strong>{label}</strong> · {description}</p>
+						))}
+					</div>
 					<div className="flex flex-wrap gap-2">
 						{firstPlayerOptions.map(({ value: mode, label }) => (
 							<label

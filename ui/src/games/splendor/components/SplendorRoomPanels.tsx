@@ -161,7 +161,7 @@ function PublicReservations({ reservations, language }: { reservations: Splendor
     <div className="mt-2 flex flex-wrap gap-1.5">
       {reservations.map(({ card, tier }, index) =>
         card ? <DevelopmentPiece key={card.id} card={card} language={language} className="w-12" /> : (
-          <AssetDetails key={index} label={`${text.level(tier)} · ${labels.blindReservation}`}>
+          <AssetDetails language={language} key={index} label={`${text.level(tier)} · ${labels.blindReservation}`}>
             <Card tier={tier} alt="" className="w-12" />
           </AssetDetails>
         ),

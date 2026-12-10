@@ -136,7 +136,6 @@
 }
 body {
 	margin: 0;
-	min-width: 280px;
 }
 @layer base {
 	:where(.vale-game-surface, .room-ui) {
@@ -580,7 +579,7 @@ button:disabled:not(:where(.vale-game-surface *, .room-ui *)) {
 }
 .game-card .game-metadata {
 	display: grid;
-	grid-template-columns: repeat(3, minmax(max-content, 1fr));
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 4rem), 1fr));
 	gap: 0.5rem;
 	font-size: 0.875rem;
 }
@@ -729,6 +728,7 @@ button:disabled:not(:where(.vale-game-surface *, .room-ui *)) {
 
 .page-content {
 	grid-area: main;
+	min-width: 0;
 }
 
 .page-content:has(> .splendor-room-shell:not([hidden])),
@@ -1091,4 +1091,46 @@ form .primary-button {
 	.profile-layout {
 		grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
 	}
+}
+
+/* Keep native dialog content available when the visible screen is short. */
+dialog {
+	max-block-size: calc(100dvh - 1rem);
+	overscroll-behavior: contain;
+}
+
+.account-options {
+	max-block-size: max(6rem, calc(100dvh - 6rem));
+	overflow-y: auto;
+}
+
+@media (max-width: 39.99rem) {
+	.site-header {
+		padding-inline: .75rem;
+	}
+
+	.site-footer {
+		min-height: auto;
+		padding: .5rem .75rem var(--language-switch-bottom);
+	}
+
+	.language-switch {
+		position: static;
+		width: fit-content;
+	}
+
+	input:not([type="checkbox"], [type="radio"], [type="range"]), select, textarea {
+		font-size: 1rem;
+	}
+}
+
+.game-room-dock {
+	--room-dock-bottom: max(.75rem, env(safe-area-inset-bottom));
+	bottom: calc(var(--room-dock-bottom) + var(--room-dock-inset, 0px));
+}
+
+.game-room-dock-panel {
+	max-height: min(65dvh, calc(var(--room-dock-height, 100dvh) - var(--room-dock-bottom) - 3.75rem));
+	overflow-y: auto;
+	overscroll-behavior: contain;
 }

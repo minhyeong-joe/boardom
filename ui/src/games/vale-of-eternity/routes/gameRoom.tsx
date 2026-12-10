@@ -1254,7 +1254,12 @@ function GameRoom({
 			<div className="mx-auto flex w-full min-w-0 max-w-[90rem] flex-col gap-3 p-3">
 				{/* Opponents row */}
 				{opponents.length > 0 && (
-					<div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+					<div
+						className="vale-opponents grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-3"
+						role="region"
+						aria-label={lang === "ko" ? "다른 플레이어" : "Other players"}
+						tabIndex={0}
+					>
 						{opponents.map((p) => {
 							const roomPlayer = roomInfo.players.find(
 								(rp) => rp.userId === p.id,
@@ -1266,21 +1271,13 @@ function GameRoom({
 							return (
 								<div
 									key={p.id}
-									className={`flex-1 min-w-0 relative ${canChooseView ? "cursor-pointer rounded-lg hover:ring-1 hover:ring-amber-400" : ""}`}
-									onClick={
-										canChooseView
-											? () =>
-													socket.emit(GameEvents.VIEW_PLAYER, {
-														roomId,
-														playerId: p.id,
-													})
-											: undefined
-									}
+									className="relative min-w-0"
 								>
 									{canChooseView && (
 										<button
 											type="button"
-											className="sr-only focus:not-sr-only focus:absolute focus:z-20 focus:rounded focus:bg-paper focus:px-2 focus:py-1"
+											onClick={() => socket.emit(GameEvents.VIEW_PLAYER, { roomId, playerId: p.id })}
+											className="mb-1 min-h-11 w-full rounded-lg border border-line bg-paper px-2 text-sm font-semibold wrap-anywhere text-ink hover:bg-raised"
 										>
 											{t("viewPlayer", { name: p.username })}
 										</button>
@@ -1345,9 +1342,9 @@ function GameRoom({
 					<span className={`text-muted text-[10px] flex-shrink-0 ${lang === "en" ? "uppercase tracking-widest" : ""}`}>
 						{t("scores")}
 					</span>
-					<div className="flex items-center gap-4 flex-wrap flex-1">
+					<div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-2">
 						{gameState.players.map((p) => (
-							<div key={p.id} className="flex items-center gap-1.5">
+							<div key={p.id} className="flex min-w-0 items-center gap-1.5 wrap-anywhere">
 								<div className={`w-2 h-2 rounded-full ${COLOR_DOT[p.color]}`} />
 								{p.id === myPlayerId ? (
 									<span className="text-muted text-xs">{p.username}</span>
@@ -1373,7 +1370,7 @@ function GameRoom({
 							</div>
 						))}
 					</div>
-					<span className="text-muted text-[10px] flex-shrink-0">
+					<span className="text-muted text-[10px]">
 						{t("scoreEndCondition")}
 					</span>
 				</div>

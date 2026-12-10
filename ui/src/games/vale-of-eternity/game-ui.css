@@ -52,3 +52,94 @@
 .vale-rulebook-note.vale-card-note {
 	padding: 0.4rem 0.55rem;
 }
+
+.vale-card-image > img {
+	display: block;
+}
+
+.vale-card-inspect {
+	position: absolute;
+	inset-inline-end: 0;
+	inset-block-end: 0;
+	z-index: 11;
+	display: grid;
+	width: min(100%, 2.75rem);
+	height: 2.75rem;
+	place-items: center;
+	padding: 0;
+	border: 1px solid var(--line);
+	border-radius: .6rem;
+	background: var(--paper);
+	color: var(--ink);
+}
+
+@media (hover: hover) and (pointer: fine) {
+	.vale-card-inspect {
+		opacity: 0;
+	}
+
+	.vale-card-image:is(:hover, :focus-within) .vale-card-inspect,
+	.vale-card-inspect:focus-visible {
+		opacity: 1;
+	}
+}
+
+@media (any-pointer: coarse) {
+	.vale-card-inspect {
+		opacity: 1;
+	}
+}
+
+.vale-game-overlay-panel {
+	max-width: min(100%, 28rem);
+	max-height: calc(100dvh - 2rem);
+	overflow: auto;
+	overscroll-behavior: contain;
+	overflow-wrap: anywhere;
+}
+
+.vale-game-overlay-panel > * {
+	flex-shrink: 0;
+}
+
+.vale-board-navigation {
+	display: none;
+}
+
+@media (max-width: 48rem) {
+	.vale-board-navigation {
+		display: flex;
+		flex-wrap: wrap;
+		gap: .25rem;
+		margin-bottom: .4rem;
+	}
+
+	.vale-board-navigation button {
+		min-height: 2.25rem;
+		padding: .2rem .55rem;
+		border: 1px solid var(--line);
+		border-radius: .45rem;
+		background: var(--paper);
+		font-size: .75rem;
+		font-weight: 600;
+	}
+
+	.vale-board-track {
+		overscroll-behavior-inline: contain;
+	}
+}
+
+@media (max-width: 39.99rem) {
+	.vale-opponents {
+		display: flex;
+		overflow-x: auto;
+		overscroll-behavior-inline: contain;
+		scroll-snap-type: x proximity;
+		padding: .2rem;
+	}
+
+	.vale-opponents > * {
+		flex: 1 0 min(82%, 20rem);
+		scroll-snap-align: start;
+	}
+}

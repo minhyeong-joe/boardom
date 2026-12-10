@@ -491,6 +491,7 @@ export default function SplendorRoom({
 						<RoomSpectators
 							spectators={room.allowSpectators ? room.spectators : undefined}
 							label={labels.spectators}
+							closeLabel={labels.close}
 							myPlayerId={user.id}
 							onOpenProfile={setProfileMemberId}
 							idleIndicator={<IdleIndicator label={translateRoom(language, "memberIdle")} />}
@@ -517,7 +518,7 @@ export default function SplendorRoom({
 						{game && activePlayer && (
 							<p
 								role="status"
-								className="m-0 text-sm text-muted"
+								className="m-0 min-w-0 wrap-anywhere text-sm text-muted"
 							>
 								{game.finalRound === game.round ? roomLabels.finalRound : roomLabels.round(game.round)}
 								{" · "}

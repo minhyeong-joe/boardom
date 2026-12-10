@@ -299,7 +299,17 @@
   .splendor-room-table { grid-template-columns: minmax(0, 1fr); }
   .splendor-players { display: flex; overflow-x: auto; scroll-snap-type: x proximity; padding-bottom: .3rem; }
   .splendor-player { flex: 1 0 10.5rem; scroll-snap-align: start; }
-  .splendor-level { display: none; }
+  .splendor-level {
+    z-index: 1;
+    inset: .15rem auto auto .15rem;
+    max-width: calc(100% - .3rem);
+    transform: none;
+    padding: 0 .2rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    background: var(--room-panel);
+    pointer-events: none;
+  }
 }
 
 @media (max-width: 720px) {
@@ -308,7 +318,10 @@
 }
 
 @media (max-width: 560px) {
-  .splendor-room { padding-bottom: 7.25rem; }
+  .splendor-room { padding-inline: .5rem; padding-bottom: 4rem; }
+  .splendor-market { gap: .6rem; }
+  .splendor-market .splendor-token-count { right: 0; }
+  .splendor-player-details summary { min-height: 2.75rem; }
 }
 
 .splendor-flights { position: fixed; inset: 0; z-index: 35; overflow: hidden; pointer-events: none; }

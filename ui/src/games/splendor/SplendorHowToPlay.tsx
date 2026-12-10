@@ -112,7 +112,7 @@ export function SplendorRuleBookContent({ language, rulebookUrl }: {
 		<GemAmount gem={gem} count={count} language={language} />
 	);
 	const gemExample = (gem: GemName) => (
-		<AssetDetails label={labels.gems[gem]}>
+		<AssetDetails language={language} label={labels.gems[gem]}>
 			<Gem gem={gem} alt="" className="size-16 object-contain" />
 		</AssetDetails>
 	);
@@ -208,7 +208,7 @@ export function SplendorRuleBookContent({ language, rulebookUrl }: {
 					</li>
 					<li className={actionClass}>
 						<div className={exampleClass}>
-							<AssetDetails label={labels.level(1)} size="large">
+							<AssetDetails language={language} label={labels.level(1)} size="large">
 								<Card tier={1} alt="" className="h-30 w-auto" />
 							</AssetDetails>
 							{gemExample("gold")}
@@ -222,7 +222,7 @@ export function SplendorRuleBookContent({ language, rulebookUrl }: {
 					</li>
 					<li className={actionClass}>
 						<div className={exampleClass}>
-							<AssetDetails
+							<AssetDetails language={language}
 								label={labels.level(exampleCard.tier)}
 								details={cardDetails}
 								size="large"
@@ -312,7 +312,7 @@ export function SplendorRuleBookContent({ language, rulebookUrl }: {
 			<section id="nobles" className={sectionClass}>
 				<h2 className={headingClass}>{labels.nobles}</h2>
 				<div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:gap-6">
-					<AssetDetails
+					<AssetDetails language={language}
 						label={labels.nobleNames.catherine}
 						details={
 							<dl className="m-0 mt-2 grid gap-1 border-t border-line pt-2">

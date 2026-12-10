@@ -1,0 +1,34 @@
+import { X } from 'lucide-react'
+import { useId, type ReactNode } from 'react'
+import { ModalDialog } from './ModalDialog'
+
+export function GamePieceDetailsDialog({ title, closeLabel, onClose, children }: {
+  title: string
+  closeLabel: string
+  onClose: () => void
+  children?: ReactNode
+}) {
+  const titleId = useId()
+  return (
+    <ModalDialog
+      titleId={titleId}
+      onClose={onClose}
+      initialFocus="[data-close-details]"
+      className="room-ui m-auto w-[min(24rem,calc(100%-2rem))] overflow-y-auto rounded-xl border border-line bg-paper p-4 text-ink shadow-2xl backdrop:bg-black/70"
+    >
+      <div className="flex items-center justify-between gap-2">
+        <h2 id={titleId} className="min-w-0 text-base font-bold wrap-anywhere">{title}</h2>
+        <button
+          type="button"
+          data-close-details
+          aria-label={closeLabel}
+          onClick={onClose}
+          className="grid size-11 shrink-0 place-items-center rounded-lg bg-raised hover:bg-interactive"
+        >
+          <X size={18} aria-hidden="true" />
+        </button>
+      </div>
+      {children}
+    </ModalDialog>
+  )
+}
