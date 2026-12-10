@@ -1,0 +1,54 @@
+import { BookOpen } from 'lucide-react'
+import { lazy } from 'react'
+import { CODENAMES_FIRST_TURNS, CODENAMES_GAME_ID, CODENAMES_PLAYER_COUNTS } from '../../../../shared/codenames-room.mjs'
+import { GameResourceBar } from '../../components/GameResourceBar'
+import { MultiplayerLobby } from '../../components/MultiplayerLobby'
+import { games } from '../../data/games'
+import { roomLobbyText } from '../../i18n/roomLobbyText'
+import { translations } from '../../i18n/translations'
+import { codenamesLobbyText, codenamesRoomError } from './i18n'
+import { CODENAMES_ROOM_PATH, useCodenamesPlay } from './playContext'
+
+const game = games.find(({ id }) => id === CODENAMES_GAME_ID)
+const RuleBook = lazy(() => import('./CodenamesHowToPlay')
+  .then(({ CodenamesRuleBookContent }) => ({ default: CodenamesRuleBookContent })))
+
+export function CodenamesResources({ lobby = false }: { lobby?: boolean }) {
+  const { language } = useCodenamesPlay()
+  const messages = translations[language]
+  return (
+    <GameResourceBar
+      closeLabel={roomLobbyText[language].close}
+      loadingLabel={messages.loading}
+      lobby={lobby && game ? {
+        backTo: `/catalog/${game.id}`,
+        backLabel: messages.backToGame,
+        lobbyTitle: roomLobbyText[language].lobby,
+        gameTitle: game.title[language],
+        banner: game.banner,
+      } : undefined}
+      resources={[{ id: 'rules', label: messages.howToPlay, icon: BookOpen, content: <RuleBook language={language} /> }]}
+    />
+  )
+}
+
+export default function CodenamesLobby() {
+  const { socket, user, language, connection } = useCodenamesPlay()
+  const labels = codenamesLobbyText[language]
+  return (
+    <MultiplayerLobby
+      socket={socket}
+      connection={connection}
+      language={language}
+      displayName={user.displayName ?? user.username}
+      roomPath={CODENAMES_ROOM_PATH}
+      labels={{ ...roomLobbyText[language], ...labels }}
+      roomError={(code) => codenamesRoomError(language, code)}
+      defaultFirstPlayerMode="randomized"
+      firstPlayerOptions={CODENAMES_FIRST_TURNS.map((value) => ({ value, ...labels.firstTurns[value] }))}
+      playerCounts={CODENAMES_PLAYER_COUNTS}
+      playerCountDropdown
+      resources={<CodenamesResources lobby />}
+    />
+  )
+}

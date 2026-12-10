@@ -1,0 +1,260 @@
+import { CircleCheck, Clock3, X } from 'lucide-react'
+import { useEffect, useId, useRef, useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router'
+import { toast } from 'sonner'
+import {
+  CODENAMES_FIRST_TURNS, CODENAMES_PLAYER_COUNTS, CODENAMES_STARTED_EVENT,
+  CODENAMES_WAITING_EVENT, codenamesStartIssue, type CodenamesWaitingAction,
+} from '../../../../shared/codenames-room.mjs'
+import { GameRoomDock, GameRoomDockButton } from '../../components/GameRoomDock'
+import { LeaveRoomDialog } from '../../components/LeaveRoomDialog'
+import { PlayerProfileDialog } from '../../components/PlayerProfileDialog'
+import { RoomChat } from '../../components/RoomChat'
+import { RoomSettingsDialog } from '../../components/RoomSettingsDialog'
+import { StandardRoomHeader, type RoomHeaderLabel } from '../../components/StandardRoomHeader'
+import { roomLobbyText } from '../../i18n/roomLobbyText'
+import { translateRoom } from '../../i18n/roomText'
+import { translations } from '../../i18n/translations'
+import { RoomEvents } from '../../realtime/roomEvents'
+import type { RoomChatActivity } from '../../realtime/useRoomSession'
+import { CodenamesResources } from './CodenamesLobby'
+import { CodenamesTeams } from './components/CodenamesTeams'
+import { codenamesLobbyText, codenamesRoomError, codenamesWaitingText } from './i18n'
+import { CODENAMES_LOBBY_PATH, CODENAMES_ROOM_PATH, useCodenamesPlay, type CodenamesRoomDetail } from './playContext'
+
+type RoomResponse = { ok: true; roomDetail: CodenamesRoomDetail } | { ok: false; code: string }
+
+export default function CodenamesWaitingRoom({ chatActivity, accountPageOpen }: {
+  chatActivity: RoomChatActivity
+  accountPageOpen: boolean
+}) {
+  const { roomId } = useParams()
+  const { socket, user, language, connection } = useCodenamesPlay()
+  const navigate = useNavigate()
+  const messages = translations[language]
+  const labels = { ...roomLobbyText[language], ...codenamesLobbyText[language] }
+  const waitingLabels = codenamesWaitingText[language]
+  const t = (key: RoomHeaderLabel) => key === 'firstPlayerMode' ? labels.firstPlayerMode : translateRoom(language, key)
+  const [snapshot, setSnapshot] = useState<{ socketId: string; room: CodenamesRoomDetail }>()
+  const [retry, setRetry] = useState(0)
+  const [syncFailed, setSyncFailed] = useState(false)
+  const [activeDialog, setActiveDialog] = useState<'settings' | 'leave'>()
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [panel, setPanel] = useState<'chat' | 'history' | null>(null)
+  const [profileMemberId, setProfileMemberId] = useState<string>()
+  const historyId = useId()
+  const pending = useRef(false)
+  const room = snapshot?.room.id === roomId ? snapshot?.room : undefined
+  const ready = !!room && connection === 'connected' && snapshot?.socketId === socket.id && !syncFailed
+  const returnToLobby = () => navigate(CODENAMES_LOBBY_PATH, { replace: true, state: { skipAutoResume: true } })
+
+  useEffect(() => {
+    if (!roomId) return
+    const requestedRoomId = roomId
+    let mounted = true
+    function receive({ roomDetail }: { roomDetail?: CodenamesRoomDetail }) {
+      if (roomDetail?.id === roomId && roomDetail && socket.id) {
+        setSnapshot({ room: roomDetail, socketId: socket.id })
+      }
+    }
+    function removed({ roomId: removedId }: { roomId: string }) {
+      if (removedId === roomId) void navigate(CODENAMES_LOBBY_PATH, { replace: true, state: { skipAutoResume: true } })
+    }
+    async function resume() {
+      const socketId = socket.id
+      try {
+        const result: RoomResponse = await socket.timeout(5_000).emitWithAck(RoomEvents.RESUME, { roomId })
+        if (!mounted || socket.id !== socketId) return
+        if (result.ok) {
+          receive(result)
+          setSyncFailed(false)
+        } else {
+          removed({ roomId: requestedRoomId })
+        }
+      } catch {
+        if (mounted && socket.connected && socket.id === socketId) setSyncFailed(true)
+      }
+    }
+    function memberLeft(data: { roomId: string; roomDetail?: CodenamesRoomDetail }) {
+      if (data.roomDetail) receive(data)
+      else removed(data)
+    }
+    function reconnecting({ userId }: { userId: string }) {
+      setSnapshot((current) => current?.room.id === roomId && current ? {
+        ...current,
+        room: { ...current.room, players: current.room.players.map((player) =>
+          player.userId === userId ? { ...player, isConnected: false } : player) },
+      } : current)
+    }
+    socket.on('connect', resume)
+    socket.on(RoomEvents.JOINED, receive)
+    socket.on(RoomEvents.UPDATED, receive)
+    socket.on(RoomEvents.LEFT, memberLeft)
+    socket.on(RoomEvents.REPLACED, removed)
+    socket.on(RoomEvents.KICKED, removed)
+    socket.on(RoomEvents.SPECTATING_DISABLED, removed)
+    socket.on(RoomEvents.PLAYER_RECONNECTING, reconnecting)
+    if (socket.connected) void resume()
+    return () => {
+      mounted = false
+      socket.off('connect', resume)
+      socket.off(RoomEvents.JOINED, receive)
+      socket.off(RoomEvents.UPDATED, receive)
+      socket.off(RoomEvents.LEFT, memberLeft)
+      socket.off(RoomEvents.REPLACED, removed)
+      socket.off(RoomEvents.KICKED, removed)
+      socket.off(RoomEvents.SPECTATING_DISABLED, removed)
+      socket.off(RoomEvents.PLAYER_RECONNECTING, reconnecting)
+    }
+  }, [navigate, retry, roomId, socket])
+
+  useEffect(() => {
+    function gameStarted({ roomId: startedRoomId }: { roomId: string }) {
+      if (startedRoomId === roomId) toast.success(waitingLabels.gameStarted, { position: 'top-right' })
+    }
+    socket.on(CODENAMES_STARTED_EVENT, gameStarted)
+    return () => { socket.off(CODENAMES_STARTED_EVENT, gameStarted) }
+  }, [roomId, socket, waitingLabels.gameStarted])
+
+  async function submit(
+    event: typeof RoomEvents.UPDATE | typeof RoomEvents.LEAVE | typeof RoomEvents.SET_ROLE | typeof CODENAMES_WAITING_EVENT,
+    settings?: object,
+  ) {
+    if (!ready || pending.current) return
+    pending.current = true
+    setBusy(true)
+    setError('')
+    const showError = (message: string) => {
+      if (event === RoomEvents.UPDATE || event === RoomEvents.LEAVE) setError(message)
+      else toast.error(message, { position: 'top-right' })
+    }
+    try {
+      const result: { ok: boolean; code?: string } = await socket.timeout(5_000).emitWithAck(event, { ...settings, roomId })
+      if (result.ok || (event === RoomEvents.LEAVE && result.code === 'NOT_IN_ROOM')) {
+        if (event === RoomEvents.UPDATE || event === RoomEvents.LEAVE) setActiveDialog(undefined)
+        if (event === RoomEvents.LEAVE) void returnToLobby()
+      } else {
+        showError(codenamesRoomError(language, result.code ?? 'default'))
+      }
+    } catch {
+      showError(labels.roomRequestTimeout)
+    } finally {
+      pending.current = false
+      setBusy(false)
+    }
+  }
+
+  function openDialog(dialog: 'settings' | 'leave') {
+    setError('')
+    setActiveDialog(dialog)
+  }
+
+  if (!room) return (
+    <div className="mx-auto mt-6 w-[calc(100%-2rem)] max-w-md rounded-xl border border-line bg-paper p-4">
+      <p role="status">{syncFailed ? labels.roomRequestTimeout : labels.roomConnecting}</p>
+      {syncFailed && <button type="button" className="secondary-button mr-2" onClick={() => setRetry(retry + 1)}>{messages.retry}</button>}
+      <Link className="game-back-link" state={{ skipAutoResume: true }} to={CODENAMES_LOBBY_PATH}>{labels.backToLobby}</Link>
+    </div>
+  )
+
+  const firstTurn = room.firstPlayerMode ?? 'randomized'
+  const isHost = room.hostUserId === user.id
+  const isSpectator = room.spectators.some(({ userId }) => userId === user.id)
+  const player = room.players.find(({ userId }) => userId === user.id)
+  const issue = codenamesStartIssue(room.players, room.maxPlayers, room.hostUserId)
+  const members = [...room.players, ...room.spectators]
+  const profileMember = members.find(({ userId }) => userId === profileMemberId)
+  const waitingAction = (action: CodenamesWaitingAction) => { void submit(CODENAMES_WAITING_EVENT, action) }
+  const togglePanel = (next: 'chat' | 'history') => setPanel((current) => current === next ? null : next)
+
+  return (
+    <>
+      <StandardRoomHeader
+        status="waiting"
+        roomName={room.name}
+        roomHost={room.hostUsername}
+        isPrivate={room.isPrivate}
+        isHost={isHost}
+        isSpectator={isSpectator}
+        spectators={room.allowSpectators ? room.spectators : undefined}
+        myPlayerId={user.id}
+        settings={{ allowSpectators: !!room.allowSpectators, firstPlayerLabel: labels.firstTurns[firstTurn].label }}
+        canPlay={room.currentPlayers < room.maxPlayers}
+        canStartGame={issue === null}
+        startDisabledHint={issue ? codenamesRoomError(language, issue) : undefined}
+        amIReady={player?.isReady}
+        disabled={!ready || busy}
+        resources={<CodenamesResources />}
+        gameProgress={null}
+        idleIndicator={<span title={translateRoom(language, 'memberIdle')}>…</span>}
+        onOpenProfile={setProfileMemberId}
+        onSwitchRole={room.allowSpectators ? () => void submit(RoomEvents.SET_ROLE, { role: isSpectator ? 'player' : 'spectator' }) : undefined}
+        onStartGame={() => waitingAction({ action: 'start' })}
+        onReady={!isHost && player?.team ? () => waitingAction({ action: 'ready', isReady: !player.isReady }) : undefined}
+        onSettings={() => openDialog('settings')}
+        onLeave={() => openDialog('leave')}
+        t={t}
+      />
+      <div className="room-ui mx-auto grid w-full max-w-5xl gap-4 px-4 pt-5 pb-20 sm:px-6 sm:pt-8">
+        <CodenamesTeams room={room} player={player} language={language} disabled={!ready || busy} onAction={waitingAction} onOpenProfile={setProfileMemberId} />
+        {isHost && issue && <p role="status" className="m-0 text-center text-sm text-muted">{codenamesRoomError(language, issue)}</p>}
+        {!issue && <p role="status" className="m-0 inline-flex justify-self-center items-center gap-2 rounded-full border border-positive-line bg-positive-surface px-3 py-1.5 text-sm font-semibold text-positive">
+          <CircleCheck size={16} aria-hidden="true" />{waitingLabels.allReady}
+        </p>}
+        {syncFailed && <p role="alert" className="m-0 text-danger-red">{labels.roomRequestTimeout} <button type="button" className="secondary-button" onClick={() => setRetry(retry + 1)}>{messages.retry}</button></p>}
+      </div>
+      {!accountPageOpen && <GameRoomDock open={panel !== null} onClose={() => setPanel(null)}>
+        <GameRoomDockButton label={waitingLabels.gameHistory} icon={Clock3} open={panel === 'history'} controls={historyId} onClick={() => togglePanel('history')} />
+        <RoomChat key={room.id} socket={socket} language={language} roomId={room.id} userId={user.id}
+          open={panel === 'chat'} chatActivity={chatActivity} onToggle={() => togglePanel('chat')}
+          profileMemberIds={new Set(members.filter((member) => member.userId !== user.id).map((member) => member.userId))}
+          onOpenProfile={setProfileMemberId}
+        />
+        {panel === 'history' && <section id={historyId} aria-labelledby={`${historyId}-title`}
+          className="absolute right-0 bottom-full mb-2 w-[min(24rem,calc(100vw-1.5rem))] rounded-xl border border-line bg-canvas shadow-2xl">
+          <header className="flex items-center justify-between border-b border-line px-3 py-1">
+            <h2 id={`${historyId}-title`} className="m-0 text-sm font-semibold">{waitingLabels.gameHistory}</h2>
+            <button type="button" aria-label={labels.close} onClick={() => setPanel(null)}
+              className="grid size-9 cursor-pointer place-items-center rounded-lg text-muted hover:bg-raised hover:text-ink">
+              <X size={16} aria-hidden="true" />
+            </button>
+          </header>
+          <p className="m-0 p-3 text-sm text-muted">{waitingLabels.noHistory}</p>
+        </section>}
+      </GameRoomDock>}
+      {!accountPageOpen && profileMember && <PlayerProfileDialog
+        key={profileMember.userId} member={profileMember} language={language}
+        roomPath={`${CODENAMES_ROOM_PATH}/${room.id}`} onClose={() => setProfileMemberId(undefined)}
+      />}
+      {!accountPageOpen && activeDialog === 'settings' && isHost && <RoomSettingsDialog
+        t={(key) => key === 'cancel' ? messages.cancel : labels[key]}
+        minimumPlayersLabel={labels.minimumRoomPlayers}
+        currentSettings={{ name: room.name, maxPlayers: room.maxPlayers, firstPlayerMode: firstTurn, allowSpectators: room.allowSpectators ?? false }}
+        firstPlayerOptions={CODENAMES_FIRST_TURNS.map((value) => ({ value, ...labels.firstTurns[value] }))}
+        playerCounts={CODENAMES_PLAYER_COUNTS}
+        playerCountDropdown
+        isPrivate={room.isPrivate}
+        minPlayers={room.players.length}
+        spectators={room.spectators}
+        isSpectator={isSpectator}
+        pending={busy}
+        disableSubmit={!ready}
+        error={error}
+        onClose={() => setActiveDialog(undefined)}
+        onSave={({ password, ...settings }, confirmRemoveSpectators) => void submit(RoomEvents.UPDATE, {
+          ...settings, password, isPrivate: password === undefined ? undefined : !!password.trim(), confirmRemoveSpectators,
+        })}
+      />}
+      {!accountPageOpen && activeDialog === 'leave' && <LeaveRoomDialog
+        message={error || labels.leaveQuestion}
+        leaveLabel={labels.leaveRoom}
+        cancelLabel={messages.cancel}
+        disabled={!ready || busy}
+        isPending={() => pending.current}
+        onClose={() => setActiveDialog(undefined)}
+        onConfirm={() => void submit(RoomEvents.LEAVE)}
+      />}
+    </>
+  )
+}

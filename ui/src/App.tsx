@@ -1,5 +1,8 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
-import { BrowserRouter, matchPath, Navigate, Route, Routes, useLocation } from 'react-router'
+import { BrowserRouter, matchPath, Navigate, Outlet, Route, Routes, useLocation } from 'react-router'
+import { CODENAMES_GAME_ID } from '../../shared/codenames-room.mjs'
+import { CODENAMES_ROOM_PATH } from './games/codenames/playContext'
+import { GameConnectionStatus } from './components/GameConnectionStatus'
 import { Toaster } from 'sonner'
 import { AuthError, authErrorMessage, getSession, logout } from './api/authApi'
 import type { SessionUser } from './api/authApi'
@@ -22,6 +25,8 @@ const ValeGameRoom = lazy(() => import('./games/vale-of-eternity/routes/gameRoom
 const SplendorPlay = lazy(() => import('./games/splendor/SplendorPlay'))
 const SplendorLobby = lazy(() => import('./games/splendor/SplendorLobby'))
 const SplendorRoom = lazy(() => import('./games/splendor/SplendorRoom'))
+const CodenamesLobby = lazy(() => import('./games/codenames/CodenamesLobby'))
+const CodenamesWaitingRoom = lazy(() => import('./games/codenames/CodenamesWaitingRoom'))
 const MatchHistory = lazy(() => import('./pages/MatchHistory'))
 
 function App() {
@@ -45,14 +50,15 @@ function AppShell() {
   const roomChatSound = useRoomChatSound()
   const vale = useRoomSession(VALE_GAME_ID, VALE_ROOM_PATH, accountId, location.pathname, roomChatSound)
   const splendor = useRoomSession(SPLENDOR_GAME_ID, SPLENDOR_ROOM_PATH, accountId, location.pathname, roomChatSound)
-  const currentRoom = vale.currentRoom ?? splendor.currentRoom
+  const codenames = useRoomSession(CODENAMES_GAME_ID, CODENAMES_ROOM_PATH, accountId, location.pathname, roomChatSound)
+  const currentRoom = vale.currentRoom ?? splendor.currentRoom ?? codenames.currentRoom
   const home = user ? (displayName ? '/catalog' : '/setup-display-name') : '/'
   const catalogRedirect = <Navigate to={home} replace />
   const onProfilePage = matchPath('/profile', location.pathname) !== null
   const onAccountPage = onProfilePage || matchPath('/match-history', location.pathname) !== null
   const [lastRoomLocation, setLastRoomLocation] = useState<typeof location | null>(null)
   // Keep the room route mounted underneath the account page until we leave either view.
-  const onRoomPage = [VALE_ROOM_PATH, SPLENDOR_ROOM_PATH].some((path) =>
+  const onRoomPage = [VALE_ROOM_PATH, SPLENDOR_ROOM_PATH, CODENAMES_ROOM_PATH].some((path) =>
     matchPath(`${path}/:roomId`, location.pathname) !== null)
   const roomLocation = !displayName ? null
     : onRoomPage ? location
@@ -195,6 +201,18 @@ function AppShell() {
                 <Route index element={<Navigate to="lobby" replace />} />
                 <Route path="lobby" element={<SplendorLobby />} />
                 <Route path="game-room/:roomId" element={<SplendorRoom accountPageOpen={accountPageOpen} chatActivity={splendor.chatActivity} />} />
+              </Route>
+              <Route path={`/${CODENAMES_GAME_ID}`} element={user && displayName ? (
+                <section className={onRoomPage || accountPageOpen ? 'codenames-room-shell w-full min-w-0' : 'game-detail min-w-0'} hidden={accountPageOpen}>
+                  <GameConnectionStatus connection={codenames.game.connection} language={language} onRetry={codenames.game.retryConnection} />
+                  <Suspense fallback={<p role="status">{messages.loading}</p>}>
+                    <Outlet context={{ socket: codenames.game.socket, connection: codenames.game.connection, language, user }} />
+                  </Suspense>
+                </section>
+              ) : catalogRedirect}>
+                <Route index element={<Navigate to="lobby" replace />} />
+                <Route path="lobby" element={<CodenamesLobby />} />
+                <Route path="game-room/:roomId" element={<CodenamesWaitingRoom accountPageOpen={accountPageOpen} chatActivity={codenames.chatActivity} />} />
               </Route>
               <Route path="*" element={<Navigate to={home} replace />} />
             </Routes>

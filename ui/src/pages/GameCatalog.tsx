@@ -9,6 +9,8 @@ import {
 	Users,
 } from "lucide-react";
 import { Link, Navigate, useParams } from "react-router";
+import { CODENAMES_GAME_ID } from "../../../shared/codenames-room.mjs";
+import { CODENAMES_LOBBY_PATH } from "../games/codenames/playContext";
 import { CatalogFilter } from "../components/CatalogFilter";
 import { complexityTiers, games, playTimeCategories } from "../data/games";
 import type { Game } from "../data/games";
@@ -220,7 +222,9 @@ export function GameDetail({
 			? VALE_LOBBY_PATH
 			: game.id === SPLENDOR_GAME_ID
 				? SPLENDOR_LOBBY_PATH
-				: undefined;
+				: game.id === CODENAMES_GAME_ID
+					? CODENAMES_LOBBY_PATH
+					: undefined;
 	if (view === "room" && lobbyPath) {
 		return <Navigate to={lobbyPath} replace />;
 	}
@@ -324,17 +328,15 @@ export function GameDetail({
 					<h1>{title}</h1>
 					<GameMetadata game={game} language={language} />
 					<p className="game-description">{game.description[language]}</p>
-					{(game.rulebook || game.id === "codenames") && (
+					{(game.rulebook || lobbyPath) && (
 						<div className="game-actions">
-							{game.rulebook && (
-								<Link
-									className="game-action game-action-play"
-									to={lobbyPath ?? "room"}
-								>
-									<Play size={23} aria-hidden="true" />
-									{messages.play}
-								</Link>
-							)}
+							<Link
+								className="game-action game-action-play"
+								to={lobbyPath ?? "room"}
+							>
+								<Play size={23} aria-hidden="true" />
+								{messages.play}
+							</Link>
 							<Link className="game-action game-action-learn" to="rules">
 								<BookOpen size={23} aria-hidden="true" />
 								{messages.howToPlay}

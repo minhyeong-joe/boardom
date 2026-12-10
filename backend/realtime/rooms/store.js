@@ -16,9 +16,15 @@ export function toRoomMember({ userId, username, avatarId, isIdle }) {
 
 export function createRoomStore({
 	firstPlayerModes = ["rotating", "randomized"],
+	defaultFirstPlayerMode = "rotating",
+	minPlayers = 2,
+	maxPlayers: playerLimit = 4,
+	defaultMaxPlayers = 4,
 	gameSettings = () => ({}),
 	describeSettings = () => ({}),
 	detailSettings = () => ({}),
+	playerDetails = () => ({}),
+	hostReadyByDefault = true,
 } = {}) {
 	/** @type {Map<string, object>} */
 	const rooms = new Map();
@@ -45,10 +51,10 @@ export function createRoomStore({
 			hostUserId: userId,
 			hostUsername: username,
 			...gameSettings({ pace }),
-			firstPlayerMode: firstPlayerModes.includes(firstPlayerMode) ? firstPlayerMode : "rotating",
+			firstPlayerMode: firstPlayerModes.includes(firstPlayerMode) ? firstPlayerMode : defaultFirstPlayerMode,
 			isPrivate: isPrivate ?? false,
 			password: password ?? null,
-			maxPlayers: Math.min(Math.max(Number(maxPlayers) || 4, 2), 4),
+			maxPlayers: Math.min(Math.max(Number(maxPlayers) || defaultMaxPlayers, minPlayers), playerLimit),
 			status: "waiting",
 			allowSpectators: allowSpectators === true,
 			chatEntries: [],
@@ -63,7 +69,7 @@ export function createRoomStore({
 					username,
 					avatarId,
 					isConnected: true,
-					isReady: true,
+					isReady: hostReadyByDefault,
 					chatStartIndex: 0,
 				},
 			],
@@ -144,7 +150,7 @@ export function createRoomStore({
 			room.hostSocketId = successor.socketId;
 			room.hostUserId = successor.userId;
 			room.hostUsername = successor.username;
-			if (room.players.includes(successor)) successor.isReady = true;
+			if (hostReadyByDefault && room.players.includes(successor)) successor.isReady = true;
 		}
 
 		return { room, deleted: false, wasPlayer };
@@ -196,7 +202,7 @@ export function createRoomStore({
 			hostUserId: room.hostUserId,
 			hostUsername: room.hostUsername,
 			...describeSettings(room),
-			firstPlayerMode: room.firstPlayerMode ?? "rotating",
+			firstPlayerMode: room.firstPlayerMode ?? defaultFirstPlayerMode,
 			isPrivate: room.isPrivate,
 			maxPlayers: room.maxPlayers,
 			currentPlayers: room.players.length,
@@ -217,10 +223,11 @@ export function createRoomStore({
 			reconnectGraceMs: RECONNECT_GRACE_MS,
 			...detailSettings(room),
 			spectators: room.spectators.map(toRoomMember),
-			players: room.players.map(({ isConnected, isReady, ...member }) => ({
+			players: room.players.map((member) => ({
 				...toRoomMember(member),
-				isConnected,
-				isReady,
+				isConnected: member.isConnected,
+				isReady: member.isReady,
+				...playerDetails(member),
 			})),
 		};
 	}
@@ -302,6 +309,6 @@ export function createRoomStore({
 	return {
 		createRoom, getRoom, getAllRooms, addSpectator, addPlayer, removePlayer,
 		updateRoom, getRoomBySocketId, toRoomInfo, toRoomDetail, getRoomByUserId,
-		updatePlayerSocketId, setPlayerConnected, togglePlayerReady,
+		updatePlayerSocketId, setPlayerConnected, togglePlayerReady, hostReadyByDefault,
 	};
 }

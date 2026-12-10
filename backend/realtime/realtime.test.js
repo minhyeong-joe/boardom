@@ -14,6 +14,7 @@ import { SPLENDOR_GAME_ID } from '../games/splendor/results.js'
 import { splendorRooms } from '../games/splendor/rooms.js'
 import { SplendorGameEvents } from '../../shared/splendor-game.mjs'
 import { SPLENDOR_START_EVENT } from '../../shared/splendor-room.mjs'
+import { CODENAMES_GAME_ID, CODENAMES_STARTED_EVENT, CODENAMES_WAITING_EVENT } from '../../shared/codenames-room.mjs'
 import { ChatEvents, GameEvents, LobbyEvents, RoomEvents } from '../games/vale-of-eternity/socket/contracts.js'
 import { VALE_GAME_ID } from '../games/vale-of-eternity/socket/game-id.js'
 import { createGame, getGame } from '../games/vale-of-eternity/socket/store/game.js'
@@ -81,6 +82,128 @@ async function connect(socket) {
 function request(socket, event, payload) {
   return socket.timeout(1_500).emitWithAck(event, payload)
 }
+
+test('Codenames lists, joins, and updates live rooms with its own settings', { timeout: 8_000 }, async (t) => {
+  const { newClient } = await startServer(t, {
+    resolveIdentity(socket) {
+      const userId = socket.handshake.auth.ticket
+      return { userId, displayName: userId }
+    },
+  })
+  const open = (ticket) => connect(newClient(`/${CODENAMES_GAME_ID}`, { auth: { ticket } }))
+  const host = await open('codenames-host')
+  const guest = await open('codenames-guest')
+  const settings = { name: 'Codenames room', maxPlayers: 7, firstPlayerMode: 'blue-first' }
+  assert.equal((await request(host, RoomEvents.CREATE, { ...settings, maxPlayers: 3 })).code, 'INVALID_PAYLOAD')
+  assert.equal((await request(host, RoomEvents.CREATE, { ...settings, firstPlayerMode: 'rotating' })).code, 'INVALID_PAYLOAD')
+
+  const listed = receive(guest, LobbyEvents.ROOM_ADDED)
+  const created = await request(host, RoomEvents.CREATE, { ...settings, isPublic: false, password: 'private room' })
+  assert.equal(created.ok, true)
+  const { id: roomId } = created.roomDetail
+  const info = await listed
+  assert.equal(info.maxPlayers, 7)
+  assert.equal(info.firstPlayerMode, 'blue-first')
+  assert.equal('password' in info, false)
+  assert.equal('pace' in info, false)
+
+  assert.equal((await request(guest, RoomEvents.JOIN, { roomId, password: 'wrong' })).code, 'WRONG_PASSWORD')
+  const joined = await request(guest, RoomEvents.JOIN, { roomId, password: 'private room' })
+  assert.equal(joined.roomDetail.players.length, 2)
+  assert.equal((await request(guest, RoomEvents.UPDATE, { roomId, maxPlayers: 8 })).code, 'NOT_HOST')
+
+  const updated = receive(guest, RoomEvents.UPDATED)
+  assert.equal((await request(host, RoomEvents.UPDATE, { roomId, maxPlayers: 8, firstPlayerMode: 'red-first' })).ok, true)
+  const { roomDetail } = await updated
+  assert.equal(roomDetail.maxPlayers, 8)
+  assert.equal(roomDetail.firstPlayerMode, 'red-first')
+  assert.equal((await request(guest, RoomEvents.RESUME, { roomId })).ok, true)
+  await request(guest, RoomEvents.LEAVE, { roomId })
+  await request(host, RoomEvents.LEAVE, { roomId })
+})
+
+test('Codenames waiting room preserves team choices on resume and checks both teams before starting', { timeout: 8_000 }, async (t) => {
+  const { newClient } = await startServer(t, {
+    resolveIdentity(socket) {
+      const userId = socket.handshake.auth.ticket
+      return { userId, displayName: userId }
+    },
+  })
+  const open = (name) => connect(newClient(`/${CODENAMES_GAME_ID}`, { auth: { ticket: name } }))
+  const [host, red, blue, guest, extra] = await Promise.all(
+    ['team-host', 'team-red', 'team-blue', 'team-guest', 'team-extra'].map(open),
+  )
+  const { roomDetail } = await request(host, RoomEvents.CREATE, { name: 'Teams', maxPlayers: 5, allowSpectators: true })
+  const roomId = roomDetail.id
+  const action = (socket, action, data) => request(socket, CODENAMES_WAITING_EVENT, { roomId, action, ...data })
+  const join = (socket) => request(socket, RoomEvents.JOIN, { roomId })
+  const role = (socket, role) => request(socket, RoomEvents.SET_ROLE, { roomId, role })
+  const snapshot = async () => (await request(host, RoomEvents.RESUME, { roomId })).roomDetail
+
+  assert.equal(roomDetail.players[0].team, null)
+  assert.equal(roomDetail.players[0].isReady, false)
+  for (const socket of [red, blue, guest, extra]) assert.equal((await join(socket)).ok, true)
+  assert.equal((await action(red, 'ready', { isReady: true })).code, 'INVALID_PAYLOAD')
+  assert.equal((await action(host, 'start')).code, 'TEAMS_UNASSIGNED')
+  assert.equal((await action(red, 'start')).code, 'NOT_HOST')
+
+  for (const socket of [host, red, extra]) assert.equal((await action(socket, 'team', { team: 'red' })).ok, true)
+  assert.equal((await action(guest, 'team', { team: 'red' })).code, 'TEAM_FULL')
+  assert.equal((await action(extra, 'volunteer', { wantsSpymaster: true })).ok, true)
+  assert.equal((await action(extra, 'ready', { isReady: true })).ok, true)
+  assert.equal((await action(extra, 'team', { team: 'blue' })).ok, true)
+  assert.deepEqual((await snapshot()).players.filter(({ userId }) => userId === 'team-extra')
+    .map(({ team, wantsSpymaster, isReady }) => ({ team, wantsSpymaster, isReady })),
+  [{ team: 'blue', wantsSpymaster: false, isReady: false }])
+
+  assert.equal((await action(extra, 'volunteer', { wantsSpymaster: true })).ok, true)
+  assert.equal((await role(extra, 'spectator')).ok, true)
+  assert.equal((await action(extra, 'team', { team: 'blue' })).code, 'NOT_A_PLAYER')
+  assert.equal((await role(extra, 'player')).ok, true)
+  assert.equal((await snapshot()).players.find(({ userId }) => userId === 'team-extra').team, null)
+  assert.equal((await role(extra, 'spectator')).ok, true)
+
+  for (const socket of [blue, guest]) assert.equal((await action(socket, 'team', { team: 'blue' })).ok, true)
+  assert.equal((await action(host, 'start')).code, 'PLAYERS_NOT_READY')
+  assert.equal((await action(guest, 'volunteer', { wantsSpymaster: true })).ok, true)
+  for (const socket of [red, blue, guest]) assert.equal((await action(socket, 'ready', { isReady: true })).ok, true)
+  assert.equal((await snapshot()).players.find(({ userId }) => userId === 'team-host').isReady, false)
+
+  const reconnecting = receive(host, RoomEvents.PLAYER_RECONNECTING)
+  guest.disconnect()
+  await reconnecting
+  assert.equal((await action(host, 'start')).code, 'PLAYERS_NOT_READY')
+  const replacement = await open('team-guest')
+  const resumed = await request(replacement, RoomEvents.RESUME, { roomId })
+  const member = resumed.roomDetail.players.find(({ userId }) => userId === 'team-guest')
+  assert.equal(member.team, 'blue')
+  assert.equal(member.wantsSpymaster, true)
+  assert.equal(member.isReady, true)
+
+  const started = receive(extra, CODENAMES_STARTED_EVENT)
+  assert.equal((await action(host, 'start')).ok, true)
+  assert.deepEqual(await started, { roomId })
+  assert.equal((await snapshot()).status, 'waiting')
+
+  assert.equal((await request(host, RoomEvents.UPDATE, { roomId, maxPlayers: 8 })).ok, true)
+  const [sixth, seventh, eighth, ninth] = await Promise.all(['sixth', 'seventh', 'eighth', 'ninth'].map(open))
+  assert.equal((await role(extra, 'player')).ok, true)
+  for (const socket of [sixth, seventh, eighth]) assert.equal((await join(socket)).ok, true)
+  for (const [socket, team] of [[extra, 'red'], [sixth, 'red'], [seventh, 'blue'], [eighth, 'blue']]) {
+    assert.equal((await action(socket, 'team', { team })).ok, true)
+  }
+  const fullRoom = (await join(ninth)).roomDetail
+  assert.equal(fullRoom.currentPlayers, 8)
+  assert.equal(fullRoom.players.filter(({ team }) => team === null).length, 0)
+  assert.equal(fullRoom.spectators.some(({ userId }) => userId === 'ninth'), true)
+  assert.equal((await role(ninth, 'player')).code, 'ROOM_FULL')
+  await request(ninth, RoomEvents.LEAVE, { roomId })
+  assert.equal((await request(host, RoomEvents.UPDATE, { roomId, allowSpectators: false })).ok, true)
+  assert.equal((await join(ninth)).code, 'ROOM_FULL')
+  for (const socket of [extra, replacement, blue, red, sixth, seventh, eighth, host]) {
+    await request(socket, RoomEvents.LEAVE, { roomId })
+  }
+})
 
 test('room sessions follow the current connection without taking over a live tab', { timeout: 8_000 }, async (t) => {
   const { newClient } = await startServer(t, {
