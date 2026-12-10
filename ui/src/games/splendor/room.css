@@ -245,7 +245,7 @@
 .splendor-personal { container: splendor-personal / inline-size; flex: 1 1 34rem; min-width: 0; border: 1px solid var(--room-gold); border-radius: .9rem; padding: .7rem .9rem; background: var(--room-panel); }
 .splendor-personal-heading { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem .8rem; margin-bottom: .75rem; }
 .splendor-personal h2 { display: flex; min-width: 0; align-items: center; gap: .45rem; margin: 0; font-size: .9rem; }
-.splendor-personal-prestige {
+.splendor-prestige {
   display: inline-flex;
   align-items: center;
   gap: .4rem;
@@ -257,8 +257,8 @@
   font-size: .8rem;
   font-weight: 600;
 }
-.splendor-personal-prestige svg { color: var(--room-gold); }
-.splendor-personal-prestige strong { font-size: 1rem; font-variant-numeric: tabular-nums; }
+.splendor-prestige svg { color: var(--room-gold); }
+.splendor-prestige strong { font-size: 1rem; font-variant-numeric: tabular-nums; }
 .splendor-personal h3 { margin: 0 0 .4rem; font-size: .78rem; color: var(--room-muted); }
 .splendor-personal-grid {
   display: grid;

@@ -18,6 +18,16 @@ import type { CardActionTarget } from './SplendorCardActions'
 type Player = SplendorRoomDetail['players'][number]
 type PlayerState = SplendorGameState['players'][number]
 
+function PrestigeBadge({ label, points }: { label: string; points: number }) {
+  return (
+    <span className="splendor-prestige">
+      <Trophy size={16} aria-hidden="true" />
+      {label}
+      <strong>{points}</strong>
+    </span>
+  )
+}
+
 export function SplendorPlayers({ players, hostId, game, waiting, onOpenProfile }: {
   players: Player[]
   hostId: string
@@ -71,9 +81,10 @@ export function SplendorPlayers({ players, hostId, game, waiting, onOpenProfile 
               </div>
             </div>
             {state && (
-              <span className="mb-1 inline-flex items-center gap-1 text-sm font-semibold">
-                <Trophy size={14} aria-hidden="true" />{roomLabels.prestige} {state.prestigePoints}
-              </span>
+              <div className="mb-1 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                <PrestigeBadge label={roomLabels.prestige} points={state.prestigePoints} />
+                <GemTotal tokens={state.tokens} language={language} summary />
+              </div>
             )}
             <GemInventory state={state} />
             <PlayerCardSection
@@ -121,6 +132,24 @@ function PlayerCardSection({ label, count, emptyText, children, motionKey }: {
       <summary data-splendor-motion={motionKey}><Layers size={14} aria-hidden="true" />{label} ({count})</summary>
       {children ?? <p>{emptyText}</p>}
     </details>
+  )
+}
+
+function GemTotal({ tokens, language, summary = false }: {
+  tokens: PlayerState['tokens']
+  language: Language
+  summary?: boolean
+}) {
+  const count = Object.values(tokens).reduce((total, quantity) => total + quantity, 0)
+  const labels = splendorRoomText[language]
+  const label = labels.tokenTotal(count, SPLENDOR_TOKEN_LIMIT)
+  const countColor = count > SPLENDOR_TOKEN_LIMIT ? 'text-danger-red' : 'text-ink'
+  const style = summary ? 'whitespace-nowrap text-xs font-normal text-[var(--room-muted)]' : `font-semibold ${countColor}`
+  return (
+    <span title={label} className={`tabular-nums ${style}`}>
+      <span aria-hidden="true">{summary && `${labels.gemLabel} `}{count}/{SPLENDOR_TOKEN_LIMIT}</span>
+      <span className="sr-only">{label}</span>
+    </span>
   )
 }
 
@@ -179,7 +208,6 @@ export function SplendorPlayerArea({ player, game, onOpenCard }: {
   const labels = splendorRoomText[language]
   const state = game?.players.find(({ userId }) => userId === player.userId)
   const reservedCards = game?.you?.reservedCards ?? []
-  const tokenCount = state ? Object.values(state.tokens).reduce((total, count) => total + count, 0) : undefined
   const affordable = new Set(game?.phase === 'finished' ? [] : game?.you?.affordableReservedCardIds)
   return (
     <section className="splendor-personal">
@@ -188,11 +216,7 @@ export function SplendorPlayerArea({ player, game, onOpenCard }: {
           <MemberAvatar avatarId={player.avatarId} size={28} />
           <span className="min-w-0 wrap-anywhere">{labels.personalArea(player.displayName)}</span>
         </h2>
-        <span className="splendor-personal-prestige">
-          <Trophy size={16} aria-hidden="true" />
-          {labels.prestige}
-          <strong>{state?.prestigePoints ?? 0}</strong>
-        </span>
+        <PrestigeBadge label={labels.prestige} points={state?.prestigePoints ?? 0} />
       </header>
       <div className="splendor-personal-grid">
         <section>
@@ -227,15 +251,7 @@ export function SplendorPlayerArea({ player, game, onOpenCard }: {
           <section className="splendor-personal-gems">
             <h3 className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
               {labels.ownedGems}
-              {tokenCount !== undefined && (
-                <span
-                  title={labels.tokenTotal(tokenCount, SPLENDOR_TOKEN_LIMIT)}
-                  className={`font-semibold tabular-nums ${tokenCount > SPLENDOR_TOKEN_LIMIT ? 'text-danger-red' : 'text-ink'}`}
-                >
-                  <span aria-hidden="true">{tokenCount}/{SPLENDOR_TOKEN_LIMIT}</span>
-                  <span className="sr-only">{labels.tokenTotal(tokenCount, SPLENDOR_TOKEN_LIMIT)}</span>
-                </span>
-              )}
+              {state && <GemTotal tokens={state.tokens} language={language} />}
             </h3>
             <GemInventory state={state} personal />
           </section>
