@@ -1,18 +1,20 @@
-import { Check, Circle, HatGlasses, Hourglass, Infinity as InfinityIcon, Trophy, Volume2, VolumeX } from 'lucide-react'
+import { Check, Circle, HatGlasses, Hourglass, Info, Infinity as InfinityIcon, Trophy, Volume2, VolumeX } from 'lucide-react'
 import { useId, useState } from 'react'
 import {
   isValidClue, type CodenamesAction, type CodenamesChoice, type CodenamesGameView,
 } from '../../../../../shared/codenames-game.mjs'
 import { CODENAMES_TEAMS, type CodenamesTeam } from '../../../../../shared/codenames-room.mjs'
+import { GamePieceDetailsDialog } from '../../../components/GamePieceDetailsDialog'
 import { MemberAvatar } from '../../../components/MemberAvatar'
+import { translateRoom } from '../../../i18n/roomText'
 import type { Language } from '../../../i18n/translations'
 import { codenamesPlayText, codenamesText, codenamesWaitingText } from '../i18n'
-import { WordCard } from './WordCard'
+import { IdentityCardArt, WordCard } from './WordCard'
 import './codenames-motion.css'
 
 const teamStyle = { red: 'border-danger-red/40 bg-danger-red/10 text-danger-red', blue: 'border-info-line bg-info-surface text-info' }
 const teamBadge = { red: 'bg-danger-fill text-white', blue: 'bg-action-blue text-white' }
-const fieldClass = 'min-h-10 w-full rounded-lg border border-field-line bg-field px-3 py-2 text-ink focus-visible:outline-2 focus-visible:outline-focus-blue'
+const fieldClass = 'min-h-11 w-full rounded-lg border border-field-line bg-field px-3 py-2 text-ink focus-visible:outline-2 focus-visible:outline-focus-blue'
 
 function VoteMarker({ voter, sizeClass }: {
   voter: CodenamesGameView['players'][number]
@@ -69,7 +71,7 @@ function ClueForm({ language, maximum, disabled, onGive }: {
         <label className="grid gap-1 text-sm font-semibold">
           {labels.clueWord}
           <input className={fieldClass} value={word} onChange={(event) => setWord(event.target.value)}
-            autoComplete="off" spellCheck={false} aria-describedby={hintId} aria-invalid={!!word && !valid} />
+            autoComplete="off" autoCapitalize="none" spellCheck={false} enterKeyHint="send" aria-describedby={hintId} aria-invalid={!!word && !valid} />
         </label>
         <label className="grid gap-1 text-sm font-semibold">
           {labels.clueNumber}
@@ -96,7 +98,7 @@ function TeamRosters({ game, language, profileMemberIds, onOpenProfile }: {
   const { teams } = codenamesWaitingText[language]
 
   return (
-    <div className="grid grid-cols-2 content-start gap-2 sm:gap-3 lg:sticky lg:top-4 lg:grid-cols-1">
+    <div className="grid grid-cols-2 content-start gap-2 sm:gap-3 lg:sticky lg:top-4 lg:col-start-1 lg:row-start-1 lg:grid-cols-1">
       {CODENAMES_TEAMS.map((team) => (
         <section key={team} className={`min-w-0 rounded-xl border shadow-sm ${teamStyle[team]}`}>
           <header className="flex items-center gap-1.5 rounded-t-[inherit] border-b border-current/20 bg-current/5 px-2 py-2 sm:px-3">
@@ -148,8 +150,17 @@ export function CodenamesMatch({ game, language, userId, disabled, sound, onActi
   const labels = codenamesPlayText[language]
   const { identities } = codenamesText[language]
   const { teams } = codenamesWaitingText[language]
+  const [inspection, setInspection] = useState<{ matchId: string; tileId: string }>()
+  const inspectedTile = inspection?.matchId === game.matchId
+    ? game.tiles.find((tile) => tile.id === inspection.tileId)
+    : undefined
+  const inspectedVoters = inspectedTile ? game.players.filter((member) =>
+    game.votes.some(({ userId, choice }) => userId === member.userId && choice?.type === 'tile' && choice.tileId === inspectedTile.id)) : []
+  const inspect = (tileId: string) => setInspection({ matchId: game.matchId, tileId })
   const player = game.players.find((member) => member.userId === userId)
   const vote = game.votes.find((entry) => entry.userId === userId)
+  const selectedChoice = vote?.choice
+  const selectedTile = selectedChoice?.type === 'tile' ? game.tiles.find((tile) => tile.id === selectedChoice.tileId) : undefined
   const roundId = game.roundId
   const canChoose = !!vote && !vote.confirmed && !disabled
   const select = (choice: CodenamesChoice) => {
@@ -175,8 +186,7 @@ export function CodenamesMatch({ game, language, userId, disabled, sound, onActi
 
   return (
     <div className="mx-auto grid w-full max-w-5xl items-start gap-3 lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-4">
-      <TeamRosters game={game} language={language} profileMemberIds={profileMemberIds} onOpenProfile={onOpenProfile} />
-      <div className="grid min-w-0 gap-3">
+      <div className="grid min-w-0 gap-3 lg:col-start-2 lg:row-start-1">
         {ended && (
           <section className="codenames-status-in grid justify-items-center gap-2 rounded-xl border border-line bg-paper px-4 py-5 text-center" aria-live="polite">
             {game.winner && <Trophy size={24} className="text-warning" aria-hidden="true" />}
@@ -202,12 +212,15 @@ export function CodenamesMatch({ game, language, userId, disabled, sound, onActi
             const markers = game.votes.filter((entry) => entry.choice?.type === 'tile' && entry.choice.tileId === tile.id)
             const isPending = game.phase === 'resolving' && game.pendingTileId === tile.id
             const isLatestReveal = (showReveal || endedOnReveal) && lastReveal?.tileId === tile.id
+            const canVoteForTile = isVoting && vote && !vote.confirmed && !tile.revealed
             return (
-              <WordCard key={tile.id} word={tile.word} wordLanguage={game.wordLanguage} matchTile disabled={!canChoose}
+              <WordCard key={tile.id} word={tile.word} wordLanguage={game.wordLanguage} matchTile
                 face={tile.identity ? { state: tile.revealed ? 'revealed' : 'key', identity: tile.identity, label: identities[tile.identity] } : undefined}
                 motion={isPending ? 'pending' : isLatestReveal ? 'revealed' : undefined}
                 selected={isPending || isLatestReveal || (isVoting && vote?.choice?.type === 'tile' && vote.choice.tileId === tile.id)}
-                onSelect={game.phase === 'voting' && vote && !tile.revealed ? () => select({ type: 'tile', tileId: tile.id }) : undefined}
+                disabled={canVoteForTile && disabled}
+                onSelect={canVoteForTile ? () => select({ type: 'tile', tileId: tile.id }) : undefined}
+                onInspect={canVoteForTile ? undefined : () => inspect(tile.id)}
               >
                 {markers.length > 0 && <span className="absolute inset-x-[8%] top-[7%] flex justify-end gap-px [container-type:inline-size]">
                   {markers.map((marker) => {
@@ -220,23 +233,6 @@ export function CodenamesMatch({ game, language, userId, disabled, sound, onActi
             )
           })}
         </div>
-        {!ended && <div className="flex w-full items-center gap-3 rounded-xl border border-line bg-paper px-3 py-2 sm:px-4">
-          <span className="grid size-10 shrink-0 place-items-center rounded-lg border border-warning-line/40 bg-warning-surface text-warning" aria-hidden="true">
-            <Hourglass size={23} />
-          </span>
-          <span className="grid min-w-0 flex-1 gap-1" aria-label={labels.chill} role="img">
-            <span className="flex items-center justify-start gap-2 text-ink">
-              <InfinityIcon size={22} strokeWidth={2.5} />
-            </span>
-            <span className="block h-2 w-full overflow-hidden rounded-full bg-line p-px">
-              <span className="block h-full w-full rounded-full bg-info" />
-            </span>
-          </span>
-          <button type="button" className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg text-muted hover:bg-raised hover:text-ink"
-            aria-label={labels.gameSound} title={labels.gameSound} aria-pressed={sound.enabled} onClick={sound.toggle}>
-            {sound.enabled ? <Volume2 size={18} aria-hidden="true" /> : <VolumeX size={18} aria-hidden="true" />}
-          </button>
-        </div>}
         {!ended && <section className="grid gap-3 rounded-xl border border-line bg-paper p-3 sm:p-4">
           {game.phase === 'clue-giving' && (canClue
             ? <ClueForm key={game.turnNumber} language={language} maximum={game.remainingAgents[game.currentTeam]} disabled={disabled}
@@ -249,9 +245,16 @@ export function CodenamesMatch({ game, language, userId, disabled, sound, onActi
           </p>}
           {isVoting && <>
             {(!canEndTurn || !vote || vote.confirmed) && <p className="m-0 text-sm font-semibold">{vote && !vote.confirmed ? labels.selectWord : labels.waitVotes}</p>}
+            {selectedTile && (
+              <button type="button" aria-haspopup="dialog" onClick={() => inspect(selectedTile.id)}
+                className="flex min-h-11 w-fit max-w-full cursor-pointer items-center gap-2 rounded-lg border border-info-line bg-info-surface px-3 text-start text-sm font-semibold text-info hover:underline">
+                <span className="min-w-0 wrap-anywhere">{labels.selectedWord(selectedTile.word)}</span>
+                <Info size={16} className="shrink-0" aria-hidden="true" />
+              </button>
+            )}
             {(vote || canEndTurn) && <div className="flex flex-wrap items-center gap-2">
               {canEndTurn && <div className="flex max-w-full flex-wrap items-center gap-1.5">
-                <button type="button" className="min-h-10 rounded-lg border border-line bg-surface px-3 py-2 text-sm font-semibold enabled:cursor-pointer enabled:hover:bg-raised aria-pressed:border-info-line aria-pressed:bg-info-surface aria-pressed:text-info"
+                <button type="button" className="min-h-11 rounded-lg border border-line bg-surface px-3 py-2 text-sm font-semibold enabled:cursor-pointer enabled:hover:bg-raised aria-pressed:border-info-line aria-pressed:bg-info-surface aria-pressed:text-info"
                   aria-pressed={vote?.choice?.type === 'end-turn'} disabled={!canChoose} onClick={() => select({ type: 'end-turn' })}>
                   {labels['end-turn']}
                 </button>
@@ -267,10 +270,10 @@ export function CodenamesMatch({ game, language, userId, disabled, sound, onActi
                 const voter = game.players.find((member) => member.userId === entry.userId)
                 if (!voter) return null
                 const Icon = entry.confirmed ? Check : Circle
-                return <li key={entry.userId}>
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-2 py-1 text-xs"
+                return <li key={entry.userId} className="min-w-0 max-w-full">
+                  <span className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-line bg-surface px-2 py-1 text-xs"
                     title={entry.confirmed ? labels.confirmed : labels.unconfirmed}>
-                    <MemberAvatar avatarId={voter.avatarId} size={18} />{voter.displayName}
+                    <MemberAvatar avatarId={voter.avatarId} size={18} /><span className="min-w-0 wrap-anywhere">{voter.displayName}</span>
                     <Icon size={entry.confirmed ? 14 : 10} className={entry.confirmed ? 'text-positive' : 'text-muted'} aria-hidden="true" />
                     <span className="sr-only">{entry.confirmed ? labels.confirmed : labels.unconfirmed}</span>
                   </span>
@@ -279,7 +282,42 @@ export function CodenamesMatch({ game, language, userId, disabled, sound, onActi
             </ul>
           </>}
         </section>}
+        {!ended && <div className="flex w-full items-center gap-3 rounded-xl border border-line bg-paper px-3 py-2 sm:px-4">
+          <span className="grid size-10 shrink-0 place-items-center rounded-lg border border-warning-line/40 bg-warning-surface text-warning" aria-hidden="true">
+            <Hourglass size={23} />
+          </span>
+          <span className="grid min-w-0 flex-1 gap-1" aria-label={labels.chill} role="img">
+            <span className="flex items-center justify-start gap-2 text-ink">
+              <InfinityIcon size={22} strokeWidth={2.5} />
+            </span>
+            <span className="block h-2 w-full overflow-hidden rounded-full bg-line p-px">
+              <span className="block h-full w-full rounded-full bg-info" />
+            </span>
+          </span>
+          <button type="button" className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-lg text-muted hover:bg-raised hover:text-ink"
+            aria-label={labels.gameSound} title={labels.gameSound} aria-pressed={sound.enabled} onClick={sound.toggle}>
+            {sound.enabled ? <Volume2 size={18} aria-hidden="true" /> : <VolumeX size={18} aria-hidden="true" />}
+          </button>
+        </div>}
       </div>
+      <TeamRosters game={game} language={language} profileMemberIds={profileMemberIds} onOpenProfile={onOpenProfile} />
+      {inspectedTile && (
+        <GamePieceDetailsDialog title={inspectedTile.word} closeLabel={translateRoom(language, 'close')} onClose={() => setInspection(undefined)}>
+          <div className="mt-2 space-y-2 border-t border-line pt-3 text-sm">
+            {inspectedTile.identity && inspectedTile.revealed && (
+              <IdentityCardArt identity={inspectedTile.identity} className="aspect-[3/2] max-w-52 object-cover" />
+            )}
+            <p className="m-0">
+              {inspectedTile.identity ? identities[inspectedTile.identity] : labels.unrevealed}
+            </p>
+            {inspectedVoters.length > 0 && (
+              <ul aria-label={labels.cardVotes} className="m-0 space-y-1">
+                {inspectedVoters.map((member) => <li key={member.userId} className="wrap-anywhere">{member.displayName}</li>)}
+              </ul>
+            )}
+          </div>
+        </GamePieceDetailsDialog>
+      )}
     </div>
   )
 }

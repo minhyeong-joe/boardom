@@ -96,7 +96,7 @@ export function CodenamesTeams({ room, player, language, disabled, onAction, onO
                         aria-pressed={member.wantsSpymaster}
                         aria-label={labels.volunteer}
                         title={labels.volunteer}
-                        className={`inline-flex h-9 min-w-10 cursor-pointer items-center justify-center gap-0.5 rounded-full border px-1.5 hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-50 ${member.wantsSpymaster ? `${colors.border} ${colors.accent}` : 'border-line bg-surface text-muted'}`}
+                        className={`inline-flex h-11 min-w-11 cursor-pointer items-center justify-center gap-0.5 rounded-full border px-1.5 hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-50 ${member.wantsSpymaster ? `${colors.border} ${colors.accent}` : 'border-line bg-surface text-muted'}`}
                         onClick={() => onAction({ action: 'volunteer', wantsSpymaster: !member.wantsSpymaster })}
                       >
                         <HatGlasses size={16} aria-hidden="true" />
@@ -121,7 +121,7 @@ export function CodenamesTeams({ room, player, language, disabled, onAction, onO
             {player && (team ? !ownTeam && members.length < capacity : player.team) && (
               <button
                 type="button"
-                className={`mx-3 mb-3 inline-flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-lg border px-3 py-1.5 text-sm font-semibold enabled:hover:brightness-95 disabled:cursor-default disabled:opacity-60 ${team ? 'border-dashed' : ''} ${colors.border} ${colors.accent}`}
+                className={`mx-3 mb-3 inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg border px-3 py-1.5 text-sm font-semibold enabled:hover:brightness-95 disabled:cursor-default disabled:opacity-60 ${team ? 'border-dashed' : ''} ${colors.border} ${colors.accent}`}
                 disabled={disabled}
                 onClick={() => onAction({ action: 'team', team })}
               >

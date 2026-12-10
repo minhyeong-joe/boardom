@@ -238,7 +238,7 @@ export default function CodenamesWaitingRoom({ chatActivity, accountPageOpen }: 
         onEndEarly={endEarly.onEndEarly}
         t={t}
       />
-      <div className="room-ui mx-auto grid w-full max-w-5xl gap-4 px-4 pt-5 pb-20 sm:px-6 sm:pt-8">
+      <div className="room-ui mx-auto grid w-full max-w-5xl gap-4 px-2 pt-4 pb-20 sm:px-6 sm:pt-8">
         {waiting ? <>
           <p className="m-0 inline-flex justify-self-center items-center gap-2 rounded-full border border-line bg-paper px-3 py-1.5 text-sm text-muted">
             <Languages size={15} aria-hidden="true" />{messages.language}
@@ -271,11 +271,11 @@ export default function CodenamesWaitingRoom({ chatActivity, accountPageOpen }: 
           endEarlyPassedMessage={codenamesMatchText[language].endEarlyPassed}
         />
         {panel === 'history' && <section id={historyId} aria-labelledby={`${historyId}-title`}
-          className="absolute right-0 bottom-full mb-2 w-[min(24rem,calc(100vw-1.5rem))] rounded-xl border border-line bg-canvas shadow-2xl">
+          className="game-room-dock-panel absolute right-0 bottom-full mb-2 flex flex-col w-[min(24rem,calc(100vw-1.5rem))] rounded-xl border border-line bg-canvas shadow-2xl">
           <header className="flex items-center justify-between border-b border-line px-3 py-1">
             <h2 id={`${historyId}-title`} className="m-0 text-sm font-semibold">{waitingLabels.gameHistory}</h2>
             <button type="button" aria-label={labels.close} onClick={() => setPanel(null)}
-              className="grid size-9 cursor-pointer place-items-center rounded-lg text-muted hover:bg-raised hover:text-ink">
+              className="grid size-11 cursor-pointer place-items-center rounded-lg text-muted hover:bg-raised hover:text-ink">
               <X size={16} aria-hidden="true" />
             </button>
           </header>
