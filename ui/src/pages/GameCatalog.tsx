@@ -1,16 +1,37 @@
 import { lazy, Suspense, useState } from "react";
-import { ArrowLeft, BookOpen, Clock3, Dices, Gauge, Play, Users } from "lucide-react";
+import {
+	ArrowLeft,
+	BookOpen,
+	Clock3,
+	Dices,
+	Gauge,
+	Play,
+	Users,
+} from "lucide-react";
 import { Link, Navigate, useParams } from "react-router";
 import { CatalogFilter } from "../components/CatalogFilter";
 import { complexityTiers, games, playTimeCategories } from "../data/games";
 import type { Game } from "../data/games";
 import { translations } from "../i18n/translations";
 import type { Language } from "../i18n/translations";
-import { SPLENDOR_GAME_ID, SPLENDOR_LOBBY_PATH } from "../games/splendor/playContext";
-import { VALE_GAME_ID, VALE_LOBBY_PATH } from "../games/vale-of-eternity/playContext";
+import {
+	SPLENDOR_GAME_ID,
+	SPLENDOR_LOBBY_PATH,
+} from "../games/splendor/playContext";
+import {
+	VALE_GAME_ID,
+	VALE_LOBBY_PATH,
+} from "../games/vale-of-eternity/playContext";
 
-const ValeHowToPlay = lazy(() => import("../games/vale-of-eternity/ValeHowToPlay"));
-const SplendorHowToPlay = lazy(() => import("../games/splendor/SplendorHowToPlay"));
+const ValeHowToPlay = lazy(
+	() => import("../games/vale-of-eternity/ValeHowToPlay"),
+);
+const SplendorHowToPlay = lazy(
+	() => import("../games/splendor/SplendorHowToPlay"),
+);
+const CodenamesHowToPlay = lazy(
+	() => import("../games/codenames/CodenamesHowToPlay"),
+);
 
 function range(min: number, max: number) {
 	return min === max ? String(min) : `${min}–${max}`;
@@ -58,8 +79,12 @@ const playerCounts = Array.from(
 export function GameCatalog({ language }: { language: Language }) {
 	const [search, setSearch] = useState("");
 	const [selectedPlayers, setSelectedPlayers] = useState<number[]>([]);
-	const [selectedTimes, setSelectedTimes] = useState<Game["playTime"]["category"][]>([]);
-	const [selectedComplexities, setSelectedComplexities] = useState<Game["complexity"][]>([]);
+	const [selectedTimes, setSelectedTimes] = useState<
+		Game["playTime"]["category"][]
+	>([]);
+	const [selectedComplexities, setSelectedComplexities] = useState<
+		Game["complexity"][]
+	>([]);
 	const messages = translations[language];
 	const query = search.trim().toLowerCase();
 	const matchingGames = games.filter(
@@ -67,11 +92,14 @@ export function GameCatalog({ language }: { language: Language }) {
 			Object.values(game.title).some((title) =>
 				title.toLowerCase().includes(query),
 			) &&
-			(!selectedPlayers.length || selectedPlayers.some(
-				(count) => count >= game.players.min && count <= game.players.max,
-			)) &&
-			(!selectedTimes.length || selectedTimes.includes(game.playTime.category)) &&
-			(!selectedComplexities.length || selectedComplexities.includes(game.complexity)),
+			(!selectedPlayers.length ||
+				selectedPlayers.some(
+					(count) => count >= game.players.min && count <= game.players.max,
+				)) &&
+			(!selectedTimes.length ||
+				selectedTimes.includes(game.playTime.category)) &&
+			(!selectedComplexities.length ||
+				selectedComplexities.includes(game.complexity)),
 	);
 
 	function resetFilters() {
@@ -95,21 +123,30 @@ export function GameCatalog({ language }: { language: Language }) {
 				<CatalogFilter
 					label={messages.players}
 					anyLabel={messages.anyPlayers}
-					options={playerCounts.map((count) => ({ value: count, label: String(count) }))}
+					options={playerCounts.map((count) => ({
+						value: count,
+						label: String(count),
+					}))}
 					selected={selectedPlayers}
 					onChange={setSelectedPlayers}
 				/>
 				<CatalogFilter
 					label={messages.playTime}
 					anyLabel={messages.anyPlayTime}
-					options={playTimeCategories.map((category) => ({ value: category, label: messages[category] }))}
+					options={playTimeCategories.map((category) => ({
+						value: category,
+						label: messages[category],
+					}))}
 					selected={selectedTimes}
 					onChange={setSelectedTimes}
 				/>
 				<CatalogFilter
 					label={messages.complexity}
 					anyLabel={messages.anyComplexity}
-					options={complexityTiers.map((tier) => ({ value: tier, label: messages[tier] }))}
+					options={complexityTiers.map((tier) => ({
+						value: tier,
+						label: messages[tier],
+					}))}
 					selected={selectedComplexities}
 					onChange={setSelectedComplexities}
 				/>
@@ -127,7 +164,11 @@ export function GameCatalog({ language }: { language: Language }) {
 						<li key={game.id}>
 							<Link className="game-card" to={`/catalog/${game.id}`}>
 								<div className="game-banner" aria-hidden="true">
-									{game.banner ? <img src={game.banner} alt="" /> : <Dices size={44} />}
+									{game.banner ? (
+										<img src={game.banner} alt="" />
+									) : (
+										<Dices size={44} />
+									)}
 								</div>
 								<div className="p-4">
 									<h2>{game.title[language]}</h2>
@@ -174,9 +215,12 @@ export function GameDetail({
 	}
 
 	const title = game.title[language];
-	const lobbyPath = game.id === VALE_GAME_ID ? VALE_LOBBY_PATH
-		: game.id === SPLENDOR_GAME_ID ? SPLENDOR_LOBBY_PATH
-		: undefined;
+	const lobbyPath =
+		game.id === VALE_GAME_ID
+			? VALE_LOBBY_PATH
+			: game.id === SPLENDOR_GAME_ID
+				? SPLENDOR_LOBBY_PATH
+				: undefined;
 	if (view === "room" && lobbyPath) {
 		return <Navigate to={lobbyPath} replace />;
 	}
@@ -185,7 +229,12 @@ export function GameDetail({
 			<section className="game-detail vale-how-to-play">
 				<GameBackLink to={`/catalog/${game.id}`} label={messages.backToGame} />
 				<Suspense fallback={<p role="status">{messages.loading}</p>}>
-					<ValeHowToPlay language={language} title={title} banner={game.banner} rulebookUrl={game.rulebook.url} />
+					<ValeHowToPlay
+						language={language}
+						title={title}
+						banner={game.banner}
+						rulebookUrl={game.rulebook.url}
+					/>
 				</Suspense>
 			</section>
 		);
@@ -195,7 +244,27 @@ export function GameDetail({
 			<section className="game-detail min-w-0">
 				<GameBackLink to={`/catalog/${game.id}`} label={messages.backToGame} />
 				<Suspense fallback={<p role="status">{messages.loading}</p>}>
-					<SplendorHowToPlay language={language} title={title} banner={game.banner} rulebookUrl={game.rulebook.url} />
+					<SplendorHowToPlay
+						language={language}
+						title={title}
+						banner={game.banner}
+						rulebookUrl={game.rulebook.url}
+					/>
+				</Suspense>
+			</section>
+		);
+	}
+
+	if (view === "rules" && game.id === "codenames") {
+		return (
+			<section className="game-detail min-w-0">
+				<GameBackLink to={`/catalog/${game.id}`} label={messages.backToGame} />
+				<Suspense fallback={<p role="status">{messages.loading}</p>}>
+					<CodenamesHowToPlay
+						language={language}
+						title={title}
+						banner={game.banner}
+					/>
 				</Suspense>
 			</section>
 		);
@@ -239,27 +308,40 @@ export function GameDetail({
 		<article className="game-detail">
 			<GameBackLink to="/catalog" label={messages.backToCatalog} />
 			<div className="game-detail-layout">
-				<div className={game.cover ? "game-detail-cover" : "game-detail-cover aspect-square"} aria-hidden="true">
-					{game.cover ? <img className="h-auto w-full" src={game.cover} alt="" /> : <Dices size={72} />}
+				<div
+					className={
+						game.cover ? "game-detail-cover" : "game-detail-cover aspect-square"
+					}
+					aria-hidden="true"
+				>
+					{game.cover ? (
+						<img className="h-auto w-full" src={game.cover} alt="" />
+					) : (
+						<Dices size={72} />
+					)}
 				</div>
 				<div className="game-detail-content">
 					<h1>{title}</h1>
 					<GameMetadata game={game} language={language} />
 					<p className="game-description">{game.description[language]}</p>
-					{game.rulebook ? (
+					{(game.rulebook || game.id === "codenames") && (
 						<div className="game-actions">
-							<Link className="game-action game-action-play" to={lobbyPath ?? "room"}>
-								<Play size={23} aria-hidden="true" />
-								{messages.play}
-							</Link>
+							{game.rulebook && (
+								<Link
+									className="game-action game-action-play"
+									to={lobbyPath ?? "room"}
+								>
+									<Play size={23} aria-hidden="true" />
+									{messages.play}
+								</Link>
+							)}
 							<Link className="game-action game-action-learn" to="rules">
 								<BookOpen size={23} aria-hidden="true" />
 								{messages.howToPlay}
 							</Link>
 						</div>
-					) : (
-						<p className="game-availability">{messages.comingSoon}</p>
 					)}
+
 					<dl className="game-credits">
 						{credits.map(
 							([label, value]) =>

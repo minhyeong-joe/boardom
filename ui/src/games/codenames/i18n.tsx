@@ -1,0 +1,90 @@
+import type { Language } from "../../i18n/translations";
+import type { CardIdentity } from "./components/WordCard";
+
+export const codenamesText = {
+	en: {
+		identities: { red: "Red agent", blue: "Blue agent", bystander: "Bystander", assassin: "Assassin" },
+	},
+	ko: {
+		identities: { red: "빨간 팀 요원", blue: "파란 팀 요원", bystander: "행인", assassin: "암살자" },
+	},
+} satisfies Record<Language, { identities: Record<CardIdentity, string> }>;
+
+export const codenamesRules = {
+	en: {
+		intro: "Find all your team’s agents before the other team finds theirs. Your spymaster knows where they’re hiding and gives clues to help you find them. Watch out for the assassin!",
+		setup: "Set up the game",
+		setupText: [
+			"Join Red or Blue. You’ll need 4–8 players, with at least two on each team. Volunteer if you’d like to be spymaster. Each team’s spymaster is chosen at random from its volunteers, or from the whole team if no one volunteers. Everyone else plays as an operative.",
+			"You’ll see 25 word cards in a 5 × 5 grid. One team starts at random and has 9 agents to find. The other team has 8. The remaining cards hide 7 bystanders and 1 assassin.",
+			"If you’re a spymaster, you can see who’s behind every word. If you’re an operative or spectator, you’ll learn a card’s identity when it’s revealed.",
+		],
+		clues: "Give a clue",
+		clueText: "If you’re the spymaster, start your team’s turn with a one-word clue and a number. The number tells your operatives how many of your agents the clue points to.",
+		example: "If WHALE and SHIP are both blue agents, the Blue spymaster could give “Ocean 2.”",
+		spymasterView: "The spymaster’s view",
+		words: [
+			"WHALE", "SHIP", "WOOD", "STONE", "STORM",
+			"BRIDGE", "APPLE", "MOON", "PIANO", "CROWN",
+			"TOWER", "ROSE", "CLOUD", "PILOT", "GLASS",
+			"MAP", "EAGLE", "SNOW", "ROBOT", "TRAIN",
+			"RING", "FOREST", "NURSE", "LEMON", "CLOCK",
+		],
+		voting: "Vote and guess",
+		voteSteps: [
+			"When your spymaster gives a clue, vote for one unrevealed word. You can change your choice until you confirm it or time runs out.",
+			"Once all your operatives confirm, one of the words you voted for is revealed.",
+			"If you find one of your agents and have guesses left, vote again using the same clue. You can also vote for End Turn. If that option is picked, the other team goes next. You can make up to one more guess than the clue number.",
+		],
+		chillNote: "Chill mode has no time limit.",
+		voteNote: "The more votes a word gets, the more likely it is to be picked.",
+		reveals: "Reveal a card",
+		outcomes: [
+			"If you’re Blue, you’ve found one of your agents. Keep guessing if you have guesses left. If you’re Red, Blue is one agent closer to winning and your turn ends.",
+			"If you’re Red, you’ve found one of your agents. Keep guessing if you have guesses left. If you’re Blue, Red is one agent closer to winning and your turn ends.",
+			"You’ve found a bystander. Your turn ends.",
+			"If you reveal the assassin, your team loses immediately.",
+		],
+		winning: "Win the game",
+		winText: "You win as soon as all your agents are revealed, even if the other team reveals your last agent. You also win if the other team reveals the assassin.",
+		tabletopRules: "Official tabletop rules",
+	},
+	ko: {
+		intro: "상대 팀보다 먼저 우리 팀 요원을 모두 찾으세요. 요원들의 정체를 아는 팀장이 힌트를 줍니다. 암살자를 조심하세요!",
+		setup: "팀 구성과 준비",
+		setupText: [
+			"4~8명이 빨간 팀과 파란 팀으로 나뉩니다. 각 팀에는 최소 2명이 필요합니다. 팀장을 맡고 싶다면 지원하세요. 각 팀의 팀장은 지원자 중 무작위로 정해지며, 지원자가 없으면 팀 전체에서 한 명을 뽑습니다. 나머지는 팀원으로 플레이합니다.",
+			"보드에는 단어 카드 25장이 5 × 5로 놓여 있습니다. 무작위로 정해진 선공 팀은 요원 9명, 상대 팀은 요원 8명을 찾아야 합니다. 나머지 카드에는 행인 7명과 암살자 1명이 숨어 있습니다.",
+			"팀장은 모든 단어 카드의 정체를 볼 수 있습니다. 팀원과 관전자는 카드가 공개될 때 정체를 알 수 있습니다.",
+		],
+		clues: "힌트 주기",
+		clueText: "우리 팀 차례가 되면 팀장은 아군 요원을 떠올릴 수 있는 단어 하나와 그 단어가 가리키는 요원 수를 말합니다.",
+		example: "고래와 배가 모두 파란 팀 요원이라면 파란 팀장은 ‘바다 2’라는 힌트를 줄 수 있습니다.",
+		spymasterView: "팀장에게 보이는 카드",
+		words: [
+			"고래", "배", "나무", "돌", "폭풍",
+			"다리", "사과", "달", "피아노", "왕관",
+			"탑", "장미", "구름", "조종사", "유리",
+			"지도", "독수리", "눈", "로봇", "기차",
+			"반지", "숲", "간호사", "레몬", "시계",
+		],
+		voting: "투표하고 추측하기",
+		voteSteps: [
+			"우리 팀장이 힌트를 주면 아직 공개되지 않은 단어 하나에 투표하세요. 선택을 확정하거나 제한 시간이 끝나기 전까지는 선택을 바꿀 수 있습니다.",
+			"우리 팀원 모두가 선택을 확정하면 표를 받은 단어 중 하나가 공개됩니다.",
+			"아군 요원을 찾고 추측 기회가 남았다면 같은 힌트로 다시 투표하세요. 턴 종료에도 투표할 수 있습니다. 턴 종료가 선택되면 상대 팀 차례가 됩니다. 한 차례에 힌트 숫자보다 한 번 더 추측할 수 있습니다.",
+		],
+		chillNote: "여유 모드에는 시간 제한이 없습니다.",
+		voteNote: "표를 많이 받은 단어일수록 선택될 확률이 높습니다.",
+		reveals: "카드 공개하기",
+		outcomes: [
+			"파란 팀이라면 아군 요원 한 명을 찾았습니다. 추측 기회가 남았다면 계속할 수 있습니다. 빨간 팀이라면 상대 팀이 승리에 한 걸음 가까워지고 우리 차례는 끝납니다.",
+			"빨간 팀이라면 아군 요원 한 명을 찾았습니다. 추측 기회가 남았다면 계속할 수 있습니다. 파란 팀이라면 상대 팀이 승리에 한 걸음 가까워지고 우리 차례는 끝납니다.",
+			"행인을 공개하면 우리 차례가 끝납니다.",
+			"암살자를 공개하면 우리 팀이 즉시 패배합니다.",
+		],
+		winning: "승리 조건",
+		winText: "우리 팀 요원이 모두 공개되면 승리합니다. 상대 팀이 우리 팀의 마지막 요원을 공개해도 마찬가지입니다. 상대 팀이 암살자를 공개해도 승리합니다.",
+		tabletopRules: "보드게임 공식 규칙",
+	},
+};
