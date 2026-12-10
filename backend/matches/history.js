@@ -1,5 +1,7 @@
 import { findActiveSession } from '../auth/sessions.js'
 import { sendAuthError } from '../auth/logging.js'
+import { CODENAMES_GAME_ID } from '../../shared/codenames-room.mjs'
+import { codenamesHistoryStats } from '../games/codenames/results.js'
 import { VALE_GAME_ID } from '../games/vale-of-eternity/socket/game-id.js'
 import { valeHistoryStats } from '../games/vale-of-eternity/results.js'
 import { restoreLegacySplendorArtwork, SPLENDOR_GAME_ID, splendorHistoryStats } from '../games/splendor/results.js'
@@ -12,6 +14,7 @@ const matchIdPattern = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-
 const gameStats = new Map([
   [VALE_GAME_ID, valeHistoryStats],
   [SPLENDOR_GAME_ID, splendorHistoryStats],
+  [CODENAMES_GAME_ID, codenamesHistoryStats],
 ])
 const averageRank = { $avg: { $cond: [{ $eq: ['$players.status', 'forfeited'] }, '$playerCount', '$players.rank'] } }
 
@@ -29,25 +32,30 @@ export async function listMatchHistory(req, res) {
   const userId = peer?.userId ?? session.userId
   const filter = { 'players.userId': userId, ...(game && { gameId: game }) }
   const customStats = gameStats.get(game)
+  const rankedGame = game === VALE_GAME_ID || game === SPLENDOR_GAME_ID
   const [matches, stats] = await Promise.all([
     CompletedMatch.find(filter, { gameId: 1, completedAt: 1, players: { $elemMatch: { userId } } })
       .sort({ completedAt: -1, _id: -1 }).limit(historyLimit).lean(),
     game ? CompletedMatch.aggregate([
       { $match: filter },
-      ...(customStats ? [{ $set: { playerCount: { $size: '$players' } } }] : []),
+      ...(rankedGame ? [{ $set: { playerCount: { $size: '$players' } } }] : []),
       { $unwind: '$players' },
       { $match: { 'players.userId': userId, 'players.status': { $ne: 'abandoned' } } },
-      { $group: { _id: null, gamesPlayed: { $sum: 1 }, ...(customStats && { averageRank, ...customStats }) } },
+      { $group: { _id: null, gamesPlayed: { $sum: 1 }, ...(rankedGame && { averageRank }), ...customStats } },
       { $project: { _id: 0 } },
     ]) : [],
   ])
   if (peer && !findRoomPeer(session.userId, player)) return sendAuthError(res, 404, 'playerNotFound')
 
   res.json({
-    matches: matches.map(({ _id, gameId, completedAt, players }) => ({
-      id: _id, gameId, completedAt, ...publicMatchOutcome(players[0]),
+    matches: matches.map(({ _id, gameId, completedAt, players: [player] }) => ({
+      id: _id, gameId, completedAt, ...publicMatchOutcome(player),
+      ...(gameId === CODENAMES_GAME_ID && { endReason: player.details?.endReason }),
     })),
-    stats: stats[0] ?? (game ? { gamesPlayed: 0 } : null),
+    stats: stats[0] ?? (game ? {
+      gamesPlayed: 0,
+      ...(game === CODENAMES_GAME_ID && { winsAsSpymaster: 0, winsAsOperative: 0 }),
+    } : null),
     ...(peer && { player: peer.identity }),
   })
 }

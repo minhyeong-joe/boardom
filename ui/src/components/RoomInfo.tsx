@@ -1,4 +1,4 @@
-import { DoorOpen, Eye, EyeOff, Info, ListOrdered, Lock, LockOpen, UserRound } from "lucide-react";
+import { DoorOpen, Eye, EyeOff, Info, Languages, ListOrdered, Lock, LockOpen, UserRound } from "lucide-react";
 import { useId, useState } from "react";
 import { createPortal } from "react-dom";
 
@@ -6,7 +6,11 @@ export type RoomInfoProps = {
   name: string;
   host?: string;
   isPrivate?: boolean;
-  settings?: { allowSpectators: boolean; firstPlayerLabel: string };
+  settings?: {
+    allowSpectators: boolean;
+    firstPlayerLabel: string;
+    language?: { label: string; name: string; code: string };
+  };
   t: (key: "host" | "private" | "public" | "firstPlayerMode" | "spectatorsAllowed" | "spectatorsNotAllowed") => string;
 };
 
@@ -35,6 +39,12 @@ export function RoomInfoDetails({ name, host, isPrivate, settings, t }: RoomInfo
             <ListOrdered size={14} className="shrink-0" aria-hidden="true" />
             <span>{t("firstPlayerMode")} · {settings.firstPlayerLabel}</span>
           </div>
+          {settings.language && (
+            <div className="flex items-center gap-2 text-xs text-muted">
+              <Languages size={14} className="shrink-0" aria-hidden="true" />
+              <span>{settings.language.label} · <span lang={settings.language.code}>{settings.language.name}</span></span>
+            </div>
+          )}
           <div className="flex items-center gap-2 text-xs text-muted">
             <SpectatorIcon size={14} className="shrink-0" aria-hidden="true" />
             <span>{t(settings.allowSpectators ? "spectatorsAllowed" : "spectatorsNotAllowed")}</span>

@@ -6,12 +6,15 @@ import { z } from "zod";
 import { MemberAvatar } from "./MemberAvatar";
 import { ModalDialog } from "./ModalDialog";
 
+const radioOptionClass = "flex min-w-24 flex-[1_0_auto] cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-line bg-surface px-2 py-2 text-center text-sm font-semibold text-muted has-checked:border-positive-line has-checked:bg-positive-surface has-checked:text-positive";
+
 const roomSettingsSchema = z.object({
 	name: z.string().trim().min(1),
 	password: z.string().optional(),
 	maxPlayers: z.number().min(2).max(4),
 	allowSpectators: z.boolean(),
 	firstPlayerMode: z.enum(["rotating", "randomized", "loser-first"]),
+	wordLanguage: z.string().optional(),
 });
 
 export type RoomSettings = z.infer<typeof roomSettingsSchema>;
@@ -46,6 +49,7 @@ export interface RoomSettingsDialogProps<FirstTurn extends string = Mode> {
 	defaultFirstPlayerMode?: FirstTurn;
 	playerCounts?: readonly number[];
 	playerCountDropdown?: boolean;
+	wordList?: { label: string; options: readonly { value: string; label: string }[] };
 	minimumPlayersLabel: (count: number) => string;
 	pending?: boolean;
 	disableSubmit?: boolean;
@@ -68,6 +72,7 @@ export function RoomSettingsDialog<FirstTurn extends string = Mode>({
 	defaultFirstPlayerMode,
 	playerCounts = [2, 3, 4],
 	playerCountDropdown = false,
+	wordList,
 	minimumPlayersLabel,
 	pending = false,
 	disableSubmit = false,
@@ -108,6 +113,9 @@ export function RoomSettingsDialog<FirstTurn extends string = Mode>({
 			firstPlayerMode: z.string().pipe(
 				z.custom<FirstTurn>((mode) => firstPlayerOptions.some(({ value }) => value === mode)),
 			),
+			wordLanguage: z.string().optional().refine((value) =>
+				wordList ? wordList.options.some((option) => option.value === value) : value === undefined,
+			),
 		})),
 		defaultValues: {
 			name: currentSettings?.name || defaultRoomName || "",
@@ -116,6 +124,7 @@ export function RoomSettingsDialog<FirstTurn extends string = Mode>({
 			allowSpectators: currentSettings?.allowSpectators ?? true,
 			firstPlayerMode: currentSettings?.firstPlayerMode ?? defaultFirstPlayerMode
 				?? firstPlayerOptions.find(({ value }) => value === "rotating")?.value ?? firstPlayerOptions[0]?.value,
+			wordLanguage: currentSettings?.wordLanguage ?? wordList?.options[0]?.value,
 		},
 	});
 
@@ -333,6 +342,21 @@ export function RoomSettingsDialog<FirstTurn extends string = Mode>({
 					/>
 				</div>
 
+				{wordList && (
+					<fieldset className="m-0 min-w-0 border-0 p-0 pb-3">
+						<legend className="mb-2 p-0 text-sm font-medium text-muted">{wordList.label}</legend>
+						<div className="flex flex-wrap gap-2">
+							{wordList.options.map(({ value, label }) => (
+								<label key={value} className={radioOptionClass}>
+									<input type="radio" value={value} {...register("wordLanguage")}
+										className="size-4 shrink-0 accent-action-green" />
+									<span lang={value}>{label}</span>
+								</label>
+							))}
+						</div>
+					</fieldset>
+				)}
+
 				<fieldset className="m-0 min-w-0 border-0 p-0">
 					<legend className="mb-2 p-0 text-sm font-medium text-muted">
 						<span className="inline-flex items-center gap-2">
@@ -364,7 +388,7 @@ export function RoomSettingsDialog<FirstTurn extends string = Mode>({
 						{firstPlayerOptions.map(({ value: mode, label }) => (
 							<label
 								key={mode}
-								className="flex min-w-24 flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg border border-line bg-surface px-2 py-2 text-center text-sm font-semibold text-muted has-checked:border-positive-line has-checked:bg-positive-surface has-checked:text-positive"
+								className={radioOptionClass}
 							>
 								<input
 									className="size-4 shrink-0 accent-action-green"

@@ -1,11 +1,13 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { ArrowLeft, ChevronDown, Dices } from 'lucide-react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
-import type { MatchDetail, MatchHistoryResult, MatchRow, ValeStanding } from '../../../shared/match-history'
+import type { CodenamesStanding, MatchDetail, MatchHistoryResult, MatchRow, ValeStanding } from '../../../shared/match-history'
+import { CODENAMES_GAME_ID } from '../../../shared/codenames-room.mjs'
 import type { SplendorStanding } from '../../../shared/splendor-match'
 import { getMatchDetail, listMatchHistory } from '../api/matchHistoryApi'
 import { MemberAvatar } from '../components/MemberAvatar'
 import { games } from '../data/games'
+import { codenamesMatchOutcome, codenamesMatchText } from '../games/codenames/i18n'
 import { splendorText } from '../games/splendor/i18n'
 import { ValeLanguageContext } from '../games/vale-of-eternity/i18n'
 import { VALE_GAME_ID } from '../games/vale-of-eternity/playContext'
@@ -15,6 +17,7 @@ import { translations, type Language } from '../i18n/translations'
 const ValeStandings = lazy(() => import('../games/vale-of-eternity/components/ValeStandings')
   .then(({ ValeStandings }) => ({ default: ValeStandings })))
 const SplendorStandings = lazy(() => import('../games/splendor/SplendorStandings'))
+const CodenamesStandings = lazy(() => import('../games/codenames/CodenamesStandings'))
 
 function HistoryError({ message, retryLabel, onRetry }: { message: string; retryLabel: string; onRetry: () => void }) {
   return (
@@ -65,6 +68,11 @@ function MatchDetails({ matchId, playerId, language }: { matchId: string; player
       </Suspense>
     )
   }
+  if (match.gameId === CODENAMES_GAME_ID && match.resultVersion === 1) {
+    return <Suspense fallback={loading}>
+      <CodenamesStandings players={match.players as CodenamesStanding[]} language={language} />
+    </Suspense>
+  }
   return <p className="m-0 text-sm text-muted">{messages.historyDetailsUnavailable}</p>
 }
 
@@ -76,6 +84,7 @@ function HistoryRow({ match, playerId, language }: { match: MatchRow; playerId?:
     .format(new Date(match.completedAt))
   const forfeited = match.status === 'forfeited'
   const abandoned = match.status === 'abandoned'
+  const isCodenames = match.gameId === CODENAMES_GAME_ID
   const outcomeTone = forfeited ? 'border-danger-red/50 bg-danger-fill text-white'
     : abandoned ? 'border-line bg-surface text-muted'
     : match.rank === 1 ? 'border-warning-line bg-warning-surface text-warning'
@@ -99,8 +108,8 @@ function HistoryRow({ match, playerId, language }: { match: MatchRow; playerId?:
           <time className="text-xs leading-tight text-muted sm:text-sm" dateTime={match.completedAt}>{date}</time>
         </span>
         <span className={`flex min-h-11 min-w-12 items-center justify-center rounded-lg border px-2 font-extrabold tabular-nums sm:min-h-13 sm:min-w-16 sm:px-3 ${outcomeTone} ${
-          match.status ? 'text-xs sm:text-sm' : 'text-xl sm:text-2xl'
-        }`}>{formatMatchOutcome(match, language)}</span>
+          match.status || isCodenames ? 'text-xs sm:text-sm' : 'text-xl sm:text-2xl'
+        }`}>{isCodenames ? codenamesMatchOutcome(match, language, match.endReason) : formatMatchOutcome(match, language)}</span>
         <ChevronDown size={16} aria-hidden="true" className="text-muted motion-safe:transition-transform group-open:rotate-180" />
       </summary>
       {open && (
@@ -121,6 +130,10 @@ function HistoryOverview({ stats, game, language }: { stats: NonNullable<MatchHi
   }
   if (game === VALE_GAME_ID) metrics.push({ label: messages.historyAverageScore, value: stats.averageScore })
   if (game === 'splendor') metrics.push({ label: splendorText[language].historyAveragePrestige, value: stats.averagePrestige })
+  if (game === CODENAMES_GAME_ID) metrics.push(
+    { label: codenamesMatchText[language].winsAsSpymaster, value: stats.winsAsSpymaster ?? 0 },
+    { label: codenamesMatchText[language].winsAsOperative, value: stats.winsAsOperative ?? 0 },
+  )
   return (
     <dl className="m-0 grid grid-cols-[repeat(auto-fit,minmax(7.5rem,1fr))] gap-2.5 sm:gap-3">
       {metrics.map(({ label, value }) => (

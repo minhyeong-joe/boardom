@@ -39,10 +39,11 @@ export function createRoomStore({
 		hostSocketId,
 		userId,
 		username,
-		{ name, pace, firstPlayerMode, isPrivate, password, maxPlayers, allowSpectators },
+		settings,
 		avatarId,
 	) {
 		if (getRoomByUserId(userId)) return null;
+		const { name, firstPlayerMode, isPrivate, password, maxPlayers, allowSpectators } = settings;
 		const id = randomUUID();
 		const room = {
 			id,
@@ -50,7 +51,7 @@ export function createRoomStore({
 			hostSocketId,
 			hostUserId: userId,
 			hostUsername: username,
-			...gameSettings({ pace }),
+			...gameSettings(settings),
 			firstPlayerMode: firstPlayerModes.includes(firstPlayerMode) ? firstPlayerMode : defaultFirstPlayerMode,
 			isPrivate: isPrivate ?? false,
 			password: password ?? null,
@@ -164,14 +165,15 @@ export function createRoomStore({
 	 */
 	function updateRoom(
 		roomId,
-		{ name, pace, firstPlayerMode, isPrivate, maxPlayers, password, allowSpectators },
+		settings,
 	) {
 		const room = rooms.get(roomId);
 		if (!room) return null;
+		const { name, firstPlayerMode, isPrivate, maxPlayers, password, allowSpectators } = settings;
 
 		if (typeof allowSpectators === "boolean") room.allowSpectators = allowSpectators;
 		if (name !== undefined) room.name = name;
-		Object.assign(room, gameSettings({ pace }, room));
+		Object.assign(room, gameSettings(settings, room));
 		if (firstPlayerModes.includes(firstPlayerMode)) {
 			room.firstPlayerMode = firstPlayerMode;
 		}

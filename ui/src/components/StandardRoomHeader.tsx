@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import type { RoomMemberIdentity } from "../../../shared/room-member";
 import { GameRoomHeader } from "./GameRoomHeader";
 import { RoomSpectators } from "./RoomSpectators";
-import { RoomInfo } from "./RoomInfo";
+import { RoomInfo, type RoomInfoProps } from "./RoomInfo";
 import { RoomActionsMenu } from "./RoomActionsMenu";
 import { RoomWaitingControls } from "./RoomWaitingControls";
 
@@ -23,7 +23,7 @@ export function StandardRoomHeader({
   isSpectator?: boolean;
   spectators?: (RoomMemberIdentity & { isIdle?: boolean })[];
   myPlayerId: string | null;
-  settings?: { allowSpectators: boolean; firstPlayerLabel: string };
+  settings?: RoomInfoProps["settings"];
   canPlay?: boolean;
   canStartGame?: boolean;
   startDisabledHint?: string;

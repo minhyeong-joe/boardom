@@ -1,7 +1,7 @@
 import { useOutletContext } from 'react-router'
 import type { Socket } from 'socket.io-client'
 import type { RoomMemberIdentity } from '../../../../shared/room-member'
-import { CODENAMES_GAME_ID, type CodenamesFirstTurn, type CodenamesTeam } from '../../../../shared/codenames-room.mjs'
+import { CODENAMES_GAME_ID, type CodenamesFirstTurn, type CodenamesTeam, type CodenamesWordLanguage } from '../../../../shared/codenames-room.mjs'
 import type { SessionUser } from '../../api/authApi'
 import type { Language } from '../../i18n/translations'
 import type { GameConnection } from '../../realtime/useGameConnection'
@@ -20,6 +20,8 @@ export type CodenamesRoomPlayer = RoomMemberIdentity & {
 
 export type CodenamesRoomDetail = LobbyRoom<CodenamesFirstTurn> & {
   duetTestEnabled?: boolean
+  wordLanguage?: CodenamesWordLanguage
+  reviewingUserIds?: string[]
   players: CodenamesRoomPlayer[]
   spectators: (RoomMemberIdentity & { isIdle?: boolean })[]
 }

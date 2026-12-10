@@ -1,4 +1,6 @@
 import type { RoomMemberIdentity } from './room-member.js'
+import type { CodenamesEndReason, CodenamesRole } from './codenames-game.mjs'
+import type { CodenamesTeam } from './codenames-room.mjs'
 
 export type MatchOutcome =
   | { rank: number; status?: undefined }
@@ -8,6 +10,7 @@ export type MatchRow = MatchOutcome & {
   id: string
   gameId: string
   completedAt: string
+  endReason?: CodenamesEndReason
 }
 
 export interface MatchHistoryResult {
@@ -32,4 +35,12 @@ export type ValeStanding = MatchStanding<{
   score: number
   color: 'purple' | 'green' | 'black' | 'gray'
   summonedCardIds: number[]
+}>
+
+export type CodenamesStanding = MatchStanding<{
+  team: CodenamesTeam
+  role: CodenamesRole
+  winner: CodenamesTeam | null
+  endReason: CodenamesEndReason
+  remainingAgents?: Record<CodenamesTeam, number>
 }>

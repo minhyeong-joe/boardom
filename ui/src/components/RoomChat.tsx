@@ -31,6 +31,7 @@ export function RoomChat({
 	onToggle,
 	profileMemberIds,
 	onOpenProfile,
+	endEarlyPassedMessage,
 }: {
 	socket: Socket;
 	language: Language;
@@ -41,6 +42,7 @@ export function RoomChat({
 	onToggle: () => void;
 	profileMemberIds: ReadonlySet<string>;
 	onOpenProfile: (userId: string) => void;
+	endEarlyPassedMessage?: string;
 }) {
 	const t = (key: RoomTextKey, values?: Record<string, string | number>) => translateRoom(language, key, values);
 	const [entries, setEntries] = useState<ChatEntry[]>([]);
@@ -197,6 +199,7 @@ export function RoomChat({
 			case "kicked":
 				return t("chatKicked");
 			case "end-early-vote":
+				if (entry.outcome === "passed" && endEarlyPassedMessage) return endEarlyPassedMessage;
 				return t(endEarlyVoteMessages[entry.outcome]);
 			case "ready":
 				return t(entry.isReady ? "chatReady" : "chatNotReady");

@@ -35,11 +35,17 @@ export function CodenamesTeams({ room, player, language, disabled, onAction, onO
         const colors = team ? teamColors[team] : waitingColors
         const Icon = team ? HatGlasses : UsersRound
         const ownTeam = team !== null && player?.team === team
+        const starts = team !== null && room.firstPlayerMode === `${team}-first`
         return (
           <section key={team ?? 'waiting'} className={`flex min-w-0 flex-col rounded-2xl border bg-paper shadow-sm lg:min-h-72 ${colors.border} ${team ? '' : 'sm:col-span-2 lg:col-span-1'}`}>
             <h2 className={`m-0 flex items-center gap-2.5 rounded-t-[inherit] px-4 py-3.5 text-base font-bold ${colors.header} ${team ? '' : 'justify-center pt-5'}`}>
               <Icon size={23} className={`shrink-0 ${team ? '' : 'text-muted'}`} aria-hidden="true" />
-              <span>{title}</span>
+              <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1">
+                <span>{title}</span>
+                {starts && <span className="whitespace-nowrap rounded-full border border-white/35 bg-black/15 px-2 py-0.5 text-xs leading-tight">
+                  {labels.firstTurnBadge}
+                </span>}
+              </span>
               {team && <span className="ml-auto shrink-0 rounded-full bg-black/15 px-2.5 py-0.5 text-sm tabular-nums">{members.length}/{capacity}</span>}
             </h2>
             {!team && (

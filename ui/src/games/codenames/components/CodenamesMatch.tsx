@@ -1,0 +1,285 @@
+import { Check, Circle, HatGlasses, Hourglass, Infinity as InfinityIcon, Trophy, Volume2, VolumeX } from 'lucide-react'
+import { useId, useState } from 'react'
+import {
+  isValidClue, type CodenamesAction, type CodenamesChoice, type CodenamesGameView,
+} from '../../../../../shared/codenames-game.mjs'
+import { CODENAMES_TEAMS, type CodenamesTeam } from '../../../../../shared/codenames-room.mjs'
+import { MemberAvatar } from '../../../components/MemberAvatar'
+import type { Language } from '../../../i18n/translations'
+import { codenamesPlayText, codenamesText, codenamesWaitingText } from '../i18n'
+import { WordCard } from './WordCard'
+import './codenames-motion.css'
+
+const teamStyle = { red: 'border-danger-red/40 bg-danger-red/10 text-danger-red', blue: 'border-info-line bg-info-surface text-info' }
+const teamBadge = { red: 'bg-danger-fill text-white', blue: 'bg-action-blue text-white' }
+const fieldClass = 'min-h-10 w-full rounded-lg border border-field-line bg-field px-3 py-2 text-ink focus-visible:outline-2 focus-visible:outline-focus-blue'
+
+function VoteMarker({ voter, sizeClass }: {
+  voter: CodenamesGameView['players'][number]
+  sizeClass: string
+}) {
+  return <span title={voter.displayName}
+    className={`block shrink-0 overflow-hidden rounded-full border border-info bg-paper shadow-sm [&_img]:size-full ${sizeClass}`}>
+    <MemberAvatar avatarId={voter.avatarId} size={28} />
+    <span className="sr-only">{voter.displayName}</span>
+  </span>
+}
+
+export function CodenamesGameStatus({ game, language }: { game: CodenamesGameView; language: Language }) {
+  const labels = codenamesPlayText[language]
+  const { teams } = codenamesWaitingText[language]
+  const score = (team: CodenamesTeam) => (
+    <div className={`grid place-content-center gap-0.5 rounded-lg border px-1 py-1 text-center sm:px-3 ${teamStyle[team]}`}>
+      <span className="text-xs leading-tight font-bold">{labels.teamColor[team]}</span>
+      <span className="text-xl leading-none font-extrabold tabular-nums sm:text-2xl" aria-hidden="true">
+        {game.remainingAgents[team]}
+      </span>
+      <span className="sr-only">{labels.remaining(game.remainingAgents[team])}</span>
+    </div>
+  )
+  return (
+    <div className="grid w-full max-w-lg grid-cols-[minmax(2.75rem,1fr)_minmax(0,2fr)_minmax(2.75rem,1fr)] gap-1 rounded-xl border border-line bg-paper p-1 shadow-sm sm:gap-2">
+      {score('red')}
+      <span key={game.turnNumber} className={`codenames-status-in flex min-w-0 items-center justify-center gap-1.5 self-center rounded-full border px-1.5 py-1.5 text-center text-xs leading-tight font-bold sm:px-2.5 sm:text-sm ${teamStyle[game.currentTeam]}`} role="status">
+        <HatGlasses size={16} className="hidden shrink-0 sm:block" aria-hidden="true" />
+        <span>{labels.turn(teams[game.currentTeam])}</span>
+      </span>
+      {score('blue')}
+    </div>
+  )
+}
+
+function ClueForm({ language, maximum, disabled, onGive }: {
+  language: Language
+  maximum: number
+  disabled: boolean
+  onGive: (word: string, number: number) => void
+}) {
+  const labels = codenamesPlayText[language]
+  const hintId = useId()
+  const [word, setWord] = useState('')
+  const [number, setNumber] = useState(1)
+  const valid = isValidClue(word)
+  return (
+    <form className="grid gap-2" onSubmit={(event) => {
+      event.preventDefault()
+      if (valid && !disabled) onGive(word.normalize('NFC'), number)
+    }}>
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
+        <label className="grid gap-1 text-sm font-semibold">
+          {labels.clueWord}
+          <input className={fieldClass} value={word} onChange={(event) => setWord(event.target.value)}
+            autoComplete="off" spellCheck={false} aria-describedby={hintId} aria-invalid={!!word && !valid} />
+        </label>
+        <label className="grid gap-1 text-sm font-semibold">
+          {labels.clueNumber}
+          <select className={fieldClass} value={number} onChange={(event) => setNumber(Number(event.target.value))}>
+            {Array.from({ length: maximum }, (_, index) => index + 1).map((value) => <option key={value}>{value}</option>)}
+          </select>
+        </label>
+        <button type="submit" className="primary-button col-span-2 sm:col-span-1" disabled={disabled || !valid}>
+          {labels.giveClue}
+        </button>
+      </div>
+      <p id={hintId} className={`m-0 text-xs ${word && !valid ? 'text-danger-red' : 'text-muted'}`}>{labels.clueHint}</p>
+    </form>
+  )
+}
+
+function TeamRosters({ game, language, profileMemberIds, onOpenProfile }: {
+  game: CodenamesGameView
+  language: Language
+  profileMemberIds: ReadonlySet<string>
+  onOpenProfile: (userId: string) => void
+}) {
+  const labels = codenamesPlayText[language]
+  const { teams } = codenamesWaitingText[language]
+
+  return (
+    <div className="grid grid-cols-2 content-start gap-2 sm:gap-3 lg:sticky lg:top-4 lg:grid-cols-1">
+      {CODENAMES_TEAMS.map((team) => (
+        <section key={team} className={`min-w-0 rounded-xl border shadow-sm ${teamStyle[team]}`}>
+          <header className="flex items-center gap-1.5 rounded-t-[inherit] border-b border-current/20 bg-current/5 px-2 py-2 sm:px-3">
+            <HatGlasses size={18} className="shrink-0" aria-hidden="true" />
+            <h2 className="m-0 min-w-0 flex-1 text-sm font-bold">{teams[team]}</h2>
+          </header>
+          <ul className="m-0 grid list-none gap-1 px-1.5 py-2 sm:px-2">
+            {game.players.filter((member) => member.team === team)
+              .sort((first, second) => Number(second.role === 'spymaster') - Number(first.role === 'spymaster'))
+              .map((member) => {
+                const spymaster = member.role === 'spymaster'
+                const nameClass = 'flex min-h-7 min-w-0 flex-1 items-center gap-1.5 text-left text-ink'
+                const name = <>
+                  <MemberAvatar avatarId={member.avatarId} size={22} />
+                  <span className={`min-w-0 text-xs wrap-anywhere ${spymaster ? 'font-bold' : 'font-medium'}`}>{member.displayName}</span>
+                </>
+                return (
+                  <li key={member.userId}
+                    className={`flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 rounded-lg border px-1.5 py-1 sm:px-2 ${spymaster ? 'border-current/25 bg-current/5' : 'border-transparent'}`}>
+                    {profileMemberIds.has(member.userId) ? (
+                      <button type="button" className={`${nameClass} cursor-pointer rounded hover:underline`}
+                        aria-haspopup="dialog" onClick={() => onOpenProfile(member.userId)}>{name}</button>
+                    ) : <span className={nameClass}>{name}</span>}
+                    {spymaster && <span className={`inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 text-[0.625rem] font-bold leading-tight ${teamBadge[team]}`}>
+                      <HatGlasses size={11} aria-hidden="true" />{labels.spymaster}
+                    </span>}
+                  </li>
+                )
+              })}
+            {game.automatedTeam === team && <li className="px-2 py-1.5 text-xs text-muted">{labels.automatedTeam}</li>}
+          </ul>
+        </section>
+      ))}
+    </div>
+  )
+}
+
+export function CodenamesMatch({ game, language, userId, disabled, sound, onAction, onReturn, profileMemberIds, onOpenProfile }: {
+  game: CodenamesGameView
+  language: Language
+  userId: string
+  disabled: boolean
+  sound: { enabled: boolean; toggle: () => void }
+  onAction: (action: CodenamesAction) => void
+  onReturn?: () => void
+  profileMemberIds: ReadonlySet<string>
+  onOpenProfile: (userId: string) => void
+}) {
+  const labels = codenamesPlayText[language]
+  const { identities } = codenamesText[language]
+  const { teams } = codenamesWaitingText[language]
+  const player = game.players.find((member) => member.userId === userId)
+  const vote = game.votes.find((entry) => entry.userId === userId)
+  const roundId = game.roundId
+  const canChoose = !!vote && !vote.confirmed && !disabled
+  const select = (choice: CodenamesChoice) => {
+    if (canChoose && roundId) onAction({ type: 'select', roundId, choice })
+  }
+  const isVoting = game.phase === 'voting'
+  const canEndTurn = isVoting && game.guessesMadeThisTurn > 0
+  const endTurnVoters = game.players.filter((member) =>
+    game.votes.some((entry) => entry.userId === member.userId && entry.choice?.type === 'end-turn'))
+  const ended = game.phase === 'game-over'
+  const canClue = player?.team === game.currentTeam && player.role === 'spymaster'
+  const lastReveal = game.history.findLast((entry) => entry.type === 'reveal')
+  const revealedWord = game.tiles.find((tile) => tile.id === lastReveal?.tileId)?.word
+  const pendingWord = game.tiles.find((tile) => tile.id === game.pendingTileId)?.word
+  const showReveal = game.phase === 'revealing' || canEndTurn
+  const endedOnReveal = game.endReason === 'assassin' || game.endReason === 'all-agents'
+  const correctReveal = lastReveal?.identity === game.currentTeam
+  const revealMessage = lastReveal && revealedWord
+    ? labels.revealOutcome(revealedWord, identities[lastReveal.identity], correctReveal) : null
+  const reason = game.endReason === 'all-agents' ? labels.allAgents
+    : game.endReason === 'assassin' ? labels.assassin(teams[game.currentTeam])
+      : game.endReason === 'forfeit' ? labels.forfeit : labels.aborted
+
+  return (
+    <div className="mx-auto grid w-full max-w-5xl items-start gap-3 lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-4">
+      <TeamRosters game={game} language={language} profileMemberIds={profileMemberIds} onOpenProfile={onOpenProfile} />
+      <div className="grid min-w-0 gap-3">
+        {ended && (
+          <section className="codenames-status-in grid justify-items-center gap-2 rounded-xl border border-line bg-paper px-4 py-5 text-center" aria-live="polite">
+            {game.winner && <Trophy size={24} className="text-warning" aria-hidden="true" />}
+            <h2 className="m-0 text-xl font-bold">{game.winner ? labels.winner(teams[game.winner]) : codenamesWaitingText[language].matchFinished}</h2>
+            {endedOnReveal && revealMessage && (
+              <p className={`m-0 text-sm font-semibold ${correctReveal ? 'text-positive' : 'text-ink'}`}>{revealMessage}</p>
+            )}
+            <p className="m-0 text-sm text-muted">{reason}</p>
+            {onReturn && <button type="button" disabled={disabled} className="secondary-button" onClick={onReturn}>
+              {codenamesWaitingText[language].returnToWaitingRoom}
+            </button>}
+          </section>
+        )}
+        {!ended && game.clue && (
+          <div className="flex flex-wrap items-center justify-center gap-2 rounded-lg border border-line bg-paper px-3 py-2 text-sm">
+            <strong className="wrap-anywhere text-base sm:text-lg">{game.clue.word} <span className={`rounded-md px-2 py-0.5 text-sm tabular-nums ${teamBadge[game.currentTeam]}`}>{game.clue.number}</span></strong>
+            <span className="text-muted">{labels.guesses(game.guessesRemaining)}</span>
+          </div>
+        )}
+        <div className="grid grid-cols-5 gap-1 rounded-xl border border-line bg-surface p-1.5 sm:gap-2 sm:p-3"
+          role="group" aria-label={labels.board}>
+          {game.tiles.map((tile) => {
+            const markers = game.votes.filter((entry) => entry.choice?.type === 'tile' && entry.choice.tileId === tile.id)
+            const isPending = game.phase === 'resolving' && game.pendingTileId === tile.id
+            const isLatestReveal = (showReveal || endedOnReveal) && lastReveal?.tileId === tile.id
+            return (
+              <WordCard key={tile.id} word={tile.word} wordLanguage={game.wordLanguage} matchTile disabled={!canChoose}
+                face={tile.identity ? { state: tile.revealed ? 'revealed' : 'key', identity: tile.identity, label: identities[tile.identity] } : undefined}
+                motion={isPending ? 'pending' : isLatestReveal ? 'revealed' : undefined}
+                selected={isPending || isLatestReveal || (isVoting && vote?.choice?.type === 'tile' && vote.choice.tileId === tile.id)}
+                onSelect={game.phase === 'voting' && vote && !tile.revealed ? () => select({ type: 'tile', tileId: tile.id }) : undefined}
+              >
+                {markers.length > 0 && <span className="absolute inset-x-[8%] top-[7%] flex justify-end gap-px [container-type:inline-size]">
+                  {markers.map((marker) => {
+                    const voter = game.players.find((member) => member.userId === marker.userId)
+                    if (!voter) return null
+                    return <VoteMarker key={voter.userId} voter={voter} sizeClass="size-[min(32cqi,1.75rem)]" />
+                  })}
+                </span>}
+              </WordCard>
+            )
+          })}
+        </div>
+        {!ended && <div className="flex w-full items-center gap-3 rounded-xl border border-line bg-paper px-3 py-2 sm:px-4">
+          <span className="grid size-10 shrink-0 place-items-center rounded-lg border border-warning-line/40 bg-warning-surface text-warning" aria-hidden="true">
+            <Hourglass size={23} />
+          </span>
+          <span className="grid min-w-0 flex-1 gap-1" aria-label={labels.chill} role="img">
+            <span className="flex items-center justify-start gap-2 text-ink">
+              <InfinityIcon size={22} strokeWidth={2.5} />
+            </span>
+            <span className="block h-2 w-full overflow-hidden rounded-full bg-line p-px">
+              <span className="block h-full w-full rounded-full bg-info" />
+            </span>
+          </span>
+          <button type="button" className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg text-muted hover:bg-raised hover:text-ink"
+            aria-label={labels.gameSound} title={labels.gameSound} aria-pressed={sound.enabled} onClick={sound.toggle}>
+            {sound.enabled ? <Volume2 size={18} aria-hidden="true" /> : <VolumeX size={18} aria-hidden="true" />}
+          </button>
+        </div>}
+        {!ended && <section className="grid gap-3 rounded-xl border border-line bg-paper p-3 sm:p-4">
+          {game.phase === 'clue-giving' && (canClue
+            ? <ClueForm key={game.turnNumber} language={language} maximum={game.remainingAgents[game.currentTeam]} disabled={disabled}
+              onGive={(word, number) => onAction({ type: 'clue', turnNumber: game.turnNumber, word, number })} />
+            : <p role="status" className="m-0 text-sm text-muted">{labels.waitClue}</p>)}
+          {game.phase === 'automated-turn' && <p role="status" className="m-0 text-sm text-muted">{labels.automated}</p>}
+          {game.phase === 'resolving' && pendingWord && <p role="status" className="codenames-status-in m-0 text-sm font-semibold">{labels.aboutToReveal(pendingWord)}</p>}
+          {showReveal && revealMessage && <p role="status" className={`m-0 text-sm font-semibold ${correctReveal ? 'text-positive' : 'text-ink'}`}>
+            {revealMessage}
+          </p>}
+          {isVoting && <>
+            {(!canEndTurn || !vote || vote.confirmed) && <p className="m-0 text-sm font-semibold">{vote && !vote.confirmed ? labels.selectWord : labels.waitVotes}</p>}
+            {(vote || canEndTurn) && <div className="flex flex-wrap items-center gap-2">
+              {canEndTurn && <div className="flex max-w-full flex-wrap items-center gap-1.5">
+                <button type="button" className="min-h-10 rounded-lg border border-line bg-surface px-3 py-2 text-sm font-semibold enabled:cursor-pointer enabled:hover:bg-raised aria-pressed:border-info-line aria-pressed:bg-info-surface aria-pressed:text-info"
+                  aria-pressed={vote?.choice?.type === 'end-turn'} disabled={!canChoose} onClick={() => select({ type: 'end-turn' })}>
+                  {labels['end-turn']}
+                </button>
+                {endTurnVoters.map((voter) => <VoteMarker key={voter.userId} voter={voter} sizeClass="size-7" />)}
+              </div>}
+              {vote && <button type="button" className="primary-button ml-auto" disabled={!canChoose || !vote.choice || !roundId}
+                onClick={() => { if (roundId) onAction({ type: 'confirm', roundId }) }}>
+                {vote.confirmed ? labels.confirmed : labels.confirm}
+              </button>}
+            </div>}
+            <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0">
+              {game.votes.map((entry) => {
+                const voter = game.players.find((member) => member.userId === entry.userId)
+                if (!voter) return null
+                const Icon = entry.confirmed ? Check : Circle
+                return <li key={entry.userId}>
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-2 py-1 text-xs"
+                    title={entry.confirmed ? labels.confirmed : labels.unconfirmed}>
+                    <MemberAvatar avatarId={voter.avatarId} size={18} />{voter.displayName}
+                    <Icon size={entry.confirmed ? 14 : 10} className={entry.confirmed ? 'text-positive' : 'text-muted'} aria-hidden="true" />
+                    <span className="sr-only">{entry.confirmed ? labels.confirmed : labels.unconfirmed}</span>
+                  </span>
+                </li>
+              })}
+            </ul>
+          </>}
+        </section>}
+      </div>
+    </div>
+  )
+}

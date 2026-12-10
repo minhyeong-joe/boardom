@@ -1,10 +1,12 @@
-import type { CodenamesTeam } from './codenames-room.mjs'
+import type { CodenamesTeam, CodenamesWordLanguage } from './codenames-room.mjs'
 
 export const CodenamesGameEvents: {
   readonly REQUEST_STATE: 'codenames:requestState'
   readonly ACTION: 'codenames:action'
   readonly STATE: 'codenames:state'
 }
+
+export function isValidClue(clue: unknown): clue is string
 
 export type CodenamesIdentity = CodenamesTeam | 'bystander' | 'assassin'
 export type CodenamesChoice = { type: 'tile'; tileId: string } | { type: 'end-turn' }
@@ -28,7 +30,8 @@ export type CodenamesGameView = {
   roomId: string
   matchId: string
   revision: number
-  phase: 'clue-giving' | 'voting' | 'revealing' | 'automated-turn' | 'game-over'
+  wordLanguage: CodenamesWordLanguage
+  phase: 'clue-giving' | 'voting' | 'resolving' | 'revealing' | 'automated-turn' | 'game-over'
   players: { userId: string; displayName: string; avatarId: string; team: CodenamesTeam; role: CodenamesRole }[]
   tiles: { id: string; word: string; identity?: CodenamesIdentity; revealed: boolean }[]
   startingTeam: CodenamesTeam
@@ -40,6 +43,8 @@ export type CodenamesGameView = {
   guessesRemaining: number
   guessesMadeThisTurn: number
   roundId: string | null
+  pendingTileId: string | null
+  terminalReveal: boolean
   votes: CodenamesVote[]
   winner: CodenamesTeam | null
   endReason: CodenamesEndReason | null

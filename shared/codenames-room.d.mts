@@ -2,6 +2,8 @@ export const CODENAMES_GAME_ID: 'codenames'
 export const CODENAMES_PLAYER_COUNTS: readonly [4, 5, 6, 7, 8]
 export const CODENAMES_FIRST_TURNS: readonly ['red-first', 'blue-first', 'randomized']
 export type CodenamesFirstTurn = (typeof CODENAMES_FIRST_TURNS)[number]
+export const CODENAMES_WORD_LANGUAGES: readonly ['en', 'ko']
+export type CodenamesWordLanguage = (typeof CODENAMES_WORD_LANGUAGES)[number]
 export const CODENAMES_TEAMS: readonly ['red', 'blue']
 export type CodenamesTeam = (typeof CODENAMES_TEAMS)[number]
 export const CODENAMES_WAITING_EVENT: 'codenames:waiting'

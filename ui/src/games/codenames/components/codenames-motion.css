@@ -1,0 +1,29 @@
+@media (prefers-reduced-motion: no-preference) {
+	.codenames-tile-pending {
+		animation: codenames-tile-lift 950ms ease-out both;
+	}
+
+	.codenames-tile-revealed {
+		animation: codenames-tile-turn 360ms cubic-bezier(.2, .7, .3, 1) both;
+	}
+
+	.codenames-status-in {
+		animation: codenames-status-in 250ms ease-out both;
+	}
+
+	@keyframes codenames-tile-lift {
+		0% { transform: scale(1); filter: brightness(1); }
+		45% { transform: scale(1.05); filter: brightness(1.09); }
+		85%, 100% { transform: scale(1.025); filter: brightness(1.03); }
+	}
+
+	@keyframes codenames-tile-turn {
+		from { transform: perspective(320px) rotateY(-70deg); opacity: .55; }
+		to { transform: perspective(320px) rotateY(0); opacity: 1; }
+	}
+
+	@keyframes codenames-status-in {
+		from { transform: translateY(4px); opacity: .4; }
+		to { transform: translateY(0); opacity: 1; }
+	}
+}

@@ -1,10 +1,48 @@
 import type { Language } from "../../i18n/translations";
-import type { CodenamesFirstTurn } from "../../../../shared/codenames-room.mjs";
+import type { CodenamesEndReason } from "../../../../shared/codenames-game.mjs";
+import type { MatchOutcome } from "../../../../shared/match-history";
+import { formatMatchOutcome } from "../../i18n/formatMatchOutcome";
+import { CODENAMES_WORD_LANGUAGES, type CodenamesFirstTurn } from "../../../../shared/codenames-room.mjs";
 import type { CardIdentity } from "./components/WordCard";
+
+export const codenamesWordLanguageNames = { en: "English", ko: "한국어" };
+export const codenamesWordListOptions = CODENAMES_WORD_LANGUAGES.map((value) => ({ value, label: codenamesWordLanguageNames[value] }));
+
+export const codenamesMatchText = {
+	en: {
+		winsAsSpymaster: "Wins as spymaster",
+		winsAsOperative: "Wins as operative",
+		win: "Victory",
+		loss: "Defeat",
+		endedEarly: "Ended early",
+		scoreUnavailable: "Remaining agents unavailable",
+		endEarlyQuestion: "End the game early? If every player agrees, the match ends without a winner.",
+		endEarlyPassed: "The vote passed. The match ended early.",
+	},
+	ko: {
+		winsAsSpymaster: "팀장으로 승리",
+		winsAsOperative: "팀원으로 승리",
+		win: "승리",
+		loss: "패배",
+		endedEarly: "조기 종료",
+		scoreUnavailable: "남은 요원 수를 확인할 수 없습니다",
+		endEarlyQuestion: "게임을 조기 종료할까요? 모든 플레이어가 동의하면 승자 없이 게임이 끝납니다.",
+		endEarlyPassed: "투표가 가결되어 게임이 조기 종료되었습니다.",
+	},
+};
+
+export function codenamesMatchOutcome(outcome: MatchOutcome, language: Language, reason?: CodenamesEndReason) {
+	const labels = codenamesMatchText[language];
+	if (reason === "aborted") return labels.endedEarly;
+	if (outcome.rank === 1) return labels.win;
+	if (outcome.rank === 2) return labels.loss;
+	return formatMatchOutcome(outcome, language);
+}
 
 export const codenamesLobbyText = {
 	en: {
 		firstPlayerMode: "First turn",
+		wordList: "Word list",
 		firstPlayerModeHelp: "How the starting team is chosen",
 		firstTurns: {
 			"red-first": { label: "Red first", description: "Red takes the first turn." },
@@ -20,17 +58,22 @@ export const codenamesLobbyText = {
 			TEAMS_UNASSIGNED: "Everyone needs to join a team.",
 			TEAMS_INVALID: "Each team needs at least two players.",
 			PLAYERS_NOT_READY: "Everyone must be connected, and guests must mark themselves ready.",
+			WAITING_FOR_RETURNS: "Wait for the remaining players to return from the results screen.",
 			WRONG_PASSWORD: "Incorrect room password.",
 			ROOM_NOT_FOUND: "This room is no longer available.",
 			ROOM_FULL: "This room is full.",
 			NOT_IN_ROOM: "Your place in this room is no longer available.",
 			ROOM_MEMBERSHIP_UNAVAILABLE: "If you’re in another room, leave it before joining this one.",
 			INVALID_PAYLOAD: "Check the room settings and try again.",
+			INVALID_CLUE: "Check the clue word and number and try again.",
+			STALE_ROUND: "That voting round has ended.",
+			VOTE_LOCKED: "Your choice is already confirmed.",
 			default: "The room request could not be completed.",
 		},
 	},
 	ko: {
 		firstPlayerMode: "선공 팀",
+		wordList: "단어 목록",
 		firstPlayerModeHelp: "선공 팀을 정하는 방법",
 		firstTurns: {
 			"red-first": { label: "빨간 팀 선공", description: "빨간 팀이 먼저 시작합니다." },
@@ -46,17 +89,22 @@ export const codenamesLobbyText = {
 			TEAMS_UNASSIGNED: "모든 플레이어가 팀에 참가해야 합니다.",
 			TEAMS_INVALID: "각 팀에 최소 2명이 필요합니다.",
 			PLAYERS_NOT_READY: "모든 플레이어가 접속하고, 방장을 제외한 플레이어는 준비를 마쳐야 합니다.",
+			WAITING_FOR_RETURNS: "나머지 플레이어가 결과 화면에서 돌아오기를 기다려 주세요.",
 			WRONG_PASSWORD: "방 비밀번호가 올바르지 않습니다.",
 			ROOM_NOT_FOUND: "더 이상 이용할 수 없는 방입니다.",
 			ROOM_FULL: "이 방은 인원이 가득 찼습니다.",
 			NOT_IN_ROOM: "더 이상 이 방에 참가하고 있지 않습니다.",
 			ROOM_MEMBERSHIP_UNAVAILABLE: "다른 방에 참가 중이라면 먼저 나가 주세요.",
 			INVALID_PAYLOAD: "방 설정을 확인하고 다시 시도해 주세요.",
+			INVALID_CLUE: "힌트 단어와 숫자를 확인하고 다시 시도해 주세요.",
+			STALE_ROUND: "해당 투표가 이미 끝났습니다.",
+			VOTE_LOCKED: "이미 선택을 확정했습니다.",
 			default: "방 요청을 완료하지 못했습니다.",
 		},
 	},
 } satisfies Record<Language, {
 	firstPlayerMode: string;
+	wordList: string;
 	firstPlayerModeHelp: string;
 	firstTurns: Record<CodenamesFirstTurn, { label: string; description: string }>;
 	leaveQuestion: string;
@@ -72,6 +120,7 @@ export const codenamesWaitingText = {
 	en: {
 		waitingArea: "Waiting area",
 		teams: { red: "Red Team", blue: "Blue Team" },
+		firstTurnBadge: "First turn",
 		joinTeam: { red: "Join Red Team", blue: "Join Blue Team" },
 		openSlot: "Open slot",
 		waitingCount: (count: number) => `${count} ${count === 1 ? "player" : "players"} waiting to join a team`,
@@ -91,6 +140,7 @@ export const codenamesWaitingText = {
 	ko: {
 		waitingArea: "대기 중인 플레이어",
 		teams: { red: "빨간 팀", blue: "파란 팀" },
+		firstTurnBadge: "선공",
 		joinTeam: { red: "빨간 팀 참가", blue: "파란 팀 참가" },
 		openSlot: "빈 자리",
 		waitingCount: (count: number) => `${count}명이 팀 참가 대기 중`,
@@ -109,9 +159,76 @@ export const codenamesWaitingText = {
 	},
 };
 
+export const codenamesPlayText = {
+	en: {
+		board: "Word board",
+		spymaster: "Spymaster",
+		operative: "Operative",
+		turn: (team: string) => `${team}’s turn`,
+		remaining: (count: number) => `${count} agents left`,
+		teamColor: { red: "Red", blue: "Blue" },
+		guesses: (count: number) => `${count} ${count === 1 ? "guess" : "guesses"} left`,
+		clueWord: "Clue word",
+		clueNumber: "Clue number",
+		clueHint: "Use up to 20 English letters or 8 Korean letters.",
+		giveClue: "Give Clue",
+		waitClue: "Waiting for the spymaster’s clue.",
+		selectWord: "Choose a word and confirm your vote.",
+		waitVotes: "Waiting for the operatives to confirm.",
+		"end-turn": "End Turn",
+		confirm: "Confirm Choice",
+		confirmed: "Confirmed",
+		unconfirmed: "Not confirmed",
+		chill: "Chill mode · No time limit",
+		automated: "The automated team is taking its turn.",
+		automatedTeam: "Automated team",
+		gameSound: "Game sounds",
+		aboutToReveal: (word: string) => `Revealing ${word}…`,
+		revealOutcome: (word: string, identity: string, correct: boolean) => `${word} is ${identity}${correct ? "!" : "..."}`,
+		winner: (team: string) => `${team} wins!`,
+		allAgents: "All of the winning team’s agents were found.",
+		assassin: (team: string) => `${team} revealed the assassin.`,
+		forfeit: "A player left the match.",
+		aborted: "The match ended early.",
+		voteResult: (choice: string) => `Vote result · ${choice}`,
+	},
+	ko: {
+		board: "단어 보드",
+		spymaster: "팀장",
+		operative: "팀원",
+		turn: (team: string) => `${team} 차례`,
+		remaining: (count: number) => `남은 요원 ${count}명`,
+		teamColor: { red: "빨강", blue: "파랑" },
+		guesses: (count: number) => `남은 추측 ${count}회`,
+		clueWord: "힌트 단어",
+		clueNumber: "힌트 숫자",
+		clueHint: "영문은 20자, 한글은 8자까지 입력할 수 있습니다.",
+		giveClue: "힌트 주기",
+		waitClue: "팀장의 힌트를 기다리는 중입니다.",
+		selectWord: "단어를 고르고 투표를 확정하세요.",
+		waitVotes: "팀원들의 투표 확정을 기다리는 중입니다.",
+		"end-turn": "턴 종료",
+		confirm: "선택 확정",
+		confirmed: "확정",
+		unconfirmed: "미확정",
+		chill: "여유 모드 · 시간 제한 없음",
+		automated: "자동 플레이 팀이 추측하는 중입니다.",
+		automatedTeam: "자동 플레이 팀",
+		gameSound: "게임 효과음",
+		aboutToReveal: (word: string) => `‘${word}’ 카드 공개 중…`,
+		revealOutcome: (word: string, identity: string, correct: boolean) => `‘${word}’ 카드의 정체는 ${identity}${correct ? "!" : "..."}`,
+		winner: (team: string) => `${team} 승리!`,
+		allAgents: "승리한 팀의 요원이 모두 공개되었습니다.",
+		assassin: (team: string) => `${team}이 암살자를 공개했습니다.`,
+		forfeit: "플레이어가 게임을 떠났습니다.",
+		aborted: "게임이 조기 종료되었습니다.",
+		voteResult: (choice: string) => `투표 결과 · ${choice}`,
+	},
+};
+
 export const codenamesText = {
 	en: {
-		identities: { red: "Red agent", blue: "Blue agent", bystander: "Bystander", assassin: "Assassin" },
+		identities: { red: "Red Agent", blue: "Blue Agent", bystander: "Bystander", assassin: "Assassin" },
 	},
 	ko: {
 		identities: { red: "빨간 팀 요원", blue: "파란 팀 요원", bystander: "행인", assassin: "암살자" },
@@ -141,11 +258,11 @@ export const codenamesRules = {
 		voting: "Vote and guess",
 		voteSteps: [
 			"When your spymaster gives a clue, vote for one unrevealed word. You can change your choice until you confirm it or time runs out.",
-			"Once all your operatives confirm, one of the words you voted for is revealed.",
-			"If you find one of your agents and have guesses left, vote again using the same clue. You can also vote for End Turn. If that option is picked, the other team goes next. You can make up to one more guess than the clue number.",
+			"Once all your operatives confirm, the choice with the most votes wins.",
+			"If you find one of your agents and have guesses left, vote for another word using the same clue, or choose End Turn in that vote. You can make up to one more guess than the clue number.",
 		],
 		chillNote: "Chill mode has no time limit.",
-		voteNote: "The more votes a word gets, the more likely it is to be picked.",
+		voteNote: "If options tie for the most votes, one of those options is chosen at random.",
 		reveals: "Reveal a card",
 		outcomes: [
 			"If you’re Blue, you’ve found one of your agents. Keep guessing if you have guesses left. If you’re Red, Blue is one agent closer to winning and your turn ends.",
@@ -179,11 +296,11 @@ export const codenamesRules = {
 		voting: "투표하고 추측하기",
 		voteSteps: [
 			"우리 팀장이 힌트를 주면 아직 공개되지 않은 단어 하나에 투표하세요. 선택을 확정하거나 제한 시간이 끝나기 전까지는 선택을 바꿀 수 있습니다.",
-			"우리 팀원 모두가 선택을 확정하면 표를 받은 단어 중 하나가 공개됩니다.",
-			"아군 요원을 찾고 추측 기회가 남았다면 같은 힌트로 다시 투표하세요. 턴 종료에도 투표할 수 있습니다. 턴 종료가 선택되면 상대 팀 차례가 됩니다. 한 차례에 힌트 숫자보다 한 번 더 추측할 수 있습니다.",
+			"팀원 모두가 선택을 확정하면 가장 많은 표를 받은 선택이 적용됩니다.",
+			"아군 요원을 찾고 추측 기회가 남았다면 같은 힌트로 다른 단어에 투표하거나, 같은 투표에서 턴 종료를 선택하세요. 한 차례에 힌트 숫자보다 한 번 더 추측할 수 있습니다.",
 		],
 		chillNote: "여유 모드에는 시간 제한이 없습니다.",
-		voteNote: "표를 많이 받은 단어일수록 선택될 확률이 높습니다.",
+		voteNote: "가장 많은 표를 받은 선택이 여러 개라면 그중 하나를 무작위로 정합니다.",
 		reveals: "카드 공개하기",
 		outcomes: [
 			"파란 팀이라면 아군 요원 한 명을 찾았습니다. 추측 기회가 남았다면 계속할 수 있습니다. 빨간 팀이라면 상대 팀이 승리에 한 걸음 가까워지고 우리 차례는 끝납니다.",

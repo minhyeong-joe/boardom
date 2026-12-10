@@ -22,7 +22,7 @@ type Command =
 
 export function MultiplayerLobby<Mode extends string>({
   socket, language, connection, displayName, roomPath, labels, roomError,
-  defaultFirstPlayerMode, firstPlayerOptions, playerCounts, playerCountDropdown, resources,
+  defaultFirstPlayerMode, firstPlayerOptions, playerCounts, playerCountDropdown, wordList, resources,
 }: {
   socket: Socket
   language: Language
@@ -35,6 +35,7 @@ export function MultiplayerLobby<Mode extends string>({
   firstPlayerOptions: RoomSettingsDialogProps<Mode>['firstPlayerOptions']
   playerCounts?: readonly number[]
   playerCountDropdown?: boolean
+  wordList?: RoomSettingsDialogProps<Mode>['wordList']
   resources: ReactNode
 }) {
   type Room = LobbyRoom<Mode>
@@ -134,6 +135,7 @@ export function MultiplayerLobby<Mode extends string>({
         firstPlayerOptions={firstPlayerOptions}
         playerCounts={playerCounts}
         playerCountDropdown={playerCountDropdown}
+        wordList={wordList}
         defaultRoomName={labels.defaultRoomName(displayName)}
         pending={busy}
         disableSubmit={connection !== 'connected'}

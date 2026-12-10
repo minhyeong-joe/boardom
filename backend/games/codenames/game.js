@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto'
+import { isValidClue } from '../../../shared/codenames-game.mjs'
 import { CODENAMES_TEAMS } from '../../../shared/codenames-room.mjs'
 import { words } from './words.js'
+import { koreanWords } from './words.ko.js'
 
 const otherTeam = (team) => team === 'red' ? 'blue' : 'red'
 const pick = (items, random) => items[Math.floor(random() * items.length)]
@@ -16,7 +18,7 @@ function shuffle(items, random) {
   return shuffled
 }
 
-export function createCodenamesGame({ roomId, players, firstPlayerMode, automatedTeam }, random = Math.random) {
+export function createCodenamesGame({ roomId, players, firstPlayerMode, automatedTeam, wordLanguage = 'en' }, random = Math.random) {
   const startingTeam = firstPlayerMode === 'red-first' ? 'red'
     : firstPlayerMode === 'blue-first' ? 'blue' : pick(CODENAMES_TEAMS, random)
   const assignments = CODENAMES_TEAMS.flatMap((team) => {
@@ -35,15 +37,16 @@ export function createCodenamesGame({ roomId, players, firstPlayerMode, automate
     ...Array(7).fill('bystander'),
     'assassin',
   ], random)
-  const tiles = shuffle(words, random).slice(0, 25).map((word, index) => ({
+  const deck = wordLanguage === 'ko' ? koreanWords : words
+  const tiles = shuffle(deck, random).slice(0, 25).map((word, index) => ({
     id: String(index + 1), word, identity: identities[index], revealed: false,
   }))
   const game = {
-    roomId, matchId: randomUUID(), revision: 0, players: assignments, tiles,
+    roomId, matchId: randomUUID(), revision: 0, players: assignments, tiles, wordLanguage,
     startingTeam, currentTeam: startingTeam, automatedTeam, turnNumber: 1, remainingAgents,
     phase: startingTeam === automatedTeam ? 'automated-turn' : 'clue-giving',
-    clue: null, guessesRemaining: 0, guessesMadeThisTurn: 0, roundId: null, votes: [],
-    winner: null, endReason: null, history: [],
+    clue: null, guessesRemaining: 0, guessesMadeThisTurn: 0, roundId: null, votes: [], pendingTileId: null,
+    winner: null, endReason: null, pendingResult: null, history: [],
   }
   record(game, { type: 'turn', team: startingTeam })
   return game
@@ -76,36 +79,43 @@ export function finishCodenamesGame(game, winner, reason) {
   game.phase = 'game-over'
   game.winner = winner
   game.endReason = reason
+  game.pendingResult = null
   game.roundId = null
   game.votes = []
+  game.pendingTileId = null
   record(game, { type: 'end', winner, reason })
 }
 
 function reveal(game, tile, automated) {
+  game.pendingTileId = null
   tile.revealed = true
   game.guessesMadeThisTurn += 1
   game.guessesRemaining = Math.max(0, game.guessesRemaining - 1)
   game.roundId = null
   game.votes = []
   record(game, { type: 'reveal', tileId: tile.id, identity: tile.identity, automated })
+  game.phase = 'revealing'
   if (tile.identity === 'assassin') {
-    finishCodenamesGame(game, otherTeam(game.currentTeam), 'assassin')
+    game.pendingResult = { winner: otherTeam(game.currentTeam), reason: 'assassin' }
   } else if (CODENAMES_TEAMS.includes(tile.identity) && --game.remainingAgents[tile.identity] === 0) {
-    finishCodenamesGame(game, tile.identity, 'all-agents')
-  } else {
-    game.phase = 'revealing'
-    game.canGuessAgain = !automated && tile.identity === game.currentTeam && game.guessesRemaining > 0
+    game.pendingResult = { winner: tile.identity, reason: 'all-agents' }
   }
+  game.canGuessAgain = !game.pendingResult && !automated && tile.identity === game.currentTeam && game.guessesRemaining > 0
 }
 
 export function advanceCodenamesGame(game, random = Math.random) {
+  if (game.phase === 'resolving') {
+    reveal(game, game.tiles.find((tile) => tile.id === game.pendingTileId), false)
+    return true
+  }
   if (game.phase === 'automated-turn') {
     const agents = game.tiles.filter((tile) => !tile.revealed && tile.identity === game.automatedTeam)
     reveal(game, pick(agents, random), true)
     return true
   }
   if (game.phase !== 'revealing') return false
-  if (game.canGuessAgain) beginVoting(game)
+  if (game.pendingResult) finishCodenamesGame(game, game.pendingResult.winner, game.pendingResult.reason)
+  else if (game.canGuessAgain) beginVoting(game)
   else switchTeam(game)
   return true
 }
@@ -120,9 +130,9 @@ export function applyCodenamesAction(game, userId, action, random = Math.random)
     if (game.phase !== 'clue-giving' || player.role !== 'spymaster') return 'CLUE_UNAVAILABLE'
     if (action.turnNumber !== game.turnNumber) return 'STALE_TURN'
     const { word, number } = action
-    if (typeof word !== 'string' || word.length > 64 || !/^\p{L}[\p{L}\p{M}\p{N}]*$/u.test(word) ||
+    if (!isValidClue(word) ||
         !Number.isInteger(number) || number < 1 || number > game.remainingAgents[game.currentTeam]) return 'INVALID_CLUE'
-    game.clue = { word, number, userId }
+    game.clue = { word: word.normalize('NFC'), number, userId }
     game.guessesRemaining = number + 1
     record(game, { type: 'clue', clue: game.clue })
     beginVoting(game)
@@ -148,20 +158,33 @@ export function applyCodenamesAction(game, userId, action, random = Math.random)
   if (!vote.choice) return 'CHOOSE_BEFORE_CONFIRMING'
   vote.confirmed = true
   if (game.votes.some((entry) => !entry.confirmed)) return
-  const winningVote = pick(game.votes, random)
-  const choice = winningVote.choice
+  const counts = new Map()
+  for (const { choice } of game.votes) {
+    const key = choice.type === 'tile' ? `tile:${choice.tileId}` : choice.type
+    const tally = counts.get(key)
+    if (tally) tally.count++
+    else counts.set(key, { choice, count: 1 })
+  }
+  const options = [...counts.values()]
+  const mostVotes = Math.max(...options.map(({ count }) => count))
+  const { choice } = pick(options.filter(({ count }) => count === mostVotes), random)
   record(game, { type: 'vote', roundId: game.roundId, votes: game.votes, choice })
   if (choice.type === 'end-turn') switchTeam(game)
-  else reveal(game, game.tiles.find((tile) => tile.id === choice.tileId), false)
+  else {
+    game.phase = 'resolving'
+    game.pendingTileId = choice.tileId
+    game.roundId = null
+  }
 }
 
 export function codenamesGameView(game, userId) {
   if (!game) return null
-  const { canGuessAgain, tiles, ...view } = game
+  const { canGuessAgain, pendingResult, tiles, ...view } = game
   const seeKey = game.phase === 'game-over' || game.players.some((player) =>
     player.userId === userId && player.role === 'spymaster')
   return {
     ...view,
+    terminalReveal: pendingResult !== null,
     tiles: tiles.map(({ identity, ...tile }) => seeKey || tile.revealed ? { ...tile, identity } : tile),
   }
 }
