@@ -32,7 +32,7 @@ export function ResultDevelopmentStacks({ cards, language }: {
             <DevelopmentPiece key={card.id} card={card} language={language} className="splendor-stacked-card"
               wrapperClassName="splendor-inspectable-card relative w-full" />
           ) : (
-            <AssetDetails key={index} wrapperClassName="splendor-inspectable-card relative w-full"
+            <AssetDetails language={language} key={index} wrapperClassName="splendor-inspectable-card relative w-full"
               label={`${text.level(card.tier)} · ${text.gems[card.bonus]}`}
               details={<p className="mt-2 mb-0 text-sm text-muted">{text.prestige} {card.prestigePoints}<br />{splendorRoomText[language].legacyArtwork}</p>}>
               <span className="splendor-stacked-card box-border rounded-[8%/6%] border border-line bg-surface p-1">

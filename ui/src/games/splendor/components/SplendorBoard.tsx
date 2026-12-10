@@ -4,6 +4,7 @@ import {
 } from '../../../../../shared/splendor-room.mjs'
 import type { Language } from '../../../i18n/translations'
 import { splendorRoomText, splendorText } from '../i18n'
+import { AssetDetails } from './AssetDetails'
 import { Card } from './Card'
 import { DevelopmentPiece, NoblePiece } from './GamePieces'
 import type { CardActionTarget } from './SplendorCardActions'
@@ -51,7 +52,9 @@ export function SplendorBoard({ game, language, onTakeGems, onOpenCard }: {
                   aria-haspopup="dialog"
                   onClick={() => onOpenCard({ source: 'deck', tier })}
                 >{deck}</button>
-              ) : <div role="img" aria-label={deckLabel}>{deck}</div>}
+              ) : (
+                <AssetDetails language={language} label={deckLabel} wrapperClassName="w-full">{deck}</AssetDetails>
+              )}
             </div>
             {Array.from({ length: SPLENDOR_MARKET_SIZE }, (_, index) => {
               const card = game?.market[tier][index]

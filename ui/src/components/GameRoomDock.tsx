@@ -12,7 +12,9 @@ export function GameRoomDock({ children, open, onClose, className = '' }: {
   useEffect(() => {
     if (!open) return
     function outsidePress(event: PointerEvent) {
-      if (event.target instanceof Node && !dock.current?.contains(event.target)) onClose()
+      const target = event.target
+      if (target instanceof Element && target.closest('dialog[open]')) return
+      if (target instanceof Node && !dock.current?.contains(target)) onClose()
     }
     function escape(event: KeyboardEvent) {
       if (event.key !== 'Escape' || !(event.target instanceof Node) || !dock.current?.contains(event.target)) return
@@ -27,8 +29,31 @@ export function GameRoomDock({ children, open, onClose, className = '' }: {
     }
   }, [open, onClose])
 
+  useEffect(() => {
+    const element = dock.current
+    const viewport = window.visualViewport
+    if (!element || !viewport) return
+    function syncViewport() {
+      if (!element || !viewport) return
+      const keyboardInset = viewport.scale === 1
+        ? Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop)
+        : 0
+      element.style.setProperty('--room-dock-inset', `${keyboardInset}px`)
+      element.style.setProperty('--room-dock-height', `${viewport.scale === 1 ? viewport.height : window.innerHeight}px`)
+    }
+    syncViewport()
+    viewport.addEventListener('resize', syncViewport)
+    viewport.addEventListener('scroll', syncViewport)
+    window.addEventListener('resize', syncViewport)
+    return () => {
+      viewport.removeEventListener('resize', syncViewport)
+      viewport.removeEventListener('scroll', syncViewport)
+      window.removeEventListener('resize', syncViewport)
+    }
+  }, [])
+
   return (
-    <div ref={dock} className={`fixed right-3 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-40 flex items-center gap-2 text-ink sm:bottom-[max(.75rem,env(safe-area-inset-bottom))] ${className}`}>
+    <div ref={dock} className={`game-room-dock fixed right-3 z-40 flex items-center gap-2 text-ink ${className}`}>
       {children}
     </div>
   )

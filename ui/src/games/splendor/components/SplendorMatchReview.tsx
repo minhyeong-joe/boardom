@@ -54,7 +54,7 @@ function HistoryAction({ entry, playerName, language }: {
       if (entry.source === 'deck') {
         action = labels.reservedDeck(playerName)
         artwork = (
-          <AssetDetails label={text.level(entry.tier)}>
+          <AssetDetails language={language} label={text.level(entry.tier)}>
             <Card tier={entry.tier} alt="" className="w-10" />
           </AssetDetails>
         )
@@ -148,7 +148,7 @@ export function SplendorRoomHistory({ id, review, playerNames, language, onClose
 
   return (
     <section id={id} aria-labelledby={`${id}-title`}
-      className="absolute right-0 bottom-full mb-2 flex max-h-[calc(100dvh-9rem)] w-[min(24rem,calc(100vw-1.5rem))] flex-col rounded-xl border border-line bg-canvas shadow-2xl sm:max-h-[65dvh]">
+      className="game-room-dock-panel absolute right-0 bottom-full mb-2 flex w-[min(24rem,calc(100vw-1.5rem))] flex-col rounded-xl border border-line bg-canvas shadow-2xl">
       <header className="flex shrink-0 items-center justify-between border-b border-line px-3 py-1">
         <h2 className="m-0 text-sm font-semibold" id={`${id}-title`}>{labels.history}</h2>
         <button

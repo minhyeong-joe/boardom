@@ -313,8 +313,9 @@ const turnResolutionKo: typeof turnResolutionEn = {
 export const splendorTurnResolutionText = { en: turnResolutionEn, ko: turnResolutionKo };
 
 const takeGemsEn = {
+	available: (name: string, count: number) => `${name} · ${count} available`,
 	title: "Take gems",
-	goldHelp: "Gold. Take one when reserving a card, if available.",
+	goldHelp: "Take one when reserving a card, if available.",
 	stack: (name: string, available: number, selected: number) =>
 		`${name}. ${available} available. ${selected} selected.`,
 	unselect: (name: string) => `Remove ${name} from selection`,
@@ -327,6 +328,7 @@ const takeGemsEn = {
 };
 
 const takeGemsKo: typeof takeGemsEn = {
+	available: (name, count) => `${name} · ${count}개 남음`,
 	title: "보석 가져오기",
 	goldHelp: "황금. 카드를 예약할 때 공급처에 남아 있으면 1개를 받습니다.",
 	stack: (name, available, selected) => `${name}. ${available}개 남음. ${selected}개 선택됨.`,

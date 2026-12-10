@@ -162,13 +162,13 @@ export function GameEventHistory({ roomId, open, onToggle }: { roomId: string; o
 				)}
 			</GameRoomDockButton>
 			{open && (
-				<div id="game-event-history" className="absolute bottom-full right-0 mb-2 w-[min(24rem,calc(100vw-1.5rem))] rounded-xl border border-line bg-canvas/95 shadow-2xl">
+				<div id="game-event-history" className="game-room-dock-panel absolute bottom-full right-0 mb-2 flex flex-col w-[min(24rem,calc(100vw-1.5rem))] rounded-xl border border-line bg-canvas/95 shadow-2xl">
 					<div
 						ref={viewport}
 						role="region"
 						aria-label={title}
 						tabIndex={0}
-						className="max-h-[45vh] overflow-y-auto overscroll-contain rounded-xl px-3"
+						className="min-h-0 max-h-[45dvh] overflow-y-auto overscroll-contain rounded-xl px-3"
 						onScroll={() => {
 							const el = viewport.current!;
 							following.current =

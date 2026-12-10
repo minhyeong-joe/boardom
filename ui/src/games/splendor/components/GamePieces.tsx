@@ -25,7 +25,7 @@ export function DevelopmentPiece({ card, language, className, wrapperClassName, 
   const artworkClassName = [className, affordable && 'splendor-affordable-card'].filter(Boolean).join(' ')
   const showBadge = affordable && showAffordableBadge
   return (
-    <AssetDetails
+    <AssetDetails language={language}
       label={affordable ? `${name} · ${roomLabels.affordable}` : name}
       wrapperClassName={wrapperClassName}
       motionKey={motionKey}
@@ -82,7 +82,7 @@ export function NoblePiece({ noble, language, className, motionKey }: {
 }) {
   const labels = splendorText[language]
   return (
-    <AssetDetails
+    <AssetDetails language={language}
       label={labels.nobleNames[noble.id]}
       motionKey={motionKey}
       details={

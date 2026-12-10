@@ -7,7 +7,7 @@ import { RoomInfo, type RoomInfoProps } from "./RoomInfo";
 import { RoomActionsMenu } from "./RoomActionsMenu";
 import { RoomWaitingControls } from "./RoomWaitingControls";
 
-export type RoomHeaderLabel = "cancelReady" | "closeMenu" | "endEarly" | "firstPlayerMode" | "host" | "leave" | "newGame" | "openMenu" | "private" | "public" | "ready" | "roomSettings" | "settings" | "spectate" | "spectating" | "spectators" | "spectatorsAllowed" | "spectatorsNotAllowed" | "startGame" | "takeSeat";
+export type RoomHeaderLabel = "cancelReady" | "close" | "closeMenu" | "endEarly" | "firstPlayerMode" | "host" | "leave" | "newGame" | "openMenu" | "private" | "public" | "ready" | "roomSettings" | "settings" | "spectate" | "spectating" | "spectators" | "spectatorsAllowed" | "spectatorsNotAllowed" | "startGame" | "takeSeat";
 
 export function StandardRoomHeader({
   status, roomName, roomHost, isPrivate, isHost, isSpectator, spectators, myPlayerId,
@@ -52,6 +52,7 @@ export function StandardRoomHeader({
 						<RoomSpectators
 							spectators={spectators}
 							label={t("spectators")}
+							closeLabel={t("close")}
 							myPlayerId={myPlayerId}
 							onOpenProfile={onOpenProfile}
 							idleIndicator={idleIndicator}

@@ -61,6 +61,7 @@ function FittedWordLabel({ word, language }: { word: string; language?: string }
 			const available = frame.clientWidth - 4;
 			if (available <= 0) return;
 			wordText.style.removeProperty("font-size");
+			if (getComputedStyle(wordText).whiteSpace !== "nowrap") return;
 			const width = wordText.offsetWidth;
 			if (width > available) {
 				const baseSize = Number.parseFloat(getComputedStyle(wordText).fontSize);
@@ -80,7 +81,7 @@ function FittedWordLabel({ word, language }: { word: string; language?: string }
 
 	return (
 		<span ref={label} className="absolute inset-x-[6%] bottom-[10%] grid min-h-[40%] place-items-center overflow-hidden rounded-sm border border-[#7c593b]/25 bg-[#fff9ed] font-extrabold leading-none tracking-tight text-[#302012]">
-			<span ref={text} lang={language} className="block w-max whitespace-nowrap text-[clamp(0.6875rem,2.9vw,1.05rem)]">{word}</span>
+			<span ref={text} lang={language} className="block w-full px-px py-0.5 text-[0.6875rem] wrap-anywhere sm:w-max sm:p-0 sm:text-[clamp(0.6875rem,2.9vw,1.05rem)] sm:whitespace-nowrap">{word}</span>
 		</span>
 	);
 }
@@ -94,6 +95,7 @@ export function WordCard({
 	matchTile,
 	motion,
 	onSelect,
+	onInspect,
 	children,
 }: {
 	word: string;
@@ -104,23 +106,31 @@ export function WordCard({
 	matchTile?: boolean;
 	motion?: "pending" | "revealed";
 	onSelect?: () => void;
+	onInspect?: () => void;
 	children?: ReactNode;
 }) {
 	const faceStyle = face.state === "hidden"
 		? matchTile ? "bg-linear-to-br from-[#fae7c7] to-[#edcf9d] text-[#302012]" : "bg-paper text-ink"
 		: (face.state === "key" ? keyStyle : identityStyle)[face.identity];
-	const dimensions = matchTile ? "aspect-[3/2] self-start" : "min-h-12";
+	const dimensions = matchTile ? "min-h-11 aspect-[3/2] self-start" : "min-h-12";
 	const border = selected ? "border-info ring-2 ring-inset ring-info"
 		: matchTile && face.state === "hidden" ? "border-[#b99565]" : "border-line";
 	const className = `relative flex min-w-0 w-full flex-col items-center justify-center overflow-hidden rounded-lg border px-1 py-1.5 text-center shadow-sm ${dimensions} ${border} ${faceStyle} ${motion === "pending" ? "codenames-tile-pending z-10" : ""}`;
+	const description = face.state === "hidden" ? word : `${word} · ${face.label}`;
+	const buttonStyle = "touch-manipulation enabled:cursor-pointer enabled:hover:border-info focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-info";
 	if (matchTile && face.state === "revealed") {
-		return (
-			<img
-				src={artwork[face.identity][face.variant ?? 0]}
-				alt={`${word} · ${face.label}`}
-				title={word}
-				className={`aspect-[3/2] w-full self-start rounded-lg object-cover shadow-sm ${selected ? "outline-2 -outline-offset-2 outline-info" : ""} ${motion === "revealed" ? "codenames-tile-revealed" : ""}`}
-			/>
+		const artworkStyle = "absolute inset-0 size-full object-cover";
+		const revealStyle = `${className} ${motion === "revealed" ? "codenames-tile-revealed" : ""}`;
+		const src = artwork[face.identity][face.variant ?? 0];
+		return onInspect ? (
+			<button type="button" aria-haspopup="dialog" aria-label={description} title={description}
+				className={`${revealStyle} ${buttonStyle}`} onClick={onInspect}>
+				<img src={src} alt="" className={artworkStyle} />
+			</button>
+		) : (
+			<div className={revealStyle}>
+				<img src={src} alt={description} title={description} className={artworkStyle} />
+			</div>
 		);
 	}
 	const content = matchTile ? (
@@ -154,13 +164,16 @@ export function WordCard({
 		</>
 	);
 
-	return onSelect && face.state !== "revealed" ? (
+	return onSelect || onInspect ? (
 		<button
 			type="button"
-			className={`${className} enabled:cursor-pointer enabled:hover:border-info focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-info`}
+			className={`${className} ${buttonStyle}`}
 				disabled={disabled}
-			aria-pressed={selected}
-			onClick={onSelect}
+			aria-label={description}
+			aria-pressed={onSelect ? selected : undefined}
+			aria-haspopup={onInspect ? "dialog" : undefined}
+			title={description}
+			onClick={onSelect ?? onInspect}
 		>
 			{content}
 		</button>

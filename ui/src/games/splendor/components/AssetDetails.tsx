@@ -1,7 +1,11 @@
+import { GamePieceDetailsDialog } from '../../../components/GamePieceDetailsDialog'
+import { translateRoom } from '../../../i18n/roomText'
+import type { Language } from '../../../i18n/translations'
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 
-export function AssetDetails({ children, label, details, size = 'regular', onActivate, wrapperClassName = '', motionKey }: {
+export function AssetDetails({ children, language, label, details, size = 'regular', onActivate, wrapperClassName = '', motionKey }: {
   children: ReactNode
+  language: Language
   label: string
   details?: ReactNode
   size?: 'regular' | 'large'
@@ -13,7 +17,8 @@ export function AssetDetails({ children, label, details, size = 'regular', onAct
   const trigger = useRef<HTMLButtonElement>(null)
   const panel = useRef<HTMLDivElement>(null)
   const [openBy, setOpenBy] = useState<'hover' | 'focus' | null>(null)
-  const open = openBy !== null
+  const [detailsOpen, setDetailsOpen] = useState(false)
+  const open = openBy !== null && !detailsOpen
 
   useLayoutEffect(() => {
     const button = trigger.current
@@ -65,7 +70,7 @@ export function AssetDetails({ children, label, details, size = 'regular', onAct
         className={`inline-flex w-full min-w-0 rounded-lg border-0 bg-transparent p-0 text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-blue ${onActivate ? 'cursor-pointer' : 'cursor-help'}`}
         aria-label={label}
         aria-describedby={details ? id : undefined}
-        aria-haspopup={onActivate ? 'dialog' : undefined}
+        aria-haspopup="dialog"
         onPointerEnter={(event) => {
           if (event.pointerType !== 'touch') setOpenBy('hover')
         }}
@@ -73,20 +78,14 @@ export function AssetDetails({ children, label, details, size = 'regular', onAct
           if (event.pointerType !== 'touch') setOpenBy('hover')
         }}
         onPointerLeave={() => setOpenBy((current) => current === 'hover' ? null : current)}
-        onPointerUp={(event) => {
-          if (onActivate || event.pointerType !== 'touch') return
-          event.currentTarget.focus({ preventScroll: true })
-          setOpenBy('focus')
-        }}
         onFocus={(event) => {
           if (event.currentTarget.matches(':focus-visible')) setOpenBy('focus')
         }}
         onBlur={() => setOpenBy((current) => current === 'focus' ? null : current)}
-        onClick={(event) => {
-          if (onActivate) {
-            setOpenBy(null)
-            onActivate()
-          } else if (event.detail === 0) setOpenBy('focus')
+        onClick={() => {
+          setOpenBy(null)
+          if (onActivate) onActivate()
+          else setDetailsOpen(true)
         }}
       >
         {children}
@@ -105,6 +104,11 @@ export function AssetDetails({ children, label, details, size = 'regular', onAct
         <strong>{label}</strong>
         {details}
       </div>
+      {detailsOpen && (
+        <GamePieceDetailsDialog title={label} closeLabel={translateRoom(language, 'close')} onClose={() => setDetailsOpen(false)}>
+          {details}
+        </GamePieceDetailsDialog>
+      )}
     </div>
   )
 }

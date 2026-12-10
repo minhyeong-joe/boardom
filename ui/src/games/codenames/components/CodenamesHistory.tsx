@@ -23,7 +23,7 @@ export function CodenamesHistory({ game, language }: { game: CodenamesGameView; 
   }, [game.matchId])
 
   return (
-    <ol ref={log} className="m-0 grid max-h-[min(55dvh,24rem)] list-none gap-1.5 overflow-auto p-3 text-sm">
+    <ol ref={log} className="m-0 grid min-h-0 max-h-[min(55dvh,24rem)] list-none gap-1.5 overflow-auto overscroll-contain p-3 text-sm">
       {game.history.map((entry, index) => {
         let content: ReactNode
         let style = 'border-line bg-surface text-ink'

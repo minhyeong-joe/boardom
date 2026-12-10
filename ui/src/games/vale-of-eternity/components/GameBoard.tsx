@@ -1,3 +1,4 @@
+import { useId, useRef } from "react";
 import type {
 	FamilyZone,
 	Family,
@@ -142,7 +143,7 @@ function ZoneCard({
 				{isClaimed && (
 					<>
 						<div className="absolute inset-0 rounded bg-black/45 pointer-events-none" />
-						<div className="absolute bottom-1 right-1 z-10 rounded-full ring-2 ring-white/70 shadow-lg">
+						<div className="pointer-events-none absolute bottom-1 left-1 z-10 rounded-full ring-2 ring-white/70 shadow-lg">
 							<MiniAvatar color={claimedBy} size={(TOKEN_SIZE - 6) * 2} />
 						</div>
 					</>
@@ -154,7 +155,7 @@ function ZoneCard({
 				<button
 					type="button"
 					onClick={() => onClaim(card)}
-					className="w-full text-xs font-bold py-1.5 rounded-md bg-action-gold hover:bg-action-gold-hover text-white transition-colors cursor-pointer mt-1"
+					className="min-h-11 w-full text-xs font-bold py-1.5 sm:min-h-0 rounded-md bg-action-gold hover:bg-action-gold-hover text-white transition-colors cursor-pointer mt-1"
 				>
 					{t("claim")}
 				</button>
@@ -169,7 +170,7 @@ function ZoneCard({
 							e.stopPropagation();
 							onSell(card);
 						}}
-						className="w-full text-xs font-bold py-1.5 rounded-md bg-action-gold hover:bg-action-gold-hover text-white transition-colors cursor-pointer"
+						className="min-h-11 w-full text-xs font-bold py-1.5 sm:min-h-0 rounded-md bg-action-gold hover:bg-action-gold-hover text-white transition-colors cursor-pointer"
 					>
 						{t("sell")}
 					</button>
@@ -179,7 +180,7 @@ function ZoneCard({
 							e.stopPropagation();
 							onTame(card);
 						}}
-						className="w-full text-xs font-bold py-1.5 rounded-md bg-action-blue hover:bg-action-blue-hover text-white transition-colors cursor-pointer"
+						className="min-h-11 w-full text-xs font-bold py-1.5 sm:min-h-0 rounded-md bg-action-blue hover:bg-action-blue-hover text-white transition-colors cursor-pointer"
 					>
 						{t("tame")}
 					</button>
@@ -226,7 +227,17 @@ export function GameBoard({
 	onTame,
 }: GameBoardProps) {
 	/** Build a lookup: cardId → PlayerColor using boardMarkers + players array */
-	const { lang, t } = useI18n();
+	const { lang, t, familyName } = useI18n();
+	const track = useRef<HTMLDivElement>(null);
+	const boardId = useId();
+	const boardLabel = lang === "ko" ? "게임 보드" : "Game board";
+
+	function revealZone(zone: Family | "draw" | "discard") {
+		const scroller = track.current;
+		const target = scroller?.querySelector<HTMLElement>(`[data-zone="${zone}"]`);
+		if (!scroller || !target) return;
+		scroller.scrollLeft += target.getBoundingClientRect().left - scroller.getBoundingClientRect().left - 4;
+	}
 	const markerColors = new Map<number, PlayerColor>();
 	for (const [cidStr, uid] of Object.entries(boardMarkers)) {
 		const p = players.find((pl) => pl.id === uid);
@@ -246,14 +257,25 @@ export function GameBoard({
 	return (
 		<>
 			<div className="vale-game-board vale-board-area vale-game-surface min-w-0 max-w-full bg-surface/50 backdrop-blur-sm rounded-lg border border-line/50 px-2.5 py-3">
+				<div className="vale-board-navigation" role="group" aria-label={boardLabel}>
+					<button type="button" aria-controls={boardId} onClick={() => revealZone("draw")}>{t("draw")}</button>
+					{zones.map(({ family }) => (
+						<button key={family} type="button" aria-controls={boardId} onClick={() => revealZone(family)} className="capitalize">
+							{familyName(family)}
+						</button>
+					))}
+					<button type="button" aria-controls={boardId} onClick={() => revealZone("discard")}>{t("discard")}</button>
+				</div>
 				<div
-					className="flex min-w-0 items-stretch gap-1.5 overflow-x-auto pr-2 focus-visible:outline-offset-[-2px]"
+					ref={track}
+					id={boardId}
+					className="vale-board-track flex min-w-0 items-stretch gap-1.5 overflow-x-auto px-1 py-1 focus-visible:outline-offset-[-2px]"
 					role="region"
-					aria-label={lang === "ko" ? "게임 보드" : "Game board"}
+					aria-label={boardLabel}
 					tabIndex={0}
 				>
 					{/* Draw pile */}
-					<div className="flex flex-col items-center justify-center gap-1.5 flex-shrink-0">
+					<div data-zone="draw" className="flex flex-col items-center justify-center gap-1.5 flex-shrink-0">
 						<span className="text-muted text-[10px] uppercase tracking-widest">
 							{t("draw")}
 						</span>
@@ -283,6 +305,7 @@ export function GameBoard({
 						{zones.map((zone) => (
 							<div
 								key={zone.family}
+								data-zone={zone.family}
 								className="flex flex-col items-center gap-1.5 flex-shrink-0"
 							>
 								{/* Header centred over the card row */}
@@ -334,7 +357,7 @@ export function GameBoard({
 					<div className="w-px bg-raised/50 self-stretch flex-shrink-0" />
 
 					{/* Discard pile */}
-					<div className="flex flex-col items-center justify-center gap-1.5 flex-shrink-0">
+					<div data-zone="discard" className="flex flex-col items-center justify-center gap-1.5 flex-shrink-0">
 						<span className="text-muted text-[10px] uppercase tracking-widest">
 							{t("discard")}
 						</span>

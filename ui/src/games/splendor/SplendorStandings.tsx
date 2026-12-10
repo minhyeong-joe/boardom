@@ -33,7 +33,7 @@ export default function SplendorStandings({ players, language }: { players: Sple
               {details.claimedNobles.map((noble, index) => 'id' in noble ? (
                 <NoblePiece key={noble.id} noble={noble} language={language} className="w-12 rounded-md sm:w-16" />
               ) : (
-                <AssetDetails key={index} label={labels.legacyArtwork} details={(
+                <AssetDetails language={language} key={index} label={labels.legacyArtwork} details={(
                   <div className="mt-2 grid gap-1">
                     <span>{text.prestige} {noble.prestigePoints}</span>
                     <span>{text.requirements}</span>

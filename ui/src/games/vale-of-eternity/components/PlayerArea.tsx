@@ -297,7 +297,7 @@ function CardTile({
 								e.stopPropagation();
 								onAction?.();
 							}}
-							className={`w-full text-xs font-bold py-1.5 rounded-md ${actionClass} text-white transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed`}
+							className={`min-h-11 w-full text-xs font-bold py-1.5 sm:min-h-0 rounded-md ${actionClass} text-white transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed`}
 						>
 							{actionDestructive && (
 								<Trash2 aria-hidden="true" size={14} className="inline-block mr-1.5" />
@@ -311,7 +311,7 @@ function CardTile({
 								e.stopPropagation();
 								onSecondary?.();
 							}}
-							className={`w-full text-xs font-bold py-1.5 rounded-md ${secondaryClass} text-ink transition-colors cursor-pointer`}
+							className={`min-h-11 w-full text-xs font-bold py-1.5 sm:min-h-0 rounded-md ${secondaryClass} text-ink transition-colors cursor-pointer`}
 						>
 							{secondaryLabel}
 						</button>
@@ -378,7 +378,7 @@ function EndTurnControl({ onEndTurn }: { onEndTurn?: () => void }) {
 			<button
 				type="button"
 				onClick={() => setConfirm(true)}
-				className="ml-auto shrink-0 self-center cursor-pointer rounded-lg border border-green-500/70 bg-action-green px-4 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-action-green-hover"
+				className="min-h-11 ml-auto shrink-0 self-center cursor-pointer rounded-lg border border-green-500/70 bg-action-green px-4 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-action-green-hover"
 			>
 				{t("endTurn")}
 			</button>
@@ -448,13 +448,13 @@ function FullPlayerArea({
             `}
 		>
 			{/* Header */}
-			<div className="flex items-center gap-3">
+			<div className="flex flex-wrap items-center gap-2 sm:gap-3">
 				<PlayerProfileTrigger onOpen={onOpenProfile} label={player.username} className="flex shrink-0">
 					<ValePlayerAvatar player={player} size={46} />
 				</PlayerProfileTrigger>
-				<div className="flex flex-col gap-0.5">
+				<div className="flex min-w-0 flex-1 flex-col gap-0.5">
 					<div className="flex items-center gap-2 flex-wrap">
-						<PlayerProfileTrigger onOpen={onOpenProfile} className="text-ink font-bold">{player.username}</PlayerProfileTrigger>
+						<PlayerProfileTrigger onOpen={onOpenProfile} className="text-ink font-bold wrap-anywhere">{player.username}</PlayerProfileTrigger>
 						{isIdle && <IdleIndicator label={t("memberIdle")} />}
 						{gameStatus === "waiting" &&
 							(isHost ? (
@@ -487,7 +487,7 @@ function FullPlayerArea({
 							</span>
 						)}
 					</div>
-					<div className="flex items-center gap-3">
+					<div className="flex flex-wrap items-center gap-x-3 gap-y-1">
 						<span
 							className="text-muted text-sm font-semibold"
 							data-anim={`score-${player.id}`}
@@ -509,7 +509,7 @@ function FullPlayerArea({
 			</div>
 
 			{/* Cards area — both sections fill width evenly */}
-			<div className="flex gap-4">
+			<div className="flex flex-col gap-3 sm:flex-row sm:gap-4">
 				{/* Summoned / area cards */}
 				<div className="flex flex-col gap-1.5 flex-1 min-w-0">
 					<span className="text-muted text-xs font-medium">
@@ -557,7 +557,7 @@ function FullPlayerArea({
 					)}
 				</div>
 
-				<div className="w-px bg-interactive/50 self-stretch" />
+				<div className="h-px self-stretch bg-interactive/50 sm:h-auto sm:w-px" />
 
 				{/* Hand (visible to self) */}
 				<div
