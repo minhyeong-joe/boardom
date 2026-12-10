@@ -1,4 +1,4 @@
-import { Settings, X, Lock, Info } from "lucide-react";
+import { ChevronDown, Settings, X, Lock, Info } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -40,15 +40,18 @@ type SettingsLabel =
 	| "save"
 	| "create";
 
-export interface RoomSettingsDialogProps {
+export interface RoomSettingsDialogProps<FirstTurn extends string = Mode> {
 	t: (key: SettingsLabel) => string;
-	firstPlayerOptions: { value: Mode; label: string; description: string }[];
+	firstPlayerOptions: { value: FirstTurn; label: string; description: string }[];
+	defaultFirstPlayerMode?: FirstTurn;
+	playerCounts?: readonly number[];
+	playerCountDropdown?: boolean;
 	minimumPlayersLabel: (count: number) => string;
 	pending?: boolean;
 	disableSubmit?: boolean;
 	error?: string;
 	/** Current room configuration pre-fills the form */
-	currentSettings?: RoomSettings;
+	currentSettings?: Omit<RoomSettings, "firstPlayerMode"> & { firstPlayerMode: FirstTurn };
 	isPrivate?: boolean;
 	defaultRoomName?: string; // used only in create mode, ignored if currentSettings is provided
 	/** Minimum allowed maxPlayers (= current number of players in-room) */
@@ -56,12 +59,15 @@ export interface RoomSettingsDialogProps {
 	spectators?: { userId: string; displayName: string; avatarId: string }[];
 	isSpectator?: boolean;
 	onClose: () => void;
-	onSave: (data: RoomSettings, confirmRemoveSpectators?: boolean) => void;
+	onSave: (data: Omit<RoomSettings, "firstPlayerMode"> & { firstPlayerMode: FirstTurn }, confirmRemoveSpectators?: boolean) => void;
 }
 
-export function RoomSettingsDialog({
+export function RoomSettingsDialog<FirstTurn extends string = Mode>({
 	t,
 	firstPlayerOptions,
+	defaultFirstPlayerMode,
+	playerCounts = [2, 3, 4],
+	playerCountDropdown = false,
 	minimumPlayersLabel,
 	pending = false,
 	disableSubmit = false,
@@ -74,7 +80,7 @@ export function RoomSettingsDialog({
 	isSpectator = false,
 	onClose,
 	onSave,
-}: RoomSettingsDialogProps) {
+}: RoomSettingsDialogProps<FirstTurn>) {
 	const titleId = useId();
 	const switchLabelId = useId();
 	const roomNameId = useId();
@@ -95,14 +101,20 @@ export function RoomSettingsDialog({
 		control,
 		setValue,
 		formState: { errors },
-	} = useForm<RoomSettings>({
-		resolver: zodResolver(roomSettingsSchema),
+	} = useForm({
+		resolver: zodResolver(roomSettingsSchema.extend({
+			maxPlayers: z.number().refine((count) => playerCounts.includes(count) && count >= (minPlayers ?? 0)),
+			firstPlayerMode: z.string().pipe(
+				z.custom<FirstTurn>((mode) => firstPlayerOptions.some(({ value }) => value === mode)),
+			),
+		})),
 		defaultValues: {
 			name: currentSettings?.name || defaultRoomName || "",
 			password: "",
-			maxPlayers: currentSettings?.maxPlayers || 4,
+			maxPlayers: currentSettings?.maxPlayers ?? playerCounts[playerCounts.length - 1],
 			allowSpectators: currentSettings?.allowSpectators ?? true,
-			firstPlayerMode: currentSettings?.firstPlayerMode ?? "rotating",
+			firstPlayerMode: currentSettings?.firstPlayerMode ?? defaultFirstPlayerMode
+				?? firstPlayerOptions.find(({ value }) => value === "rotating")?.value ?? firstPlayerOptions[0]?.value,
 		},
 	});
 
@@ -116,7 +128,7 @@ export function RoomSettingsDialog({
 	};
 
 	const saveSettings = (
-		data: RoomSettings,
+		data: Omit<RoomSettings, "firstPlayerMode"> & { firstPlayerMode: FirstTurn },
 		confirmRemoveSpectators: boolean,
 	) => {
 		onSave(
@@ -260,7 +272,7 @@ export function RoomSettingsDialog({
 						className="mb-2 block text-sm font-medium text-muted"
 					>
 						{t("maxPlayers")}
-						{minPlayers && minPlayers > 2 && (
+						{minPlayers !== undefined && playerCounts.some((count) => count < minPlayers) && (
 							<span className="ml-2 text-xs text-muted font-normal">
 								{minimumPlayersLabel(minPlayers)}
 							</span>
@@ -269,13 +281,30 @@ export function RoomSettingsDialog({
 					<Controller
 						name="maxPlayers"
 						control={control}
-						render={({ field }) => (
+						render={({ field }) => playerCountDropdown ? (
+							<div className="relative">
+								<select
+									aria-labelledby={maxPlayersLabelId}
+									name={field.name}
+									ref={field.ref}
+									onBlur={field.onBlur}
+									value={field.value}
+									onChange={(event) => field.onChange(Number(event.target.value))}
+									className="w-full appearance-none rounded-lg border border-field-line bg-field py-2 pr-9 pl-3 text-sm text-ink"
+								>
+									{playerCounts.map((count) => (
+										<option key={count} value={count} disabled={count < (minPlayers ?? 0)}>{count}</option>
+									))}
+								</select>
+								<ChevronDown size={16} aria-hidden="true" className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-muted" />
+							</div>
+						) : (
 							<div
 								role="group"
 								aria-labelledby={maxPlayersLabelId}
 								className="flex gap-2"
 							>
-								{[2, 3, 4].map((n) => {
+								{playerCounts.map((n) => {
 									const disabled = minPlayers && n < minPlayers ? true : false;
 									return (
 										<button

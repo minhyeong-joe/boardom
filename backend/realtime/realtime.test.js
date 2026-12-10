@@ -14,6 +14,7 @@ import { SPLENDOR_GAME_ID } from '../games/splendor/results.js'
 import { splendorRooms } from '../games/splendor/rooms.js'
 import { SplendorGameEvents } from '../../shared/splendor-game.mjs'
 import { SPLENDOR_START_EVENT } from '../../shared/splendor-room.mjs'
+import { CODENAMES_GAME_ID } from '../../shared/codenames-room.mjs'
 import { ChatEvents, GameEvents, LobbyEvents, RoomEvents } from '../games/vale-of-eternity/socket/contracts.js'
 import { VALE_GAME_ID } from '../games/vale-of-eternity/socket/game-id.js'
 import { createGame, getGame } from '../games/vale-of-eternity/socket/store/game.js'
@@ -81,6 +82,45 @@ async function connect(socket) {
 function request(socket, event, payload) {
   return socket.timeout(1_500).emitWithAck(event, payload)
 }
+
+test('Codenames lists, joins, and updates live rooms with its own settings', { timeout: 8_000 }, async (t) => {
+  const { newClient } = await startServer(t, {
+    resolveIdentity(socket) {
+      const userId = socket.handshake.auth.ticket
+      return { userId, displayName: userId }
+    },
+  })
+  const open = (ticket) => connect(newClient(`/${CODENAMES_GAME_ID}`, { auth: { ticket } }))
+  const host = await open('codenames-host')
+  const guest = await open('codenames-guest')
+  const settings = { name: 'Codenames room', maxPlayers: 7, firstPlayerMode: 'blue-first' }
+  assert.equal((await request(host, RoomEvents.CREATE, { ...settings, maxPlayers: 3 })).code, 'INVALID_PAYLOAD')
+  assert.equal((await request(host, RoomEvents.CREATE, { ...settings, firstPlayerMode: 'rotating' })).code, 'INVALID_PAYLOAD')
+
+  const listed = receive(guest, LobbyEvents.ROOM_ADDED)
+  const created = await request(host, RoomEvents.CREATE, { ...settings, isPublic: false, password: 'private room' })
+  assert.equal(created.ok, true)
+  const { id: roomId } = created.roomDetail
+  const info = await listed
+  assert.equal(info.maxPlayers, 7)
+  assert.equal(info.firstPlayerMode, 'blue-first')
+  assert.equal('password' in info, false)
+  assert.equal('pace' in info, false)
+
+  assert.equal((await request(guest, RoomEvents.JOIN, { roomId, password: 'wrong' })).code, 'WRONG_PASSWORD')
+  const joined = await request(guest, RoomEvents.JOIN, { roomId, password: 'private room' })
+  assert.equal(joined.roomDetail.players.length, 2)
+  assert.equal((await request(guest, RoomEvents.UPDATE, { roomId, maxPlayers: 8 })).code, 'NOT_HOST')
+
+  const updated = receive(guest, RoomEvents.UPDATED)
+  assert.equal((await request(host, RoomEvents.UPDATE, { roomId, maxPlayers: 8, firstPlayerMode: 'red-first' })).ok, true)
+  const { roomDetail } = await updated
+  assert.equal(roomDetail.maxPlayers, 8)
+  assert.equal(roomDetail.firstPlayerMode, 'red-first')
+  assert.equal((await request(guest, RoomEvents.RESUME, { roomId })).ok, true)
+  await request(guest, RoomEvents.LEAVE, { roomId })
+  await request(host, RoomEvents.LEAVE, { roomId })
+})
 
 test('room sessions follow the current connection without taking over a live tab', { timeout: 8_000 }, async (t) => {
   const { newClient } = await startServer(t, {

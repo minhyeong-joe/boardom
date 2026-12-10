@@ -18,6 +18,9 @@ export function createRoomHandlers(store, {
 	handleGameDeparture = () => undefined,
 	notifyExpired = (socket, room) => socket.emit(RoomEvents.LEFT, { roomId: room.id }),
 	onRoomJoin,
+	acknowledgeUpdates = false,
+	minPlayers = 2,
+	maxPlayers: playerLimit = 4,
 } = {}) {
 	const {
 		createRoom, getRoom, getAllRooms, addPlayer, addSpectator, removePlayer, updateRoom,
@@ -246,37 +249,38 @@ export function createRoomHandlers(store, {
 	 * @param {import("socket.io").Socket} socket
 
 	 */
-	function handleRoomUpdate(io, socket, payload) {
+	function handleRoomUpdate(io, socket, payload, response) {
+		const acknowledge = acknowledgeUpdates ? response : undefined;
 		const { roomId } = payload ?? {};
 		const { userId } = socket.data;
 
 		const room = getRoom(roomId);
 		if (!room) {
-			return socket.emit(RoomEvents.ERROR, {
+			return reply(socket, acknowledge, RoomEvents.ERROR, {
 				code: "ROOM_NOT_FOUND",
 				message: "Room not found",
 			});
 		}
 		if (room.hostUserId !== userId || room.hostSocketId !== socket.id) {
-			return socket.emit(RoomEvents.ERROR, {
+			return reply(socket, acknowledge, RoomEvents.ERROR, {
 				code: "NOT_HOST",
 				message: "Only the host can update room settings",
 			});
 		}
 		if (room.status !== "waiting") {
-			return socket.emit(RoomEvents.ERROR, {
+			return reply(socket, acknowledge, RoomEvents.ERROR, {
 				code: "GAME_IN_PROGRESS",
 				message: "Cannot change settings while a game is in progress",
 			});
 		}
 		const settings = parseSettings(payload ?? {}, room);
 		if (!settings || (settings.name !== undefined && typeof settings.name !== "string")) {
-			return socket.emit(RoomEvents.ERROR, { code: "INVALID_PAYLOAD", message: "Invalid room settings" });
+			return reply(socket, acknowledge, RoomEvents.ERROR, { code: "INVALID_PAYLOAD", message: "Invalid room settings" });
 		}
 		const { name, pace, firstPlayerMode, isPrivate, maxPlayers, password, allowSpectators, confirmRemoveSpectators } = settings;
 
 		if (maxPlayers !== undefined && maxPlayers < room.players.length) {
-			return socket.emit(RoomEvents.ERROR, {
+			return reply(socket, acknowledge, RoomEvents.ERROR, {
 				code: "MAX_PLAYERS_TOO_LOW",
 				message: `maxPlayers cannot be less than the current player count (${room.players.length})`,
 			});
@@ -284,10 +288,10 @@ export function createRoomHandlers(store, {
 
 		if (allowSpectators === false && room.spectators.length) {
 			if (room.spectators.some((member) => member.userId === userId)) {
-				return socket.emit(RoomEvents.ERROR, { code: "HOST_MUST_PLAY", message: "Switch to Play before disabling spectators." });
+				return reply(socket, acknowledge, RoomEvents.ERROR, { code: "HOST_MUST_PLAY", message: "Switch to Play before disabling spectators." });
 			}
 			if (confirmRemoveSpectators !== true) {
-				return socket.emit(RoomEvents.ERROR, { code: "CONFIRM_REMOVE_SPECTATORS", message: "Confirm removal of all spectators." });
+				return reply(socket, acknowledge, RoomEvents.ERROR, { code: "CONFIRM_REMOVE_SPECTATORS", message: "Confirm removal of all spectators." });
 			}
 			const removedSpectators = room.spectators;
 			for (const spectator of removedSpectators) {
@@ -308,7 +312,7 @@ export function createRoomHandlers(store, {
 
 		const clampedMaxPlayers =
 			maxPlayers !== undefined
-				? Math.min(Math.max(Number(maxPlayers), 2), 4)
+				? Math.min(Math.max(Number(maxPlayers), minPlayers), playerLimit)
 				: undefined;
 
 		updateRoom(roomId, {
@@ -325,6 +329,7 @@ export function createRoomHandlers(store, {
 		io.to("lobby").emit(LobbyEvents.ROOM_UPDATED, toRoomInfo(room));
 
 		logSocketEvent(RoomEvents.UPDATE, { roomId, userId });
+		if (typeof acknowledge === "function") acknowledge({ ok: true });
 	}
 
 	/**

@@ -100,8 +100,8 @@ export function registerRoomSockets(io, {
 		socket.on(RoomEvents.VOTE_CAST, (payload, acknowledge) =>
 			handleVoteCast(io, socket, payload, acknowledge),
 		);
-		socket.on(RoomEvents.UPDATE, (payload) =>
-			handleRoomUpdate(io, socket, payload),
+		socket.on(RoomEvents.UPDATE, (payload, acknowledge) =>
+			handleRoomUpdate(io, socket, payload, acknowledge),
 		);
 		socket.on(RoomEvents.SET_ROLE, (payload) =>
 			handleRoomRole(io, socket, payload),

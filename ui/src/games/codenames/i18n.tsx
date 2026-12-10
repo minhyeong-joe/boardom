@@ -1,5 +1,58 @@
 import type { Language } from "../../i18n/translations";
+import type { CodenamesFirstTurn } from "../../../../shared/codenames-room.mjs";
 import type { CardIdentity } from "./components/WordCard";
+
+export const codenamesLobbyText = {
+	en: {
+		firstPlayerMode: "First turn",
+		firstPlayerModeHelp: "How the starting team is chosen",
+		firstTurns: {
+			"red-first": { label: "Red first", description: "Red takes the first turn." },
+			"blue-first": { label: "Blue first", description: "Blue takes the first turn." },
+			randomized: { label: "Randomized", description: "Either team can take the first turn." },
+		},
+		leaveQuestion: "Leave this room?",
+		errors: {
+			WRONG_PASSWORD: "Incorrect room password.",
+			ROOM_NOT_FOUND: "This room is no longer available.",
+			ROOM_FULL: "This room is full.",
+			NOT_IN_ROOM: "Your place in this room is no longer available.",
+			ROOM_MEMBERSHIP_UNAVAILABLE: "If you’re in another room, leave it before joining this one.",
+			INVALID_PAYLOAD: "Check the room settings and try again.",
+			default: "The room request could not be completed.",
+		},
+	},
+	ko: {
+		firstPlayerMode: "선공 팀",
+		firstPlayerModeHelp: "선공 팀을 정하는 방법",
+		firstTurns: {
+			"red-first": { label: "빨간 팀 선공", description: "빨간 팀이 먼저 시작합니다." },
+			"blue-first": { label: "파란 팀 선공", description: "파란 팀이 먼저 시작합니다." },
+			randomized: { label: "무작위", description: "선공 팀을 무작위로 정합니다." },
+		},
+		leaveQuestion: "이 방에서 나가시겠어요?",
+		errors: {
+			WRONG_PASSWORD: "방 비밀번호가 올바르지 않습니다.",
+			ROOM_NOT_FOUND: "더 이상 이용할 수 없는 방입니다.",
+			ROOM_FULL: "이 방은 인원이 가득 찼습니다.",
+			NOT_IN_ROOM: "더 이상 이 방에 참가하고 있지 않습니다.",
+			ROOM_MEMBERSHIP_UNAVAILABLE: "다른 방에 참가 중이라면 먼저 나가 주세요.",
+			INVALID_PAYLOAD: "방 설정을 확인하고 다시 시도해 주세요.",
+			default: "방 요청을 완료하지 못했습니다.",
+		},
+	},
+} satisfies Record<Language, {
+	firstPlayerMode: string;
+	firstPlayerModeHelp: string;
+	firstTurns: Record<CodenamesFirstTurn, { label: string; description: string }>;
+	leaveQuestion: string;
+	errors: Record<string, string> & { default: string };
+}>;
+
+export function codenamesRoomError(language: Language, code: string) {
+	const errors: Record<string, string> = codenamesLobbyText[language].errors;
+	return errors[code] ?? errors.default;
+}
 
 export const codenamesText = {
 	en: {
@@ -16,7 +69,7 @@ export const codenamesRules = {
 		setup: "Set up the game",
 		setupText: [
 			"Join Red or Blue. You’ll need 4–8 players, with at least two on each team. Volunteer if you’d like to be spymaster. Each team’s spymaster is chosen at random from its volunteers, or from the whole team if no one volunteers. Everyone else plays as an operative.",
-			"You’ll see 25 word cards in a 5 × 5 grid. One team starts at random and has 9 agents to find. The other team has 8. The remaining cards hide 7 bystanders and 1 assassin.",
+			"You’ll see 25 word cards in a 5 × 5 grid. The room’s first-turn setting decides which team starts. The starting team has 9 agents to find and the other team has 8. The remaining cards hide 7 bystanders and 1 assassin.",
 			"If you’re a spymaster, you can see who’s behind every word. If you’re an operative or spectator, you’ll learn a card’s identity when it’s revealed.",
 		],
 		clues: "Give a clue",
@@ -54,7 +107,7 @@ export const codenamesRules = {
 		setup: "팀 구성과 준비",
 		setupText: [
 			"4~8명이 빨간 팀과 파란 팀으로 나뉩니다. 각 팀에는 최소 2명이 필요합니다. 팀장을 맡고 싶다면 지원하세요. 각 팀의 팀장은 지원자 중 무작위로 정해지며, 지원자가 없으면 팀 전체에서 한 명을 뽑습니다. 나머지는 팀원으로 플레이합니다.",
-			"보드에는 단어 카드 25장이 5 × 5로 놓여 있습니다. 무작위로 정해진 선공 팀은 요원 9명, 상대 팀은 요원 8명을 찾아야 합니다. 나머지 카드에는 행인 7명과 암살자 1명이 숨어 있습니다.",
+			"보드에는 단어 카드 25장이 5 × 5로 놓여 있습니다. 방 설정에 따라 선공 팀이 정해집니다. 선공 팀은 요원 9명, 상대 팀은 요원 8명을 찾아야 합니다. 나머지 카드에는 행인 7명과 암살자 1명이 숨어 있습니다.",
 			"팀장은 모든 단어 카드의 정체를 볼 수 있습니다. 팀원과 관전자는 카드가 공개될 때 정체를 알 수 있습니다.",
 		],
 		clues: "힌트 주기",
