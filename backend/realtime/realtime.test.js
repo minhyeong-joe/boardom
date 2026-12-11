@@ -26,6 +26,7 @@ import AuthSession from '../models/AuthSession.js'
 import CompletedMatch from '../models/CompletedMatch.js'
 import User from '../models/User.js'
 import { authRouter } from '../routes/authRoutes.js'
+import { roomPreviewRouter } from '../routes/roomPreviewRoutes.js'
 import { attachGameSockets, removeGameAccount, updateGameAvatar } from './index.js'
 import { acquireRoomMembership, outsideRoomFilter } from './room-membership.js'
 import { findRoomPeer } from './room-profile.js'
@@ -37,6 +38,7 @@ async function startServer(t, { socketAccess, acquireMembership = null, ...optio
   app.locals.authOrigin = options.uiOrigin
   app.locals.socketAccess = socketAccess
   app.use('/api/auth', authRouter)
+  app.use('/api/rooms', roomPreviewRouter)
   const httpServer = createServer(app)
   const io = attachGameSockets(httpServer, {
     resolveIdentity: socketAccess?.resolveIdentity,
@@ -95,8 +97,46 @@ function request(socket, event, payload) {
   return socket.timeout(1_500).emitWithAck(event, payload)
 }
 
-test('room invites admit members without a password and stay out of public room data', { timeout: 8_000 }, async (t) => {
+test('room ownership transfers only from the current host to another room member', { timeout: 8_000 }, async (t) => {
   const { newClient } = await startServer(t, {
+    resolveIdentity(socket) {
+      const userId = socket.handshake.auth.ticket
+      return { userId, displayName: userId }
+    },
+  })
+  const open = (ticket) => connect(newClient(`/${SPLENDOR_GAME_ID}`, { auth: { ticket } }))
+  const [host, guest, outsider] = await Promise.all(['transfer-host', 'transfer-guest', 'transfer-outsider'].map(open))
+  const created = await request(host, RoomEvents.CREATE, { name: 'Transfer room', allowSpectators: true })
+  const { id: roomId } = created.roomDetail
+  assert.equal((await request(guest, RoomEvents.JOIN, { roomId })).ok, true)
+
+  const transfer = (socket, targetUserId) => request(socket, RoomEvents.TRANSFER_HOST, { roomId, targetUserId })
+  assert.equal((await transfer(guest, 'transfer-guest')).code, 'NOT_HOST')
+  assert.equal((await transfer(host, 'transfer-outsider')).code, 'TARGET_UNAVAILABLE')
+  assert.equal((await transfer(host, 'transfer-host')).code, 'TARGET_UNAVAILABLE')
+
+  const updated = receive(guest, RoomEvents.UPDATED)
+  const listed = receive(outsider, LobbyEvents.ROOM_UPDATED)
+  assert.equal((await transfer(host, 'transfer-guest')).ok, true)
+  const { roomDetail } = await updated
+  assert.equal(roomDetail.hostUserId, 'transfer-guest')
+  assert.equal(roomDetail.hostUsername, 'transfer-guest')
+  assert.deepEqual(roomDetail.players.map(({ userId, isReady }) => [userId, isReady]), [
+    ['transfer-host', false],
+    ['transfer-guest', true],
+  ])
+  assert.equal((await listed).hostUserId, 'transfer-guest')
+  assert.equal((await transfer(host, 'transfer-host')).code, 'NOT_HOST')
+
+  const updatedSettings = receive(host, RoomEvents.UPDATED)
+  guest.emit(RoomEvents.UPDATE, { roomId, name: 'Renamed by new host' })
+  assert.equal((await updatedSettings).roomDetail.name, 'Renamed by new host')
+  await request(guest, RoomEvents.LEAVE, { roomId })
+  await request(host, RoomEvents.LEAVE, { roomId })
+})
+
+test('room invites admit members without a password and stay out of public room data', { timeout: 8_000 }, async (t) => {
+  const { newClient, origin } = await startServer(t, {
     resolveIdentity(socket) {
       const userId = socket.handshake.auth.ticket
       return { userId, displayName: userId }
@@ -112,6 +152,11 @@ test('room invites admit members without a password and stay out of public room 
   assert.equal(typeof inviteToken, 'string')
   assert.notEqual(inviteToken, roomId)
   assert.equal('inviteToken' in await listed, false)
+  const previewUrl = `${origin}/api/rooms/${VALE_GAME_ID}/${roomId}/preview`
+  const preview = await fetch(previewUrl)
+  assert.equal(preview.status, 200)
+  assert.equal(preview.headers.get('cache-control'), 'no-store')
+  assert.deepEqual(await preview.json(), { name: 'Private room' })
 
   const other = await request(otherHost, RoomEvents.CREATE, { ...settings, name: 'Other private room' })
   assert.notEqual(other.roomDetail.inviteToken, inviteToken)
@@ -127,6 +172,7 @@ test('room invites admit members without a password and stay out of public room 
   assert.equal(invalidSwitch.code, 'INVALID_INVITE')
   assert.equal((await request(guest, RoomEvents.LEAVE, { roomId })).ok, true)
   assert.equal((await request(host, RoomEvents.LEAVE, { roomId })).ok, true)
+  assert.equal((await fetch(previewUrl)).status, 404)
   assert.equal((await request(guest, RoomEvents.JOIN, { roomId, inviteToken })).code, 'INVALID_INVITE')
   assert.equal((await request(otherHost, RoomEvents.LEAVE, { roomId: other.roomDetail.id })).ok, true)
 })
@@ -914,7 +960,7 @@ test('Splendor End Early vote resets the room without saving history', { timeout
   assert.deepEqual(saved, [])
 })
 
-test('Splendor kick votes require three seated players and agreement from everyone except the target', { timeout: 8_000 }, async (t) => {
+test('Splendor kick votes are limited to the waiting room and require unanimous agreement', { timeout: 8_000 }, async (t) => {
   const saved = []
   const { open, host, guest, roomId, join, start, state } = await splendorSocketRoom(t, {
     settings: { maxPlayers: 3 },
@@ -929,7 +975,27 @@ test('Splendor kick votes require three seated players and agreement from everyo
   const ready = receive(host, RoomEvents.UPDATED)
   third.emit(RoomEvents.READY)
   await ready
+
+  const lobbyBallot = receive(third, RoomEvents.VOTE_STATE)
+  assert.equal((await request(host, RoomEvents.VOTE_START, kick)).ok, true)
+  const { vote: lobbyVote } = await lobbyBallot
+  const cancelled = receive(third, RoomEvents.VOTE_STATE)
   await start()
+  assert.deepEqual(await cancelled, { roomId, vote: null })
+  assert.deepEqual(await request(third, RoomEvents.VOTE_CAST, { roomId, voteId: lobbyVote.id, yes: true }), unavailable)
+  assert.deepEqual(await request(host, RoomEvents.VOTE_START, kick), unavailable)
+  assert.equal((await state(host)).phase, 'action')
+
+  const endBallot = receive(guest, RoomEvents.VOTE_STATE)
+  assert.equal((await request(host, RoomEvents.VOTE_START, { roomId, kind: 'end-early' })).ok, true)
+  const { vote: endVote } = await endBallot
+  const endCast = { roomId, voteId: endVote.id, yes: true }
+  assert.equal((await request(guest, RoomEvents.VOTE_CAST, endCast)).ok, true)
+  const ended = receive(host, SplendorGameEvents.ENDED)
+  const reopened = receive(host, RoomEvents.UPDATED)
+  assert.equal((await request(third, RoomEvents.VOTE_CAST, endCast)).ok, true)
+  assert.equal((await ended).reason, 'ended_early')
+  assert.equal((await reopened).roomDetail.status, 'waiting')
 
   const ballot = receive(third, RoomEvents.VOTE_STATE)
   assert.equal((await request(host, RoomEvents.VOTE_START, kick)).ok, true)
@@ -937,16 +1003,14 @@ test('Splendor kick votes require three seated players and agreement from everyo
   assert.equal(vote.kind, 'kick')
   assert.equal(vote.targetName, 'socket-guest')
   assert.equal(vote.hasVoted, false)
-  assert.equal((await state(host)).phase, 'action')
+  assert.equal(await state(host), null)
   const cast = { roomId, voteId: vote.id, yes: true }
   assert.deepEqual(await request(guest, RoomEvents.VOTE_CAST, cast), unavailable)
 
   const kicked = receive(guest, RoomEvents.KICKED)
-  const ended = receive(host, SplendorGameEvents.ENDED)
   const waiting = receive(host, RoomEvents.LEFT)
   assert.equal((await request(third, RoomEvents.VOTE_CAST, cast)).ok, true)
   assert.deepEqual(await kicked, { roomId })
-  assert.equal((await ended).reason, 'ended_early')
   const { roomDetail } = await waiting
   assert.equal(roomDetail.status, 'waiting')
   assert.deepEqual(roomDetail.players.map(({ userId }) => userId), ['socket-host', 'socket-third'])
@@ -1499,7 +1563,7 @@ test('room peers can view public profiles and match history while outsiders cann
   })
   t.mock.method(CompletedMatch, 'aggregate', async (pipeline) => {
     assert.equal(pipeline[3].$match['players.userId'].toHexString(), target.id)
-    return [{ gamesPlayed: 1 }]
+    return [{ totals: [{ gamesPlayed: 1 }], ranks: [{ rank: 1, gamesPlayed: 1 }] }]
   })
   t.mock.method(CompletedMatch, 'findOne', ({ _id, 'players.userId': userId }) => ({
     lean: async () => _id === matchId && userId.toString() === target.id
@@ -1533,7 +1597,7 @@ test('room peers can view public profiles and match history while outsiders cann
   assert.deepEqual(await (await get(profilePath, viewerAccount)).json(), { ...identity, username: null })
   assert.deepEqual(await (await get(listPath, viewerAccount)).json(), {
     player: identity,
-    stats: { gamesPlayed: 1 },
+    stats: { gamesPlayed: 1, ranks: [{ rank: 1, gamesPlayed: 1 }] },
     matches: [{ id: matchId, gameId, completedAt: completedAt.toISOString(), rank: 1 }],
   })
   assert.deepEqual(await (await get(detailPath, viewerAccount)).json(), {
@@ -1570,6 +1634,13 @@ test('match history limits the latest results by game and applies the signed-in 
   }))
   const valeMatches = makeMatches(VALE_GAME_ID, 20, 0)
   const splendorMatches = makeMatches('splendor', 15, 1)
+  for (const match of splendorMatches) {
+    match.players = players.map((standing) => ({ ...standing, details: { prestigePoints: 12 } }))
+  }
+  splendorMatches[0].maxScore = 15
+  splendorMatches.at(-3).maxScore = 20
+  splendorMatches.at(-3).players[1].details.prestigePoints = 20
+  splendorMatches.at(-1).maxScore = 25
   const codenamesMatches = makeMatches(CODENAMES_GAME_ID, 1, 40)
   const earlyPlayers = [
     { userId: 'player', displayName: 'Player', status: 'abandoned', details: { team: 'red', role: 'spymaster', endReason: 'aborted', remainingAgents: { red: 6, blue: 7 } } },
@@ -1591,6 +1662,14 @@ test('match history limits the latest results by game and applies the signed-in 
   const matches = [...valeMatches, ...splendorMatches, ...codenamesMatches]
   valeMatches.at(-2).players = forfeited
   valeMatches.at(-3).players = abandoned
+
+  function matchingHistory(filter) {
+    return matches.filter((match) =>
+      (filter.gameId === undefined || match.gameId === filter.gameId) &&
+      (filter.maxScore === undefined || match.maxScore === filter.maxScore) &&
+      (!filter.$or || filter.$or.some(({ maxScore }) => (match.maxScore ?? null) === maxScore)))
+  }
+
   t.mock.method(CompletedMatch, 'find', (filter, projection) => {
     assert.equal(filter['players.userId'], 'player')
     assert.deepEqual(projection.players, { $elemMatch: { userId: 'player' } })
@@ -1598,8 +1677,7 @@ test('match history limits the latest results by game and applies the signed-in 
       assert.deepEqual(sort, { completedAt: -1, _id: -1 })
       return { limit: (limit) => {
         assert.equal(limit, 20)
-        return { lean: async () => matches
-          .filter((match) => filter.gameId === undefined || match.gameId === filter.gameId)
+        return { lean: async () => matchingHistory(filter)
           .sort((a, b) => b.completedAt - a.completedAt)
           .slice(0, limit)
           .map((match) => ({ ...match, players: [match.players.find(({ userId }) => userId === filter['players.userId'])] })) }
@@ -1607,7 +1685,16 @@ test('match history limits the latest results by game and applies the signed-in 
     } }
   })
   t.mock.method(CompletedMatch, 'aggregate', async (pipeline) => {
-    if (pipeline[0].$match.gameId === CODENAMES_GAME_ID) {
+    const filter = pipeline[0].$match
+    if (!filter.gameId) {
+      assert.deepEqual(pipeline[2].$match, { 'players.userId': 'player', 'players.status': { $ne: 'abandoned' } })
+      assert.deepEqual(pipeline[3].$group, { _id: '$gameId', gamesPlayed: { $sum: 1 } })
+      assert.deepEqual(pipeline[4].$sort, { gamesPlayed: -1, _id: 1 })
+      assert.deepEqual(pipeline[5].$group.gamesPlayed, { $sum: '$gamesPlayed' })
+      assert.deepEqual(pipeline[6].$project.topGames, { $slice: ['$topGames', 10] })
+      return [{ gamesPlayed: 34, topGames: [{ gameId: VALE_GAME_ID, gamesPlayed: 19 }, { gameId: 'splendor', gamesPlayed: 15 }] }]
+    }
+    if (filter.gameId === CODENAMES_GAME_ID) {
       assert.deepEqual(pipeline[1], { $unwind: '$players' })
       assert.deepEqual(pipeline[2], { $match: { 'players.userId': 'player', 'players.status': { $ne: 'abandoned' } } })
       const stats = pipeline[3].$group
@@ -1623,18 +1710,35 @@ test('match history limits the latest results by game and applies the signed-in 
     assert.deepEqual(pipeline[1], { $set: { playerCount: { $size: '$players' } } })
     assert.deepEqual(pipeline[2], { $unwind: '$players' })
     assert.deepEqual(pipeline[3], { $match: { 'players.userId': 'player', 'players.status': { $ne: 'abandoned' } } })
-    const stats = pipeline[4].$group
+    const { totals, ranks } = pipeline[4].$facet
+    const stats = totals[0].$group
     assert.deepEqual(stats.averageRank, {
       $avg: { $cond: [{ $eq: ['$players.status', 'forfeited'] }, '$playerCount', '$players.rank'] },
     })
+    assert.deepEqual(ranks, [
+      { $match: { 'players.rank': { $gt: 0 } } },
+      { $group: { _id: '$players.rank', gamesPlayed: { $sum: 1 } } },
+      { $sort: { _id: 1 } },
+      { $project: { _id: 0, rank: '$_id', gamesPlayed: 1 } },
+    ])
     assert.ok(!pipeline.some((stage) => '$limit' in stage))
-    if (pipeline[0].$match.gameId === 'splendor') {
+    if (filter.gameId === 'splendor') {
       assert.deepEqual(stats.averagePrestige, { $avg: '$players.details.prestigePoints' })
-      return [{ gamesPlayed: 15, averageRank: 2, averagePrestige: 13 }]
+      assert.deepEqual(stats.maxPrestige, { $max: '$players.details.prestigePoints' })
+      const prestige = matchingHistory(filter).map((match) => match.players.find(({ userId }) => userId === 'player').details.prestigePoints)
+      return [{
+        totals: [{
+          gamesPlayed: prestige.length, averageRank: 2,
+          averagePrestige: prestige.reduce((sum, score) => sum + score, 0) / prestige.length,
+          maxPrestige: Math.max(...prestige),
+        }],
+        ranks: [{ rank: 2, gamesPlayed: prestige.length }],
+      }]
     }
-    assert.equal(pipeline[0].$match.gameId, VALE_GAME_ID)
+    assert.equal(filter.gameId, VALE_GAME_ID)
     assert.deepEqual(stats.averageScore, { $avg: '$players.details.score' })
-    return [{ gamesPlayed: 19, averageRank: 39 / 19, averageScore: 725 / 19 }]
+    assert.deepEqual(stats.maxScore, { $max: '$players.details.score' })
+    return [{ totals: [{ gamesPlayed: 19, averageRank: 39 / 19, averageScore: 725 / 19, maxScore: 40 }], ranks: [{ rank: 2, gamesPlayed: 18 }] }]
   })
   t.mock.method(CompletedMatch, 'findOne', ({ _id, 'players.userId': userId }) => ({
     lean: async () => {
@@ -1649,12 +1753,16 @@ test('match history limits the latest results by game and applies the signed-in 
   })
   assert.equal((await get('')).status, 401)
   assert.equal((await get('?game=invalid%20game', player)).status, 400)
+  assert.equal((await get('?game=splendor&maxScore=30', player)).status, 400)
+  assert.equal((await get(`?game=${VALE_GAME_ID}&maxScore=15`, player)).status, 400)
   const all = await (await get('', player)).json()
   assert.equal(all.matches.length, 20)
   assert.deepEqual(all.matches.map(({ id }) => id),
     matches.toSorted((a, b) => b.completedAt - a.completedAt).slice(0, 20).map(({ _id }) => _id))
   assert.equal(all.nextCursor, undefined)
-  assert.equal(all.stats, null)
+  assert.deepEqual(all.stats, {
+    gamesPlayed: 34, topGames: [{ gameId: VALE_GAME_ID, gamesPlayed: 19 }, { gameId: 'splendor', gamesPlayed: 15 }],
+  })
 
   const vale = await (await get(`?game=${VALE_GAME_ID}`, player)).json()
   assert.deepEqual(vale.matches.map(({ id, gameId }) => [id, gameId]),
@@ -1663,11 +1771,24 @@ test('match history limits the latest results by game and applies the signed-in 
   assert.equal(vale.matches[1].status, 'forfeited')
   assert.equal(vale.matches[2].status, 'abandoned')
   assert.equal(vale.matches[2].rank, undefined)
-  assert.deepEqual(vale.stats, { gamesPlayed: 19, averageRank: 39 / 19, averageScore: 725 / 19 })
+  assert.deepEqual(vale.stats, {
+    gamesPlayed: 19, averageRank: 39 / 19, averageScore: 725 / 19, maxScore: 40, ranks: [{ rank: 2, gamesPlayed: 18 }],
+  })
   const splendor = await (await get('?game=splendor', player)).json()
   assert.deepEqual(splendor.matches.map(({ id, gameId }) => [id, gameId]),
     splendorMatches.toReversed().map(({ _id }) => [_id, 'splendor']))
-  assert.deepEqual(splendor.stats, { gamesPlayed: 15, averageRank: 2, averagePrestige: 13 })
+  assert.deepEqual(splendor.stats, {
+    gamesPlayed: 15, averageRank: 2, averagePrestige: 172 / 15, maxPrestige: 20, ranks: [{ rank: 2, gamesPlayed: 15 }],
+  })
+  assert.deepEqual(splendor.matches.slice(0, 3).map(({ maxScore }) => maxScore), [25, 15, 20])
+  for (const [target, played, average, max] of [[15, 13, 148 / 13, 12], [20, 1, 20, 20], [25, 1, 4, 4]]) {
+    const filtered = await (await get(`?game=splendor&maxScore=${target}`, player)).json()
+    assert.equal(filtered.matches.length, played)
+    assert.ok(filtered.matches.every(({ maxScore }) => maxScore === target))
+    assert.deepEqual(filtered.stats, {
+      gamesPlayed: played, averageRank: 2, averagePrestige: average, maxPrestige: max, ranks: [{ rank: 2, gamesPlayed: played }],
+    })
+  }
   const codenames = await (await get(`?game=${CODENAMES_GAME_ID}`, player)).json()
   assert.deepEqual(codenames.stats, { gamesPlayed: 5, winsAsSpymaster: 2, winsAsOperative: 1 })
   assert.equal(codenames.matches[0].endReason, 'aborted')

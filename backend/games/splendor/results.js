@@ -1,4 +1,4 @@
-import { SPLENDOR_TIERS } from '../../../shared/splendor-room.mjs'
+import { SPLENDOR_DEFAULT_MAX_SCORE, SPLENDOR_TIERS } from '../../../shared/splendor-room.mjs'
 import { developmentCards, nobles } from './catalog.js'
 
 export const SPLENDOR_GAME_ID = 'splendor'
@@ -43,7 +43,10 @@ export function interruptedSplendorMatch(state, departingUserId, completedAt = n
 }
 
 function splendorMatch(state, completedAt, players) {
-  return { _id: state.matchId, gameId: SPLENDOR_GAME_ID, completedAt, resultVersion: 2, players }
+  return {
+    _id: state.matchId, gameId: SPLENDOR_GAME_ID, completedAt, resultVersion: 2,
+    maxScore: state.maxScore ?? SPLENDOR_DEFAULT_MAX_SCORE, players,
+  }
 }
 
 const legacyCardKey = ({ tier, bonus, prestigePoints }) => `${tier}:${bonus}:${prestigePoints}`
@@ -80,4 +83,5 @@ export function persistSplendorMatch(saveMatch, match) {
 
 export const splendorHistoryStats = {
   averagePrestige: { $avg: '$players.details.prestigePoints' },
+  maxPrestige: { $max: '$players.details.prestigePoints' },
 }

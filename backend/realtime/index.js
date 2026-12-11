@@ -13,6 +13,16 @@ import { acquireRoomMembership } from './room-membership.js'
 import { RoomEvents } from './rooms/events.js'
 import { roomMembers } from './rooms/store.js'
 
+const roomStores = new Map([
+  [VALE_GAME_ID, valeRooms],
+  [SPLENDOR_GAME_ID, splendorRooms],
+  [CODENAMES_GAME_ID, codenamesRooms],
+])
+
+export function getInviteRoomName(gameId, roomId) {
+  return roomStores.get(gameId)?.getRoom(roomId)?.name
+}
+
 export function attachGameSockets(httpServer, { uiOrigin, resolveIdentity, acquireMembership = acquireRoomMembership, saveMatch } = {}) {
   const io = new Server(httpServer, {
     cors: { origin: uiOrigin || false },

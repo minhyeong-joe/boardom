@@ -1,16 +1,21 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "react-router";
-import { History, UserX, X } from "lucide-react";
+import { Crown, History, UserX, X } from "lucide-react";
+import type { Socket } from "socket.io-client";
+import { toast } from "sonner";
 import type { RoomMemberIdentity } from "../../../shared/room-member";
 import { MemberAvatar } from "./MemberAvatar";
+import { ModalDialog } from "./ModalDialog";
 import { translations, type Language } from "../i18n/translations";
+import { RoomEvents } from "../realtime/roomEvents";
 
 export function PlayerProfileDialog({
 	member,
 	language,
 	kickVoteLabel,
 	roomPath,
+	hostTransfer,
 	onClose,
 	onKickVote,
 }: {
@@ -18,16 +23,45 @@ export function PlayerProfileDialog({
 	language: Language;
 	kickVoteLabel?: string;
 	roomPath: string;
+	hostTransfer?: { socket: Socket; roomId: string; disabled?: boolean };
 	onClose: () => void;
 	onKickVote?: () => void;
 }) {
 	const messages = translations[language];
+	const labels = messages.hostTransfer;
 	const dialog = useRef<HTMLDialogElement>(null);
+	const transferTitleId = useId();
+	const [confirmTransfer, setConfirmTransfer] = useState(false);
+	const [transferring, setTransferring] = useState(false);
+	const [transferError, setTransferError] = useState("");
 	useEffect(() => {
 		dialog.current?.showModal();
 	}, []);
 
-	return createPortal(
+	async function transfer() {
+		if (!hostTransfer || hostTransfer.disabled || !hostTransfer.socket.connected || transferring) return;
+		setTransferring(true);
+		setTransferError("");
+		try {
+			const result: { ok: boolean; code?: string } = await hostTransfer.socket.timeout(5_000).emitWithAck(
+				RoomEvents.TRANSFER_HOST, { roomId: hostTransfer.roomId, targetUserId: member.userId },
+			);
+			if (!dialog.current) return;
+			if (result.ok) {
+				toast.success(labels.success(member.displayName));
+				onClose();
+			} else {
+				setTransferError(result.code === "TARGET_UNAVAILABLE" ? labels.unavailable
+					: result.code === "NOT_HOST" ? labels.notHost : labels.failed);
+			}
+		} catch {
+			if (dialog.current) setTransferError(labels.failed);
+		} finally {
+			if (dialog.current) setTransferring(false);
+		}
+	}
+
+	const profile = createPortal(
 		<dialog
 			ref={dialog}
 			onClose={onClose}
@@ -68,6 +102,13 @@ export function PlayerProfileDialog({
 				<History size={16} aria-hidden="true" />
 				{messages.matchHistory}
 			</Link>
+			{hostTransfer && (
+				<button type="button" aria-haspopup="dialog" disabled={hostTransfer.disabled}
+					onClick={() => { setTransferError(""); setConfirmTransfer(true); }}
+					className="secondary-button mt-2 flex w-full items-center justify-center gap-2">
+					<Crown size={16} aria-hidden="true" />{labels.label}
+				</button>
+			)}
 			{onKickVote && (
 				<button type="button" onClick={onKickVote} aria-haspopup="dialog"
 					className="mt-2 flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg border border-danger-red/40 px-3 py-2 text-sm font-semibold text-danger-red hover:bg-danger-red/10">
@@ -78,4 +119,24 @@ export function PlayerProfileDialog({
 		</dialog>,
 		document.body,
 	);
+
+	return <>
+		{profile}
+		{confirmTransfer && (
+			<ModalDialog titleId={transferTitleId} dismissible={!transferring} onClose={() => setConfirmTransfer(false)}
+				className="room-ui m-auto w-sm max-w-[calc(100%-2rem)] rounded-xl border border-line bg-paper p-5 text-ink shadow-xl backdrop:bg-black/65">
+				<h2 id={transferTitleId} className="m-0 wrap-anywhere text-base font-semibold">{labels.confirm(member.displayName)}</h2>
+				{transferError && <p role="alert" className="mt-3 mb-0 text-sm text-danger-red">{transferError}</p>}
+				<div className="mt-4 flex flex-wrap justify-end gap-2">
+					<button type="button" autoFocus onClick={() => setConfirmTransfer(false)} disabled={transferring} className="secondary-button">
+						{messages.cancel}
+					</button>
+					<button type="button" disabled={transferring || !hostTransfer || hostTransfer.disabled}
+						onClick={() => void transfer()} className="primary-button">
+						{transferring ? messages.working : labels.label}
+					</button>
+				</div>
+			</ModalDialog>
+		)}
+	</>;
 }

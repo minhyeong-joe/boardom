@@ -1,6 +1,7 @@
 import { findActiveSession } from '../auth/sessions.js'
 import { sendAuthError } from '../auth/logging.js'
 import { CODENAMES_GAME_ID } from '../../shared/codenames-room.mjs'
+import { SPLENDOR_DEFAULT_MAX_SCORE, SPLENDOR_MAX_SCORES } from '../../shared/splendor-room.mjs'
 import { codenamesHistoryStats } from '../games/codenames/results.js'
 import { VALE_GAME_ID } from '../games/vale-of-eternity/socket/game-id.js'
 import { valeHistoryStats } from '../games/vale-of-eternity/results.js'
@@ -18,12 +19,66 @@ const gameStats = new Map([
 ])
 const averageRank = { $avg: { $cond: [{ $eq: ['$players.status', 'forfeited'] }, '$playerCount', '$players.rank'] } }
 
+async function summarizeHistory(filter, userId, game) {
+  const rankedGame = game === VALE_GAME_ID || game === SPLENDOR_GAME_ID
+  const playedMatches = [
+    { $match: filter },
+    ...(rankedGame ? [{ $set: { playerCount: { $size: '$players' } } }] : []),
+    { $unwind: '$players' },
+    { $match: { 'players.userId': userId, 'players.status': { $ne: 'abandoned' } } },
+  ]
+
+  if (!game) {
+    const [stats] = await CompletedMatch.aggregate([
+      ...playedMatches,
+      { $group: { _id: '$gameId', gamesPlayed: { $sum: 1 } } },
+      { $sort: { gamesPlayed: -1, _id: 1 } },
+      { $group: {
+        _id: null, gamesPlayed: { $sum: '$gamesPlayed' },
+        topGames: { $push: { gameId: '$_id', gamesPlayed: '$gamesPlayed' } },
+      } },
+      { $project: { _id: 0, gamesPlayed: 1, topGames: { $slice: ['$topGames', 10] } } },
+    ])
+    return stats ?? { gamesPlayed: 0, topGames: [] }
+  }
+
+  const totals = [
+    { $group: { _id: null, gamesPlayed: { $sum: 1 }, ...(rankedGame && { averageRank }), ...gameStats.get(game) } },
+    { $project: { _id: 0 } },
+  ]
+  if (rankedGame) {
+    const [stats] = await CompletedMatch.aggregate([
+      ...playedMatches,
+      { $facet: {
+        totals,
+        ranks: [
+          { $match: { 'players.rank': { $gt: 0 } } },
+          { $group: { _id: '$players.rank', gamesPlayed: { $sum: 1 } } },
+          { $sort: { _id: 1 } },
+          { $project: { _id: 0, rank: '$_id', gamesPlayed: 1 } },
+        ],
+      } },
+    ])
+    return { ...(stats?.totals[0] ?? { gamesPlayed: 0 }), ranks: stats?.ranks ?? [] }
+  }
+
+  const [stats] = await CompletedMatch.aggregate([...playedMatches, ...totals])
+  return stats ?? {
+    gamesPlayed: 0,
+    ...(game === CODENAMES_GAME_ID && { winsAsSpymaster: 0, winsAsOperative: 0 }),
+  }
+}
+
 export async function listMatchHistory(req, res) {
   const session = await findActiveSession(req)
   if (!session) return sendAuthError(res, 401, 'sessionUnavailable')
 
-  const { game, player } = req.query
+  const { game, player, maxScore } = req.query
   if (game !== undefined && (typeof game !== 'string' || !/^[a-z0-9-]{1,60}$/.test(game))) {
+    return sendAuthError(res, 400, 'invalidHistoryFilter')
+  }
+  const target = SPLENDOR_MAX_SCORES.find((score) => String(score) === maxScore)
+  if (maxScore !== undefined && (game !== SPLENDOR_GAME_ID || target === undefined)) {
     return sendAuthError(res, 400, 'invalidHistoryFilter')
   }
   const peer = player === undefined ? null : findRoomPeer(session.userId, player)
@@ -31,31 +86,22 @@ export async function listMatchHistory(req, res) {
 
   const userId = peer?.userId ?? session.userId
   const filter = { 'players.userId': userId, ...(game && { gameId: game }) }
-  const customStats = gameStats.get(game)
-  const rankedGame = game === VALE_GAME_ID || game === SPLENDOR_GAME_ID
+  if (target === SPLENDOR_DEFAULT_MAX_SCORE) filter.$or = [{ maxScore: target }, { maxScore: null }]
+  else if (target !== undefined) filter.maxScore = target
   const [matches, stats] = await Promise.all([
-    CompletedMatch.find(filter, { gameId: 1, completedAt: 1, players: { $elemMatch: { userId } } })
+    CompletedMatch.find(filter, { gameId: 1, completedAt: 1, maxScore: 1, players: { $elemMatch: { userId } } })
       .sort({ completedAt: -1, _id: -1 }).limit(historyLimit).lean(),
-    game ? CompletedMatch.aggregate([
-      { $match: filter },
-      ...(rankedGame ? [{ $set: { playerCount: { $size: '$players' } } }] : []),
-      { $unwind: '$players' },
-      { $match: { 'players.userId': userId, 'players.status': { $ne: 'abandoned' } } },
-      { $group: { _id: null, gamesPlayed: { $sum: 1 }, ...(rankedGame && { averageRank }), ...customStats } },
-      { $project: { _id: 0 } },
-    ]) : [],
+    summarizeHistory(filter, userId, game),
   ])
   if (peer && !findRoomPeer(session.userId, player)) return sendAuthError(res, 404, 'playerNotFound')
 
   res.json({
-    matches: matches.map(({ _id, gameId, completedAt, players: [player] }) => ({
+    matches: matches.map(({ _id, gameId, completedAt, maxScore, players: [player] }) => ({
       id: _id, gameId, completedAt, ...publicMatchOutcome(player),
       ...(gameId === CODENAMES_GAME_ID && { endReason: player.details?.endReason }),
+      ...(gameId === SPLENDOR_GAME_ID && { maxScore: maxScore ?? SPLENDOR_DEFAULT_MAX_SCORE }),
     })),
-    stats: stats[0] ?? (game ? {
-      gamesPlayed: 0,
-      ...(game === CODENAMES_GAME_ID && { winsAsSpymaster: 0, winsAsOperative: 0 }),
-    } : null),
+    stats,
     ...(peer && { player: peer.identity }),
   })
 }

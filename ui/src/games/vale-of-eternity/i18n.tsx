@@ -198,8 +198,6 @@ const TEXT = {
 		kickVote: "Kick Vote",
 		kickVoteQuestion:
 			"Kick {name} out of the room? Every other player must agree.",
-		kickVoteInGameQuestion:
-			"Kick {name} out of the room? If every other player agrees, the match will be discarded with no match history entry or forfeit penalty.",
 		endEarlyQuestion:
 			"End the game early? If every player agrees, the game will be discarded with no match history entry or forfeit penalty.",
 		startVote: "Start vote",
@@ -427,8 +425,6 @@ const TEXT = {
 		kickVote: "강퇴 투표",
 		kickVoteQuestion:
 			"{name} 님을 방에서 내보낼까요? 대상자를 제외한 모든 플레이어가 동의해야 합니다.",
-		kickVoteInGameQuestion:
-			"{name} 님을 방에서 내보낼까요? 다른 모든 플레이어가 동의하면 게임이 폐기되며 경기 기록이나 탈주 페널티가 남지 않습니다.",
 		endEarlyQuestion:
 			"게임을 조기 종료할까요? 모든 플레이어가 동의하면 게임이 폐기되며 경기 기록이나 탈주 페널티가 남지 않습니다.",
 		startVote: "투표 시작",

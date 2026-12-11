@@ -6,6 +6,7 @@ import express from 'express'
 import { initializeUserDatabase } from './config/db.js'
 import { saveCompletedMatch } from './matches/persistence.js'
 import { authRouter } from './routes/authRoutes.js'
+import { roomPreviewRouter } from './routes/roomPreviewRoutes.js'
 import { attachGameSockets, removeGameAccount, updateGameAvatar } from './realtime/index.js'
 import { createSocketAccess } from './realtime/socket-access.js'
 
@@ -38,6 +39,7 @@ try {
     allowedHeaders: ['Content-Type'],
   }))
   app.use('/api/auth', authRouter)
+  app.use('/api/rooms', roomPreviewRouter)
   app.get('/', (_req, res) => {
     res.type('text/plain').send('Hello World!')
   })

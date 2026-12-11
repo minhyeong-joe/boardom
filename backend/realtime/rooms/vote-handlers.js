@@ -40,7 +40,9 @@ export function createRoomVoteHandlers(store, { removeRoomMember }, { getGame = 
 		if (game?.phase === "finished") return reply({ ok: false, code: "UNAVAILABLE" });
 		let target;
 		if (kind === "kick") {
-			if (room.players.length < MIN_PLAYERS_FOR_KICK_VOTE) return reply({ ok: false, code: "UNAVAILABLE" });
+			if (room.status === "in-progress" || room.players.length < MIN_PLAYERS_FOR_KICK_VOTE) {
+				return reply({ ok: false, code: "UNAVAILABLE" });
+			}
 			target = room.players.find((player) => player.userId === targetUserId && player.socketId !== socket.id);
 			if (!target) return reply({ ok: false, code: "UNAVAILABLE" });
 		} else if (kind !== "end-early" || !game || room.status !== "in-progress") {
@@ -59,6 +61,10 @@ export function createRoomVoteHandlers(store, { removeRoomMember }, { getGame = 
 		const { userId } = socket.data;
 		if (!vote || vote.id !== payload.voteId || !vote.eligible.has(userId) ||
 			vote.yes.has(userId) || typeof payload.yes !== "boolean") {
+			return reply({ ok: false, code: "UNAVAILABLE" });
+		}
+		if (vote.kind === "kick" && room.status === "in-progress") {
+			closeRoomVote(io, room);
 			return reply({ ok: false, code: "UNAVAILABLE" });
 		}
 		if (vote.deadline <= Date.now()) {

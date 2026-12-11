@@ -361,6 +361,7 @@ for (const maxScore of [20, 25]) {
     apply(game, { type: 'take-tokens', tokens: { sapphire: 2 } })
     apply(game, { type: 'take-tokens', tokens: { emerald: 2 } })
     assert.equal(game.phase, 'finished')
+    assert.equal(game.result.maxScore, maxScore)
     assert.equal(game.result.players[0].details.prestigePoints, maxScore)
   })
 }

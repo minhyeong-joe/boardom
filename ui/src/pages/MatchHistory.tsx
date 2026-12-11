@@ -4,11 +4,14 @@ import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
 import type { CodenamesStanding, MatchDetail, MatchHistoryResult, MatchRow, ValeStanding } from '../../../shared/match-history'
 import { CODENAMES_GAME_ID } from '../../../shared/codenames-room.mjs'
 import type { SplendorStanding } from '../../../shared/splendor-match'
+import { SPLENDOR_MAX_SCORES, type SplendorMaxScore } from '../../../shared/splendor-room.mjs'
 import { getMatchDetail, listMatchHistory } from '../api/matchHistoryApi'
+import { MatchHistoryOverview } from '../components/MatchHistoryOverview'
 import { MemberAvatar } from '../components/MemberAvatar'
 import { games } from '../data/games'
-import { codenamesMatchOutcome, codenamesMatchText } from '../games/codenames/i18n'
-import { splendorText } from '../games/splendor/i18n'
+import { codenamesMatchOutcome } from '../games/codenames/i18n'
+import { splendorRoomText } from '../games/splendor/i18n'
+import { SPLENDOR_GAME_ID } from '../games/splendor/playContext'
 import { ValeLanguageContext } from '../games/vale-of-eternity/i18n'
 import { VALE_GAME_ID } from '../games/vale-of-eternity/playContext'
 import { formatMatchOutcome } from '../i18n/formatMatchOutcome'
@@ -61,7 +64,7 @@ function MatchDetails({ matchId, playerId, language }: { matchId: string; player
       </Suspense>
     )
   }
-  if (match.gameId === 'splendor' && (match.resultVersion === 1 || match.resultVersion === 2)) {
+  if (match.gameId === SPLENDOR_GAME_ID && (match.resultVersion === 1 || match.resultVersion === 2)) {
     return (
       <Suspense fallback={loading}>
         <SplendorStandings players={match.players as SplendorStanding[]} language={language} />
@@ -104,7 +107,14 @@ function HistoryRow({ match, playerId, language }: { match: MatchRow; playerId?:
           {art ? <img src={art} alt="" className="h-full w-full object-cover" /> : <Dices size={20} aria-hidden="true" />}
         </span>
         <span className="flex min-w-0 flex-col gap-1">
-          <strong className={`wrap-anywhere text-sm leading-tight sm:text-base ${abandoned ? 'text-muted' : ''}`}>{game?.title[language] ?? match.gameId}</strong>
+          <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
+            <strong className={`wrap-anywhere text-sm leading-tight sm:text-base ${abandoned ? 'text-muted' : ''}`}>{game?.title[language] ?? match.gameId}</strong>
+            {match.maxScore !== undefined && (
+              <span className="rounded-full border border-warning-line/40 bg-warning-surface px-2 py-0.5 text-xs leading-tight font-medium text-warning">
+                {splendorRoomText[language].targetPrestige} {match.maxScore}
+              </span>
+            )}
+          </span>
           <time className="text-xs leading-tight text-muted sm:text-sm" dateTime={match.completedAt}>{date}</time>
         </span>
         <span className={`flex min-h-11 min-w-12 items-center justify-center rounded-lg border px-2 font-extrabold tabular-nums sm:min-h-13 sm:min-w-16 sm:px-3 ${outcomeTone} ${
@@ -121,32 +131,12 @@ function HistoryRow({ match, playerId, language }: { match: MatchRow; playerId?:
   )
 }
 
-function HistoryOverview({ stats, game, language }: { stats: NonNullable<MatchHistoryResult['stats']>; game: string; language: Language }) {
-  const messages = translations[language]
-  const format = new Intl.NumberFormat(language, { maximumFractionDigits: 1 })
-  const metrics: { label: string; value: number | null }[] = [{ label: messages.historyGamesPlayed, value: stats.gamesPlayed }]
-  if (game === VALE_GAME_ID || game === 'splendor') {
-    metrics.push({ label: messages.historyAverageRank, value: stats.averageRank })
-  }
-  if (game === VALE_GAME_ID) metrics.push({ label: messages.historyAverageScore, value: stats.averageScore })
-  if (game === 'splendor') metrics.push({ label: splendorText[language].historyAveragePrestige, value: stats.averagePrestige })
-  if (game === CODENAMES_GAME_ID) metrics.push(
-    { label: codenamesMatchText[language].winsAsSpymaster, value: stats.winsAsSpymaster ?? 0 },
-    { label: codenamesMatchText[language].winsAsOperative, value: stats.winsAsOperative ?? 0 },
-  )
-  return (
-    <dl className="m-0 grid grid-cols-[repeat(auto-fit,minmax(7.5rem,1fr))] gap-2.5 sm:gap-3">
-      {metrics.map(({ label, value }) => (
-        <div key={label} className="rounded-xl border border-line bg-paper p-3 sm:p-4">
-          <dt className="text-sm text-muted">{label}</dt>
-          <dd className="m-0 mt-1 text-2xl font-bold tabular-nums">{value == null ? '—' : format.format(value)}</dd>
-        </div>
-      ))}
-    </dl>
-  )
-}
-
-function HistoryResults({ game, playerId, language }: { game: string; playerId?: string; language: Language }) {
+function HistoryResults({ game, playerId, language, maxScore }: {
+  game: string
+  playerId?: string
+  language: Language
+  maxScore?: SplendorMaxScore
+}) {
   const messages = translations[language]
   const [history, setHistory] = useState<MatchHistoryResult>()
   const [attempt, setAttempt] = useState(0)
@@ -154,13 +144,13 @@ function HistoryResults({ game, playerId, language }: { game: string; playerId?:
 
   useEffect(() => {
     const controller = new AbortController()
-    void listMatchHistory(game, controller.signal, playerId).then((result) => {
+    void listMatchHistory(game, controller.signal, playerId, maxScore).then((result) => {
       if (!controller.signal.aborted) setHistory(result)
     }).catch(() => {
       if (!controller.signal.aborted) setFailed(true)
     })
     return () => controller.abort()
-  }, [game, playerId, attempt])
+  }, [game, playerId, maxScore, attempt])
 
   if (failed) {
     return <HistoryError message={messages.historyLoadError} retryLabel={messages.retry} onRetry={() => {
@@ -180,7 +170,7 @@ function HistoryResults({ game, playerId, language }: { game: string; playerId?:
           <h2 className="m-0 wrap-anywhere text-lg font-semibold">{history.player.displayName}</h2>
         </div>
       )}
-      {history.stats && <HistoryOverview stats={history.stats} game={game} language={language} />}
+      {history.stats && <MatchHistoryOverview stats={history.stats} game={game} language={language} />}
       {history.matches.length
         ? <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
           {history.matches.map((match) => <li key={match.id}><HistoryRow match={match} playerId={playerId} language={language} /></li>)}
@@ -200,16 +190,26 @@ export default function MatchHistory({ language, roomPath }: { language: Languag
   const messages = translations[language]
   const game = games.find(({ id }) => id === params.get('game'))?.id ?? ''
   const playerId = params.get('player') ?? undefined
+  const maxScore = game === SPLENDOR_GAME_ID
+    ? SPLENDOR_MAX_SCORES.find((score) => String(score) === params.get('maxScore')) : undefined
 
   function changeGame(nextGame: string) {
     const nextParams = new URLSearchParams(params)
     if (nextGame) nextParams.set('game', nextGame)
     else nextParams.delete('game')
+    if (nextGame !== SPLENDOR_GAME_ID) nextParams.delete('maxScore')
+    setParams(nextParams, { replace: true, state })
+  }
+
+  function changeTarget(target: string) {
+    const nextParams = new URLSearchParams(params)
+    if (target) nextParams.set('maxScore', target)
+    else nextParams.delete('maxScore')
     setParams(nextParams, { replace: true, state })
   }
 
   return (
-    <section className="match-history mx-auto w-full max-w-3xl self-start py-4 sm:px-2 sm:py-8" aria-labelledby="match-history-title">
+    <section className="match-history mx-auto w-full min-w-0 max-w-3xl self-start py-4 sm:px-2 sm:py-8" aria-labelledby="match-history-title">
       {returnToPrevious ? (
         <button type="button" className="game-back-link cursor-pointer" onClick={() => navigate(-1)}>
           <ArrowLeft size={16} aria-hidden="true" />
@@ -226,19 +226,34 @@ export default function MatchHistory({ language, roomPath }: { language: Languag
           <h1 id="match-history-title">{messages.matchHistory}</h1>
           <p className="m-0 mt-1 text-sm text-muted">{messages.matchHistoryDescription}</p>
         </div>
-        <label className="flex w-full flex-col gap-1.5 text-sm font-semibold sm:w-auto">
-          {messages.historyGameFilter}
-          <select
-            value={game}
-            className="min-h-10 rounded-lg border border-field-line bg-field px-3 py-1.5 font-normal text-ink sm:min-w-52"
-            onChange={(event) => changeGame(event.target.value)}
-          >
-            <option value="">{messages.historyAllGames}</option>
-            {games.map(({ id, title }) => <option value={id} key={id}>{title[language]}</option>)}
-          </select>
-        </label>
+        <div className="flex w-full flex-wrap gap-3 sm:w-auto">
+          <label className="flex w-full flex-col gap-1.5 text-sm font-semibold sm:w-auto">
+            {messages.historyGameFilter}
+            <select
+              value={game}
+              className="min-h-10 rounded-lg border border-field-line bg-field px-3 py-1.5 font-normal text-ink sm:min-w-52"
+              onChange={(event) => changeGame(event.target.value)}
+            >
+              <option value="">{messages.historyAllGames}</option>
+              {games.map(({ id, title }) => <option value={id} key={id}>{title[language]}</option>)}
+            </select>
+          </label>
+          {game === SPLENDOR_GAME_ID && (
+            <label className="flex w-full flex-col gap-1.5 text-sm font-semibold sm:w-auto">
+              {splendorRoomText[language].targetPrestige}
+              <select
+                value={maxScore ?? ''}
+                className="min-h-10 rounded-lg border border-field-line bg-field px-3 py-1.5 font-normal text-ink"
+                onChange={(event) => changeTarget(event.target.value)}
+              >
+                <option value="">{messages.historyAllTargets}</option>
+                {SPLENDOR_MAX_SCORES.map((score) => <option key={score} value={score}>{score}</option>)}
+              </select>
+            </label>
+          )}
+        </div>
       </div>
-      <HistoryResults key={`${playerId ?? ''}/${game}`} game={game} playerId={playerId} language={language} />
+      <HistoryResults key={`${playerId ?? ''}/${game}/${maxScore ?? ''}`} game={game} playerId={playerId} language={language} maxScore={maxScore} />
     </section>
   )
 }

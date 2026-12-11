@@ -1,4 +1,5 @@
 import mongoose from 'mongoose'
+import { SPLENDOR_MAX_SCORES } from '../../shared/splendor-room.mjs'
 
 const playerSchema = new mongoose.Schema({
   userId: mongoose.Schema.Types.ObjectId,
@@ -14,6 +15,7 @@ const schema = new mongoose.Schema({
   gameId: { type: String, required: true },
   completedAt: { type: Date, required: true },
   resultVersion: { type: Number, required: true },
+  maxScore: { type: Number, enum: SPLENDOR_MAX_SCORES },
   players: { type: [playerSchema], required: true },
 }, { collection: 'CompletedMatches', autoCreate: false, autoIndex: false })
 

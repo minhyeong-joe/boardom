@@ -51,7 +51,7 @@ function makeRoom({ maxPlayers = 2, saveMatch } = {}) {
 	return { host, roomId: roomDetail.id, connectUser };
 }
 
-test("unanimous anonymous kick votes remove the target and discard the match without recording a forfeit", async () => {
+test("unanimous anonymous kick votes remove the target from the waiting room", async () => {
 	const saved = [];
 	const { host, roomId, connectUser } = makeRoom({ maxPlayers: 3, saveMatch: (match) => saved.push(match) });
 	const target = connectUser("target");
@@ -60,11 +60,6 @@ test("unanimous anonymous kick votes remove the target and discard the match wit
 	for (const socket of [target, player, spectator]) socket.request(RoomEvents.JOIN, { roomId, password: "fixture" });
 	const start = { roomId, kind: "kick", targetUserId: "target" };
 	try {
-		target.request(RoomEvents.READY);
-		player.request(RoomEvents.READY);
-		host.request(GameEvents.START);
-		const game = getGame(roomId);
-		beginTransaction(game, "target");
 		assert.equal(spectator.request(RoomEvents.VOTE_START, start).ok, false);
 		assert.equal(target.request(RoomEvents.VOTE_START, start).ok, false);
 		const chatBeforeKick = spectator.request(ChatEvents.HISTORY, { roomId }).entries;
@@ -93,7 +88,6 @@ test("unanimous anonymous kick votes remove the target and discard the match wit
 		assert.equal(host.request(RoomEvents.VOTE_CAST, yes).ok, false);
 		assert.equal(host.request(RoomEvents.VOTE_CAST, { ...yes, yes: false }).ok, false);
 		assert.equal(target.last(RoomEvents.KICKED), undefined);
-		assert.equal(getGame(roomId), game);
 
 		const reconnected = connectUser("player", "reconnected-player");
 		assert.equal(reconnected.request(RoomEvents.RESUME, { roomId }).ok, true);
@@ -106,8 +100,7 @@ test("unanimous anonymous kick votes remove the target and discard the match wit
 		assert.deepEqual(getRoom(roomId).players.map(({ userId }) => userId), ["host", "player"]);
 		assert.equal(getRoom(roomId).status, "waiting");
 		assert.equal(getGame(roomId), null);
-		assert.equal(getTransaction(roomId), undefined);
-		assert.deepEqual(spectator.last(GameEvents.ENDED), { reason: "ended_early", roomId });
+		assert.equal(spectator.last(GameEvents.ENDED), undefined);
 		const kickedEntry = spectator.last(ChatEvents.ENTRY).entry;
 		assert.equal(kickedEntry.kind, "kicked");
 		assert.equal(kickedEntry.username, "target");
@@ -187,10 +180,10 @@ test("an idle ballot expires after 30 seconds for both kinds of vote", (t) => {
 		socket.request(RoomEvents.JOIN, { roomId, password: "fixture" });
 		socket.request(RoomEvents.READY);
 	}
-	host.request(GameEvents.START);
-	const game = getGame(roomId);
 	try {
-		for (const kind of ["end-early", "kick"]) {
+		for (const kind of ["kick", "end-early"]) {
+			if (kind === "end-early") host.request(GameEvents.START);
+			const game = getGame(roomId);
 			const previousChat = host.last(ChatEvents.ENTRY);
 			assert.equal(host.request(RoomEvents.VOTE_START, { roomId, kind, targetUserId: "target" }).ok, true);
 			const { id: voteId, remainingMs } = player.last(RoomEvents.VOTE_STATE).vote;

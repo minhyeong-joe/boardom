@@ -391,7 +391,7 @@ export default function SplendorRoom({
 	const connected = roomReady && (waiting || game !== null) && !leaving && !ending?.exitTo;
 	const role = player ? "spectator" : "player";
 	const canEndEarly = !!player && !waiting && game?.phase !== "finished";
-	const canKickVote = connected && !!player && !vote && !votePending &&
+	const canKickVote = waiting && connected && !!player && !vote && !votePending &&
 		room.players.length >= MIN_PLAYERS_FOR_KICK_VOTE &&
 		profileMember?.userId !== user.id && room.players.some(({ userId }) => userId === profileMember?.userId);
 	const canOpenEndEarly = canEndEarly && !vote && !votePending;
@@ -680,6 +680,7 @@ export default function SplendorRoom({
 					language={language}
 					kickVoteLabel={t("kickVote")}
 					roomPath={pathname}
+					hostTransfer={isHost && profileMember.userId !== user.id ? { socket, roomId: room.id, disabled: !roomReady } : undefined}
 					onClose={() => setProfileMemberId(undefined)}
 					onKickVote={canKickVote ? () => {
 						setProfileMemberId(undefined);
@@ -725,7 +726,7 @@ export default function SplendorRoom({
 				<RoomVoteDialog key={activeBallot.id} blocked={voteBlocked}
 					title={t(activeBallot.kind === "kick" ? "kickVote" : "endEarly")}
 					description={activeBallot.kind === "kick"
-						? translateRoom(language, waiting ? "kickVoteQuestion" : "kickVoteInGameQuestion", {
+						? translateRoom(language, "kickVoteQuestion", {
 							name: activeBallot.targetName ?? splendorReviewText[language].unknownPlayer,
 						})
 						: t("endEarlyQuestion")}
