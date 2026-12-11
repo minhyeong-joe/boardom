@@ -40,6 +40,7 @@ import { SplendorResultsDialog, SplendorRoomHistory, type SplendorRoomReview } f
 import { SplendorTurnResolution } from "./components/SplendorTurnResolution";
 import type { GemSelection } from "./components/SplendorGemSupply";
 import {
+	PrestigeBadge,
 	SplendorPlayerArea,
 	SplendorPlayers,
 } from "./components/SplendorRoomPanels";
@@ -529,8 +530,6 @@ export default function SplendorRoom({
 								className="m-0 min-w-0 wrap-anywhere text-sm text-muted"
 							>
 								{game.finalRound === game.round ? roomLabels.finalRound : roomLabels.round(game.round)}
-								{" · "}
-								{roomLabels.targetPrestige(game.maxScore ?? maxScore)}
 								{activePlayer && (
 									<>
 										{" · "}
@@ -561,6 +560,9 @@ export default function SplendorRoom({
 				}
 			/>}
 			<article ref={board} className="splendor-room">
+				<div className="flex justify-center" role="status">
+					<PrestigeBadge label={roomLabels.targetPrestige} points={waiting ? maxScore : game?.maxScore ?? maxScore} />
+				</div>
 				{game && turnResolution && (
 					<SplendorTurnResolution
 						key={`${game.matchId}:${game.revision}:${socket.id}`}
