@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Clock3 } from "lucide-react";
-import { GameRoomDockButton } from "../../../components/GameRoomDock";
+import { GameRoomDockButton, GameRoomDockPinButton } from "../../../components/GameRoomDock";
+import type { GameRoomDockPin } from "../../../components/useGameRoomDock";
 import { useValePlay } from "../playContext";
 import { GameEvents, type GameActionPayload, type ServerGameState } from "../sockets/contract";
 import { CardRepo } from "../data/CardRepo";
@@ -33,7 +34,12 @@ function transitionTrigger(previous: Entry, next: Entry): GameActionPayload["act
 		previous.round != null && next.round === previous.round + 1) return "end-turn";
 }
 
-export function GameEventHistory({ roomId, open, onToggle }: { roomId: string; open: boolean; onToggle: () => void }) {
+export function GameEventHistory({ roomId, open, pin, onToggle }: {
+	roomId: string;
+	open: boolean;
+	pin: GameRoomDockPin;
+	onToggle: () => void;
+}) {
 	const { socket } = useValePlay();
 	const { t, lang, cardName, phaseName } = useI18n();
 	const [entries, setEntries] = useState<Entry[]>([]);
@@ -163,6 +169,10 @@ export function GameEventHistory({ roomId, open, onToggle }: { roomId: string; o
 			</GameRoomDockButton>
 			{open && (
 				<div id="game-event-history" className="game-room-dock-panel absolute bottom-full right-0 mb-2 flex flex-col w-[min(24rem,calc(100vw-1.5rem))] rounded-xl border border-line bg-canvas/95 shadow-2xl">
+					<header className="flex shrink-0 items-center justify-between border-b border-line px-3 py-1">
+						<h2 className="text-sm font-semibold">{title}</h2>
+						<GameRoomDockPinButton language={lang} pin={pin} compact />
+					</header>
 					<div
 						ref={viewport}
 						role="region"

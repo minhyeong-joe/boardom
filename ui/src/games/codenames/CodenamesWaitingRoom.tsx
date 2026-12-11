@@ -7,12 +7,13 @@ import {
   CODENAMES_FIRST_TURNS, CODENAMES_PLAYER_COUNTS, CODENAMES_STARTED_EVENT,
   CODENAMES_WAITING_EVENT, codenamesAutomatedTeam, codenamesStartIssue, type CodenamesWaitingAction,
 } from '../../../../shared/codenames-room.mjs'
-import { GameRoomDock, GameRoomDockButton, GameRoomDockCloseButton } from '../../components/GameRoomDock'
+import { GameRoomDock, GameRoomDockButton, GameRoomDockCloseButton, GameRoomDockPinButton } from '../../components/GameRoomDock'
 import { LeaveRoomDialog } from '../../components/LeaveRoomDialog'
 import { PlayerProfileDialog } from '../../components/PlayerProfileDialog'
 import { RoomChat } from '../../components/RoomChat'
 import { RoomSettingsDialog } from '../../components/RoomSettingsDialog'
 import { StandardRoomHeader, type RoomHeaderLabel } from '../../components/StandardRoomHeader'
+import { useGameRoomDock } from '../../components/useGameRoomDock'
 import { roomLobbyText } from '../../i18n/roomLobbyText'
 import { translateRoom } from '../../i18n/roomText'
 import { translations } from '../../i18n/translations'
@@ -47,7 +48,7 @@ export default function CodenamesWaitingRoom({ chatActivity, accountPageOpen }: 
   const [activeDialog, setActiveDialog] = useState<'settings' | 'leave'>()
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const [panel, setPanel] = useState<'chat' | 'history' | null>(null)
+  const { panel, closePanel, togglePanel, pin } = useGameRoomDock()
   const [profileMemberId, setProfileMemberId] = useState<string>()
   const historyId = useId()
   const pending = useRef(false)
@@ -198,7 +199,6 @@ export default function CodenamesWaitingRoom({ chatActivity, accountPageOpen }: 
   const gameAction = (action: CodenamesAction) => {
     if (game && matchReady) void submit(CodenamesGameEvents.ACTION, { matchId: game.matchId, action })
   }
-  const togglePanel = (next: 'chat' | 'history') => setPanel((current) => current === next ? null : next)
 
   return (
     <>
@@ -275,10 +275,10 @@ export default function CodenamesWaitingRoom({ chatActivity, accountPageOpen }: 
         )}
         {syncFailed && <p role="alert" className="m-0 text-danger-red">{labels.roomRequestTimeout} <button type="button" className="secondary-button" onClick={() => setRetry(retry + 1)}>{messages.retry}</button></p>}
       </div>
-      {!accountPageOpen && <GameRoomDock open={panel !== null} onClose={() => setPanel(null)}>
+      {!accountPageOpen && <GameRoomDock open={panel !== null} pinned={pin.pinned} onClose={closePanel}>
         <GameRoomDockButton label={waitingLabels.gameHistory} icon={Clock3} open={panel === 'history'} controls={historyId} onClick={() => togglePanel('history')} />
         <RoomChat key={room.id} socket={socket} language={language} roomId={room.id} userId={user.id}
-          open={panel === 'chat'} chatActivity={chatActivity} onToggle={() => togglePanel('chat')}
+          open={panel === 'chat'} pin={pin} chatActivity={chatActivity} onToggle={() => togglePanel('chat')}
           profileMemberIds={profileMemberIds}
           onOpenProfile={setProfileMemberId}
           endEarlyPassedMessage={codenamesMatchText[language].endEarlyPassed}
@@ -287,7 +287,10 @@ export default function CodenamesWaitingRoom({ chatActivity, accountPageOpen }: 
           className="game-room-dock-panel absolute right-0 bottom-full mb-2 flex flex-col w-[min(24rem,calc(100vw-1.5rem))] rounded-xl border border-line bg-canvas shadow-2xl">
           <header className="flex items-center justify-between border-b border-line px-3 py-1">
             <h2 id={`${historyId}-title`} className="m-0 text-sm font-semibold">{waitingLabels.gameHistory}</h2>
-            <GameRoomDockCloseButton label={labels.close} onClose={() => setPanel(null)} />
+            <div className="flex items-center gap-1">
+              <GameRoomDockPinButton language={language} pin={pin} />
+              <GameRoomDockCloseButton label={labels.close} onClose={closePanel} />
+            </div>
           </header>
           {game?.history.length ? <CodenamesHistory game={game} language={language} />
             : <p className="m-0 p-3 text-sm text-muted">{waitingLabels.noHistory}</p>}

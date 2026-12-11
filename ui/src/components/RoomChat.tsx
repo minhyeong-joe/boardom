@@ -1,6 +1,13 @@
 import { MessageSquare, Volume2, VolumeX } from "lucide-react";
-import { GameRoomDockButton } from "./GameRoomDock";
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { GameRoomDockButton, GameRoomDockPinButton } from "./GameRoomDock";
+import type { GameRoomDockPin } from "./useGameRoomDock";
+import {
+	useCallback,
+	useEffect,
+	useRef,
+	useState,
+	type FormEvent,
+} from "react";
 import type { Socket } from "socket.io-client";
 import type { Language } from "../i18n/translations";
 import { translateRoom, type RoomTextKey } from "../i18n/roomText";
@@ -27,7 +34,12 @@ export function RoomChat({
 	roomId,
 	userId,
 	open,
-	chatActivity: { unreadRoomId, markRead, sound: { enabled: soundEnabled, toggle: toggleSound, play } },
+	pin,
+	chatActivity: {
+		unreadRoomId,
+		markRead,
+		sound: { enabled: soundEnabled, toggle: toggleSound, play },
+	},
 	onToggle,
 	profileMemberIds,
 	onOpenProfile,
@@ -38,13 +50,15 @@ export function RoomChat({
 	roomId: string;
 	userId: string;
 	open: boolean;
+	pin: GameRoomDockPin;
 	chatActivity: RoomChatActivity;
 	onToggle: () => void;
 	profileMemberIds: ReadonlySet<string>;
 	onOpenProfile: (userId: string) => void;
 	endEarlyPassedMessage?: string;
 }) {
-	const t = (key: RoomTextKey, values?: Record<string, string | number>) => translateRoom(language, key, values);
+	const t = (key: RoomTextKey, values?: Record<string, string | number>) =>
+		translateRoom(language, key, values);
 	const [entries, setEntries] = useState<ChatEntry[]>([]);
 	const [status, setStatus] = useState<"connecting" | "ready" | "failed">(
 		"connecting",
@@ -129,7 +143,8 @@ export function RoomChat({
 			if (entry.userId === userId) return;
 			if (!canSeeLatest()) setUnreadActivity(true);
 			else if (entry.kind === "message") markRead(roomId, entry.id);
-			if (entry.kind === "join" || (entry.kind === "ready" && entry.isReady)) play(entry.kind);
+			if (entry.kind === "join" || (entry.kind === "ready" && entry.isReady))
+				play(entry.kind);
 		};
 		socket.on(ChatEvents.ENTRY, receive);
 		socket.on("connect", load);
@@ -168,7 +183,8 @@ export function RoomChat({
 		setSending(true);
 		setSendFailed(false);
 		const requestId = (pendingRequestId.current ??= Array.from(
-			crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, "0"),
+			crypto.getRandomValues(new Uint8Array(16)),
+			(byte) => byte.toString(16).padStart(2, "0"),
 		).join(""));
 		try {
 			const result: ChatSendResult = await socket
@@ -199,7 +215,8 @@ export function RoomChat({
 			case "kicked":
 				return t("chatKicked");
 			case "end-early-vote":
-				if (entry.outcome === "passed" && endEarlyPassedMessage) return endEarlyPassedMessage;
+				if (entry.outcome === "passed" && endEarlyPassedMessage)
+					return endEarlyPassedMessage;
 				return t(endEarlyVoteMessages[entry.outcome]);
 			case "ready":
 				return t(entry.isReady ? "chatReady" : "chatNotReady");
@@ -241,16 +258,23 @@ export function RoomChat({
 				>
 					<div className="flex items-center justify-between border-b border-line px-3 py-1">
 						<h2 className="text-sm font-semibold">{t("roomChat")}</h2>
-						<button
-							type="button"
-							aria-pressed={soundEnabled}
-							aria-label={t("chatSound")}
-							title={t("chatSound")}
-							className="flex size-9 cursor-pointer items-center justify-center rounded-lg hover:bg-surface"
-							onClick={toggleSound}
-						>
-							{soundEnabled ? <Volume2 size={14} aria-hidden="true" /> : <VolumeX size={14} aria-hidden="true" />}
-						</button>
+						<div className="flex items-center gap-1">
+							<GameRoomDockPinButton language={language} pin={pin} compact />
+							<button
+								type="button"
+								aria-pressed={soundEnabled}
+								aria-label={t("chatSound")}
+								title={t("chatSound")}
+								className="flex size-9 cursor-pointer items-center justify-center rounded-lg hover:bg-surface"
+								onClick={toggleSound}
+							>
+								{soundEnabled ? (
+									<Volume2 size={14} aria-hidden="true" />
+								) : (
+									<VolumeX size={14} aria-hidden="true" />
+								)}
+							</button>
+						</div>
 					</div>
 					<div
 						ref={viewport}
@@ -295,16 +319,21 @@ export function RoomChat({
 											className={`min-w-0 wrap-anywhere ${isMessage ? "text-ink" : "text-muted"}`}
 										>
 											{beforeName}
-											{authorId && (profileMemberIds.has(authorId) ? (
-												<button
-													type="button"
-													aria-haspopup="dialog"
-													className={`cursor-pointer rounded-sm font-bold hover:underline ${nameColor}`}
-													onClick={() => onOpenProfile(authorId)}
-												>{entry.username}</button>
-											) : (
-												<strong className={nameColor}>{entry.username}</strong>
-											))}
+											{authorId &&
+												(profileMemberIds.has(authorId) ? (
+													<button
+														type="button"
+														aria-haspopup="dialog"
+														className={`cursor-pointer rounded-sm font-bold hover:underline ${nameColor}`}
+														onClick={() => onOpenProfile(authorId)}
+													>
+														{entry.username}
+													</button>
+												) : (
+													<strong className={nameColor}>
+														{entry.username}
+													</strong>
+												))}
 											{afterName}
 										</p>
 									</li>
@@ -343,6 +372,7 @@ export function RoomChat({
 						<div className="flex gap-2">
 							<input
 								type="text"
+								autoFocus
 								aria-label={t("chatMessage")}
 								placeholder={t("chatMessage")}
 								value={draft}
