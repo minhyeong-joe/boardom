@@ -75,6 +75,7 @@ export const splendorText = { en, ko };
 const lobbyEn = {
 	...roomLobbyText.en,
 	firstPlayerMode: "First player",
+	maxScore: "Max Score",
 	firstPlayerModeHelp: "How the first player is chosen",
 	firstPlayerModes: { rotating: "Rotating", randomized: "Randomized", "loser-first": "Loser first" },
 	firstPlayerDescriptions: {
@@ -101,6 +102,7 @@ const lobbyEn = {
 const lobbyKo: typeof lobbyEn = {
 	...roomLobbyText.ko,
 	firstPlayerMode: "선 플레이어",
+	maxScore: "목표 점수",
 	firstPlayerModeHelp: "선 플레이어 정하는 방법",
 	firstPlayerModes: { rotating: "순환", randomized: "무작위", "loser-first": "지난 게임 패자 우선" },
 	firstPlayerDescriptions: {
@@ -155,6 +157,7 @@ const roomEn = {
 	currentTurn: "Current turn",
 	round: (number: number) => `Round ${number}`,
 	finalRound: "Final round",
+	targetPrestige: (points: number) => `Target prestige ${points}`,
 	deckCount: (tierLabel: string, count: number) => `${tierLabel} deck, ${count} remaining`,
 	gameSyncing: "Syncing the game…",
 	needPlayers: "At least two seated players are needed.",
@@ -207,6 +210,7 @@ const roomKo: typeof roomEn = {
 	currentTurn: "현재 차례",
 	round: (number) => `${number}라운드`,
 	finalRound: "마지막 라운드",
+	targetPrestige: (points) => `목표 명성 ${points}점`,
 	deckCount: (tierLabel, count) => `${tierLabel} 덱, ${count}장 남음`,
 	gameSyncing: "게임 정보를 불러오는 중…",
 	needPlayers: "플레이어가 두 명 이상 필요합니다.",
@@ -354,12 +358,15 @@ const cardActionsEn = {
 	noGold: "No Gold available on reserve",
 	reservationLimit: "You already have 3 reserved cards.",
 	bonus: "Bonus",
-	choosePayment: "Choose payment",
+	choosePayment: "Payment after bonuses",
+	tokensToPay: "Tokens to pay",
+	noPayment: "No tokens required.",
 	confirmPayment: "Confirm purchase",
 	cannotAfford: "You don’t have enough gems to buy this card.",
-	paymentHint: "Reduce a gem payment to spend gold in its place.",
-	useMore: (gem: string) => `Spend one more ${gem}`,
-	useLess: (gem: string) => `Use gold instead of one ${gem}`,
+	goldUsed: (used: number, available: number) => `Gold used ${used}/${available}`,
+	paymentHint: "+ replaces one gem with gold. − removes that replacement.",
+	addGoldReplacement: (gem: string) => `Use gold instead of one ${gem}`,
+	removeGoldReplacement: (gem: string) => `Pay one ${gem} instead of gold`,
 	cardUnavailable: "This card is no longer available.",
 	paymentRejected: "That payment is no longer valid.",
 	actionFailed: "That action is no longer available.",
@@ -375,12 +382,15 @@ const cardActionsKo: typeof cardActionsEn = {
 	noGold: "예약 시 받을 황금 없음",
 	reservationLimit: "이미 카드 3장을 예약했습니다.",
 	bonus: "보너스",
-	choosePayment: "지불할 토큰 선택",
+	choosePayment: "보너스 적용 후 지불할 토큰",
+	tokensToPay: "지불할 토큰",
+	noPayment: "지불할 토큰이 없습니다.",
 	confirmPayment: "구매 확인",
 	cannotAfford: "이 카드를 구매할 보석이 부족합니다.",
-	paymentHint: "보석 사용량을 줄이면 그만큼 황금으로 지불합니다.",
-	useMore: (gem) => `${gem} 1개 더 사용`,
-	useLess: (gem) => `${gem} 1개 대신 황금 사용`,
+	goldUsed: (used, available) => `황금 사용 ${used}/${available}`,
+	paymentHint: "+는 보석 1개를 황금으로 바꿉니다. −는 다시 보석으로 지불합니다.",
+	addGoldReplacement: (gem) => `황금 사용 (${gem} 1개 대신)`,
+	removeGoldReplacement: (gem) => `황금 대신 ${gem} 1개 사용`,
 	cardUnavailable: "이 카드는 더 이상 사용할 수 없습니다.",
 	paymentRejected: "이 토큰 조합으로는 지불할 수 없습니다.",
 	actionFailed: "이 행동은 더 이상 수행할 수 없습니다.",
@@ -497,6 +507,7 @@ const enRules = {
 		</>
 	),
 	score: "Your score adds up the prestige on your purchased cards and nobles.",
+	houseRuleScore: "House rule. The host can set Max Score to 20 or 25 prestige in the room settings. When a player ends their turn at or above that target, finish the current round as usual.",
 	finalRound: (
 		<>
 			When someone ends their turn with{" "}
@@ -612,6 +623,7 @@ const koRules: typeof enRules = {
 		</>
 	),
 	score: "구매한 개발 카드와 방문한 귀족의 명성 점수를 합산합니다.",
+	houseRuleScore: "하우스 룰. 방장은 방 설정에서 목표 명성을 20점 또는 25점으로 정할 수 있습니다. 선택한 목표 이상으로 차례를 마치면 기존 규칙대로 현재 라운드를 끝까지 진행합니다.",
 	finalRound: (
 		<>
 			누군가 차례를 마칠 때 <strong>명성이 15점 이상</strong>이면

@@ -10,6 +10,7 @@ export interface LobbyRoom<Mode extends string = string> {
 	firstPlayerMode?: Mode;
 	isPrivate: boolean;
 	maxPlayers: number;
+	maxScore?: number;
 	currentPlayers: number;
 	allowSpectators?: boolean;
 	currentSpectators?: number;

@@ -213,7 +213,8 @@ export function useSplendorFeedback(game: SplendorGameState | null, socketId: st
     pending.current = null
     const scope = board.current
     const entry = game?.history.at(-1)
-    if (!visible || document.hidden || !scope || !entry || !game || transition?.after !== game || game.phase === 'finished') {
+    if (!visible || document.hidden || !scope || !game || entry?.revision !== game.revision ||
+      transition?.after !== game || game.phase === 'finished') {
       setFlights(undefined)
       return
     }
@@ -224,7 +225,14 @@ export function useSplendorFeedback(game: SplendorGameState | null, socketId: st
     const anchors = readAnchors(scope)
     const pieces: SplendorFlight[] = []
     const pulses = new Map<HTMLElement, number>()
-    for (const move of movesFor(entry, transition.before, game)) {
+    const moves = movesFor(entry, transition.before, game)
+    const acquisition = game.history.at(-2)
+    if (entry.type === 'return-tokens' && acquisition?.type === 'reserve-card' &&
+      acquisition.revision === transition.before.revision &&
+      transition.before.history.at(-1)?.revision !== acquisition.revision) {
+      moves.push(...movesFor({ ...acquisition, gold: 0 }, transition.before, game))
+    }
+    for (const move of moves) {
       const from = findAnchor(transition.anchors, move.from)
       const to = findAnchor(anchors, move.to)
       if (!to) continue

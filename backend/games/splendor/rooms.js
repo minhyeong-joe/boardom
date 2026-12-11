@@ -1,5 +1,5 @@
 import { SplendorGameEvents } from '../../../shared/splendor-game.mjs'
-import { SPLENDOR_START_EVENT } from '../../../shared/splendor-room.mjs'
+import { SPLENDOR_DEFAULT_MAX_SCORE, SPLENDOR_MAX_SCORES, SPLENDOR_START_EVENT } from '../../../shared/splendor-room.mjs'
 import { publicStandings } from '../../matches/standings.js'
 import { LobbyEvents, RoomEvents } from '../../realtime/rooms/events.js'
 import { createRoomHandlers } from '../../realtime/rooms/handlers.js'
@@ -15,18 +15,20 @@ const firstPlayerModes = ['rotating', 'randomized', 'loser-first']
 
 export const splendorRooms = createRoomStore({
   firstPlayerModes,
-  describeSettings: ({ isPrivate }) => ({ isPublic: !isPrivate }),
+  gameSettings: ({ maxScore }, room) => ({ maxScore: maxScore ?? room?.maxScore ?? SPLENDOR_DEFAULT_MAX_SCORE }),
+  describeSettings: ({ isPrivate, maxScore = SPLENDOR_DEFAULT_MAX_SCORE }) => ({ isPublic: !isPrivate, maxScore }),
   detailSettings: (room) => ({ board: roomBoard(room) }),
 })
 
 function parseSettings(payload, room) {
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return null
   const {
-    name, firstPlayerMode, isPublic, isPrivate, password, maxPlayers,
+    name, firstPlayerMode, isPublic, isPrivate, password, maxPlayers, maxScore,
     allowSpectators, confirmRemoveSpectators,
   } = payload
   if (name !== undefined && (typeof name !== 'string' || !name.trim())) return null
   if (firstPlayerMode !== undefined && !firstPlayerModes.includes(firstPlayerMode)) return null
+  if (maxScore !== undefined && !SPLENDOR_MAX_SCORES.includes(maxScore)) return null
   if (maxPlayers !== undefined && (!Number.isInteger(maxPlayers) || maxPlayers < 2 || maxPlayers > 4)) return null
   if ([isPublic, isPrivate, allowSpectators].some((value) => value !== undefined && typeof value !== 'boolean')) {
     return null
@@ -40,7 +42,7 @@ function parseSettings(payload, room) {
   if (privateRoom && !nextPassword?.trim()) return null
 
   return {
-    name, firstPlayerMode, isPrivate: privacy, maxPlayers, allowSpectators, confirmRemoveSpectators,
+    name, firstPlayerMode, isPrivate: privacy, maxPlayers, maxScore, allowSpectators, confirmRemoveSpectators,
     password: privateRoom ? password : null,
   }
 }
@@ -103,7 +105,7 @@ function registerGameRequest(socket, event, handler) {
     const game = (currentRoom && getBoard(currentRoom)) || previousGame
     logSocketEvent(event, {
       roomId: currentRoom?.id, userId: socket.data.userId, code: result.code, game,
-      actionType: event === SplendorGameEvents.ACTION && result.ok ? game?.history.at(-1)?.type : undefined,
+      actionType: event === SplendorGameEvents.ACTION && result.ok ? payload.action.type : undefined,
     })
     reply(result)
   })

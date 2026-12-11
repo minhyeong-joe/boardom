@@ -1,10 +1,9 @@
-import { SPLENDOR_GEMS, SPLENDOR_TIERS, SPLENDOR_TOKEN_LIMIT } from '../../../shared/splendor-room.mjs'
+import { SPLENDOR_DEFAULT_MAX_SCORE, SPLENDOR_GEMS, SPLENDOR_TIERS, SPLENDOR_TOKEN_LIMIT } from '../../../shared/splendor-room.mjs'
 import { completedSplendorMatch, getPrestige } from './results.js'
 
 const gemColors = SPLENDOR_GEMS.filter((gem) => gem !== 'gold')
 const reservationLimit = 3
 const pairMinimumSupply = 4
-const prestigeTarget = 15
 
 export function createTurnPlayer({ userId, username, avatarId }) {
   return {
@@ -91,27 +90,41 @@ function refillMarket(game, { card, slot }) {
   game.market[card.tier][slot] = game.decks[card.tier].shift() ?? null
 }
 
+function commitReservation(game, player, { source, card, slot }) {
+  if (source === 'market') {
+    refillMarket(game, { card, slot })
+    player.revealedReservations.add(card.id)
+  } else {
+    game.decks[card.tier].shift()
+  }
+  player.reservedCards.push(card)
+}
+
 function reserveCard(game, player, { source, tier, cardId }) {
   if (player.reservedCards.length >= reservationLimit) return 'RESERVATION_LIMIT'
 
   let card
+  let slot
   if (source === 'market' && typeof cardId === 'string') {
     const target = findMarketCard(game, cardId)
     if (!target) return 'CARD_UNAVAILABLE'
     card = target.card
-    refillMarket(game, target)
+    slot = target.slot
   } else if (source === 'deck' && SPLENDOR_TIERS.includes(tier)) {
-    card = game.decks[tier].shift()
+    card = game.decks[tier][0]
     if (!card) return 'CARD_UNAVAILABLE'
   } else {
     return 'INVALID_ACTION'
   }
 
-  player.reservedCards.push(card)
-  if (source === 'market') player.revealedReservations.add(card.id)
   const gold = game.supply.gold > 0 ? 1 : 0
   if (gold) transferTokens(game.supply, player.tokens, { gold })
-  return { source, tier: card.tier, gold, ...(source === 'market' && { card }) }
+  const details = { source, tier: card.tier, gold, ...(source === 'market' && { card }) }
+  const reservation = { source, card, slot }
+  // Delay revealing a deck card or market replacement until the player commits.
+  if (countTokens(player.tokens) > SPLENDOR_TOKEN_LIMIT) return { ...details, reservation }
+  commitReservation(game, player, reservation)
+  return details
 }
 
 function discountedCost(card, bonuses) {
@@ -199,7 +212,9 @@ function availableActions(game, player) {
 export function getTurnOptions(game, player) {
   if (getActivePlayer(game) !== player) return null
   if (game.phase === 'action') return { type: 'action', ...availableActions(game, player) }
-  if (game.phase === 'return-tokens') return { type: 'return-tokens', count: countTokens(player.tokens) - SPLENDOR_TOKEN_LIMIT }
+  if (game.phase === 'return-tokens') {
+    return { type: 'return-tokens', count: countTokens(player.tokens) - SPLENDOR_TOKEN_LIMIT, canCancel: !!game.pendingOverflow }
+  }
   return { type: 'choose-noble', nobleIds: getEligibleNobles(game, player).map(({ id }) => id) }
 }
 
@@ -219,7 +234,7 @@ function claimNoble(game, player, noble) {
 }
 
 function finishTurn(game, player) {
-  if (game.finalRound === null && getPrestige(player) >= prestigeTarget) {
+  if (game.finalRound === null && getPrestige(player) >= (game.maxScore ?? SPLENDOR_DEFAULT_MAX_SCORE)) {
     game.finalRound = getRound(game)
   }
   if (game.finalRound !== null && game.turnNumber === game.finalRound * game.players.length) {
@@ -248,9 +263,7 @@ const actions = new Map([
   ['pass', passTurn],
 ])
 
-function recordAction(game, player, { type }, details, turnNumber, claimedCount) {
-  game.revision++
-  const claimedNoble = player.claimedNobles[claimedCount]
+function appendHistory(game, player, type, details, turnNumber, claimedNoble) {
   game.history.push({
     revision: game.revision,
     turnNumber,
@@ -260,6 +273,11 @@ function recordAction(game, player, { type }, details, turnNumber, claimedCount)
     ...details,
     ...(claimedNoble && { claimedNobleId: claimedNoble.id, claimedNoble }),
   })
+}
+
+function recordAction(game, player, { type }, details, turnNumber, claimedCount) {
+  game.revision++
+  appendHistory(game, player, type, details, turnNumber, player.claimedNobles[claimedCount])
   return { ok: true }
 }
 
@@ -276,6 +294,14 @@ export function applyTurnAction(game, userId, action) {
   const { turnNumber } = game
   const claimedCount = player.claimedNobles.length
   if (game.phase === 'return-tokens') {
+    const pending = game.pendingOverflow
+    if (action.type === 'cancel-overflow' && pending) {
+      transferTokens(player.tokens, game.supply, pending.tokens)
+      delete game.pendingOverflow
+      game.phase = 'action'
+      game.revision++
+      return { ok: true }
+    }
     if (action.type !== 'return-tokens') return { ok: false, code: 'RETURN_TOKENS_REQUIRED' }
     const returned = tokenCounts(action.tokens)
     const excess = countTokens(player.tokens) - SPLENDOR_TOKEN_LIMIT
@@ -283,6 +309,11 @@ export function applyTurnAction(game, userId, action) {
       return { ok: false, code: 'INVALID_RETURN' }
     }
     transferTokens(player.tokens, game.supply, returned)
+    if (pending) {
+      if (pending.reservation) commitReservation(game, player, pending.reservation)
+      appendHistory(game, player, pending.type, pending.details, turnNumber)
+      delete game.pendingOverflow
+    }
     resolveNobleVisit(game, player)
     return recordAction(game, player, action, { tokens: returned }, turnNumber, claimedCount)
   }
@@ -299,10 +330,16 @@ export function applyTurnAction(game, userId, action) {
   if (game.phase !== 'action') return { ok: false, code: 'INVALID_PHASE' }
   const apply = actions.get(action.type)
   if (!apply) return { ok: false, code: 'INVALID_ACTION' }
-  const details = apply(game, player, action)
-  if (typeof details === 'string') return { ok: false, code: details }
+  const result = apply(game, player, action)
+  if (typeof result === 'string') return { ok: false, code: result }
 
-  if (countTokens(player.tokens) > SPLENDOR_TOKEN_LIMIT) game.phase = 'return-tokens'
-  else resolveNobleVisit(game, player)
+  const { reservation, ...details } = result
+  if (countTokens(player.tokens) > SPLENDOR_TOKEN_LIMIT) {
+    game.phase = 'return-tokens'
+    game.pendingOverflow = { type: action.type, details, tokens: details.tokens ?? { gold: details.gold }, reservation }
+    game.revision++
+    return { ok: true }
+  }
+  resolveNobleVisit(game, player)
   return recordAction(game, player, action, details, turnNumber, claimedCount)
 }

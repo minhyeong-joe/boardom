@@ -8,3 +8,5 @@ export const SPLENDOR_NOBLES = Object.freeze([
 export const SPLENDOR_MARKET_SIZE = 4
 export const SPLENDOR_MAX_NOBLES = 5
 export const SPLENDOR_TOKEN_LIMIT = 10
+export const SPLENDOR_MAX_SCORES = Object.freeze([15, 20, 25])
+export const SPLENDOR_DEFAULT_MAX_SCORE = SPLENDOR_MAX_SCORES[0]

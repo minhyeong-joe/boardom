@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import type { SplendorAction, SplendorGameState } from '../../../../../shared/splendor-game.mjs'
 import { SPLENDOR_GEMS, SPLENDOR_TOKEN_LIMIT, type SplendorNobleId, type SplendorToken } from '../../../../../shared/splendor-room.mjs'
 import { ModalDialog } from '../../../components/ModalDialog'
+import { translateRoom } from '../../../i18n/roomText'
 import type { Language } from '../../../i18n/translations'
 import { splendorText, splendorTurnResolutionText } from '../i18n'
 import type { RoomResult } from '../playContext'
@@ -57,13 +58,13 @@ export function SplendorTurnResolution({ game, choice, language, suspended, onSu
     })
   }
 
-  async function submit() {
-    if (!action || submitting.current) return
+  async function submit(nextAction: SplendorAction | undefined) {
+    if (!nextAction || submitting.current) return
     submitting.current = true
     setPending(true)
     setError('')
     try {
-      const result = await onSubmit(action)
+      const result = await onSubmit(nextAction)
       if (result.ok) return
       setError(labels.actionFailed)
     } catch {
@@ -105,7 +106,7 @@ export function SplendorTurnResolution({ game, choice, language, suspended, onSu
       <p className="mt-1 mb-0 text-sm text-muted">
         {returning ? labels.returnHint(SPLENDOR_TOKEN_LIMIT) : selectingNoble ? labels.nobleHint : labels.passHint}
       </p>
-      <form className="mt-3" onSubmit={(event) => { event.preventDefault(); void submit() }}>
+      <form className="mt-3" onSubmit={(event) => { event.preventDefault(); void submit(action) }}>
         {returning && (
           <>
             <ul className="m-0 grid list-none gap-1.5 p-0 text-sm">
@@ -151,9 +152,17 @@ export function SplendorTurnResolution({ game, choice, language, suspended, onSu
           </fieldset>
         )}
         {error && <p role="alert" className="mt-3 mb-0 text-sm font-semibold text-danger-red">{error}</p>}
-        <button type="submit" className="primary-button mt-3 w-full disabled:opacity-50" disabled={pending || !action}>
-          {returning ? labels.confirmReturn : selectingNoble ? labels.confirmNoble : labels.confirmPass}
-        </button>
+        <div className="mt-3 flex gap-2">
+          <button type="submit" className="primary-button flex-1 disabled:opacity-50" disabled={pending || !action}>
+            {returning ? labels.confirmReturn : selectingNoble ? labels.confirmNoble : labels.confirmPass}
+          </button>
+          {returning && choice.canCancel && (
+            <button type="button" className="secondary-button flex-1 disabled:opacity-50" disabled={pending}
+              onClick={() => void submit({ type: 'cancel-overflow' })}>
+              {translateRoom(language, 'cancel')}
+            </button>
+          )}
+        </div>
       </form>
     </ModalDialog>
   )
