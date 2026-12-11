@@ -9,7 +9,7 @@ export type CodenamesTeam = (typeof CODENAMES_TEAMS)[number]
 export const CODENAMES_WAITING_EVENT: 'codenames:waiting'
 export const CODENAMES_STARTED_EVENT: 'codenames:started'
 export type CodenamesWaitingAction =
-  | { action: 'team'; team: CodenamesTeam | null }
+  | { action: 'team'; team: CodenamesTeam | 'random' | null }
   | { action: 'volunteer'; wantsSpymaster: boolean }
   | { action: 'ready'; isReady: boolean }
   | { action: 'start' }

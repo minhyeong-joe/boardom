@@ -213,11 +213,18 @@ function applyWaitingAction(io, socket, room, payload, saveMatch) {
 
   switch (payload.action) {
     case 'team': {
-      const { team } = payload
-      if (team !== null && !CODENAMES_TEAMS.includes(team)) return 'INVALID_PAYLOAD'
-      if (team === current.team) return
-      if (team && room.players.filter((member) => playerDetails(member).team === team).length >= codenamesTeamCapacity(room.maxPlayers)) {
-        return 'TEAM_FULL'
+      let { team } = payload
+      const capacity = codenamesTeamCapacity(room.maxPlayers)
+      const hasSpace = (team) => room.players.filter((member) => playerDetails(member).team === team).length < capacity
+      if (team === 'random') {
+        if (current.team !== null) return 'INVALID_PAYLOAD'
+        const available = CODENAMES_TEAMS.filter(hasSpace)
+        if (!available.length) return 'TEAM_FULL'
+        team = available[Math.floor(Math.random() * available.length)]
+      } else {
+        if (team !== null && !CODENAMES_TEAMS.includes(team)) return 'INVALID_PAYLOAD'
+        if (team === current.team) return
+        if (team && !hasSpace(team)) return 'TEAM_FULL'
       }
       teamPreferences.set(player, { team, wantsSpymaster: false })
       if (player.isReady) {

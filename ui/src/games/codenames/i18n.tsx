@@ -163,6 +163,7 @@ export const codenamesWaitingText = {
 		teams: { red: "Red Team", blue: "Blue Team" },
 		firstTurnBadge: "First turn",
 		joinTeam: { red: "Join Red Team", blue: "Join Blue Team" },
+		joinRandomTeam: "Join Random Team",
 		openSlot: "Open slot",
 		waitingCount: (count: number) =>
 			`${count} ${count === 1 ? "player" : "players"} in the waiting area`,
@@ -195,6 +196,7 @@ export const codenamesWaitingText = {
 		teams: { red: "빨간 팀", blue: "파란 팀" },
 		firstTurnBadge: "선공",
 		joinTeam: { red: "빨간 팀 참가", blue: "파란 팀 참가" },
+		joinRandomTeam: "무작위 팀 참가",
 		openSlot: "빈 자리",
 		waitingCount: (count: number) => `대기 중인 플레이어 ${count}명`,
 		allReady: "양 팀이 준비되었습니다",
