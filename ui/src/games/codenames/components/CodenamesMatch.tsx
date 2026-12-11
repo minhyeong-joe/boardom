@@ -9,7 +9,7 @@ import { MemberAvatar } from '../../../components/MemberAvatar'
 import { translateRoom } from '../../../i18n/roomText'
 import type { Language } from '../../../i18n/translations'
 import { codenamesPlayText, codenamesText, codenamesWaitingText } from '../i18n'
-import { IdentityCardArt, WordCard } from './WordCard'
+import { IdentityCardArt, WordCard, WordCardGrid } from './WordCard'
 import './codenames-motion.css'
 
 const teamStyle = { red: 'border-danger-red/40 bg-danger-red/10 text-danger-red', blue: 'border-info-line bg-info-surface text-info' }
@@ -206,15 +206,14 @@ export function CodenamesMatch({ game, language, userId, disabled, sound, onActi
             <span className="text-muted">{labels.guesses(game.guessesRemaining)}</span>
           </div>
         )}
-        <div className="grid grid-cols-5 gap-1 rounded-xl border border-line bg-surface p-1.5 sm:gap-2 sm:p-3"
-          role="group" aria-label={labels.board}>
+        <WordCardGrid label={labels.board}>
           {game.tiles.map((tile) => {
             const markers = game.votes.filter((entry) => entry.choice?.type === 'tile' && entry.choice.tileId === tile.id)
             const isPending = game.phase === 'resolving' && game.pendingTileId === tile.id
             const isLatestReveal = (showReveal || endedOnReveal) && lastReveal?.tileId === tile.id
             const canVoteForTile = isVoting && vote && !vote.confirmed && !tile.revealed
             return (
-              <WordCard key={tile.id} word={tile.word} wordLanguage={game.wordLanguage} matchTile
+              <WordCard key={tile.id} word={tile.word} wordLanguage={game.wordLanguage}
                 face={tile.identity ? { state: tile.revealed ? 'revealed' : 'key', identity: tile.identity, label: identities[tile.identity] } : undefined}
                 motion={isPending ? 'pending' : isLatestReveal ? 'revealed' : undefined}
                 selected={isPending || isLatestReveal || (isVoting && vote?.choice?.type === 'tile' && vote.choice.tileId === tile.id)}
@@ -232,7 +231,7 @@ export function CodenamesMatch({ game, language, userId, disabled, sound, onActi
               </WordCard>
             )
           })}
-        </div>
+        </WordCardGrid>
         {!ended && <section className="grid gap-3 rounded-xl border border-line bg-paper p-3 sm:p-4">
           {game.phase === 'clue-giving' && (canClue
             ? <ClueForm key={game.turnNumber} language={language} maximum={game.remainingAgents[game.currentTeam]} disabled={disabled}

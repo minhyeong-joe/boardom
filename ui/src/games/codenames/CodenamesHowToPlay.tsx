@@ -1,7 +1,8 @@
 import { ArrowUpRight } from "lucide-react";
+import { useState } from "react";
 import { HowToPlayBanner } from "../../components/HowToPlayBanner";
 import { translations, type Language } from "../../i18n/translations";
-import { IdentityCardArt, WordCard, type CardIdentity } from "./components/WordCard";
+import { WordCard, WordCardGrid, type CardIdentity } from "./components/WordCard";
 import { codenamesRules, codenamesText } from "./i18n";
 
 const topics = ["setup", "clues", "voting", "reveals", "winning"] as const;
@@ -12,7 +13,7 @@ const keyIdentities = [
 	"bystander", "blue", "red", "bystander", "blue",
 	"red", "blue", "bystander", "red", "blue",
 ] as const satisfies readonly CardIdentity[];
-const revealIdentities = ["blue", "red", "bystander", "assassin"] as const satisfies readonly CardIdentity[];
+const revealCards = [0, 2, 3, 4] as const;
 const sectionClass = "scroll-mt-6 border-t border-line py-7 [&_p]:mt-2 [&_p]:mb-0";
 const headingClass = "m-0 mb-3 text-xl font-bold text-ink sm:text-2xl";
 
@@ -38,6 +39,7 @@ export default function CodenamesHowToPlay({
 export function CodenamesRuleBookContent({ language }: { language: Language }) {
 	const rules = codenamesRules[language];
 	const { identities } = codenamesText[language];
+	const [showKey, setShowKey] = useState(true);
 	const officialRules = language === "ko"
 		? "https://filemanager.czechgames.com/storage/files/codenames/rules/codenames-rules-ko.pdf"
 		: "https://www.czechgames.com/games/codenames#rules";
@@ -66,18 +68,27 @@ export function CodenamesRuleBookContent({ language }: { language: Language }) {
 				<h2 className={headingClass}>{rules.clues}</h2>
 				<p>{rules.clueText}</p>
 				<p>{rules.example}</p>
-				<figure className="mx-0 mt-4 mb-0 min-w-0 max-w-3xl rounded-xl border border-line bg-surface p-2 sm:p-3">
-					<figcaption className="mb-2 text-sm font-semibold">{rules.spymasterView}</figcaption>
-					<div className="grid grid-cols-5 gap-1 sm:gap-2">
+				<div className="mt-4 min-w-0 max-w-3xl">
+					<div className="mb-2 flex flex-wrap gap-2">
+						{[true, false].map((keyVisible) => (
+							<button type="button" key={String(keyVisible)} aria-pressed={showKey === keyVisible}
+								className="min-h-10 cursor-pointer rounded-lg border border-line bg-paper px-3 text-sm font-semibold text-muted hover:bg-raised aria-pressed:border-info-line aria-pressed:bg-info-surface aria-pressed:text-info"
+								onClick={() => setShowKey(keyVisible)}>
+								{keyVisible ? rules.spymasterView : rules.operativeView}
+							</button>
+						))}
+					</div>
+					<WordCardGrid label={showKey ? rules.spymasterView : rules.operativeView}>
 						{keyIdentities.map((identity, index) => (
 							<WordCard
 								key={rules.words[index]}
 								word={rules.words[index]}
-								face={{ state: "key", identity, label: identities[identity] }}
+								wordLanguage={language}
+								face={showKey ? { state: "key", identity, label: identities[identity] } : undefined}
 							/>
 						))}
-					</div>
-				</figure>
+					</WordCardGrid>
+				</div>
 			</section>
 			<section id="codenames-voting" className={sectionClass}>
 				<h2 className={headingClass}>{rules.voting}</h2>
@@ -94,15 +105,18 @@ export function CodenamesRuleBookContent({ language }: { language: Language }) {
 			<section id="codenames-reveals" className={sectionClass}>
 				<h2 className={headingClass}>{rules.reveals}</h2>
 				<ul className="m-0 grid list-none gap-2 p-0 sm:grid-cols-2">
-					{revealIdentities.map((identity, index) => (
-						<li key={identity} className="grid grid-cols-[5.5rem_1fr] items-center gap-3 rounded-xl border border-line bg-surface p-3">
-							<IdentityCardArt identity={identity} />
-							<div>
-								<h3 className="m-0 font-bold">{identities[identity]}</h3>
-								<div className="mt-1">{rules.outcomes[index]}</div>
-							</div>
-						</li>
-					))}
+					{revealCards.map((cardIndex, index) => {
+						const identity = keyIdentities[cardIndex];
+						return (
+							<li key={identity} className="grid grid-cols-[minmax(4.5rem,24%)_1fr] items-center gap-3 rounded-xl border border-line bg-surface p-3">
+								<WordCard word={rules.words[cardIndex]} face={{ state: "revealed", identity, label: identities[identity] }} />
+								<div>
+									<h3 className="m-0 font-bold">{identities[identity]}</h3>
+									<div className="mt-1">{rules.outcomes[index]}</div>
+								</div>
+							</li>
+						);
+					})}
 				</ul>
 			</section>
 			<section id="codenames-winning" className={sectionClass}>

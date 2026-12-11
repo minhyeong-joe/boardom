@@ -1,4 +1,4 @@
-import { CircleCheck, Clock3, Languages, X } from 'lucide-react'
+import { CircleCheck, Clock3, HatGlasses, Languages, X } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { toast } from 'sonner'
@@ -183,13 +183,11 @@ export default function CodenamesWaitingRoom({ chatActivity, accountPageOpen }: 
   const isHost = room.hostUserId === user.id
   const isSpectator = room.spectators.some(({ userId }) => userId === user.id)
   const player = room.players.find(({ userId }) => userId === user.id)
-  const reviewers = new Set(room.reviewingUserIds)
-  const reviewing = reviewers.has(user.id)
+  const reviewing = room.reviewingUserIds?.includes(user.id) ?? false
   const waiting = !reviewing && room.status !== 'in-progress'
   const wordLanguage = (waiting ? room.wordLanguage : game?.wordLanguage ?? room.wordLanguage) ?? 'en'
   const wordLanguageName = codenamesWordLanguageNames[wordLanguage]
   const roomOpen = room.status === 'waiting' && !reviewing
-  const waitingRoom = { ...room, players: room.players.filter((member) => !reviewers.has(member.userId)) }
   const automatedTeam = codenamesAutomatedTeam(room.players, room.duetTestEnabled)
   const issue = room.status === 'finished' ? 'WAITING_FOR_RETURNS'
     : codenamesStartIssue(room.players, room.maxPlayers, room.hostUserId, room.duetTestEnabled)
@@ -248,12 +246,23 @@ export default function CodenamesWaitingRoom({ chatActivity, accountPageOpen }: 
             <Languages size={15} aria-hidden="true" />{messages.language}
             <strong lang={wordLanguage} className="text-ink">{wordLanguageName}</strong>
           </p>
-          <CodenamesTeams room={waitingRoom} player={player} language={language} disabled={!ready || busy} onAction={waitingAction} onOpenProfile={setProfileMemberId} />
+          <CodenamesTeams room={room} player={player} language={language} disabled={!ready || busy} onAction={waitingAction} onOpenProfile={setProfileMemberId} />
           {isHost && issue && <p role="status" className="m-0 text-center text-sm text-muted">{codenamesRoomError(language, issue)}</p>}
           {room.duetTestEnabled && !automatedTeam && <p className="m-0 text-center text-sm text-muted">{waitingLabels.duetTest}</p>}
           {!issue && <p role="status" className="m-0 inline-flex justify-self-center items-center gap-2 rounded-full border border-positive-line bg-positive-surface px-3 py-1.5 text-sm font-semibold text-positive">
             <CircleCheck size={16} aria-hidden="true" />{automatedTeam ? waitingLabels.duetReady : waitingLabels.allReady}
           </p>}
+          <aside className="rounded-xl border border-info-line bg-info-surface p-3 text-sm text-ink sm:p-4">
+            <h2 className="m-0 text-sm font-bold text-info">{waitingLabels.volunteer}</h2>
+            <p className="mt-1 mb-0 leading-relaxed">
+              {waitingLabels.volunteerHint(
+                <span className="inline-grid size-6 place-items-center rounded-full border border-info-line align-middle text-info">
+                  <HatGlasses size={15} aria-hidden="true" />
+                  <span className="sr-only">{waitingLabels.volunteer}</span>
+                </span>,
+              )} {waitingLabels.spymasterSelection}
+            </p>
+          </aside>
         </> : game ? (
           <CodenamesMatch key={game.matchId} game={game} language={language} userId={user.id}
             disabled={!matchReady || busy} sound={sound} onAction={gameAction} profileMemberIds={profileMemberIds} onOpenProfile={setProfileMemberId}
