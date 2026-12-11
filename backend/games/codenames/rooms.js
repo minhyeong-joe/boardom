@@ -2,8 +2,8 @@ import {
   CODENAMES_FIRST_TURNS, CODENAMES_PLAYER_COUNTS, CODENAMES_STARTED_EVENT, CODENAMES_TEAMS, CODENAMES_WORD_LANGUAGES,
   CODENAMES_WAITING_EVENT, codenamesAutomatedTeam, codenamesStartIssue, codenamesTeamCapacity,
 } from '../../../shared/codenames-room.mjs'
-import { CodenamesGameEvents } from '../../../shared/codenames-game.mjs'
-import { publishChatEntry } from '../../realtime/rooms/chat.js'
+import { CodenamesGameEvents, CodenamesSpymasterChatEvents } from '../../../shared/codenames-game.mjs'
+import { appendChatEntry, chatHistory, publishChatEntry, sendChatMessage } from '../../realtime/rooms/chat.js'
 import { LobbyEvents, RoomEvents } from '../../realtime/rooms/events.js'
 import { createRoomHandlers } from '../../realtime/rooms/handlers.js'
 import { registerRoomSockets } from '../../realtime/rooms/sockets.js'
@@ -20,6 +20,7 @@ const limits = { minPlayers, maxPlayers }
 const teamPreferences = new WeakMap()
 const playerDetails = (player) => teamPreferences.get(player) ?? { team: null, wantsSpymaster: false }
 const games = new WeakMap()
+const spymasterChats = new WeakMap()
 const matchReviews = new WeakMap()
 const transitions = new WeakMap()
 const duetTestEnabled = () => process.env.NODE_ENV !== 'production' && process.env.CODENAMES_TEST_DUET === '1'
@@ -105,6 +106,7 @@ export function registerCodenamesRooms(io, resolveIdentity, acquireMembership, s
     roomNamespaces,
     store: codenamesRooms, handlers, resolveIdentity, acquireMembership, saveMatch,
     onRoomResume: sendGameState,
+    canSendRoomChat: (room, member) => !room.players.includes(member) || !activeSpymasterChat(room)?.senders.has(member.userId),
     voteOptions: {
       getGame: (roomId) => {
         const game = games.get(codenamesRooms.getRoom(roomId))
@@ -119,6 +121,29 @@ export function registerCodenamesRooms(io, resolveIdentity, acquireMembership, s
       },
     },
     onConnection(socket, restoreRoom) {
+      registerRequest(socket, CodenamesSpymasterChatEvents.HISTORY, ({ roomId, matchId }) => {
+        const room = typeof roomId === 'string' ? restoreRoom(roomId, false) : null
+        if (!room) return { ok: false, code: 'NOT_IN_ROOM' }
+        const access = spymasterChatAccess(room, socket, matchId)
+        if (!access) return { ok: false, code: 'CHAT_UNAVAILABLE' }
+        return chatHistory(access.chat, access.sender.userId)
+      })
+      registerRequest(socket, CodenamesSpymasterChatEvents.SEND, (payload, room) => {
+        if (!room || room.id !== payload.roomId) return { ok: false, code: 'NOT_IN_ROOM' }
+        const access = spymasterChatAccess(room, socket, payload.matchId)
+        if (!access) return { ok: false, code: 'CHAT_UNAVAILABLE' }
+        const { chat, sender } = access
+        return sendChatMessage(chat, sender, payload, (text) => {
+          const entry = appendChatEntry(chat, socket.data, { kind: 'message', text, team: sender.team })
+          for (const member of room.players) {
+            if (chat.senders.has(member.userId)) {
+              io.sockets.get(member.socketId)?.emit(CodenamesSpymasterChatEvents.ENTRY, {
+                roomId: room.id, matchId: chat.matchId, entry,
+              })
+            }
+          }
+        })
+      })
       registerRequest(socket, CODENAMES_WAITING_EVENT, (payload, room) => {
         if (!room || room.id !== payload.roomId) return { ok: false, code: 'NOT_IN_ROOM' }
         if (room.status === 'in-progress') return { ok: false, code: 'GAME_IN_PROGRESS' }
@@ -166,6 +191,14 @@ function applyWaitingAction(io, socket, room, payload, saveMatch) {
       console.debug(JSON.stringify({ event: 'codenames.match.initialState', state: game }, null, 2))
     }
     games.set(room, game)
+    spymasterChats.set(game, {
+      matchId: game.matchId,
+      chatEntries: [],
+      nextChatEntryId: 1,
+      chatRateLimits: new Map(),
+      senders: new Map(game.players.filter(({ role }) => role === 'spymaster')
+        .map(({ userId, team }) => [userId, { userId, team }])),
+    })
     closeRoomVote(io, room)
     room.status = 'in-progress'
     publishRoom(io, room)
@@ -223,7 +256,20 @@ function registerRequest(socket, event, handler) {
   })
 }
 
+function activeSpymasterChat(room) {
+  if (room.status === 'in-progress') return spymasterChats.get(games.get(room))
+}
+
+function spymasterChatAccess(room, socket, matchId) {
+  const chat = activeSpymasterChat(room)
+  if (!chat || chat.matchId !== matchId) return
+  const player = room.players.find(({ socketId }) => socketId === socket.id)
+  const sender = player && chat.senders.get(player.userId)
+  if (sender) return { chat, sender }
+}
+
 function openMatchReviews(room, game) {
+  spymasterChats.delete(game)
   const reviews = matchReviews.get(room) ?? new Map()
   for (const member of roomMembers(room)) {
     if (!reviews.has(member.userId)) reviews.set(member.userId, game)

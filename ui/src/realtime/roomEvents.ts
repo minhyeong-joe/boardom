@@ -67,7 +67,7 @@ export type ChatEntry = {
 } & (
     | { kind: 'end-early-vote'; outcome: EndEarlyVoteOutcome; userId?: never; username?: never }
     | ({ userId: string; username: string } & (
-        | { kind: 'message'; text: string }
+        | { kind: 'message'; text: string; team?: 'red' | 'blue' }
         | { kind: 'join' | 'leave' | 'kicked' }
         | { kind: 'ready'; isReady: boolean }
         | { kind: 'role'; role: 'player' | 'spectator' }
@@ -76,11 +76,12 @@ export type ChatEntry = {
 
 export interface ChatEntryPayload {
     roomId: string;
+    matchId?: string;
     entry: ChatEntry;
 }
 
 type ChatError =
-    | { ok: false; code: 'NOT_IN_ROOM' | 'INVALID_MESSAGE' }
+    | { ok: false; code: 'NOT_IN_ROOM' | 'INVALID_MESSAGE' | 'CHAT_READ_ONLY' | 'CHAT_UNAVAILABLE' }
     | { ok: false; code: 'RATE_LIMITED'; retryAfterMs: number };
 
 export type ChatHistoryResult = { ok: true; entries: ChatEntry[]; retryAfterMs: number } | ChatError;

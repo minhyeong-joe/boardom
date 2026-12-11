@@ -2,7 +2,7 @@ import { CircleCheck, Clock3, HatGlasses, Languages } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { toast } from 'sonner'
-import { CodenamesGameEvents, type CodenamesAction, type CodenamesGameView } from '../../../../shared/codenames-game.mjs'
+import { CodenamesGameEvents, CodenamesSpymasterChatEvents, type CodenamesAction, type CodenamesGameView } from '../../../../shared/codenames-game.mjs'
 import {
   CODENAMES_FIRST_TURNS, CODENAMES_PLAYER_COUNTS, CODENAMES_STARTED_EVENT,
   CODENAMES_WAITING_EVENT, codenamesAutomatedTeam, codenamesStartIssue, type CodenamesWaitingAction,
@@ -54,6 +54,9 @@ export default function CodenamesWaitingRoom({ chatActivity, accountPageOpen }: 
   const pending = useRef(false)
   const room = snapshot?.room.id === roomId ? snapshot?.room : undefined
   const game = gameSnapshot?.game.roomId === roomId ? gameSnapshot?.game : undefined
+  const spymasterMatchId = room?.status === 'in-progress' && game && game.phase !== 'game-over' &&
+    room.players.some(({ userId }) => userId === user.id) &&
+    game.players.some(({ userId, role }) => userId === user.id && role === 'spymaster') ? game.matchId : undefined
   const ready = !!room && connection === 'connected' && snapshot?.socketId === socket.id && !syncFailed
   const matchReady = ready && gameSnapshot?.socketId === socket.id
   const sound = useCodenamesSound(game, gameSnapshot?.socketId, user.id, matchReady && !accountPageOpen)
@@ -63,6 +66,10 @@ export default function CodenamesWaitingRoom({ chatActivity, accountPageOpen }: 
     matchReady, accountPageOpen || !!activeDialog,
   )
   const returnToLobby = () => navigate(CODENAMES_LOBBY_PATH, { replace: true, state: { skipAutoResume: true } })
+
+  useEffect(() => {
+    if (panel === 'spymaster-chat' && !spymasterMatchId) closePanel()
+  }, [closePanel, panel, spymasterMatchId])
 
   useEffect(() => {
     if (!roomId) return
@@ -282,7 +289,16 @@ export default function CodenamesWaitingRoom({ chatActivity, accountPageOpen }: 
           profileMemberIds={profileMemberIds}
           onOpenProfile={setProfileMemberId}
           endEarlyPassedMessage={codenamesMatchText[language].endEarlyPassed}
+          readOnlyReason={spymasterMatchId ? waitingLabels.spymasterRoomChatReadOnly : undefined}
         />
+        {spymasterMatchId && <RoomChat key={spymasterMatchId} socket={socket} language={language} roomId={room.id} userId={user.id}
+          open={panel === 'spymaster-chat'} pin={pin} chatActivity={chatActivity} onToggle={() => togglePanel('spymaster-chat')}
+          profileMemberIds={profileMemberIds} onOpenProfile={setProfileMemberId}
+          privateSession={{
+            matchId: spymasterMatchId, events: CodenamesSpymasterChatEvents,
+            title: waitingLabels.spymasterChat, visibility: waitingLabels.spymasterChatVisibility,
+          }}
+        />}
         {panel === 'history' && <section id={historyId} aria-labelledby={`${historyId}-title`}
           className="game-room-dock-panel absolute right-0 bottom-full mb-2 flex flex-col w-[min(24rem,calc(100vw-1.5rem))] rounded-xl border border-line bg-canvas shadow-2xl">
           <header className="flex items-center justify-between border-b border-line px-3 py-1">

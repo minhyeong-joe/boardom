@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react'
 
-type DockPanel = 'chat' | 'history'
+type DockPanel = 'chat' | 'history' | 'spymaster-chat'
 
 export type GameRoomDockPin = {
   pinned: boolean

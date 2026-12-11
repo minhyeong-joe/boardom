@@ -15,7 +15,7 @@ import { splendorRooms } from '../games/splendor/rooms.js'
 import { SplendorGameEvents } from '../../shared/splendor-game.mjs'
 import { SPLENDOR_START_EVENT } from '../../shared/splendor-room.mjs'
 import { CODENAMES_GAME_ID, CODENAMES_STARTED_EVENT, CODENAMES_WAITING_EVENT } from '../../shared/codenames-room.mjs'
-import { CodenamesGameEvents } from '../../shared/codenames-game.mjs'
+import { CodenamesGameEvents, CodenamesSpymasterChatEvents } from '../../shared/codenames-game.mjs'
 import { ChatEvents, GameEvents, LobbyEvents, RoomEvents } from '../games/vale-of-eternity/socket/contracts.js'
 import { VALE_GAME_ID } from '../games/vale-of-eternity/socket/game-id.js'
 import { createGame, getGame } from '../games/vale-of-eternity/socket/store/game.js'
@@ -415,6 +415,83 @@ test('Codenames waiting room preserves team choices on resume and checks both te
   for (const socket of [extra, replacement, blue, red, sixth, seventh, eighth, host]) {
     await request(socket, RoomEvents.LEAVE, { roomId })
   }
+})
+
+test('Codenames keeps spymaster chat private and closes it when the match ends', { timeout: 8_000 }, async (t) => {
+  const { newClient } = await startServer(t, {
+    resolveIdentity(socket) {
+      const userId = socket.handshake.auth.ticket
+      return { userId, displayName: userId }
+    },
+  })
+  const open = (ticket) => connect(newClient(`/${CODENAMES_GAME_ID}`, { auth: { ticket } }))
+  const [redSpy, redOperative, blueSpy, blueOperative, spectator] = await Promise.all(
+    ['chat-red-spy', 'chat-red-op', 'chat-blue-spy', 'chat-blue-op', 'chat-spectator'].map(open),
+  )
+  const { roomDetail: { id: roomId } } = await request(redSpy, RoomEvents.CREATE, {
+    name: 'Spymaster chat', maxPlayers: 4, allowSpectators: true,
+  })
+  const waiting = (socket, action, details) => request(socket, CODENAMES_WAITING_EVENT, { roomId, action, ...details })
+  const general = (socket, text) => request(socket, ChatEvents.SEND, { roomId, text, requestId: text })
+  for (const socket of [redOperative, blueSpy, blueOperative, spectator]) {
+    assert.equal((await request(socket, RoomEvents.JOIN, { roomId })).ok, true)
+  }
+  for (const [socket, team] of [[redSpy, 'red'], [redOperative, 'red'], [blueSpy, 'blue'], [blueOperative, 'blue']]) {
+    assert.equal((await waiting(socket, 'team', { team })).ok, true)
+    if (socket === redSpy || socket === blueSpy) {
+      assert.equal((await waiting(socket, 'volunteer', { wantsSpymaster: true })).ok, true)
+    }
+    if (socket !== redSpy) assert.equal((await waiting(socket, 'ready', { isReady: true })).ok, true)
+  }
+
+  assert.equal((await general(redSpy, 'Before the match')).ok, true)
+  assert.equal((await waiting(redSpy, 'start')).ok, true)
+  const { state: { matchId } } = await request(redSpy, CodenamesGameEvents.REQUEST_STATE, { roomId })
+  const privateHistory = (socket, id = matchId) => request(socket, CodenamesSpymasterChatEvents.HISTORY, { roomId, matchId: id })
+  const privateSend = (socket, text) => request(socket, CodenamesSpymasterChatEvents.SEND, { roomId, matchId, text, requestId: text })
+  const unprivileged = [redOperative, blueOperative, spectator]
+  const leaked = []
+  for (const socket of unprivileged) socket.on(CodenamesSpymasterChatEvents.ENTRY, (entry) => leaked.push(entry))
+
+  for (const socket of [redSpy, blueSpy]) assert.equal((await general(socket, 'Blocked')).code, 'CHAT_READ_ONLY')
+  const publicEntry = receive(redSpy, ChatEvents.ENTRY)
+  assert.equal((await general(redOperative, 'Public message')).ok, true)
+  assert.equal((await publicEntry).entry.text, 'Public message')
+  assert.equal((await request(redSpy, ChatEvents.HISTORY, { roomId })).entries.at(-1).text, 'Public message')
+
+  const redEntry = receive(blueSpy, CodenamesSpymasterChatEvents.ENTRY)
+  assert.equal((await privateSend(redSpy, 'Red private message')).ok, true)
+  assert.equal((await redEntry).entry.team, 'red')
+  const blueEntry = receive(redSpy, CodenamesSpymasterChatEvents.ENTRY)
+  assert.equal((await privateSend(blueSpy, 'Blue private message')).ok, true)
+  assert.equal((await blueEntry).entry.team, 'blue')
+  assert.equal((await privateSend(blueSpy, 'Blue private message')).ok, true)
+  assert.deepEqual((await privateHistory(blueSpy)).entries.map(({ team, text }) => [team, text]), [
+    ['red', 'Red private message'], ['blue', 'Blue private message'],
+  ])
+  assert.equal((await privateHistory(redSpy, 'stale-match')).code, 'CHAT_UNAVAILABLE')
+
+  for (const socket of unprivileged) {
+    assert.equal((await privateHistory(socket)).code, 'CHAT_UNAVAILABLE')
+    assert.equal((await privateSend(socket, 'Rejected')).code, 'CHAT_UNAVAILABLE')
+    const { entries } = await request(socket, ChatEvents.HISTORY, { roomId })
+    assert.equal(entries.some(({ text }) => text?.includes('private') || text === 'Blocked'), false)
+  }
+  assert.deepEqual(leaked, [])
+
+  const reconnecting = receive(redSpy, RoomEvents.PLAYER_RECONNECTING)
+  blueSpy.disconnect()
+  await reconnecting
+  const resumedSpy = await open('chat-blue-spy')
+  assert.equal((await privateHistory(resumedSpy)).entries.length, 2)
+  assert.equal((await general(resumedSpy, 'Still blocked')).code, 'CHAT_READ_ONLY')
+
+  const finished = receiveCodenamesPhase(redSpy, 'game-over')
+  assert.equal((await request(redOperative, RoomEvents.LEAVE, { roomId })).ok, true)
+  await finished
+  assert.equal((await privateHistory(redSpy)).code, 'CHAT_UNAVAILABLE')
+  assert.equal((await privateSend(resumedSpy, 'Too late')).code, 'CHAT_UNAVAILABLE')
+  assert.equal((await general(redSpy, 'After the match')).ok, true)
 })
 
 test('Codenames two-player test runs an automated turn against a spymaster and operative', { timeout: 10_000 }, async (t) => {
