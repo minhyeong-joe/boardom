@@ -12,6 +12,8 @@ export const LobbyEvents = Object.freeze({
 	ROOM_UPDATED: "lobby:room-updated",
 	/** server -> client | payload: string (roomId) | Broadcast when a room is removed */
 	ROOM_REMOVED: "lobby:room-removed",
+	/** Client sends true to subscribe or false to unsubscribe. Server sends the active room member count. */
+	ACTIVE_USERS: "lobby:active-users",
 });
 
 // ─── Room Events ───────────────────────────────────────────────────────────

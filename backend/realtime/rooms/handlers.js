@@ -29,6 +29,14 @@ export function createRoomHandlers(store, {
 		toRoomInfo, toRoomDetail, togglePlayerReady, getRoomBySocketId, getRoomByUserId,
 	} = store;
 
+	function getActiveUserCount() {
+		return getAllRooms().reduce((total, room) => total + room.players.length + room.spectators.length, 0);
+	}
+
+	function publishActiveUsers(io) {
+		io.to(LobbyEvents.ACTIVE_USERS).emit(LobbyEvents.ACTIVE_USERS, getActiveUserCount());
+	}
+
 	function rejectExistingRoom(socket, acknowledge) {
 		const room = getRoomByUserId(socket.data.userId);
 		if (room) {
@@ -122,6 +130,7 @@ export function createRoomHandlers(store, {
 		socket.emit(RoomEvents.SESSION, toRoomInfo(room));
 		reply(socket, acknowledge, RoomEvents.JOINED, { roomDetail: toRoomDetail(room) });
 		io.to("lobby").emit(LobbyEvents.ROOM_ADDED, toRoomInfo(room));
+		publishActiveUsers(io);
 
 		logSocketEvent(RoomEvents.CREATE, { roomId: room.id, userId });
 	}
@@ -178,6 +187,7 @@ export function createRoomHandlers(store, {
 		reply(socket, acknowledge, RoomEvents.JOINED, joined);
 		onRoomJoin?.(socket, room);
 		io.to("lobby").emit(LobbyEvents.ROOM_UPDATED, toRoomInfo(room));
+		publishActiveUsers(io);
 
 		logSocketEvent(RoomEvents.JOIN, { roomId, userId });
 	}
@@ -206,6 +216,7 @@ export function createRoomHandlers(store, {
 		if (member && currentRoom.players.includes(member)) closeRoomVote(io, currentRoom);
 		const { room, deleted, wasPlayer } = removePlayer(roomId, socketId);
 		if (!room) return;
+		publishActiveUsers(io);
 		io.to(socketId).emit(RoomEvents.SESSION, null);
 		const release = member?.membership?.release();
 		cancelDisconnect(userId, roomId, socketId);
@@ -296,6 +307,7 @@ export function createRoomHandlers(store, {
 				}
 			}
 			room.spectators = [];
+			publishActiveUsers(io);
 			for (const spectator of removedSpectators) {
 				void spectator.membership?.release();
 				publishChatEntry(io, room, spectator, { kind: "leave" });
@@ -380,7 +392,7 @@ export function createRoomHandlers(store, {
 	}
 
 	return {
-		handleRoomEntry, handleRoomCreate, handleRoomJoin, handleRoomLeave, validateRoomJoin,
+		handleRoomEntry, handleRoomCreate, handleRoomJoin, handleRoomLeave, validateRoomJoin, getActiveUserCount,
 		handleRoomUpdate, handleRoomReady, handleRoomRole, removeRoomMember, removeAccountFromRooms,
 	};
 }

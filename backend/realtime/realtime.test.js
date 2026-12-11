@@ -95,6 +95,55 @@ function request(socket, event, payload) {
   return socket.timeout(1_500).emitWithAck(event, payload)
 }
 
+test('active user updates count players and spectators across all room statuses', { timeout: 8_000 }, async (t) => {
+  const { newClient } = await startServer(t, {
+    resolveIdentity(socket) {
+      const userId = socket.handshake.auth.ticket
+      return { userId, displayName: userId }
+    },
+  })
+  const open = (ticket, gameId = VALE_GAME_ID) => connect(newClient(`/${gameId}`, { auth: { ticket } }))
+  const [catalog, waitingHost, playingHost, finishedHost, spectator] = await Promise.all(
+    ['catalog', 'waiting-host', 'playing-host', 'finished-host', 'spectator'].map((name) => open(`activity-${name}`)),
+  )
+  const otherGame = await open('activity-catalog', SPLENDOR_GAME_ID)
+
+  async function subscribe(socket) {
+    const count = receive(socket, LobbyEvents.ACTIVE_USERS)
+    socket.emit(LobbyEvents.ACTIVE_USERS, true)
+    return count
+  }
+
+  async function createRoom(socket, status, expectedCount) {
+    const count = receive(catalog, LobbyEvents.ACTIVE_USERS)
+    const created = await request(socket, RoomEvents.CREATE, { name: status, allowSpectators: true })
+    assert.equal(created.ok, true)
+    const roomId = created.roomDetail.id
+    getRoom(roomId).status = status
+    assert.equal(await count, expectedCount)
+    return roomId
+  }
+
+  assert.equal(await subscribe(catalog), 0)
+  const waiting = await createRoom(waitingHost, 'waiting', 1)
+  const playing = await createRoom(playingHost, 'in-progress', 2)
+  const finished = await createRoom(finishedHost, 'finished', 3)
+
+  const joined = receive(catalog, LobbyEvents.ACTIVE_USERS)
+  const result = await request(spectator, RoomEvents.JOIN, { roomId: playing })
+  assert.equal(result.roomDetail.spectators[0].userId, 'activity-spectator')
+  assert.equal(await joined, 4)
+  assert.equal(await subscribe(catalog), 4)
+  assert.equal(await subscribe(otherGame), 0)
+
+  let expectedCount = 4
+  for (const [socket, roomId] of [[spectator, playing], [waitingHost, waiting], [playingHost, playing], [finishedHost, finished]]) {
+    const count = receive(catalog, LobbyEvents.ACTIVE_USERS)
+    assert.equal((await request(socket, RoomEvents.LEAVE, { roomId })).ok, true)
+    assert.equal(await count, --expectedCount)
+  }
+})
+
 test('Codenames lists, joins, and updates live rooms with its own settings', { timeout: 8_000 }, async (t) => {
   const { newClient } = await startServer(t, {
     resolveIdentity(socket) {

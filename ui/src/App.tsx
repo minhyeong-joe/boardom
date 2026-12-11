@@ -48,9 +48,16 @@ function AppShell() {
   const displayName = user?.displayName
   const accountId = displayName ? user?.id : undefined
   const roomChatSound = useRoomChatSound()
-  const vale = useRoomSession(VALE_GAME_ID, VALE_ROOM_PATH, accountId, location.pathname, roomChatSound)
-  const splendor = useRoomSession(SPLENDOR_GAME_ID, SPLENDOR_ROOM_PATH, accountId, location.pathname, roomChatSound)
-  const codenames = useRoomSession(CODENAMES_GAME_ID, CODENAMES_ROOM_PATH, accountId, location.pathname, roomChatSound)
+  const onCatalog = matchPath('/catalog', location.pathname) !== null
+  const catalogGameId = matchPath('/catalog/:gameId', location.pathname)?.params.gameId
+  const vale = useRoomSession(VALE_GAME_ID, VALE_ROOM_PATH, accountId, location.pathname, roomChatSound, onCatalog || catalogGameId === VALE_GAME_ID)
+  const splendor = useRoomSession(SPLENDOR_GAME_ID, SPLENDOR_ROOM_PATH, accountId, location.pathname, roomChatSound, onCatalog || catalogGameId === SPLENDOR_GAME_ID)
+  const codenames = useRoomSession(CODENAMES_GAME_ID, CODENAMES_ROOM_PATH, accountId, location.pathname, roomChatSound, onCatalog || catalogGameId === CODENAMES_GAME_ID)
+  const activeUsersByGame = {
+    [VALE_GAME_ID]: vale.activeUsers,
+    [SPLENDOR_GAME_ID]: splendor.activeUsers,
+    [CODENAMES_GAME_ID]: codenames.activeUsers,
+  }
   const currentRoom = vale.currentRoom ?? splendor.currentRoom ?? codenames.currentRoom
   const home = user ? (displayName ? '/catalog' : '/setup-display-name') : '/'
   const catalogRedirect = <Navigate to={home} replace />
@@ -179,9 +186,9 @@ function AppShell() {
                 />
               ) : <Navigate to={home} replace />}
               />
-              <Route path="/catalog" element={displayName ? <GameCatalog language={language} /> : catalogRedirect} />
+              <Route path="/catalog" element={displayName ? <GameCatalog language={language} activeUsersByGame={activeUsersByGame} /> : catalogRedirect} />
               {accountRoutes}
-              <Route path="/catalog/:gameId" element={displayName ? <GameDetail language={language} /> : catalogRedirect} />
+              <Route path="/catalog/:gameId" element={displayName ? <GameDetail language={language} activeUsersByGame={activeUsersByGame} /> : catalogRedirect} />
               <Route path="/catalog/:gameId/rules" element={displayName ? <GameDetail language={language} view="rules" /> : catalogRedirect} />
               <Route path="/catalog/:gameId/room" element={displayName ? <GameDetail language={language} view="room" /> : catalogRedirect} />
               <Route path="/vale-of-eternity" element={user && displayName ? (

@@ -550,7 +550,7 @@ button:disabled:not(:where(.vale-game-surface *, .room-ui *)) {
 	object-fit: cover;
 }
 .game-card h2 {
-	margin: 0 0 0.8rem;
+	margin: 0;
 	font-size: 1.15rem;
 }
 
@@ -578,10 +578,14 @@ button:disabled:not(:where(.vale-game-surface *, .room-ui *)) {
 	font-weight: 650;
 }
 .game-card .game-metadata {
-	display: grid;
-	grid-template-columns: repeat(auto-fit, minmax(min(100%, 4rem), 1fr));
-	gap: 0.5rem;
+	gap: 0.5rem 0.65rem;
 	font-size: 0.875rem;
+}
+.game-card .game-metadata > div {
+	flex: 1 0 auto;
+}
+.game-card .game-metadata dt {
+	white-space: nowrap;
 }
 .game-credits {
 	display: grid;

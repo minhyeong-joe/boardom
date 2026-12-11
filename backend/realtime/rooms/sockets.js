@@ -24,7 +24,7 @@ export function registerRoomSockets(io, {
 		setPlayerConnected, updatePlayerSocketId,
 	} = store;
 	const {
-		handleRoomCreate, handleRoomEntry, handleRoomJoin, handleRoomLeave, validateRoomJoin,
+		handleRoomCreate, handleRoomEntry, handleRoomJoin, handleRoomLeave, validateRoomJoin, getActiveUserCount,
 		handleRoomReady, handleRoomRole, handleRoomUpdate, removeRoomMember,
 	} = handlers;
 	const { handleVoteStart, handleVoteCast } = createRoomVoteHandlers(store, handlers, voteOptions);
@@ -129,6 +129,14 @@ export function registerRoomSockets(io, {
 			socket.emit(LobbyEvents.ROOMS, getAllRooms().map(toRoomInfo));
 			const room = getRoomByUserId(userId);
 			socket.emit(RoomEvents.MEMBERSHIP, room ? toRoomInfo(room) : null);
+		});
+		socket.on(LobbyEvents.ACTIVE_USERS, (subscribe) => {
+			if (subscribe === true) {
+				socket.join(LobbyEvents.ACTIVE_USERS);
+				socket.emit(LobbyEvents.ACTIVE_USERS, getActiveUserCount());
+			} else if (subscribe === false) {
+				socket.leave(LobbyEvents.ACTIVE_USERS);
+			}
 		});
 		socket.on(RoomEvents.SESSION, (payload) => {
 			const room = getRoomBySocketId(socket.id);
