@@ -1,6 +1,13 @@
-import { MessageSquare, Volume2, VolumeX } from "lucide-react";
-import { GameRoomDockButton } from "./GameRoomDock";
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { HatGlasses, MessageSquare, Volume2, VolumeX } from "lucide-react";
+import { GameRoomDockButton, GameRoomDockPinButton } from "./GameRoomDock";
+import type { GameRoomDockPin } from "./useGameRoomDock";
+import {
+	useCallback,
+	useEffect,
+	useRef,
+	useState,
+	type FormEvent,
+} from "react";
 import type { Socket } from "socket.io-client";
 import type { Language } from "../i18n/translations";
 import { translateRoom, type RoomTextKey } from "../i18n/roomText";
@@ -14,6 +21,7 @@ import {
 } from "../realtime/roomEvents";
 
 const MAX_MESSAGE_LENGTH = 100;
+const teamNameColors = { red: "text-danger-red", blue: "text-info" };
 const endEarlyVoteMessages = {
 	passed: "endEarlyVotePassed",
 	rejected: "endEarlyVoteRejected",
@@ -27,24 +35,40 @@ export function RoomChat({
 	roomId,
 	userId,
 	open,
-	chatActivity: { unreadRoomId, markRead, sound: { enabled: soundEnabled, toggle: toggleSound, play } },
+	pin,
+	chatActivity: {
+		unreadRoomId,
+		markRead,
+		sound: { enabled: soundEnabled, toggle: toggleSound, play },
+	},
 	onToggle,
 	profileMemberIds,
 	onOpenProfile,
 	endEarlyPassedMessage,
+	readOnlyReason,
+	privateSession,
 }: {
 	socket: Socket;
 	language: Language;
 	roomId: string;
 	userId: string;
 	open: boolean;
+	pin: GameRoomDockPin;
 	chatActivity: RoomChatActivity;
 	onToggle: () => void;
 	profileMemberIds: ReadonlySet<string>;
 	onOpenProfile: (userId: string) => void;
 	endEarlyPassedMessage?: string;
+	readOnlyReason?: string;
+	privateSession?: {
+		matchId: string;
+		title: string;
+		visibility: string;
+		events: Readonly<Record<keyof typeof ChatEvents, string>>;
+	};
 }) {
-	const t = (key: RoomTextKey, values?: Record<string, string | number>) => translateRoom(language, key, values);
+	const t = (key: RoomTextKey, values?: Record<string, string | number>) =>
+		translateRoom(language, key, values);
 	const [entries, setEntries] = useState<ChatEntry[]>([]);
 	const [status, setStatus] = useState<"connecting" | "ready" | "failed">(
 		"connecting",
@@ -56,7 +80,11 @@ export function RoomChat({
 	const [cooldownUntil, setCooldownUntil] = useState(0);
 	const [secondsLeft, setSecondsLeft] = useState(0);
 	const [unreadActivity, setUnreadActivity] = useState(false);
-	const unread = unreadActivity || unreadRoomId === roomId;
+	const matchId = privateSession?.matchId;
+	const { HISTORY, SEND, ENTRY } = privateSession?.events ?? ChatEvents;
+	const title = privateSession?.title ?? t("roomChat");
+	const panelId = privateSession ? "match-chat" : "room-chat";
+	const unread = unreadActivity || (!matchId && unreadRoomId === roomId);
 	const viewport = useRef<HTMLDivElement>(null);
 	const isOpen = useRef(false);
 	const following = useRef(true);
@@ -75,9 +103,9 @@ export function RoomChat({
 	useEffect(() => {
 		if (open && following.current && viewport.current) {
 			viewport.current.scrollTop = viewport.current.scrollHeight;
-			if (status === "ready") markRead(roomId, lastEntryId.current);
+			if (status === "ready" && !matchId) markRead(roomId, lastEntryId.current);
 		}
-	}, [entries, markRead, open, roomId, status]);
+	}, [entries, markRead, matchId, open, roomId, status]);
 
 	useEffect(() => {
 		let generation = 0;
@@ -95,8 +123,8 @@ export function RoomChat({
 			socket
 				.timeout(5000)
 				.emit(
-					ChatEvents.HISTORY,
-					{ roomId },
+					HISTORY,
+					{ roomId, matchId },
 					(error: Error | null, result: ChatHistoryResult) => {
 						if (request !== generation) return;
 						if (error || !result.ok) {
@@ -121,27 +149,52 @@ export function RoomChat({
 					},
 				);
 		};
-		const receive = ({ roomId: entryRoomId, entry }: ChatEntryPayload) => {
-			if (!synced || entryRoomId !== roomId || entry.id <= lastEntryId.current)
+		const receive = ({
+			roomId: entryRoomId,
+			matchId: entryMatchId,
+			entry,
+		}: ChatEntryPayload) => {
+			if (
+				!synced ||
+				entryRoomId !== roomId ||
+				entryMatchId !== matchId ||
+				entry.id <= lastEntryId.current
+			)
 				return;
 			lastEntryId.current = entry.id;
 			setEntries((previous) => [...previous, entry]);
 			if (entry.userId === userId) return;
 			if (!canSeeLatest()) setUnreadActivity(true);
-			else if (entry.kind === "message") markRead(roomId, entry.id);
-			if (entry.kind === "join" || (entry.kind === "ready" && entry.isReady)) play(entry.kind);
+			else if (entry.kind === "message" && !matchId) markRead(roomId, entry.id);
+			if (
+				(matchId && entry.kind === "message") ||
+				entry.kind === "join" ||
+				(entry.kind === "ready" && entry.isReady)
+			)
+				play(entry.kind);
 		};
-		socket.on(ChatEvents.ENTRY, receive);
+		socket.on(ENTRY, receive);
 		socket.on("connect", load);
 		socket.on("disconnect", disconnect);
 		if (socket.connected) load();
 		return () => {
 			generation++;
-			socket.off(ChatEvents.ENTRY, receive);
+			socket.off(ENTRY, receive);
 			socket.off("connect", load);
 			socket.off("disconnect", disconnect);
 		};
-	}, [roomId, userId, historyAttempt, socket, setRetryAfter, markRead, play]);
+	}, [
+		roomId,
+		matchId,
+		userId,
+		historyAttempt,
+		socket,
+		setRetryAfter,
+		markRead,
+		play,
+		HISTORY,
+		ENTRY,
+	]);
 
 	useEffect(() => {
 		const update = () => {
@@ -158,6 +211,7 @@ export function RoomChat({
 	}, [cooldownUntil]);
 
 	const canSend =
+		!readOnlyReason &&
 		status === "ready" &&
 		!sending &&
 		cooldownUntil === 0 &&
@@ -168,12 +222,13 @@ export function RoomChat({
 		setSending(true);
 		setSendFailed(false);
 		const requestId = (pendingRequestId.current ??= Array.from(
-			crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, "0"),
+			crypto.getRandomValues(new Uint8Array(16)),
+			(byte) => byte.toString(16).padStart(2, "0"),
 		).join(""));
 		try {
 			const result: ChatSendResult = await socket
 				.timeout(5000)
-				.emitWithAck(ChatEvents.SEND, { roomId, text: draft, requestId });
+				.emitWithAck(SEND, { roomId, matchId, text: draft, requestId });
 			if (result.ok || result.code === "RATE_LIMITED") {
 				setRetryAfter(result.retryAfterMs);
 			} else {
@@ -199,7 +254,8 @@ export function RoomChat({
 			case "kicked":
 				return t("chatKicked");
 			case "end-early-vote":
-				if (entry.outcome === "passed" && endEarlyPassedMessage) return endEarlyPassedMessage;
+				if (entry.outcome === "passed" && endEarlyPassedMessage)
+					return endEarlyPassedMessage;
 				return t(endEarlyVoteMessages[entry.outcome]);
 			case "ready":
 				return t(entry.isReady ? "chatReady" : "chatNotReady");
@@ -213,14 +269,12 @@ export function RoomChat({
 	return (
 		<aside className="room-ui text-ink">
 			<GameRoomDockButton
-				label={t("roomChat")}
-				accessibleLabel={
-					unread ? `${t("roomChat")} · ${t("chatUnread")}` : t("roomChat")
-				}
-				icon={MessageSquare}
+				label={title}
+				accessibleLabel={unread ? `${title} · ${t("chatUnread")}` : title}
+				icon={privateSession ? HatGlasses : MessageSquare}
 				iconOnly
 				open={open}
-				controls="room-chat"
+				controls={panelId}
 				onClick={() => {
 					if (!open) setUnreadActivity(false);
 					onToggle();
@@ -235,27 +289,41 @@ export function RoomChat({
 			</GameRoomDockButton>
 			{open && (
 				<section
-					id="room-chat"
-					aria-label={t("roomChat")}
+					id={panelId}
+					aria-label={title}
 					className="game-room-dock-panel absolute bottom-full right-0 mb-2 flex w-[min(24rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-xl border border-line bg-canvas/95 shadow-2xl"
 				>
 					<div className="flex items-center justify-between border-b border-line px-3 py-1">
-						<h2 className="text-sm font-semibold">{t("roomChat")}</h2>
-						<button
-							type="button"
-							aria-pressed={soundEnabled}
-							aria-label={t("chatSound")}
-							title={t("chatSound")}
-							className="flex size-9 cursor-pointer items-center justify-center rounded-lg hover:bg-surface"
-							onClick={toggleSound}
-						>
-							{soundEnabled ? <Volume2 size={14} aria-hidden="true" /> : <VolumeX size={14} aria-hidden="true" />}
-						</button>
+						<div>
+							<h2 className="text-sm font-semibold">{title}</h2>
+							{privateSession && (
+								<p className="text-xs text-muted">
+									{privateSession.visibility}
+								</p>
+							)}
+						</div>
+						<div className="flex items-center gap-1">
+							<GameRoomDockPinButton language={language} pin={pin} compact />
+							<button
+								type="button"
+								aria-pressed={soundEnabled}
+								aria-label={t("chatSound")}
+								title={t("chatSound")}
+								className="flex size-9 cursor-pointer items-center justify-center rounded-lg hover:bg-surface"
+								onClick={toggleSound}
+							>
+								{soundEnabled ? (
+									<Volume2 size={14} aria-hidden="true" />
+								) : (
+									<VolumeX size={14} aria-hidden="true" />
+								)}
+							</button>
+						</div>
 					</div>
 					<div
 						ref={viewport}
 						role="log"
-						aria-label={t("roomChat")}
+						aria-label={title}
 						tabIndex={0}
 						className="h-[min(18rem,35dvh)] min-h-0 overflow-y-auto overscroll-contain px-3 py-2 text-sm"
 						onScroll={(event) => {
@@ -264,7 +332,8 @@ export function RoomChat({
 								el.scrollHeight - el.scrollTop - el.clientHeight < 32;
 							if (following.current) {
 								setUnreadActivity(false);
-								if (status === "ready") markRead(roomId, lastEntryId.current);
+								if (status === "ready" && !matchId)
+									markRead(roomId, lastEntryId.current);
 							}
 						}}
 					>
@@ -279,7 +348,11 @@ export function RoomChat({
 									: systemText(entry).split("{name}");
 								const authorId = entry.userId;
 								const nameColor =
-									authorId === userId ? "text-warning" : "text-info";
+									isMessage && entry.team
+										? teamNameColors[entry.team]
+										: authorId === userId
+											? "text-warning"
+											: "text-info";
 								return (
 									<li key={entry.id} className="flex items-baseline gap-2">
 										<time
@@ -295,16 +368,21 @@ export function RoomChat({
 											className={`min-w-0 wrap-anywhere ${isMessage ? "text-ink" : "text-muted"}`}
 										>
 											{beforeName}
-											{authorId && (profileMemberIds.has(authorId) ? (
-												<button
-													type="button"
-													aria-haspopup="dialog"
-													className={`cursor-pointer rounded-sm font-bold hover:underline ${nameColor}`}
-													onClick={() => onOpenProfile(authorId)}
-												>{entry.username}</button>
-											) : (
-												<strong className={nameColor}>{entry.username}</strong>
-											))}
+											{authorId &&
+												(profileMemberIds.has(authorId) ? (
+													<button
+														type="button"
+														aria-haspopup="dialog"
+														className={`cursor-pointer rounded-sm font-bold hover:underline ${nameColor}`}
+														onClick={() => onOpenProfile(authorId)}
+													>
+														{entry.username}
+													</button>
+												) : (
+													<strong className={nameColor}>
+														{entry.username}
+													</strong>
+												))}
 											{afterName}
 										</p>
 									</li>
@@ -330,39 +408,44 @@ export function RoomChat({
 								</button>
 							</div>
 						)}
-						{secondsLeft > 0 && (
+						{!readOnlyReason && secondsLeft > 0 && (
 							<p className="mb-1 px-1 text-xs text-warning">
 								{t("chatCooldown", { seconds: secondsLeft })}
 							</p>
 						)}
-						{sendFailed && (
+						{!readOnlyReason && sendFailed && (
 							<p role="status" className="mb-1 px-1 text-xs text-warning">
 								{t("chatSendFailed")}
 							</p>
 						)}
-						<div className="flex gap-2">
-							<input
-								type="text"
-								aria-label={t("chatMessage")}
-								placeholder={t("chatMessage")}
-								value={draft}
-								maxLength={MAX_MESSAGE_LENGTH}
-								readOnly={sending}
-								onChange={(event) => {
-									pendingRequestId.current = null;
-									setSendFailed(false);
-									setDraft(event.target.value);
-								}}
-								className="min-h-11 min-w-0 flex-1 rounded-lg border border-field-line bg-field px-2 py-2 text-sm text-ink placeholder-muted"
-							/>
-							<button
-								type="submit"
-								disabled={!canSend}
-								className="cursor-pointer rounded-lg bg-action-gold px-3 text-sm font-semibold text-white enabled:hover:bg-action-gold-hover disabled:cursor-not-allowed disabled:bg-surface disabled:text-muted"
-							>
-								{t("chatSend")}
-							</button>
-						</div>
+						{readOnlyReason ? (
+							<p className="px-1 py-1 text-xs text-muted">{readOnlyReason}</p>
+						) : (
+							<div className="flex gap-2">
+								<input
+									type="text"
+									autoFocus
+									aria-label={t("chatMessage")}
+									placeholder={t("chatMessage")}
+									value={draft}
+									maxLength={MAX_MESSAGE_LENGTH}
+									readOnly={sending}
+									onChange={(event) => {
+										pendingRequestId.current = null;
+										setSendFailed(false);
+										setDraft(event.target.value);
+									}}
+									className="min-h-11 min-w-0 flex-1 rounded-lg border border-field-line bg-field px-2 py-2 text-sm text-ink placeholder-muted"
+								/>
+								<button
+									type="submit"
+									disabled={!canSend}
+									className="cursor-pointer rounded-lg bg-action-gold px-3 text-sm font-semibold text-white enabled:hover:bg-action-gold-hover disabled:cursor-not-allowed disabled:bg-surface disabled:text-muted"
+								>
+									{t("chatSend")}
+								</button>
+							</div>
+						)}
 					</form>
 				</section>
 			)}

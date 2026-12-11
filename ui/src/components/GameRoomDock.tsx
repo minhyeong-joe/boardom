@@ -1,9 +1,13 @@
-import type { LucideIcon } from 'lucide-react'
+import { Pin, PinOff, X, type LucideIcon } from 'lucide-react'
 import { useEffect, useRef, type ReactNode } from 'react'
+import { translateRoom } from '../i18n/roomText'
+import type { Language } from '../i18n/translations'
+import type { GameRoomDockPin } from './useGameRoomDock'
 
-export function GameRoomDock({ children, open, onClose, className = '' }: {
+export function GameRoomDock({ children, open, pinned, onClose, className = '' }: {
   children: ReactNode
   open: boolean
+  pinned: boolean
   onClose: () => void
   className?: string
 }) {
@@ -12,6 +16,7 @@ export function GameRoomDock({ children, open, onClose, className = '' }: {
   useEffect(() => {
     if (!open) return
     function outsidePress(event: PointerEvent) {
+      if (pinned) return
       const target = event.target
       if (target instanceof Element && target.closest('dialog[open]')) return
       if (target instanceof Node && !dock.current?.contains(target)) onClose()
@@ -27,7 +32,7 @@ export function GameRoomDock({ children, open, onClose, className = '' }: {
       document.removeEventListener('pointerdown', outsidePress)
       document.removeEventListener('keydown', escape)
     }
-  }, [open, onClose])
+  }, [open, pinned, onClose])
 
   useEffect(() => {
     const element = dock.current
@@ -82,6 +87,45 @@ export function GameRoomDockButton({ label, accessibleLabel = label, icon: Icon,
       <Icon size={16} aria-hidden="true" />
       {!iconOnly && label}
       {children}
+    </button>
+  )
+}
+
+export function GameRoomDockCloseButton({ label, onClose, compact = false }: {
+  label: string
+  onClose: () => void
+  compact?: boolean
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      className={`grid shrink-0 cursor-pointer place-items-center rounded-lg border-0 bg-transparent p-0 text-muted hover:bg-raised hover:text-ink ${compact ? 'size-9' : 'size-11'}`}
+      onClick={onClose}
+    >
+      <X size={16} aria-hidden="true" />
+    </button>
+  )
+}
+
+export function GameRoomDockPinButton({ language, pin: { pinned, togglePin }, compact = false }: {
+  language: Language
+  pin: GameRoomDockPin
+  compact?: boolean
+}) {
+  const label = translateRoom(language, 'pinPanel')
+  const Icon = pinned ? PinOff : Pin
+
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      aria-pressed={pinned}
+      title={pinned ? translateRoom(language, 'unpinPanel') : label}
+      className={`grid shrink-0 cursor-pointer place-items-center rounded-lg border-0 bg-transparent p-0 text-muted hover:bg-raised hover:text-ink aria-pressed:bg-raised aria-pressed:text-ink ${compact ? 'size-9' : 'size-11'}`}
+      onClick={togglePin}
+    >
+      <Icon size={16} aria-hidden="true" />
     </button>
   )
 }

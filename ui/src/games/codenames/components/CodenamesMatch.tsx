@@ -151,6 +151,7 @@ export function CodenamesMatch({ game, language, userId, disabled, sound, onActi
   const { identities } = codenamesText[language]
   const { teams } = codenamesWaitingText[language]
   const [inspection, setInspection] = useState<{ matchId: string; tileId: string }>()
+  const [showWords, setShowWords] = useState(false)
   const inspectedTile = inspection?.matchId === game.matchId
     ? game.tiles.find((tile) => tile.id === inspection.tileId)
     : undefined
@@ -171,6 +172,7 @@ export function CodenamesMatch({ game, language, userId, disabled, sound, onActi
   const endTurnVoters = game.players.filter((member) =>
     game.votes.some((entry) => entry.userId === member.userId && entry.choice?.type === 'end-turn'))
   const ended = game.phase === 'game-over'
+  const showBoardKey = ended && showWords
   const canClue = player?.team === game.currentTeam && player.role === 'spymaster'
   const lastReveal = game.history.findLast((entry) => entry.type === 'reveal')
   const revealedWord = game.tiles.find((tile) => tile.id === lastReveal?.tileId)?.word
@@ -210,11 +212,12 @@ export function CodenamesMatch({ game, language, userId, disabled, sound, onActi
           {game.tiles.map((tile) => {
             const markers = game.votes.filter((entry) => entry.choice?.type === 'tile' && entry.choice.tileId === tile.id)
             const isPending = game.phase === 'resolving' && game.pendingTileId === tile.id
-            const isLatestReveal = (showReveal || endedOnReveal) && lastReveal?.tileId === tile.id
+            const isLatestReveal = !showBoardKey && (showReveal || endedOnReveal) && lastReveal?.tileId === tile.id
+            const faceState = tile.revealed && !showBoardKey ? 'revealed' : 'key'
             const canVoteForTile = isVoting && vote && !vote.confirmed && !tile.revealed
             return (
               <WordCard key={tile.id} word={tile.word} wordLanguage={game.wordLanguage}
-                face={tile.identity ? { state: tile.revealed ? 'revealed' : 'key', identity: tile.identity, label: identities[tile.identity] } : undefined}
+                face={tile.identity ? { state: faceState, identity: tile.identity, label: identities[tile.identity] } : undefined}
                 motion={isPending ? 'pending' : isLatestReveal ? 'revealed' : undefined}
                 selected={isPending || isLatestReveal || (isVoting && vote?.choice?.type === 'tile' && vote.choice.tileId === tile.id)}
                 disabled={canVoteForTile && disabled}
@@ -232,6 +235,15 @@ export function CodenamesMatch({ game, language, userId, disabled, sound, onActi
             )
           })}
         </WordCardGrid>
+        {ended && (
+          <button type="button" role="switch" aria-checked={showBoardKey} onClick={() => setShowWords((current) => !current)}
+            className="inline-flex min-h-11 cursor-pointer items-center gap-3 justify-self-center rounded-lg px-3 text-sm font-semibold text-ink hover:bg-raised">
+            {labels.showWords}
+            <span aria-hidden="true" className={`relative h-6 w-11 shrink-0 rounded-full border border-field-line transition-colors ${showBoardKey ? 'bg-action-green' : 'bg-raised'}`}>
+              <span className={`absolute left-0.5 top-0.75 size-4 rounded-full transition-transform ${showBoardKey ? 'translate-x-5 bg-white' : 'bg-muted'}`} />
+            </span>
+          </button>
+        )}
         {!ended && <section className="grid gap-3 rounded-xl border border-line bg-paper p-3 sm:p-4">
           {game.phase === 'clue-giving' && (canClue
             ? <ClueForm key={game.turnNumber} language={language} maximum={game.remainingAgents[game.currentTeam]} disabled={disabled}
@@ -303,7 +315,7 @@ export function CodenamesMatch({ game, language, userId, disabled, sound, onActi
       {inspectedTile && (
         <GamePieceDetailsDialog title={inspectedTile.word} closeLabel={translateRoom(language, 'close')} onClose={() => setInspection(undefined)}>
           <div className="mt-2 space-y-2 border-t border-line pt-3 text-sm">
-            {inspectedTile.identity && inspectedTile.revealed && (
+            {!showBoardKey && inspectedTile.identity && inspectedTile.revealed && (
               <IdentityCardArt identity={inspectedTile.identity} className="aspect-[3/2] max-w-52 object-cover" />
             )}
             <p className="m-0">

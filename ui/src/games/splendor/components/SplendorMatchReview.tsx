@@ -1,8 +1,10 @@
-import { Trophy, X } from 'lucide-react'
+import { Trophy } from 'lucide-react'
 import { useId, useLayoutEffect, useRef, type ReactNode } from 'react'
 import type { SplendorGameEnded, SplendorGameStanding, SplendorHistoryEntry } from '../../../../../shared/splendor-game.mjs'
+import { GameRoomDockCloseButton, GameRoomDockPinButton } from '../../../components/GameRoomDock'
 import { ModalDialog } from '../../../components/ModalDialog'
 import { ResultCloseButton } from '../../../components/ResultCloseButton'
+import type { GameRoomDockPin } from '../../../components/useGameRoomDock'
 import type { Language } from '../../../i18n/translations'
 import { splendorLobbyText, splendorReviewText, splendorRoomText, splendorText } from '../i18n'
 import SplendorStandings from '../SplendorStandings'
@@ -103,11 +105,12 @@ function HistoryAction({ entry, playerName, language }: {
   )
 }
 
-export function SplendorRoomHistory({ id, review, playerNames, language, onClose, onViewResults }: {
+export function SplendorRoomHistory({ id, review, playerNames, language, pin, onClose, onViewResults }: {
   id: string
   review?: SplendorRoomReview
   playerNames: Record<string, string>
   language: Language
+  pin: GameRoomDockPin
   onClose: () => void
   onViewResults: () => void
 }) {
@@ -151,14 +154,10 @@ export function SplendorRoomHistory({ id, review, playerNames, language, onClose
       className="game-room-dock-panel absolute right-0 bottom-full mb-2 flex w-[min(24rem,calc(100vw-1.5rem))] flex-col rounded-xl border border-line bg-canvas shadow-2xl">
       <header className="flex shrink-0 items-center justify-between border-b border-line px-3 py-1">
         <h2 className="m-0 text-sm font-semibold" id={`${id}-title`}>{labels.history}</h2>
-        <button
-          type="button"
-          className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg border-0 bg-transparent p-0 text-muted hover:bg-raised hover:text-ink"
-          onClick={onClose}
-          aria-label={splendorLobbyText[language].close}
-        >
-          <X size={16} aria-hidden="true" />
-        </button>
+        <div className="flex items-center gap-1">
+          <GameRoomDockPinButton language={language} pin={pin} compact />
+          <GameRoomDockCloseButton label={splendorLobbyText[language].close} onClose={onClose} compact />
+        </div>
       </header>
       {(ending || review?.ending?.standings) && (
         <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-3 py-2">

@@ -6,6 +6,12 @@ export const CodenamesGameEvents: {
   readonly STATE: 'codenames:state'
 }
 
+export const CodenamesSpymasterChatEvents: {
+  readonly HISTORY: 'codenames:spymaster-chat:history'
+  readonly SEND: 'codenames:spymaster-chat:send'
+  readonly ENTRY: 'codenames:spymaster-chat:entry'
+}
+
 export function isValidClue(clue: unknown): clue is string
 
 export type CodenamesIdentity = CodenamesTeam | 'bystander' | 'assassin'

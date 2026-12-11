@@ -17,6 +17,7 @@ export function registerRoomSockets(io, {
 	updateGamePlayerSocketId,
 	onConnection,
 	onRoomResume,
+	canSendRoomChat,
 	roomNamespaces = new Map(),
 }) {
 	const {
@@ -195,7 +196,7 @@ export function registerRoomSockets(io, {
 			handleChatHistory(room, socket, acknowledge);
 		});
 		socket.on(ChatEvents.SEND, (payload, acknowledge) =>
-			handleChatSend(getRoomBySocketId(socket.id), io, socket, payload, acknowledge),
+			handleChatSend(getRoomBySocketId(socket.id), io, socket, payload, acknowledge, canSendRoomChat),
 		);
 
 		socket.on(RoomEvents.RESUME, (payload, acknowledge) => {

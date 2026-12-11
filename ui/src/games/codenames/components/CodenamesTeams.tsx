@@ -1,4 +1,4 @@
-import { Check, Circle, Crown, HatGlasses, Plus, UserRound, UsersRound } from 'lucide-react'
+import { Check, Circle, Crown, HatGlasses, Plus, Shuffle, UserRound, UsersRound } from 'lucide-react'
 import { CODENAMES_TEAMS, codenamesTeamCapacity, type CodenamesWaitingAction } from '../../../../../shared/codenames-room.mjs'
 import { IdleIndicator } from '../../../components/IdleIndicator'
 import { MemberAvatar } from '../../../components/MemberAvatar'
@@ -32,15 +32,16 @@ export function CodenamesTeams({ room, player, language, disabled, onAction, onO
   return (
     <div className="grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
       {[...CODENAMES_TEAMS, null].map((team) => {
-        const members = room.players.filter((member) => (reviewers.has(member.userId) ? null : member.team) === team)
+        const members = room.players.filter((member) => member.team === team)
         const title = team ? labels.teams[team] : labels.waitingArea
         const colors = team ? teamColors[team] : waitingColors
         const Icon = team ? HatGlasses : UsersRound
         const ownTeam = team !== null && player?.team === team
+        const joinRandom = team === null && player?.team === null
         const starts = team !== null && room.firstPlayerMode === `${team}-first`
         return (
-          <section key={team ?? 'waiting'} className={`flex min-w-0 flex-col rounded-2xl border bg-paper shadow-sm lg:min-h-72 ${colors.border} ${team ? '' : 'sm:col-span-2 lg:col-span-1'}`}>
-            <h2 className={`m-0 flex items-center gap-2.5 rounded-t-[inherit] px-4 py-3.5 text-base font-bold ${colors.header} ${team ? '' : 'justify-center pt-5'}`}>
+          <section key={team ?? 'waiting'} className={`flex min-w-0 flex-col rounded-2xl border bg-paper shadow-sm ${colors.border} ${team ? 'min-h-96' : 'h-96 sm:col-span-2 lg:col-span-1'}`}>
+            <h2 className={`m-0 flex shrink-0 items-center gap-2.5 rounded-t-[inherit] px-4 py-3.5 text-base font-bold ${colors.header} ${team ? '' : 'justify-center pt-5'}`}>
               <Icon size={23} className={`shrink-0 ${team ? '' : 'text-muted'}`} aria-hidden="true" />
               <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1">
                 <span>{title}</span>
@@ -51,22 +52,19 @@ export function CodenamesTeams({ room, player, language, disabled, onAction, onO
               {team && <span className="ml-auto shrink-0 rounded-full bg-black/15 px-2.5 py-0.5 text-sm tabular-nums">{members.length}/{capacity}</span>}
             </h2>
             {!team && (
-              <div className="flex flex-col items-center gap-2 px-3 pb-2" role="img"
+              <div className="flex shrink-0 flex-wrap justify-center gap-1.5 px-3 pb-2" role="img"
                 aria-label={labels.waitingCount(members.length)}>
-                <span aria-hidden="true" className="text-3xl leading-none font-bold tabular-nums text-ink">
-                  {members.length}
-                </span>
-                <div aria-hidden="true" className="flex flex-wrap justify-center gap-1.5">
-                  {members.map(({ userId }) => (
-                    <UserRound key={userId} size={18} className="fill-current text-info" />
-                  ))}
-                </div>
+                {members.map(({ userId }) => (
+                  <UserRound key={userId} size={18} aria-hidden="true" className="fill-current text-info" />
+                ))}
               </div>
             )}
-            <ul className="m-0 grid flex-1 list-none content-start px-3 pb-2 text-ink sm:px-4">
+            <ul className={`m-0 grid flex-1 list-none content-start px-3 pb-2 text-ink sm:px-4 ${team ? '' : 'min-h-0 overflow-y-auto overscroll-contain'}`}
+              tabIndex={!team && members.length > 0 ? 0 : undefined} aria-label={team ? undefined : title}>
               {members.map((member) => {
                 const own = member.userId === player?.userId
                 const host = member.userId === room.hostUserId
+                const reviewing = reviewers.has(member.userId)
                 const readyLabel = t(member.isReady ? 'readyBadge' : 'notReadyBadge')
                 return (
                   <li key={member.userId} className="grid min-h-12 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 border-b border-line py-1.5 last:border-b-0">
@@ -86,9 +84,9 @@ export function CodenamesTeams({ room, player, language, disabled, onAction, onO
                       {host && <span title={lobbyLabels.host} className="text-warning">
                         <Crown size={15} aria-hidden="true" /><span className="sr-only">{lobbyLabels.host}</span>
                       </span>}
-                      {reviewers.has(member.userId) ? <IdleIndicator label={labels.reviewingMatch} />
+                      {reviewing ? <IdleIndicator label={labels.reviewingMatch} />
                         : member.isIdle && member.isConnected && <span className="text-xs text-muted" title={t('memberIdle')}>…</span>}
-                      {team && !host && member.isConnected && <span title={readyLabel}
+                      {team && !reviewing && !host && member.isConnected && <span title={readyLabel}
                         className={`grid size-6 place-items-center rounded-full ${member.isReady ? 'bg-positive-surface text-positive' : 'bg-surface text-muted'}`}>
                         {member.isReady ? <Check size={14} aria-hidden="true" /> : <Circle size={10} aria-hidden="true" />}
                         <span className="sr-only">{readyLabel}</span>
@@ -105,7 +103,7 @@ export function CodenamesTeams({ room, player, language, disabled, onAction, onO
                         <HatGlasses size={16} aria-hidden="true" />
                         {member.wantsSpymaster && <Check size={12} aria-hidden="true" />}
                       </button>}
-                      {team && !own && member.wantsSpymaster && <span title={labels.volunteered}
+                      {team && !reviewing && !own && member.wantsSpymaster && <span title={labels.volunteered}
                         className={`inline-flex h-8 items-center gap-0.5 rounded-full px-1.5 ${colors.accent}`}>
                         <HatGlasses size={16} aria-hidden="true" /><Check size={12} aria-hidden="true" />
                         <span className="sr-only">{labels.volunteered}</span>
@@ -121,15 +119,16 @@ export function CodenamesTeams({ room, player, language, disabled, onAction, onO
                 <Plus size={16} aria-hidden="true" />{labels.openSlot}
               </div>
             )}
-            {player && (team ? !ownTeam && members.length < capacity : player.team) && (
+            {player && (team === null || (!ownTeam && members.length < capacity)) && (
               <button
                 type="button"
-                className={`mx-3 mb-3 inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg border px-3 py-1.5 text-sm font-semibold enabled:hover:brightness-95 disabled:cursor-default disabled:opacity-60 ${team ? 'border-dashed' : ''} ${colors.border} ${colors.accent}`}
+                className={`mx-3 mb-3 inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg border px-3 py-1.5 text-sm font-semibold enabled:hover:brightness-95 disabled:cursor-default disabled:opacity-60 ${team ? 'border-dashed' : ''} ${colors.border} ${colors.accent}`}
                 disabled={disabled}
-                onClick={() => onAction({ action: 'team', team })}
+                onClick={() => onAction({ action: 'team', team: joinRandom ? 'random' : team })}
               >
                 {team && <Plus size={16} aria-hidden="true" />}
-                {team ? labels.joinTeam[team] : labels.returnToWaiting}
+                {joinRandom && <Shuffle size={16} aria-hidden="true" />}
+                {team ? labels.joinTeam[team] : joinRandom ? labels.joinRandomTeam : labels.returnToWaiting}
               </button>
             )}
           </section>

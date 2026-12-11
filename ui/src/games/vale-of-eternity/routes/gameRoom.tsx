@@ -34,6 +34,7 @@ import { RoomChat } from "../../../components/RoomChat";
 import type { RoomChatActivity } from "../../../realtime/useRoomSession";
 import { LeaveRoomDialog } from "../../../components/LeaveRoomDialog";
 import { GameRoomDock } from "../../../components/GameRoomDock";
+import { useGameRoomDock } from "../../../components/useGameRoomDock";
 import { PlayerProfileDialog } from "../../../components/PlayerProfileDialog";
 import { RoomVoteDialog, VoteButtons, VoteCountdown } from "../../../components/RoomVoteDialog";
 import { GameBoard } from "../components/GameBoard";
@@ -405,7 +406,7 @@ function GameRoom({
 	const [dismissedVoteId, setDismissedVoteId] = useState<string>();
 	const [votePending, setVotePending] = useState(false);
 	const [leaveDestination, setLeaveDestination] = useState<string | null>(null);
-	const [openPanel, setOpenPanel] = useState<"chat" | "history" | null>(null);
+	const { panel, closePanel, togglePanel, pin } = useGameRoomDock();
 	const [profileMemberId, setProfileMemberId] = useState<string>();
 	const [selfReconnectStart, setSelfReconnectStart] = useState<number | null>(
 		null,
@@ -1446,16 +1447,16 @@ function GameRoom({
 			)}
 			<GameRoomDock
 				className="vale-game-surface"
-				open={!!openPanel}
-				onClose={() => setOpenPanel(null)}
+				open={panel !== null}
+				pinned={pin.pinned}
+				onClose={closePanel}
 			>
 				<div hidden={accountPageOpen}>
 					<GameEventHistory
 						roomId={roomId}
-						open={!accountPageOpen && openPanel === "history"}
-						onToggle={() =>
-							setOpenPanel((panel) => (panel === "history" ? null : "history"))
-						}
+						open={!accountPageOpen && panel === "history"}
+						pin={pin}
+						onToggle={() => togglePanel("history")}
 					/>
 				</div>
 				<RoomChat
@@ -1471,11 +1472,10 @@ function GameRoom({
 						)
 					}
 					onOpenProfile={setProfileMemberId}
-					open={openPanel === "chat"}
+					open={panel === "chat"}
+					pin={pin}
 					chatActivity={chatActivity}
-					onToggle={() =>
-						setOpenPanel((panel) => (panel === "chat" ? null : "chat"))
-					}
+					onToggle={() => togglePanel("chat")}
 				/>
 			</GameRoomDock>
 

@@ -1,18 +1,19 @@
-import { CircleCheck, Clock3, HatGlasses, Languages, X } from 'lucide-react'
+import { CircleCheck, Clock3, HatGlasses, Languages } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { toast } from 'sonner'
-import { CodenamesGameEvents, type CodenamesAction, type CodenamesGameView } from '../../../../shared/codenames-game.mjs'
+import { CodenamesGameEvents, CodenamesSpymasterChatEvents, type CodenamesAction, type CodenamesGameView } from '../../../../shared/codenames-game.mjs'
 import {
   CODENAMES_FIRST_TURNS, CODENAMES_PLAYER_COUNTS, CODENAMES_STARTED_EVENT,
   CODENAMES_WAITING_EVENT, codenamesAutomatedTeam, codenamesStartIssue, type CodenamesWaitingAction,
 } from '../../../../shared/codenames-room.mjs'
-import { GameRoomDock, GameRoomDockButton } from '../../components/GameRoomDock'
+import { GameRoomDock, GameRoomDockButton, GameRoomDockCloseButton, GameRoomDockPinButton } from '../../components/GameRoomDock'
 import { LeaveRoomDialog } from '../../components/LeaveRoomDialog'
 import { PlayerProfileDialog } from '../../components/PlayerProfileDialog'
 import { RoomChat } from '../../components/RoomChat'
 import { RoomSettingsDialog } from '../../components/RoomSettingsDialog'
 import { StandardRoomHeader, type RoomHeaderLabel } from '../../components/StandardRoomHeader'
+import { useGameRoomDock } from '../../components/useGameRoomDock'
 import { roomLobbyText } from '../../i18n/roomLobbyText'
 import { translateRoom } from '../../i18n/roomText'
 import { translations } from '../../i18n/translations'
@@ -47,12 +48,15 @@ export default function CodenamesWaitingRoom({ chatActivity, accountPageOpen }: 
   const [activeDialog, setActiveDialog] = useState<'settings' | 'leave'>()
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const [panel, setPanel] = useState<'chat' | 'history' | null>(null)
+  const { panel, closePanel, togglePanel, pin } = useGameRoomDock()
   const [profileMemberId, setProfileMemberId] = useState<string>()
   const historyId = useId()
   const pending = useRef(false)
   const room = snapshot?.room.id === roomId ? snapshot?.room : undefined
   const game = gameSnapshot?.game.roomId === roomId ? gameSnapshot?.game : undefined
+  const spymasterMatchId = room?.status === 'in-progress' && game && game.phase !== 'game-over' &&
+    room.players.some(({ userId }) => userId === user.id) &&
+    game.players.some(({ userId, role }) => userId === user.id && role === 'spymaster') ? game.matchId : undefined
   const ready = !!room && connection === 'connected' && snapshot?.socketId === socket.id && !syncFailed
   const matchReady = ready && gameSnapshot?.socketId === socket.id
   const sound = useCodenamesSound(game, gameSnapshot?.socketId, user.id, matchReady && !accountPageOpen)
@@ -62,6 +66,10 @@ export default function CodenamesWaitingRoom({ chatActivity, accountPageOpen }: 
     matchReady, accountPageOpen || !!activeDialog,
   )
   const returnToLobby = () => navigate(CODENAMES_LOBBY_PATH, { replace: true, state: { skipAutoResume: true } })
+
+  useEffect(() => {
+    if (panel === 'spymaster-chat' && !spymasterMatchId) closePanel()
+  }, [closePanel, panel, spymasterMatchId])
 
   useEffect(() => {
     if (!roomId) return
@@ -198,7 +206,6 @@ export default function CodenamesWaitingRoom({ chatActivity, accountPageOpen }: 
   const gameAction = (action: CodenamesAction) => {
     if (game && matchReady) void submit(CodenamesGameEvents.ACTION, { matchId: game.matchId, action })
   }
-  const togglePanel = (next: 'chat' | 'history') => setPanel((current) => current === next ? null : next)
 
   return (
     <>
@@ -275,22 +282,31 @@ export default function CodenamesWaitingRoom({ chatActivity, accountPageOpen }: 
         )}
         {syncFailed && <p role="alert" className="m-0 text-danger-red">{labels.roomRequestTimeout} <button type="button" className="secondary-button" onClick={() => setRetry(retry + 1)}>{messages.retry}</button></p>}
       </div>
-      {!accountPageOpen && <GameRoomDock open={panel !== null} onClose={() => setPanel(null)}>
+      {!accountPageOpen && <GameRoomDock open={panel !== null} pinned={pin.pinned} onClose={closePanel}>
         <GameRoomDockButton label={waitingLabels.gameHistory} icon={Clock3} open={panel === 'history'} controls={historyId} onClick={() => togglePanel('history')} />
         <RoomChat key={room.id} socket={socket} language={language} roomId={room.id} userId={user.id}
-          open={panel === 'chat'} chatActivity={chatActivity} onToggle={() => togglePanel('chat')}
+          open={panel === 'chat'} pin={pin} chatActivity={chatActivity} onToggle={() => togglePanel('chat')}
           profileMemberIds={profileMemberIds}
           onOpenProfile={setProfileMemberId}
           endEarlyPassedMessage={codenamesMatchText[language].endEarlyPassed}
+          readOnlyReason={spymasterMatchId ? waitingLabels.spymasterRoomChatReadOnly : undefined}
         />
+        {spymasterMatchId && <RoomChat key={spymasterMatchId} socket={socket} language={language} roomId={room.id} userId={user.id}
+          open={panel === 'spymaster-chat'} pin={pin} chatActivity={chatActivity} onToggle={() => togglePanel('spymaster-chat')}
+          profileMemberIds={profileMemberIds} onOpenProfile={setProfileMemberId}
+          privateSession={{
+            matchId: spymasterMatchId, events: CodenamesSpymasterChatEvents,
+            title: waitingLabels.spymasterChat, visibility: waitingLabels.spymasterChatVisibility,
+          }}
+        />}
         {panel === 'history' && <section id={historyId} aria-labelledby={`${historyId}-title`}
           className="game-room-dock-panel absolute right-0 bottom-full mb-2 flex flex-col w-[min(24rem,calc(100vw-1.5rem))] rounded-xl border border-line bg-canvas shadow-2xl">
           <header className="flex items-center justify-between border-b border-line px-3 py-1">
             <h2 id={`${historyId}-title`} className="m-0 text-sm font-semibold">{waitingLabels.gameHistory}</h2>
-            <button type="button" aria-label={labels.close} onClick={() => setPanel(null)}
-              className="grid size-11 cursor-pointer place-items-center rounded-lg text-muted hover:bg-raised hover:text-ink">
-              <X size={16} aria-hidden="true" />
-            </button>
+            <div className="flex items-center gap-1">
+              <GameRoomDockPinButton language={language} pin={pin} />
+              <GameRoomDockCloseButton label={labels.close} onClose={closePanel} />
+            </div>
           </header>
           {game?.history.length ? <CodenamesHistory game={game} language={language} />
             : <p className="m-0 p-3 text-sm text-muted">{waitingLabels.noHistory}</p>}

@@ -28,6 +28,7 @@ import {
 	GameRoomDock,
 	GameRoomDockButton,
 } from "../../components/GameRoomDock";
+import { useGameRoomDock } from "../../components/useGameRoomDock";
 import { GameRoomHeader } from "../../components/GameRoomHeader";
 import { SplendorRoomSettingsDialog } from "./SplendorRoomSettingsDialog";
 import { endEarlyVoteMessages, translateRoom } from "../../i18n/roomText";
@@ -92,7 +93,7 @@ export default function SplendorRoom({
 	const [dismissedVoteId, setDismissedVoteId] = useState<string>();
 	const [votePending, setVotePending] = useState(false);
 	const voteSubmitting = useRef(false);
-	const [panel, setPanel] = useState<"chat" | "history" | null>(null);
+	const { panel, closePanel, togglePanel, pin } = useGameRoomDock();
 	const [profileMemberId, setProfileMemberId] = useState<string>();
 	const [cardChoice, setCardChoice] = useState<{
 		roomId: string; matchId: string; revision: number; socketId: string; target: CardActionTarget;
@@ -602,15 +603,13 @@ export default function SplendorRoom({
 					onClose={() => setCardChoice(undefined)}
 				/>
 			)}
-			<GameRoomDock open={panel !== null} onClose={() => setPanel(null)}>
+			<GameRoomDock open={panel !== null} pinned={pin.pinned} onClose={closePanel}>
 				<GameRoomDockButton
 					label={roomLabels.history}
 					icon={Clock3}
 					open={panel === "history"}
 					controls={dockPanelId}
-					onClick={() =>
-						setPanel((current) => (current === "history" ? null : "history"))
-					}
+					onClick={() => togglePanel("history")}
 				/>
 				{roomId && roomReady && (
 					<RoomChat
@@ -620,8 +619,9 @@ export default function SplendorRoom({
 						roomId={roomId}
 						userId={user.id}
 						open={!accountPageOpen && panel === "chat"}
+						pin={pin}
 						chatActivity={chatActivity}
-						onToggle={() => setPanel((current) => current === "chat" ? null : "chat")}
+						onToggle={() => togglePanel("chat")}
 						profileMemberIds={new Set(members.filter((member) => member.userId !== user.id).map((member) => member.userId))}
 						onOpenProfile={setProfileMemberId}
 					/>
@@ -632,7 +632,8 @@ export default function SplendorRoom({
 						review={review}
 						playerNames={Object.fromEntries(room.players.map(({ userId, displayName }) => [userId, displayName]))}
 						language={language}
-						onClose={() => setPanel(null)}
+						pin={pin}
+						onClose={closePanel}
 						onViewResults={() => setDismissedResult(undefined)}
 					/>
 				)}
