@@ -1,4 +1,4 @@
-import { DoorOpen, Eye, EyeOff, Info, Languages, ListOrdered, Lock, LockOpen, UserRound } from "lucide-react";
+import { DoorOpen, Eye, EyeOff, Info, Languages, ListOrdered, Lock, LockOpen, Trophy, UserRound } from "lucide-react";
 import { useId, useState } from "react";
 import { createPortal } from "react-dom";
 
@@ -10,6 +10,7 @@ export type RoomInfoProps = {
     allowSpectators: boolean;
     firstPlayerLabel: string;
     language?: { label: string; name: string; code: string };
+    maxScore?: { label: string; value: number };
   };
   t: (key: "host" | "private" | "public" | "firstPlayerMode" | "spectatorsAllowed" | "spectatorsNotAllowed") => string;
 };
@@ -39,6 +40,12 @@ export function RoomInfoDetails({ name, host, isPrivate, settings, t }: RoomInfo
             <ListOrdered size={14} className="shrink-0" aria-hidden="true" />
             <span>{t("firstPlayerMode")} · {settings.firstPlayerLabel}</span>
           </div>
+          {settings.maxScore && (
+            <div className="flex items-center gap-2 text-xs text-muted">
+              <Trophy size={14} className="shrink-0" aria-hidden="true" />
+              <span>{settings.maxScore.label} · {settings.maxScore.value}</span>
+            </div>
+          )}
           {settings.language && (
             <div className="flex items-center gap-2 text-xs text-muted">
               <Languages size={14} className="shrink-0" aria-hidden="true" />

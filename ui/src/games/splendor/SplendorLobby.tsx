@@ -1,3 +1,4 @@
+import { SPLENDOR_MAX_SCORES } from '../../../../shared/splendor-room.mjs'
 import { MultiplayerLobby } from '../../components/MultiplayerLobby'
 import { splendorLobbyText, splendorRoomError } from './i18n'
 import { SplendorGameResources } from './SplendorGameResources'
@@ -16,6 +17,7 @@ export default function SplendorLobby() {
       labels={labels}
       roomError={(code) => splendorRoomError(language, code)}
       defaultFirstPlayerMode="rotating"
+      maxScoreOptions={{ label: labels.maxScore, values: SPLENDOR_MAX_SCORES }}
       firstPlayerOptions={(['rotating', 'randomized', 'loser-first'] as const).map((value) => ({
         value, label: labels.firstPlayerModes[value], description: labels.firstPlayerDescriptions[value],
       }))}

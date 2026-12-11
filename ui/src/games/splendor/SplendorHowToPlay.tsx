@@ -354,6 +354,7 @@ export function SplendorRuleBookContent({ language, rulebookUrl }: {
 					<p className={importantClass}>
 						<strong>{labels.important}.</strong> {rules.finalRound}
 					</p>
+					<p>{rules.houseRuleScore}</p>
 					<p>{rules.winner}</p>
 				</div>
 			</section>

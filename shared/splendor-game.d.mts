@@ -1,6 +1,6 @@
 import type { MatchStanding } from './match-history'
 import type { SplendorDevelopment, SplendorGem, SplendorNoble } from './splendor-match'
-import type { SplendorCardReference, SplendorNobleId, SplendorTier, SplendorToken } from './splendor-room.mjs'
+import type { SplendorCardReference, SplendorMaxScore, SplendorNobleId, SplendorTier, SplendorToken } from './splendor-room.mjs'
 
 export const SplendorGameEvents: Readonly<{
   REQUEST_STATE: 'game:request-state'
@@ -13,6 +13,7 @@ type TokenCounts = Partial<Record<SplendorToken, number>>
 type PurchaseSource = 'market' | 'reserved'
 export type SplendorAction =
   | { type: 'take-tokens' | 'return-tokens'; tokens: TokenCounts }
+  | { type: 'cancel-overflow' }
   | { type: 'reserve-card'; source: 'market'; cardId: string }
   | { type: 'reserve-card'; source: 'deck'; tier: SplendorTier }
   | { type: 'purchase-card'; source: PurchaseSource; cardId: string; payment?: TokenCounts }
@@ -55,7 +56,7 @@ type TurnOptions =
     purchase: { source: PurchaseSource; cardId: string; cost: Record<SplendorGem, number>; payment: TokenCounts }[]
     canPass: boolean
   }
-  | { type: 'return-tokens'; count: number }
+  | { type: 'return-tokens'; count: number; canCancel: boolean }
   | { type: 'choose-noble'; nobleIds: SplendorNobleId[] }
 
 export type SplendorHistoryEntry = {
@@ -83,6 +84,7 @@ export type SplendorGameState = {
   activePlayerId: string | null
   turnNumber: number
   round: number
+  maxScore: SplendorMaxScore
   phase: 'action' | 'return-tokens' | 'choose-noble' | 'finished'
   finalRound: number | null
   market: Record<SplendorTier, (SplendorCard | null)[]>

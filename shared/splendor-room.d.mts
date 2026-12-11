@@ -9,7 +9,10 @@ export const SPLENDOR_NOBLES: readonly [
 export const SPLENDOR_MARKET_SIZE: 4
 export const SPLENDOR_MAX_NOBLES: 5
 export const SPLENDOR_TOKEN_LIMIT: 10
+export const SPLENDOR_MAX_SCORES: readonly [15, 20, 25]
+export const SPLENDOR_DEFAULT_MAX_SCORE: typeof SPLENDOR_MAX_SCORES[0]
 
+export type SplendorMaxScore = typeof SPLENDOR_MAX_SCORES[number]
 export type SplendorTier = typeof SPLENDOR_TIERS[number]
 export type SplendorToken = typeof SPLENDOR_GEMS[number]
 export type SplendorNobleId = typeof SPLENDOR_NOBLES[number]

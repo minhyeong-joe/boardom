@@ -525,9 +525,42 @@ async function splendorSocketRoom(t, options) {
   return { open, host, guest, roomId, join, state, start, act }
 }
 
+test('Splendor validates room score settings and publishes the selected target throughout a match', { timeout: 8_000 }, async (t) => {
+  const { open, host, guest, roomId, start, state } = await splendorSocketRoom(t, { settings: { maxScore: 20 } })
+  const newcomer = await open('invalid-score')
+  assert.equal((await request(newcomer, RoomEvents.CREATE, { name: 'Invalid score', maxScore: 30 })).code, 'INVALID_PAYLOAD')
+  assert.equal((await request(guest, RoomEvents.RESUME, { roomId })).roomDetail.maxScore, 20)
+  const lobby = receive(newcomer, LobbyEvents.ROOMS)
+  newcomer.emit(LobbyEvents.GET_ROOMS)
+  assert.equal((await lobby).find(({ id }) => id === roomId).maxScore, 20)
+
+  const invalid = receive(host, RoomEvents.ERROR)
+  host.emit(RoomEvents.UPDATE, { roomId, maxScore: '25' })
+  assert.equal((await invalid).code, 'INVALID_PAYLOAD')
+  assert.equal((await request(guest, RoomEvents.RESUME, { roomId })).roomDetail.maxScore, 20)
+
+  const updated = receive(guest, RoomEvents.UPDATED)
+  const lobbyUpdated = receive(newcomer, LobbyEvents.ROOM_UPDATED)
+  host.emit(RoomEvents.UPDATE, { roomId, maxScore: 25 })
+  assert.equal((await updated).roomDetail.maxScore, 25)
+  assert.equal((await lobbyUpdated).maxScore, 25)
+  const renamed = receive(guest, RoomEvents.UPDATED)
+  host.emit(RoomEvents.UPDATE, { roomId, name: 'Renamed' })
+  assert.equal((await renamed).roomDetail.maxScore, 25)
+
+  assert.equal((await start()).maxScore, 25)
+  const locked = receive(host, RoomEvents.ERROR)
+  host.emit(RoomEvents.UPDATE, { roomId, maxScore: 15 })
+  assert.equal((await locked).code, 'GAME_IN_PROGRESS')
+  assert.equal((await state(guest)).maxScore, 25)
+  await request(guest, RoomEvents.LEAVE, { roomId })
+  await request(host, RoomEvents.LEAVE, { roomId })
+})
+
 test('Splendor gameplay sockets protect private cards, reject stale actions, and restore a pending choice', { timeout: 8_000 }, async (t) => {
   const { open, host, guest, roomId, join, state, start, act } = await splendorSocketRoom(t)
   const initial = await start()
+  assert.equal(initial.maxScore, 15)
   assert.equal(initial.revision, 0)
   assert.equal(initial.you.turnOptions.type, 'action')
   assert.deepEqual(initial.you.turnOptions.reserve.deckTiers, [3, 2, 1])
@@ -597,7 +630,7 @@ test('Splendor gameplay sockets protect private cards, reject stale actions, and
   assert.equal((await request(guestTab, RoomEvents.RESUME, { roomId })).ok, true)
   assert.equal((await replaced).roomId, roomId)
   const pending = await privateState
-  assert.deepEqual(pending.you.turnOptions, { type: 'return-tokens', count: 2 })
+  assert.deepEqual(pending.you.turnOptions, { type: 'return-tokens', count: 2, canCancel: true })
   assert.equal(pending.activePlayerId, 'socket-guest')
   const watcherView = await state(watcher)
   assert.equal(watcherView.phase, 'return-tokens')

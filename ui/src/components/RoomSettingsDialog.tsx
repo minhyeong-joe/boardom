@@ -12,6 +12,7 @@ const roomSettingsSchema = z.object({
 	name: z.string().trim().min(1),
 	password: z.string().optional(),
 	maxPlayers: z.number().min(2).max(4),
+	maxScore: z.number().optional(),
 	allowSpectators: z.boolean(),
 	firstPlayerMode: z.enum(["rotating", "randomized", "loser-first"]),
 	wordLanguage: z.string().optional(),
@@ -50,6 +51,7 @@ export interface RoomSettingsDialogProps<FirstTurn extends string = Mode> {
 	playerCounts?: readonly number[];
 	playerCountDropdown?: boolean;
 	wordList?: { label: string; options: readonly { value: string; label: string }[] };
+	maxScoreOptions?: { label: string; values: readonly [number, ...number[]] };
 	minimumPlayersLabel: (count: number) => string;
 	pending?: boolean;
 	disableSubmit?: boolean;
@@ -73,6 +75,7 @@ export function RoomSettingsDialog<FirstTurn extends string = Mode>({
 	playerCounts = [2, 3, 4],
 	playerCountDropdown = false,
 	wordList,
+	maxScoreOptions,
 	minimumPlayersLabel,
 	pending = false,
 	disableSubmit = false,
@@ -111,6 +114,9 @@ export function RoomSettingsDialog<FirstTurn extends string = Mode>({
 	} = useForm({
 		resolver: zodResolver(roomSettingsSchema.extend({
 			maxPlayers: z.number().refine((count) => playerCounts.includes(count) && count >= (minPlayers ?? 0)),
+			maxScore: z.number().optional().refine((value) =>
+				maxScoreOptions ? value !== undefined && maxScoreOptions.values.includes(value) : value === undefined,
+			),
 			firstPlayerMode: z.string().pipe(
 				z.custom<FirstTurn>((mode) => firstPlayerOptions.some(({ value }) => value === mode)),
 			),
@@ -122,6 +128,7 @@ export function RoomSettingsDialog<FirstTurn extends string = Mode>({
 			name: currentSettings?.name || defaultRoomName || "",
 			password: "",
 			maxPlayers: currentSettings?.maxPlayers ?? playerCounts[playerCounts.length - 1],
+			maxScore: currentSettings?.maxScore ?? maxScoreOptions?.values[0],
 			allowSpectators: currentSettings?.allowSpectators ?? true,
 			firstPlayerMode: currentSettings?.firstPlayerMode ?? defaultFirstPlayerMode
 				?? firstPlayerOptions.find(({ value }) => value === "rotating")?.value ?? firstPlayerOptions[0]?.value,
@@ -342,6 +349,33 @@ export function RoomSettingsDialog<FirstTurn extends string = Mode>({
 						)}
 					/>
 				</div>
+
+				{maxScoreOptions && (
+					<fieldset className="m-0 min-w-0 border-0 p-0">
+						<legend className="mb-2 p-0 text-sm font-medium text-muted">{maxScoreOptions.label}</legend>
+						<Controller
+							name="maxScore"
+							control={control}
+							render={({ field }) => (
+								<div className="flex flex-wrap gap-2">
+									{maxScoreOptions.values.map((value) => (
+										<label key={value} className={radioOptionClass}>
+											<input
+												type="radio"
+												name={field.name}
+												value={value}
+												checked={field.value === value}
+												onChange={() => field.onChange(value)}
+												className="size-4 shrink-0 accent-action-green"
+											/>
+											{value}
+										</label>
+									))}
+								</div>
+							)}
+						/>
+					</fieldset>
+				)}
 
 				{wordList && (
 					<fieldset className="m-0 min-w-0 border-0 p-0 pb-3">

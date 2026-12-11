@@ -1,5 +1,5 @@
 import { SplendorGameEvents } from '../../../shared/splendor-game.mjs'
-import { SPLENDOR_TIERS } from '../../../shared/splendor-room.mjs'
+import { SPLENDOR_DEFAULT_MAX_SCORE, SPLENDOR_TIERS } from '../../../shared/splendor-room.mjs'
 import { publicStandings } from '../../matches/standings.js'
 import { roomMembers } from '../../realtime/rooms/store.js'
 import { getBoard } from './board.js'
@@ -17,6 +17,7 @@ function publicState(room, game) {
     activePlayerId: getActivePlayer(game)?.userId ?? null,
     turnNumber,
     round: getRound(game),
+    maxScore: game.maxScore ?? SPLENDOR_DEFAULT_MAX_SCORE,
     phase,
     finalRound,
     market,

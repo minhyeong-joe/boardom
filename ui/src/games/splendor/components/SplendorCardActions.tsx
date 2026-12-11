@@ -12,6 +12,8 @@ import { Card } from './Card'
 import { GemAmounts } from './GamePieces'
 import { Gem } from './Gem'
 
+const paymentGemClass = 'inline-flex min-h-9 max-w-full items-center gap-0.5 rounded-md px-0.5 text-sm font-semibold tabular-nums sm:min-h-10 sm:gap-1 sm:px-1'
+const stepButtonClass = 'grid size-8 shrink-0 place-items-center rounded-md border border-line bg-surface p-0 text-ink enabled:cursor-pointer enabled:hover:bg-raised disabled:opacity-45'
 const gemColors = SPLENDOR_GEMS.filter((gem) => gem !== 'gold')
 
 export type CardActionTarget =
@@ -26,10 +28,11 @@ export function SplendorCardActions({ target, game, language, onSubmit, onClose 
   onClose: () => void
 }) {
   const titleId = useId()
+  const paymentHintId = useId()
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
   const [choosingPayment, setChoosingPayment] = useState(false)
-  const [coloredPayment, setColoredPayment] = useState<Partial<Record<SplendorGem, number>>>({})
+  const [goldSwaps, setGoldSwaps] = useState<Partial<Record<SplendorGem, number>>>({})
   const submitting = useRef(false)
   const paymentHeading = useRef<HTMLHeadingElement>(null)
   const buyButton = useRef<HTMLButtonElement>(null)
@@ -51,20 +54,25 @@ export function SplendorCardActions({ target, game, language, onSubmit, onClose 
   const canReserve = target.source === 'deck'
     ? options.reserve.deckTiers.includes(target.tier)
     : target.source === 'market' && options.reserve.marketCardIds.includes(target.cardId)
-  const goldUsed = gemColors.reduce((total, gem) => {
-    const original = quote?.payment[gem] ?? 0
-    return total + original - (coloredPayment[gem] ?? original)
-  }, quote?.payment.gold ?? 0)
-  const payment = quote ? { ...quote.payment, ...coloredPayment, gold: goldUsed } : null
-  const editableColors = gemColors.filter((gem) => (quote?.payment[gem] ?? 0) > 0)
-  const canSubstitute = editableColors.length > 0 && availableGold > (quote?.payment.gold ?? 0)
+  const requiredGold = quote?.payment.gold ?? 0
+  const goldUsed = requiredGold + Object.values(goldSwaps).reduce((total, count) => total + count, 0)
+  const payment = quote ? { ...quote.payment, gold: goldUsed } : null
+  const editableGems = gemColors.filter((gem) => (quote?.payment[gem] ?? 0) > 0)
+  if (payment) {
+    for (const gem of editableGems) payment[gem] = (payment[gem] ?? 0) - (goldSwaps[gem] ?? 0)
+  }
+  const payableGems = SPLENDOR_GEMS.filter((gem) => (payment?.[gem] ?? 0) > 0)
+  const showGoldControls = availableGold > requiredGold && editableGems.length > 0
 
-  function adjustPayment(gem: SplendorGem, change: number) {
-    if (!payment || !quote || submitting.current) return
-    const count = (payment[gem] ?? 0) + change
-    if (count < 0 || count > (quote.payment[gem] ?? 0) || goldUsed - change > availableGold) return
+  function adjustGold(gem: SplendorGem, change: 1 | -1) {
+    if (submitting.current) return
     setError('')
-    setColoredPayment({ ...coloredPayment, [gem]: count })
+    setGoldSwaps((current) => {
+      const swaps = (current[gem] ?? 0) + change
+      const totalGold = requiredGold + Object.values(current).reduce((total, count) => total + count, 0) + change
+      if (swaps < 0 || swaps > (quote?.payment[gem] ?? 0) || totalGold > availableGold) return current
+      return { ...current, [gem]: swaps }
+    })
   }
 
   async function submit(action: SplendorAction) {
@@ -103,17 +111,13 @@ export function SplendorCardActions({ target, game, language, onSubmit, onClose 
 
   function startPurchase() {
     if (!quote || submitting.current) return
-    if (availableGold > 0 && Object.values(quote.payment).some(Boolean)) {
-      setError('')
-      setChoosingPayment(true)
-    } else {
-      buy()
-    }
+    setError('')
+    setChoosingPayment(true)
   }
 
   function backToCard() {
     setError('')
-    setColoredPayment({})
+    setGoldSwaps({})
     setChoosingPayment(false)
     requestAnimationFrame(() => buyButton.current?.focus())
   }
@@ -132,43 +136,60 @@ export function SplendorCardActions({ target, game, language, onSubmit, onClose 
       dismissible={!pending}
       initialFocus="[data-card-close]"
     >
-      {choosingPayment && payment && quote ? (
+      {choosingPayment && payment ? (
         <>
           <h2 ref={paymentHeading} tabIndex={-1} id={titleId} className="m-0 text-lg font-semibold">
             {labels.choosePayment}
           </h2>
-          {canSubstitute && <p className="mt-2 mb-0 text-sm text-muted">{labels.paymentHint}</p>}
-          <ul className="mt-3 mb-0 grid list-none gap-2 p-0 text-sm">
-            {editableColors.map((gem) => {
-              const count = payment[gem] ?? 0
-              return (
-                <li key={gem} className="flex items-center justify-between gap-2 rounded-lg border border-line bg-paper px-3 py-1.5">
-                  <span className="inline-flex items-center gap-2"><Gem gem={gem} alt="" className="size-6" />{text.gems[gem]}</span>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      className="grid size-9 place-items-center rounded-md border border-line bg-surface p-0 text-ink disabled:opacity-50"
-                      aria-label={labels.useLess(text.gems[gem])}
-                      disabled={pending || count === 0 || goldUsed >= availableGold}
-                      onClick={() => adjustPayment(gem, -1)}
-                    ><Minus size={16} aria-hidden="true" /></button>
-                    <span className="min-w-3 text-center font-semibold tabular-nums">{count}</span>
-                    <button
-                      type="button"
-                      className="grid size-9 place-items-center rounded-md border border-line bg-surface p-0 text-ink disabled:opacity-50"
-                      aria-label={labels.useMore(text.gems[gem])}
-                      disabled={pending || count >= (quote.payment[gem] ?? 0)}
-                      onClick={() => adjustPayment(gem, 1)}
-                    ><Plus size={16} aria-hidden="true" /></button>
-                  </div>
-                </li>
-              )
-            })}
-            <li className="flex min-h-12 items-center justify-between gap-2 rounded-lg border border-warning-line bg-warning-surface px-3 py-1.5">
-              <span className="inline-flex items-center gap-2"><Gem gem="gold" alt="" className="size-6" />{text.gems.gold}</span>
-              <span className="text-right font-semibold tabular-nums" aria-live="polite">{goldUsed}</span>
-            </li>
-          </ul>
+          <div className="mt-3 rounded-lg border border-warning-line bg-warning-surface p-2" aria-live="polite">
+            {payableGems.length ? (
+              <ul className="m-0 flex list-none gap-1 p-0" aria-label={labels.tokensToPay}>
+                {payableGems.map((gem) => (
+                  <li key={gem} className="min-w-0">
+                    <span className={paymentGemClass}>
+                      <Gem gem={gem} alt={text.gems[gem]} className="size-6 min-w-0 object-contain sm:size-8" />
+                      <span className="shrink-0">{payment[gem]}</span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="m-0 px-1 text-sm text-muted">{labels.noPayment}</p>}
+          </div>
+          {showGoldControls && (
+            <fieldset className="mt-3 min-w-0 rounded-lg border border-line bg-paper p-2" aria-describedby={paymentHintId}>
+              <legend className="px-1.5 text-sm font-semibold tabular-nums">
+                <span className="inline-flex items-center gap-1.5">
+                  <Gem gem="gold" alt="" className="size-5 shrink-0" />
+                  <span role="status">{labels.goldUsed(goldUsed, availableGold)}</span>
+                </span>
+              </legend>
+              <p id={paymentHintId} className="m-0 text-xs text-muted">{labels.paymentHint}</p>
+              <ul className="mt-2 mb-0 grid list-none grid-cols-[repeat(auto-fit,minmax(7rem,1fr))] gap-2 p-0">
+                {editableGems.map((gem) => {
+                  const swaps = goldSwaps[gem] ?? 0
+                  return (
+                    <li key={gem} className="flex items-center justify-between gap-0.5 rounded-md border border-line bg-surface p-0.5">
+                      <Gem gem={gem} alt={text.gems[gem]} className="size-5 shrink-0 object-contain" />
+                      <div className="flex items-center gap-0.5">
+                        <button type="button" className={stepButtonClass} aria-label={labels.removeGoldReplacement(text.gems[gem])}
+                          title={labels.removeGoldReplacement(text.gems[gem])}
+                          disabled={pending || swaps === 0} onClick={() => adjustGold(gem, -1)}>
+                          <Minus size={16} aria-hidden="true" />
+                        </button>
+                        <span className="min-w-3 text-center text-sm font-semibold tabular-nums">{swaps}</span>
+                        <button type="button" className={stepButtonClass} aria-label={labels.addGoldReplacement(text.gems[gem])}
+                          title={labels.addGoldReplacement(text.gems[gem])}
+                          disabled={pending || !payment[gem] || goldUsed >= availableGold}
+                          onClick={() => adjustGold(gem, 1)}>
+                          <Plus size={16} aria-hidden="true" />
+                        </button>
+                      </div>
+                    </li>
+                  )
+                })}
+              </ul>
+            </fieldset>
+          )}
         </>
       ) : (
         <>
@@ -217,15 +238,6 @@ export function SplendorCardActions({ target, game, language, onSubmit, onClose 
         </div>
       ) : (
         <div className={`mt-4 grid gap-2 ${target.source === 'market' ? 'grid-cols-3' : 'grid-cols-2'}`}>
-          {target.source === 'market' && cancelButton}
-          {target.source !== 'reserved' && (
-            <button
-              type="button"
-              className={`${target.source === 'deck' ? 'primary-button' : 'secondary-button'} disabled:opacity-50`}
-              disabled={pending || !canReserve}
-              onClick={reserve}
-            >{labels.reserve}</button>
-          )}
           {card && (
             <button
               ref={buyButton}
@@ -236,7 +248,15 @@ export function SplendorCardActions({ target, game, language, onSubmit, onClose 
               onClick={startPurchase}
             >{labels.buy}</button>
           )}
-          {target.source !== 'market' && cancelButton}
+          {target.source !== 'reserved' && (
+            <button
+              type="button"
+              className={`${target.source === 'deck' ? 'primary-button' : 'secondary-button'} disabled:opacity-50`}
+              disabled={pending || !canReserve}
+              onClick={reserve}
+            >{labels.reserve}</button>
+          )}
+          {cancelButton}
         </div>
       )}
     </ModalDialog>

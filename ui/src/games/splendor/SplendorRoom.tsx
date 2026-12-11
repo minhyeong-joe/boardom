@@ -14,7 +14,7 @@ import {
 	type SplendorGameStanding,
 	type SplendorGameState,
 } from "../../../../shared/splendor-game.mjs";
-import { SPLENDOR_START_EVENT } from "../../../../shared/splendor-room.mjs";
+import { SPLENDOR_DEFAULT_MAX_SCORE, SPLENDOR_START_EVENT } from "../../../../shared/splendor-room.mjs";
 import { useEffect, useId, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { toast } from "sonner";
@@ -460,6 +460,7 @@ export default function SplendorRoom({
 
 	const isHost = room.hostUserId === user.id;
 	const activePlayer = room.players.find((member) => member.userId === game?.activePlayerId);
+	const maxScore = room.maxScore ?? SPLENDOR_DEFAULT_MAX_SCORE;
 	const roomInfo = {
 		name: room.name,
 		host: members.find((member) => member.userId === room.hostUserId)?.displayName ?? room.hostUsername,
@@ -467,6 +468,7 @@ export default function SplendorRoom({
 		settings: {
 			allowSpectators: !!room.allowSpectators,
 			firstPlayerLabel: labels.firstPlayerModes[room.firstPlayerMode ?? "rotating"],
+			maxScore: { label: labels.maxScore, value: maxScore },
 		},
 		t: (key: Parameters<typeof translateRoom>[1]) => translateRoom(language, key),
 	};
@@ -515,18 +517,24 @@ export default function SplendorRoom({
 							onReady={player ? () => socket.emit(RoomEvents.READY) : undefined}
 							t={roomInfo.t}
 						/>
-						{game && activePlayer && (
+						{game && (
 							<p
 								role="status"
 								className="m-0 min-w-0 wrap-anywhere text-sm text-muted"
 							>
 								{game.finalRound === game.round ? roomLabels.finalRound : roomLabels.round(game.round)}
 								{" · "}
-								<strong className={activePlayer.userId === user.id ? "text-positive" : "text-ink"}>
-									{activePlayer.userId === user.id
-										? splendorText[language].yourTurn
-										: roomLabels.turn(activePlayer.displayName)}
-								</strong>
+								{roomLabels.targetPrestige(game.maxScore ?? maxScore)}
+								{activePlayer && (
+									<>
+										{" · "}
+										<strong className={activePlayer.userId === user.id ? "text-positive" : "text-ink"}>
+											{activePlayer.userId === user.id
+												? splendorText[language].yourTurn
+												: roomLabels.turn(activePlayer.displayName)}
+										</strong>
+									</>
+								)}
 							</p>
 						)}
 						{!waiting && !game && !syncFailed && connection === "connected" && (
@@ -668,6 +676,7 @@ export default function SplendorRoom({
 					currentSettings={{
 						name: room.name,
 						maxPlayers: room.maxPlayers,
+						maxScore,
 						firstPlayerMode: room.firstPlayerMode ?? "rotating",
 						allowSpectators: room.allowSpectators ?? false,
 					}}

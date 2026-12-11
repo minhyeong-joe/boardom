@@ -22,7 +22,7 @@ type Command =
 
 export function MultiplayerLobby<Mode extends string>({
   socket, language, connection, displayName, roomPath, labels, roomError,
-  defaultFirstPlayerMode, firstPlayerOptions, playerCounts, playerCountDropdown, wordList, resources,
+  defaultFirstPlayerMode, firstPlayerOptions, playerCounts, playerCountDropdown, wordList, maxScoreOptions, resources,
 }: {
   socket: Socket
   language: Language
@@ -36,6 +36,7 @@ export function MultiplayerLobby<Mode extends string>({
   playerCounts?: readonly number[]
   playerCountDropdown?: boolean
   wordList?: RoomSettingsDialogProps<Mode>['wordList']
+  maxScoreOptions?: RoomSettingsDialogProps<Mode>['maxScoreOptions']
   resources: ReactNode
 }) {
   type Room = LobbyRoom<Mode>
@@ -123,6 +124,7 @@ export function MultiplayerLobby<Mode extends string>({
         t={(key) => labels[key]}
         roomsAvailable={labels.roomsAvailable}
         firstPlayerLabel={(mode) => firstPlayerOptions.find(({ value }) => value === (mode ?? defaultFirstPlayerMode))?.label ?? ''}
+        maxScore={maxScoreOptions && { label: maxScoreOptions.label, defaultValue: maxScoreOptions.values[0] }}
         onCreate={() => openDialog({ kind: 'create' })}
         onJoin={(room) => !room.isPrivate
           ? void send({ event: RoomEvents.JOIN, payload: { roomId: room.id } })
@@ -136,6 +138,7 @@ export function MultiplayerLobby<Mode extends string>({
         playerCounts={playerCounts}
         playerCountDropdown={playerCountDropdown}
         wordList={wordList}
+        maxScoreOptions={maxScoreOptions}
         defaultRoomName={labels.defaultRoomName(displayName)}
         pending={busy}
         disableSubmit={connection !== 'connected'}

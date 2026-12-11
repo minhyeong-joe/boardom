@@ -5,10 +5,11 @@ import { developmentCards, nobles } from './catalog.js'
 import { getPrestige } from './results.js'
 import { applyTurnAction, getActivePlayer, getBonuses, getEligibleNobles } from './turns.js'
 
-function setup(lastStartingSeat) {
+function setup(lastStartingSeat, maxScore) {
   const room = {
     firstPlayerMode: 'rotating',
     lastStartingSeat,
+    maxScore,
     players: ['one', 'two', 'three'].map((userId) => ({ userId, username: userId })),
   }
   startBoard(room)
@@ -163,10 +164,14 @@ test('Splendor holds the turn during overflow and permits returning just-taken t
   const { game, player } = setup()
   Object.assign(player.tokens, { sapphire: 4, diamond: 4, gold: 2 })
   const reserve = { type: 'reserve-card', source: 'deck', tier: 1 }
+  const topCard = game.decks[1][0]
   apply(game, reserve)
   assert.equal(game.phase, 'return-tokens')
   assert.equal(game.turnNumber, 1)
   assert.equal(getActivePlayer(game), player)
+  assert.equal(player.reservedCards.length, 0)
+  assert.equal(game.decks[1][0], topCard)
+  assert.equal(game.history.length, 0)
   reject(game, reserve, 'RETURN_TOKENS_REQUIRED')
   const giveBack = (tokens) => ({ type: 'return-tokens', tokens })
   reject(game, giveBack({ gold: 1 }), 'NOT_YOUR_TURN', 'two')
@@ -174,11 +179,51 @@ test('Splendor holds the turn during overflow and permits returning just-taken t
   reject(game, giveBack({ gold: 2 }), 'INVALID_RETURN')
   reject(game, giveBack({}), 'INVALID_RETURN')
   apply(game, giveBack({ gold: 1 }))
+  assert.deepEqual(player.reservedCards, [topCard])
+  assert.deepEqual(game.history.map(({ revision, type }) => [revision, type]), [[1, 'reserve-card'], [2, 'return-tokens']])
   assert.equal(player.tokens.gold, 2)
   assert.equal(game.supply.gold, 5)
   assert.equal(game.phase, 'action')
   assert.equal(game.turnNumber, 2)
   reject(game, giveBack({ gold: 1 }), 'INVALID_ACTION')
+})
+
+test('Splendor can undo the entire overflowing token pickup without spending the turn', () => {
+  const { game, player } = setup()
+  Object.assign(player.tokens, { sapphire: 4, diamond: 4, gold: 1 })
+  const before = structuredClone(game)
+  const take = { type: 'take-tokens', tokens: { emerald: 1, ruby: 1, onyx: 1 } }
+  const cancel = { type: 'cancel-overflow' }
+  apply(game, take)
+  assert.equal(game.phase, 'return-tokens')
+  reject(game, cancel, 'NOT_YOUR_TURN', 'two')
+  apply(game, cancel)
+  assert.deepEqual(game, { ...before, revision: 2 })
+  reject(game, cancel, 'INVALID_ACTION')
+  apply(game, { type: 'take-tokens', tokens: { ruby: 2 } })
+  apply(game, { type: 'return-tokens', tokens: { ruby: 1 } })
+  assert.equal(game.turnNumber, 2)
+  assert.deepEqual(game.history.map(({ revision }) => revision), [3, 4])
+})
+
+test('Splendor can cancel an overflowing reservation before the deck or market changes', () => {
+  const { game, player } = setup()
+  Object.assign(player.tokens, { sapphire: 4, diamond: 4, gold: 2 })
+  const before = structuredClone(game)
+  const reserveActions = [
+    { type: 'reserve-card', source: 'deck', tier: 1 },
+    { type: 'reserve-card', source: 'market', cardId: game.market[1][0].id },
+  ]
+  for (const [index, reserve] of reserveActions.entries()) {
+    apply(game, reserve)
+    assert.equal(game.phase, 'return-tokens')
+    assert.deepEqual(game.market, before.market)
+    assert.deepEqual(game.decks, before.decks)
+    assert.deepEqual(player.reservedCards, [])
+    assert.deepEqual(game.history, [])
+    apply(game, { type: 'cancel-overflow' })
+    assert.deepEqual(game, { ...before, revision: (index + 1) * 2 })
+  }
 })
 
 test('Splendor permits passing only when the player has no legal action', () => {
@@ -290,6 +335,35 @@ test('Splendor completes the current round once and a later seat can overtake th
   reject(game, { type: 'pass' }, 'MATCH_FINISHED', 'two')
   assert.equal(game.result, result)
 })
+
+for (const maxScore of [20, 25]) {
+  test(`Splendor triggers the final round at the ${maxScore}-prestige house-rule target`, () => {
+    const { game, player } = setup(undefined, maxScore)
+    game.nobles = []
+    const fivePointCards = developmentCards(3).filter(({ prestigePoints }) => prestigePoints === 5)
+    player.purchasedCards = [
+      ...fivePointCards.slice(0, (maxScore - 5) / 5),
+      card(3, 'onyx', 1),
+    ]
+    assert.equal(getPrestige(player), maxScore - 1)
+    apply(game, { type: 'take-tokens', tokens: { diamond: 2 } })
+    assert.equal(game.finalRound, null)
+    apply(game, { type: 'take-tokens', tokens: { ruby: 2 } })
+    apply(game, { type: 'take-tokens', tokens: { onyx: 2 } })
+
+    const finalCard = card(1, 'diamond', 2)
+    player.reservedCards.push(finalCard)
+    player.tokens.emerald = 3
+    apply(game, { type: 'purchase-card', source: 'reserved', cardId: finalCard.id })
+    assert.equal(getPrestige(player), maxScore)
+    assert.equal(game.finalRound, 2)
+    assert.equal(game.phase, 'action')
+    apply(game, { type: 'take-tokens', tokens: { sapphire: 2 } })
+    apply(game, { type: 'take-tokens', tokens: { emerald: 2 } })
+    assert.equal(game.phase, 'finished')
+    assert.equal(game.result.players[0].details.prestigePoints, maxScore)
+  })
+}
 
 test('Splendor can reach the threshold through a noble choice on the last seat without starting another round', () => {
   const { game } = setup()
