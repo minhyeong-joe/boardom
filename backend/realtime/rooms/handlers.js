@@ -26,7 +26,7 @@ export function createRoomHandlers(store, {
 } = {}) {
 	const {
 		createRoom, getRoom, getAllRooms, addPlayer, addSpectator, removePlayer, updateRoom,
-		toRoomInfo, toRoomDetail, togglePlayerReady, getRoomBySocketId, getRoomByUserId,
+		toRoomInfo, toRoomDetail, togglePlayerReady, getRoomBySocketId, getRoomByUserId, assignHost,
 	} = store;
 
 	function getActiveUserCount() {
@@ -335,6 +335,32 @@ export function createRoomHandlers(store, {
 		if (typeof acknowledge === "function") acknowledge({ ok: true });
 	}
 
+	function handleTransferHost(io, socket, payload, acknowledge) {
+		const { roomId, targetUserId } = payload ?? {};
+		const { userId } = socket.data;
+		const room = getRoomBySocketId(socket.id);
+		if (!room || room.id !== roomId || room.hostUserId !== userId || room.hostSocketId !== socket.id) {
+			return reply(socket, acknowledge, RoomEvents.ERROR, {
+				code: "NOT_HOST", message: "Only the current room host can transfer ownership.",
+			});
+		}
+
+		const successor = roomMembers(room).find((member) => member.userId === targetUserId);
+		if (!successor?.isConnected || successor.userId === userId) {
+			return reply(socket, acknowledge, RoomEvents.ERROR, {
+				code: "TARGET_UNAVAILABLE", message: "Choose another connected member of this room.",
+			});
+		}
+
+		const formerHost = room.players.find((member) => member.userId === userId);
+		if (formerHost) formerHost.isReady = false;
+		assignHost(room, successor);
+		io.to(room.id).emit(RoomEvents.UPDATED, { roomDetail: toRoomDetail(room) });
+		io.to("lobby").emit(LobbyEvents.ROOM_UPDATED, toRoomInfo(room));
+		logSocketEvent(RoomEvents.TRANSFER_HOST, { roomId, userId, targetUserId });
+		if (typeof acknowledge === "function") acknowledge({ ok: true });
+	}
+
 	/**
 	 * @param {import("socket.io").Server} io
 	 * @param {import("socket.io").Socket} socket
@@ -396,6 +422,6 @@ export function createRoomHandlers(store, {
 
 	return {
 		handleRoomEntry, handleRoomCreate, handleRoomJoin, handleRoomLeave, validateRoomJoin, getActiveUserCount,
-		handleRoomUpdate, handleRoomReady, handleRoomRole, removeRoomMember, removeAccountFromRooms,
+		handleRoomUpdate, handleTransferHost, handleRoomReady, handleRoomRole, removeRoomMember, removeAccountFromRooms,
 	};
 }

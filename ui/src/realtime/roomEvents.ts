@@ -33,6 +33,7 @@ export const RoomEvents = {
     LEAVE:   'room:leave',
     /** client -> server | payload: RoomUpdatePayload  | Update room settings (host only, waiting status only) */
     UPDATE:  'room:update',
+    TRANSFER_HOST: 'room:transfer-host',
     SET_ROLE: 'room:set-role',
     SET_IDLE: 'room:set-idle',
     SPECTATING_DISABLED: 'room:spectating-disabled',

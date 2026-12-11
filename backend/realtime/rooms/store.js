@@ -147,15 +147,16 @@ export function createRoomStore({
 		}
 
 		// Promote first remaining player to host if host left
-		if (room.hostSocketId === socketId) {
-			const successor = room.players[0] ?? room.spectators[0];
-			room.hostSocketId = successor.socketId;
-			room.hostUserId = successor.userId;
-			room.hostUsername = successor.username;
-			if (hostReadyByDefault && room.players.includes(successor)) successor.isReady = true;
-		}
+		if (room.hostSocketId === socketId) assignHost(room, room.players[0] ?? room.spectators[0]);
 
 		return { room, deleted: false, wasPlayer };
+	}
+
+	function assignHost(room, successor) {
+		room.hostSocketId = successor.socketId;
+		room.hostUserId = successor.userId;
+		room.hostUsername = successor.username;
+		if (hostReadyByDefault && room.players.includes(successor)) successor.isReady = true;
 	}
 
 	/**
@@ -313,6 +314,6 @@ export function createRoomStore({
 	return {
 		createRoom, getRoom, getAllRooms, addSpectator, addPlayer, removePlayer,
 		updateRoom, getRoomBySocketId, toRoomInfo, toRoomDetail, getRoomByUserId,
-		updatePlayerSocketId, setPlayerConnected, togglePlayerReady, hostReadyByDefault,
+		updatePlayerSocketId, setPlayerConnected, togglePlayerReady, assignHost, hostReadyByDefault,
 	};
 }

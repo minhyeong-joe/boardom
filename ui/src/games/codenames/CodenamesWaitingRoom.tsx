@@ -298,6 +298,7 @@ export default function CodenamesWaitingRoom({ chatActivity, accountPageOpen }: 
       </GameRoomDock>}
       {!accountPageOpen && profileMember && <PlayerProfileDialog
         key={profileMember.userId} member={profileMember} language={language}
+        hostTransfer={isHost && profileMember.userId !== user.id ? { socket, roomId: room.id, disabled: !ready || busy } : undefined}
         roomPath={`${CODENAMES_ROOM_PATH}/${room.id}`} onClose={() => setProfileMemberId(undefined)}
       />}
       {!accountPageOpen && activeDialog === 'settings' && isHost && <RoomSettingsDialog

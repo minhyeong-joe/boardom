@@ -39,6 +39,8 @@ export const RoomEvents = Object.freeze({
 	LEAVE: "room:leave",
 	/** client -> server | payload: RoomUpdatePayload  | Update room settings (host only, waiting status only) */
 	UPDATE: "room:update",
+	/** Client sends { roomId, targetUserId } to transfer host privileges to another room member. */
+	TRANSFER_HOST: "room:transfer-host",
 	SET_ROLE: "room:set-role",
 	/** client -> server | payload: { roomId, isIdle } | Set away presence for this room connection */
 	SET_IDLE: "room:set-idle",

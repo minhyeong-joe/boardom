@@ -95,6 +95,44 @@ function request(socket, event, payload) {
   return socket.timeout(1_500).emitWithAck(event, payload)
 }
 
+test('room ownership transfers only from the current host to another room member', { timeout: 8_000 }, async (t) => {
+  const { newClient } = await startServer(t, {
+    resolveIdentity(socket) {
+      const userId = socket.handshake.auth.ticket
+      return { userId, displayName: userId }
+    },
+  })
+  const open = (ticket) => connect(newClient(`/${SPLENDOR_GAME_ID}`, { auth: { ticket } }))
+  const [host, guest, outsider] = await Promise.all(['transfer-host', 'transfer-guest', 'transfer-outsider'].map(open))
+  const created = await request(host, RoomEvents.CREATE, { name: 'Transfer room', allowSpectators: true })
+  const { id: roomId } = created.roomDetail
+  assert.equal((await request(guest, RoomEvents.JOIN, { roomId })).ok, true)
+
+  const transfer = (socket, targetUserId) => request(socket, RoomEvents.TRANSFER_HOST, { roomId, targetUserId })
+  assert.equal((await transfer(guest, 'transfer-guest')).code, 'NOT_HOST')
+  assert.equal((await transfer(host, 'transfer-outsider')).code, 'TARGET_UNAVAILABLE')
+  assert.equal((await transfer(host, 'transfer-host')).code, 'TARGET_UNAVAILABLE')
+
+  const updated = receive(guest, RoomEvents.UPDATED)
+  const listed = receive(outsider, LobbyEvents.ROOM_UPDATED)
+  assert.equal((await transfer(host, 'transfer-guest')).ok, true)
+  const { roomDetail } = await updated
+  assert.equal(roomDetail.hostUserId, 'transfer-guest')
+  assert.equal(roomDetail.hostUsername, 'transfer-guest')
+  assert.deepEqual(roomDetail.players.map(({ userId, isReady }) => [userId, isReady]), [
+    ['transfer-host', false],
+    ['transfer-guest', true],
+  ])
+  assert.equal((await listed).hostUserId, 'transfer-guest')
+  assert.equal((await transfer(host, 'transfer-host')).code, 'NOT_HOST')
+
+  const updatedSettings = receive(host, RoomEvents.UPDATED)
+  guest.emit(RoomEvents.UPDATE, { roomId, name: 'Renamed by new host' })
+  assert.equal((await updatedSettings).roomDetail.name, 'Renamed by new host')
+  await request(guest, RoomEvents.LEAVE, { roomId })
+  await request(host, RoomEvents.LEAVE, { roomId })
+})
+
 test('room invites admit members without a password and stay out of public room data', { timeout: 8_000 }, async (t) => {
   const { newClient } = await startServer(t, {
     resolveIdentity(socket) {

@@ -25,7 +25,7 @@ export function registerRoomSockets(io, {
 	} = store;
 	const {
 		handleRoomCreate, handleRoomEntry, handleRoomJoin, handleRoomLeave, validateRoomJoin, getActiveUserCount,
-		handleRoomReady, handleRoomRole, handleRoomUpdate, removeRoomMember,
+		handleRoomReady, handleRoomRole, handleRoomUpdate, handleTransferHost, removeRoomMember,
 	} = handlers;
 	const { handleVoteStart, handleVoteCast } = createRoomVoteHandlers(store, handlers, voteOptions);
 	const gameId = io.name?.slice(1);
@@ -167,6 +167,9 @@ export function registerRoomSockets(io, {
 		);
 		socket.on(RoomEvents.UPDATE, (payload, acknowledge) =>
 			handleRoomUpdate(io, socket, payload, acknowledge),
+		);
+		socket.on(RoomEvents.TRANSFER_HOST, (payload, acknowledge) =>
+			handleTransferHost(io, socket, payload, acknowledge),
 		);
 		socket.on(RoomEvents.SET_ROLE, (payload, acknowledge) =>
 			handleRoomRole(io, socket, payload, acknowledge),

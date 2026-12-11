@@ -680,6 +680,7 @@ export default function SplendorRoom({
 					language={language}
 					kickVoteLabel={t("kickVote")}
 					roomPath={pathname}
+					hostTransfer={isHost && profileMember.userId !== user.id ? { socket, roomId: room.id, disabled: !roomReady } : undefined}
 					onClose={() => setProfileMemberId(undefined)}
 					onKickVote={canKickVote ? () => {
 						setProfileMemberId(undefined);

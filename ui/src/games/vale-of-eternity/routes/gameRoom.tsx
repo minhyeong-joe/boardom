@@ -1490,6 +1490,7 @@ function GameRoom({
 					key={profileMember.userId}
 					member={profileMember}
 					roomPath={location.pathname}
+					hostTransfer={isHost ? { socket, roomId: roomInfo.id } : undefined}
 					onClose={() => setProfileMemberId(undefined)}
 					onKickVote={
 						canKickVote
