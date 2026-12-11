@@ -1563,7 +1563,7 @@ test('room peers can view public profiles and match history while outsiders cann
   })
   t.mock.method(CompletedMatch, 'aggregate', async (pipeline) => {
     assert.equal(pipeline[3].$match['players.userId'].toHexString(), target.id)
-    return [{ gamesPlayed: 1 }]
+    return [{ totals: [{ gamesPlayed: 1 }], ranks: [{ rank: 1, gamesPlayed: 1 }] }]
   })
   t.mock.method(CompletedMatch, 'findOne', ({ _id, 'players.userId': userId }) => ({
     lean: async () => _id === matchId && userId.toString() === target.id
@@ -1597,7 +1597,7 @@ test('room peers can view public profiles and match history while outsiders cann
   assert.deepEqual(await (await get(profilePath, viewerAccount)).json(), { ...identity, username: null })
   assert.deepEqual(await (await get(listPath, viewerAccount)).json(), {
     player: identity,
-    stats: { gamesPlayed: 1 },
+    stats: { gamesPlayed: 1, ranks: [{ rank: 1, gamesPlayed: 1 }] },
     matches: [{ id: matchId, gameId, completedAt: completedAt.toISOString(), rank: 1 }],
   })
   assert.deepEqual(await (await get(detailPath, viewerAccount)).json(), {
@@ -1634,6 +1634,13 @@ test('match history limits the latest results by game and applies the signed-in 
   }))
   const valeMatches = makeMatches(VALE_GAME_ID, 20, 0)
   const splendorMatches = makeMatches('splendor', 15, 1)
+  for (const match of splendorMatches) {
+    match.players = players.map((standing) => ({ ...standing, details: { prestigePoints: 12 } }))
+  }
+  splendorMatches[0].maxScore = 15
+  splendorMatches.at(-3).maxScore = 20
+  splendorMatches.at(-3).players[1].details.prestigePoints = 20
+  splendorMatches.at(-1).maxScore = 25
   const codenamesMatches = makeMatches(CODENAMES_GAME_ID, 1, 40)
   const earlyPlayers = [
     { userId: 'player', displayName: 'Player', status: 'abandoned', details: { team: 'red', role: 'spymaster', endReason: 'aborted', remainingAgents: { red: 6, blue: 7 } } },
@@ -1655,6 +1662,14 @@ test('match history limits the latest results by game and applies the signed-in 
   const matches = [...valeMatches, ...splendorMatches, ...codenamesMatches]
   valeMatches.at(-2).players = forfeited
   valeMatches.at(-3).players = abandoned
+
+  function matchingHistory(filter) {
+    return matches.filter((match) =>
+      (filter.gameId === undefined || match.gameId === filter.gameId) &&
+      (filter.maxScore === undefined || match.maxScore === filter.maxScore) &&
+      (!filter.$or || filter.$or.some(({ maxScore }) => (match.maxScore ?? null) === maxScore)))
+  }
+
   t.mock.method(CompletedMatch, 'find', (filter, projection) => {
     assert.equal(filter['players.userId'], 'player')
     assert.deepEqual(projection.players, { $elemMatch: { userId: 'player' } })
@@ -1662,8 +1677,7 @@ test('match history limits the latest results by game and applies the signed-in 
       assert.deepEqual(sort, { completedAt: -1, _id: -1 })
       return { limit: (limit) => {
         assert.equal(limit, 20)
-        return { lean: async () => matches
-          .filter((match) => filter.gameId === undefined || match.gameId === filter.gameId)
+        return { lean: async () => matchingHistory(filter)
           .sort((a, b) => b.completedAt - a.completedAt)
           .slice(0, limit)
           .map((match) => ({ ...match, players: [match.players.find(({ userId }) => userId === filter['players.userId'])] })) }
@@ -1671,7 +1685,16 @@ test('match history limits the latest results by game and applies the signed-in 
     } }
   })
   t.mock.method(CompletedMatch, 'aggregate', async (pipeline) => {
-    if (pipeline[0].$match.gameId === CODENAMES_GAME_ID) {
+    const filter = pipeline[0].$match
+    if (!filter.gameId) {
+      assert.deepEqual(pipeline[2].$match, { 'players.userId': 'player', 'players.status': { $ne: 'abandoned' } })
+      assert.deepEqual(pipeline[3].$group, { _id: '$gameId', gamesPlayed: { $sum: 1 } })
+      assert.deepEqual(pipeline[4].$sort, { gamesPlayed: -1, _id: 1 })
+      assert.deepEqual(pipeline[5].$group.gamesPlayed, { $sum: '$gamesPlayed' })
+      assert.deepEqual(pipeline[6].$project.topGames, { $slice: ['$topGames', 10] })
+      return [{ gamesPlayed: 34, topGames: [{ gameId: VALE_GAME_ID, gamesPlayed: 19 }, { gameId: 'splendor', gamesPlayed: 15 }] }]
+    }
+    if (filter.gameId === CODENAMES_GAME_ID) {
       assert.deepEqual(pipeline[1], { $unwind: '$players' })
       assert.deepEqual(pipeline[2], { $match: { 'players.userId': 'player', 'players.status': { $ne: 'abandoned' } } })
       const stats = pipeline[3].$group
@@ -1687,18 +1710,35 @@ test('match history limits the latest results by game and applies the signed-in 
     assert.deepEqual(pipeline[1], { $set: { playerCount: { $size: '$players' } } })
     assert.deepEqual(pipeline[2], { $unwind: '$players' })
     assert.deepEqual(pipeline[3], { $match: { 'players.userId': 'player', 'players.status': { $ne: 'abandoned' } } })
-    const stats = pipeline[4].$group
+    const { totals, ranks } = pipeline[4].$facet
+    const stats = totals[0].$group
     assert.deepEqual(stats.averageRank, {
       $avg: { $cond: [{ $eq: ['$players.status', 'forfeited'] }, '$playerCount', '$players.rank'] },
     })
+    assert.deepEqual(ranks, [
+      { $match: { 'players.rank': { $gt: 0 } } },
+      { $group: { _id: '$players.rank', gamesPlayed: { $sum: 1 } } },
+      { $sort: { _id: 1 } },
+      { $project: { _id: 0, rank: '$_id', gamesPlayed: 1 } },
+    ])
     assert.ok(!pipeline.some((stage) => '$limit' in stage))
-    if (pipeline[0].$match.gameId === 'splendor') {
+    if (filter.gameId === 'splendor') {
       assert.deepEqual(stats.averagePrestige, { $avg: '$players.details.prestigePoints' })
-      return [{ gamesPlayed: 15, averageRank: 2, averagePrestige: 13 }]
+      assert.deepEqual(stats.maxPrestige, { $max: '$players.details.prestigePoints' })
+      const prestige = matchingHistory(filter).map((match) => match.players.find(({ userId }) => userId === 'player').details.prestigePoints)
+      return [{
+        totals: [{
+          gamesPlayed: prestige.length, averageRank: 2,
+          averagePrestige: prestige.reduce((sum, score) => sum + score, 0) / prestige.length,
+          maxPrestige: Math.max(...prestige),
+        }],
+        ranks: [{ rank: 2, gamesPlayed: prestige.length }],
+      }]
     }
-    assert.equal(pipeline[0].$match.gameId, VALE_GAME_ID)
+    assert.equal(filter.gameId, VALE_GAME_ID)
     assert.deepEqual(stats.averageScore, { $avg: '$players.details.score' })
-    return [{ gamesPlayed: 19, averageRank: 39 / 19, averageScore: 725 / 19 }]
+    assert.deepEqual(stats.maxScore, { $max: '$players.details.score' })
+    return [{ totals: [{ gamesPlayed: 19, averageRank: 39 / 19, averageScore: 725 / 19, maxScore: 40 }], ranks: [{ rank: 2, gamesPlayed: 18 }] }]
   })
   t.mock.method(CompletedMatch, 'findOne', ({ _id, 'players.userId': userId }) => ({
     lean: async () => {
@@ -1713,12 +1753,16 @@ test('match history limits the latest results by game and applies the signed-in 
   })
   assert.equal((await get('')).status, 401)
   assert.equal((await get('?game=invalid%20game', player)).status, 400)
+  assert.equal((await get('?game=splendor&maxScore=30', player)).status, 400)
+  assert.equal((await get(`?game=${VALE_GAME_ID}&maxScore=15`, player)).status, 400)
   const all = await (await get('', player)).json()
   assert.equal(all.matches.length, 20)
   assert.deepEqual(all.matches.map(({ id }) => id),
     matches.toSorted((a, b) => b.completedAt - a.completedAt).slice(0, 20).map(({ _id }) => _id))
   assert.equal(all.nextCursor, undefined)
-  assert.equal(all.stats, null)
+  assert.deepEqual(all.stats, {
+    gamesPlayed: 34, topGames: [{ gameId: VALE_GAME_ID, gamesPlayed: 19 }, { gameId: 'splendor', gamesPlayed: 15 }],
+  })
 
   const vale = await (await get(`?game=${VALE_GAME_ID}`, player)).json()
   assert.deepEqual(vale.matches.map(({ id, gameId }) => [id, gameId]),
@@ -1727,11 +1771,24 @@ test('match history limits the latest results by game and applies the signed-in 
   assert.equal(vale.matches[1].status, 'forfeited')
   assert.equal(vale.matches[2].status, 'abandoned')
   assert.equal(vale.matches[2].rank, undefined)
-  assert.deepEqual(vale.stats, { gamesPlayed: 19, averageRank: 39 / 19, averageScore: 725 / 19 })
+  assert.deepEqual(vale.stats, {
+    gamesPlayed: 19, averageRank: 39 / 19, averageScore: 725 / 19, maxScore: 40, ranks: [{ rank: 2, gamesPlayed: 18 }],
+  })
   const splendor = await (await get('?game=splendor', player)).json()
   assert.deepEqual(splendor.matches.map(({ id, gameId }) => [id, gameId]),
     splendorMatches.toReversed().map(({ _id }) => [_id, 'splendor']))
-  assert.deepEqual(splendor.stats, { gamesPlayed: 15, averageRank: 2, averagePrestige: 13 })
+  assert.deepEqual(splendor.stats, {
+    gamesPlayed: 15, averageRank: 2, averagePrestige: 172 / 15, maxPrestige: 20, ranks: [{ rank: 2, gamesPlayed: 15 }],
+  })
+  assert.deepEqual(splendor.matches.slice(0, 3).map(({ maxScore }) => maxScore), [25, 15, 20])
+  for (const [target, played, average, max] of [[15, 13, 148 / 13, 12], [20, 1, 20, 20], [25, 1, 4, 4]]) {
+    const filtered = await (await get(`?game=splendor&maxScore=${target}`, player)).json()
+    assert.equal(filtered.matches.length, played)
+    assert.ok(filtered.matches.every(({ maxScore }) => maxScore === target))
+    assert.deepEqual(filtered.stats, {
+      gamesPlayed: played, averageRank: 2, averagePrestige: average, maxPrestige: max, ranks: [{ rank: 2, gamesPlayed: played }],
+    })
+  }
   const codenames = await (await get(`?game=${CODENAMES_GAME_ID}`, player)).json()
   assert.deepEqual(codenames.stats, { gamesPlayed: 5, winsAsSpymaster: 2, winsAsOperative: 1 })
   assert.equal(codenames.matches[0].endReason, 'aborted')

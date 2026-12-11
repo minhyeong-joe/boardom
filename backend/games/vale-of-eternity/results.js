@@ -44,4 +44,5 @@ export function persistValeMatch(saveMatch, match) {
 
 export const valeHistoryStats = {
   averageScore: { $avg: '$players.details.score' },
+  maxScore: { $max: '$players.details.score' },
 }

@@ -1,6 +1,7 @@
 import type { RoomMemberIdentity } from './room-member.js'
 import type { CodenamesEndReason, CodenamesRole } from './codenames-game.mjs'
 import type { CodenamesTeam } from './codenames-room.mjs'
+import type { SplendorMaxScore } from './splendor-room.mjs'
 
 export type MatchOutcome =
   | { rank: number; status?: undefined }
@@ -11,11 +12,25 @@ export type MatchRow = MatchOutcome & {
   gameId: string
   completedAt: string
   endReason?: CodenamesEndReason
+  maxScore?: SplendorMaxScore
+}
+
+export interface MatchHistoryStats {
+  gamesPlayed: number
+  topGames?: { gameId: string; gamesPlayed: number }[]
+  ranks?: { rank: number; gamesPlayed: number }[]
+  averageRank?: number | null
+  averageScore?: number | null
+  maxScore?: number | null
+  averagePrestige?: number | null
+  maxPrestige?: number | null
+  winsAsSpymaster?: number
+  winsAsOperative?: number
 }
 
 export interface MatchHistoryResult {
   matches: MatchRow[]
-  stats: ({ gamesPlayed: number } & Record<string, number | null>) | null
+  stats: MatchHistoryStats
   player?: RoomMemberIdentity
 }
 
