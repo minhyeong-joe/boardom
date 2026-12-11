@@ -29,6 +29,14 @@ export function createRoomHandlers(store, {
 		toRoomInfo, toRoomDetail, togglePlayerReady, getRoomBySocketId, getRoomByUserId,
 	} = store;
 
+	function getActiveUserCount() {
+		return getAllRooms().reduce((total, room) => total + room.players.length + room.spectators.length, 0);
+	}
+
+	function publishActiveUsers(io) {
+		io.to(LobbyEvents.ACTIVE_USERS).emit(LobbyEvents.ACTIVE_USERS, getActiveUserCount());
+	}
+
 	function rejectExistingRoom(socket, acknowledge) {
 		const room = getRoomByUserId(socket.data.userId);
 		if (room) {
@@ -122,45 +130,44 @@ export function createRoomHandlers(store, {
 		socket.emit(RoomEvents.SESSION, toRoomInfo(room));
 		reply(socket, acknowledge, RoomEvents.JOINED, { roomDetail: toRoomDetail(room) });
 		io.to("lobby").emit(LobbyEvents.ROOM_ADDED, toRoomInfo(room));
+		publishActiveUsers(io);
 
 		logSocketEvent(RoomEvents.CREATE, { roomId: room.id, userId });
+	}
+
+	function roomJoinError(room, { password, inviteToken } = {}) {
+		if (inviteToken !== undefined && (!room || inviteToken !== room.inviteToken)) {
+			return { code: "INVALID_INVITE", message: "This invite link is invalid or the room has closed." };
+		}
+		if (!room) {
+			return { code: "ROOM_NOT_FOUND", message: "Room not found" };
+		}
+		if (room.status !== "waiting" && !room.allowSpectators) {
+			return { code: "GAME_IN_PROGRESS", message: "Game already started" };
+		}
+		if (room.players.length >= room.maxPlayers && !room.allowSpectators) {
+			return { code: "ROOM_FULL", message: "Room is full" };
+		}
+		if (inviteToken === undefined && room.isPrivate && room.password !== (password ?? null)) {
+			return { code: "WRONG_PASSWORD", message: "Incorrect password" };
+		}
+	}
+
+	function validateRoomJoin(payload) {
+		return roomJoinError(getRoom(payload?.roomId), payload ?? {});
 	}
 
 	/**
 	 * @param {import("socket.io").Server} io
 	 * @param {import("socket.io").Socket} socket
-
 	 */
 	function handleRoomJoin(io, socket, payload, acknowledge) {
 		if (rejectExistingRoom(socket, acknowledge)) return;
-		const { roomId, password } = payload ?? {};
+		const { roomId } = payload ?? {};
 		const { userId, username, avatarId } = socket.data;
-
 		const room = getRoom(roomId);
-		if (!room) {
-			return reply(socket, acknowledge, RoomEvents.ERROR, {
-				code: "ROOM_NOT_FOUND",
-				message: "Room not found",
-			});
-		}
-		if (room.status !== "waiting" && !room.allowSpectators) {
-			return reply(socket, acknowledge, RoomEvents.ERROR, {
-				code: "GAME_IN_PROGRESS",
-				message: "Game already started",
-			});
-		}
-		if (room.players.length >= room.maxPlayers && !room.allowSpectators) {
-			return reply(socket, acknowledge, RoomEvents.ERROR, {
-				code: "ROOM_FULL",
-				message: "Room is full",
-			});
-		}
-		if (room.isPrivate && room.password !== (password ?? null)) {
-			return reply(socket, acknowledge, RoomEvents.ERROR, {
-				code: "WRONG_PASSWORD",
-				message: "Incorrect password",
-			});
-		}
+		const error = roomJoinError(room, payload ?? {});
+		if (error) return reply(socket, acknowledge, RoomEvents.ERROR, error);
 
 		const join = room.status === "waiting" && room.players.length < room.maxPlayers ? addPlayer : addSpectator;
 		const result = join(roomId, socket.id, userId, username, avatarId);
@@ -183,6 +190,7 @@ export function createRoomHandlers(store, {
 		reply(socket, acknowledge, RoomEvents.JOINED, joined);
 		onRoomJoin?.(socket, room);
 		io.to("lobby").emit(LobbyEvents.ROOM_UPDATED, toRoomInfo(room));
+		publishActiveUsers(io);
 
 		logSocketEvent(RoomEvents.JOIN, { roomId, userId });
 	}
@@ -211,6 +219,7 @@ export function createRoomHandlers(store, {
 		if (member && currentRoom.players.includes(member)) closeRoomVote(io, currentRoom);
 		const { room, deleted, wasPlayer } = removePlayer(roomId, socketId);
 		if (!room) return;
+		publishActiveUsers(io);
 		io.to(socketId).emit(RoomEvents.SESSION, null);
 		const release = member?.membership?.release();
 		cancelDisconnect(userId, roomId, socketId);
@@ -301,6 +310,7 @@ export function createRoomHandlers(store, {
 				}
 			}
 			room.spectators = [];
+			publishActiveUsers(io);
 			for (const spectator of removedSpectators) {
 				void spectator.membership?.release();
 				publishChatEntry(io, room, spectator, { kind: "leave" });
@@ -385,7 +395,7 @@ export function createRoomHandlers(store, {
 	}
 
 	return {
-		handleRoomEntry, handleRoomCreate, handleRoomJoin, handleRoomLeave,
+		handleRoomEntry, handleRoomCreate, handleRoomJoin, handleRoomLeave, validateRoomJoin, getActiveUserCount,
 		handleRoomUpdate, handleRoomReady, handleRoomRole, removeRoomMember, removeAccountFromRooms,
 	};
 }

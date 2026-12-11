@@ -511,7 +511,11 @@ function GameRoom({
 		};
 
 		const onLeft = (payload: RoomLeftPayload) => {
-			if (payload.roomId !== roomId || !payload.roomDetail) return;
+			if (payload.roomId !== roomId) return;
+			if (!payload.roomDetail) {
+				navigate(VALE_LOBBY_PATH, { replace: true, state: { skipAutoResume: true } });
+				return;
+			}
 			const prevPlayers = roomInfoRef.current?.players ?? [];
 			const left = prevPlayers.find(
 				(p) =>
@@ -1204,6 +1208,7 @@ function GameRoom({
 				onStartGame={handleStartGame}
 				roomName={roomInfo?.name ?? ""}
 				roomHost={roomHostName}
+				invite={{ lobbyPath: VALE_LOBBY_PATH, roomId: roomInfo.id, token: roomInfo.inviteToken }}
 				isPrivate={roomInfo?.isPrivate ?? false}
 				isHost={isHost}
 				isSpectator={isSpectator}

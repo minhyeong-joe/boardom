@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { MouseEvent } from 'react'
-import { ArrowRight, ChevronDown, History, LogOut, Moon, Sun, UserRound } from 'lucide-react'
-import { Link, useLocation } from 'react-router'
+import { ArrowRight, ChevronDown, DoorOpen, History, LogOut, Moon, Sun, UserRound } from 'lucide-react'
+import { Link, matchPath, useLocation } from 'react-router'
 import type { authErrorMessage } from '../api/authApi'
 import { translations } from '../i18n/translations'
 import type { Language } from '../i18n/translations'
@@ -116,17 +116,19 @@ function AccountMenu({ language, displayName, avatarId, onLogout, loggingOut, lo
   )
 }
 
-export function SiteHeader({ home, currentRoom, displayName, darkMode, onToggleTheme, ...accountProps }: HeaderProps) {
+export function SiteHeader({ home, currentRoom: activeRoom, displayName, darkMode, onToggleTheme, ...accountProps }: HeaderProps) {
   const { pathname } = useLocation()
+  const currentRoom = activeRoom && !matchPath({ path: activeRoom.path, caseSensitive: true }, pathname) ? activeRoom : null
   const messages = translations[accountProps.language]
   const ThemeIcon = darkMode ? Sun : Moon
   const roomLabels = messages.currentRoom
   const gameTitle = games.find(({ id }) => id === currentRoom?.gameId)?.title[accountProps.language]
-  const roomClassName = 'order-last col-span-2 flex min-w-0 items-center justify-between gap-3 rounded-xl border border-line bg-surface px-3 py-2 text-ink md:order-none md:col-span-1'
+  const roomClassName = 'order-last col-span-2 flex min-w-0 items-center justify-between gap-3 rounded-xl border border-positive-line bg-positive-surface px-3 py-2 text-ink shadow-sm md:order-none md:col-span-1'
   const roomSummary = currentRoom && (
     <span className="grid min-w-0 gap-0.5">
-      <span className="flex min-w-0 items-center gap-2">
-        <span className="truncate text-sm font-semibold" title={gameTitle}>{gameTitle}</span>
+      <span className="flex items-center gap-1.5 text-xs font-bold text-positive">
+        <DoorOpen size={14} aria-hidden="true" />
+        {roomLabels.label}
         <span role="status" className="inline-flex shrink-0">
           {currentRoom.unreadMessageId !== undefined && (
             <>
@@ -141,7 +143,10 @@ export function SiteHeader({ home, currentRoom, displayName, darkMode, onToggleT
           )}
         </span>
       </span>
+      <span className="truncate text-sm font-bold" title={currentRoom.name}>{currentRoom.name}</span>
       <span className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted">
+        <span>{gameTitle}</span>
+        <span aria-hidden="true">·</span>
         <span className="inline-flex items-center gap-1.5">
           <span>{roomLabels.status[currentRoom.status]}</span>
           <span aria-hidden="true">·</span>
@@ -159,16 +164,14 @@ export function SiteHeader({ home, currentRoom, displayName, darkMode, onToggleT
       ? 'grid grid-cols-[auto_minmax(0,1fr)] md:grid-cols-[minmax(0,1fr)_minmax(0,24rem)_minmax(0,1fr)]'
       : 'flex justify-between'}`}>
       <Link className="header-logo" to={home}><img src={logo} alt="Boardom" /></Link>
-      {currentRoom && (pathname === currentRoom.path ? (
-        <div className={roomClassName} role="group" aria-label={roomLabels.label}>{roomSummary}</div>
-      ) : (
-        <Link to={currentRoom.path} className={`${roomClassName} hover:bg-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-blue`}>
+      {currentRoom && (
+        <Link to={currentRoom.path} className={`${roomClassName} hover:border-positive focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-blue`}>
           {roomSummary}
-          <span className="flex shrink-0 items-center gap-1 text-xs font-semibold sm:text-sm">
+          <span className="flex shrink-0 items-center gap-1 rounded-lg bg-action-green px-2 py-1.5 text-xs font-semibold text-white sm:px-3">
             {messages.backToRoom}<ArrowRight size={15} aria-hidden="true" />
           </span>
         </Link>
-      ))}
+      )}
       <div className="flex min-w-0 items-center justify-end gap-2">
         {displayName && <AccountMenu key={pathname} displayName={displayName} {...accountProps} />}
         <button

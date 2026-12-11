@@ -132,8 +132,9 @@ export function updateSplendorPlayerAvatar(room, userId, avatarId) {
   if (player) player.avatarId = avatarId
 }
 
-export function registerSplendorRoomSockets(io, resolveIdentity, acquireMembership, saveMatch) {
+export function registerSplendorRoomSockets(io, resolveIdentity, acquireMembership, saveMatch, roomNamespaces) {
   registerRoomSockets(io, {
+    roomNamespaces,
     store: splendorRooms, handlers, resolveIdentity, acquireMembership, saveMatch, logSocketEvent,
     voteOptions: { getGame: (roomId) => getBoard(splendorRooms.getRoom(roomId)), discardGame },
     updateGamePlayerSocketId(roomId, userId, _socketId, { avatarId }) {

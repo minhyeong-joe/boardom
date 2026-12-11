@@ -19,6 +19,7 @@ export type CodenamesRoomPlayer = RoomMemberIdentity & {
 }
 
 export type CodenamesRoomDetail = LobbyRoom<CodenamesFirstTurn> & {
+  inviteToken?: string
   duetTestEnabled?: boolean
   wordLanguage?: CodenamesWordLanguage
   reviewingUserIds?: string[]

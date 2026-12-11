@@ -95,6 +95,91 @@ function request(socket, event, payload) {
   return socket.timeout(1_500).emitWithAck(event, payload)
 }
 
+test('room invites admit members without a password and stay out of public room data', { timeout: 8_000 }, async (t) => {
+  const { newClient } = await startServer(t, {
+    resolveIdentity(socket) {
+      const userId = socket.handshake.auth.ticket
+      return { userId, displayName: userId }
+    },
+  })
+  const open = (ticket) => connect(newClient(`/${VALE_GAME_ID}`, { auth: { ticket } }))
+  const [host, guest, otherHost] = await Promise.all(['invite-host', 'invite-guest', 'invite-other-host'].map(open))
+  const settings = { isPrivate: true, password: 'private password' }
+  const listed = receive(guest, LobbyEvents.ROOM_ADDED)
+  const created = await request(host, RoomEvents.CREATE, { ...settings, name: 'Private room' })
+  assert.equal(created.ok, true)
+  const { id: roomId, inviteToken } = created.roomDetail
+  assert.equal(typeof inviteToken, 'string')
+  assert.notEqual(inviteToken, roomId)
+  assert.equal('inviteToken' in await listed, false)
+
+  const other = await request(otherHost, RoomEvents.CREATE, { ...settings, name: 'Other private room' })
+  assert.notEqual(other.roomDetail.inviteToken, inviteToken)
+  assert.equal((await request(guest, RoomEvents.JOIN, { roomId })).code, 'WRONG_PASSWORD')
+  assert.equal((await request(guest, RoomEvents.JOIN, { roomId, inviteToken: roomId })).code, 'INVALID_INVITE')
+  assert.equal((await request(guest, RoomEvents.JOIN, { roomId: other.roomDetail.id, inviteToken })).code, 'INVALID_INVITE')
+
+  const joined = await request(guest, RoomEvents.JOIN, { roomId, inviteToken })
+  assert.equal(joined.ok, true)
+  assert.equal(joined.roomDetail.inviteToken, inviteToken)
+  assert.equal(joined.roomDetail.players[1].userId, 'invite-guest')
+  const invalidSwitch = await request(guest, RoomEvents.JOIN, { roomId: other.roomDetail.id, inviteToken })
+  assert.equal(invalidSwitch.code, 'INVALID_INVITE')
+  assert.equal((await request(guest, RoomEvents.LEAVE, { roomId })).ok, true)
+  assert.equal((await request(host, RoomEvents.LEAVE, { roomId })).ok, true)
+  assert.equal((await request(guest, RoomEvents.JOIN, { roomId, inviteToken })).code, 'INVALID_INVITE')
+  assert.equal((await request(otherHost, RoomEvents.LEAVE, { roomId: other.roomDetail.id })).ok, true)
+})
+
+test('active user updates count players and spectators across all room statuses', { timeout: 8_000 }, async (t) => {
+  const { newClient } = await startServer(t, {
+    resolveIdentity(socket) {
+      const userId = socket.handshake.auth.ticket
+      return { userId, displayName: userId }
+    },
+  })
+  const open = (ticket, gameId = VALE_GAME_ID) => connect(newClient(`/${gameId}`, { auth: { ticket } }))
+  const [catalog, waitingHost, playingHost, finishedHost, spectator] = await Promise.all(
+    ['catalog', 'waiting-host', 'playing-host', 'finished-host', 'spectator'].map((name) => open(`activity-${name}`)),
+  )
+  const otherGame = await open('activity-catalog', SPLENDOR_GAME_ID)
+
+  async function subscribe(socket) {
+    const count = receive(socket, LobbyEvents.ACTIVE_USERS)
+    socket.emit(LobbyEvents.ACTIVE_USERS, true)
+    return count
+  }
+
+  async function createRoom(socket, status, expectedCount) {
+    const count = receive(catalog, LobbyEvents.ACTIVE_USERS)
+    const created = await request(socket, RoomEvents.CREATE, { name: status, allowSpectators: true })
+    assert.equal(created.ok, true)
+    const roomId = created.roomDetail.id
+    getRoom(roomId).status = status
+    assert.equal(await count, expectedCount)
+    return roomId
+  }
+
+  assert.equal(await subscribe(catalog), 0)
+  const waiting = await createRoom(waitingHost, 'waiting', 1)
+  const playing = await createRoom(playingHost, 'in-progress', 2)
+  const finished = await createRoom(finishedHost, 'finished', 3)
+
+  const joined = receive(catalog, LobbyEvents.ACTIVE_USERS)
+  const result = await request(spectator, RoomEvents.JOIN, { roomId: playing })
+  assert.equal(result.roomDetail.spectators[0].userId, 'activity-spectator')
+  assert.equal(await joined, 4)
+  assert.equal(await subscribe(catalog), 4)
+  assert.equal(await subscribe(otherGame), 0)
+
+  let expectedCount = 4
+  for (const [socket, roomId] of [[spectator, playing], [waitingHost, waiting], [playingHost, playing], [finishedHost, finished]]) {
+    const count = receive(catalog, LobbyEvents.ACTIVE_USERS)
+    assert.equal((await request(socket, RoomEvents.LEAVE, { roomId })).ok, true)
+    assert.equal(await count, --expectedCount)
+  }
+})
+
 test('Codenames lists, joins, and updates live rooms with its own settings', { timeout: 8_000 }, async (t) => {
   const { newClient } = await startServer(t, {
     resolveIdentity(socket) {
@@ -989,7 +1074,7 @@ test('Splendor shares account sessions and room behavior while keeping rooms and
   assert.equal('password' in created.roomDetail, false)
   assert.equal('pace' in created.roomDetail, false)
 
-  const valeRoom = await request(valeHost, RoomEvents.CREATE, { name: 'Vale room' })
+  const valeRoom = await request(valeHost, RoomEvents.CREATE, { name: 'Vale room', isPrivate: true, password: 'vale password' })
   assert.equal(valeRoom.ok, true)
   const valeList = receive(valeAsHost, LobbyEvents.ROOMS)
   const splendorList = receive(guest, LobbyEvents.ROOMS)
@@ -999,7 +1084,14 @@ test('Splendor shares account sessions and room behavior while keeping rooms and
   const listed = await splendorList
   assert.deepEqual(listed.map(({ id }) => id), [roomId])
   assert.equal('password' in listed[0], false)
-  assert.equal((await request(valeAsHost, RoomEvents.CREATE, { name: 'Second room' })).code, 'ROOM_MEMBERSHIP_UNAVAILABLE')
+  const conflict = await request(valeAsHost, RoomEvents.CREATE, { name: 'Second room' })
+  assert.equal(conflict.code, 'ALREADY_IN_ROOM')
+  const { currentRoom } = conflict
+  assert.deepEqual({
+    gameId: currentRoom.gameId, id: currentRoom.id, name: currentRoom.name,
+    status: currentRoom.status, currentPlayers: currentRoom.currentPlayers, maxPlayers: currentRoom.maxPlayers,
+  }, { gameId: SPLENDOR_GAME_ID, id: roomId, name: 'Gem room', status: 'waiting', currentPlayers: 1, maxPlayers: 2 })
+  assert.equal('password' in currentRoom, false)
   assert.equal((await request(watcher, RoomEvents.JOIN, { roomId: valeRoom.roomDetail.id })).code, 'ROOM_NOT_FOUND')
   assert.equal((await request(guest, RoomEvents.JOIN, { roomId, password: 'wrong' })).code, 'WRONG_PASSWORD')
 
@@ -1045,9 +1137,25 @@ test('Splendor shares account sessions and room behavior while keeping rooms and
   assert.equal(roomDetail.firstPlayerMode, 'randomized')
   assert.equal(roomDetail.allowSpectators, false)
   assert.deepEqual(roomDetail.spectators, [])
-  assert.equal((await request(host, RoomEvents.LEAVE, { roomId })).ok, true)
-  assert.equal((await request(valeAsHost, RoomEvents.JOIN, { roomId: valeRoom.roomDetail.id })).ok, true)
-  assert.equal((await request(valeAsHost, RoomEvents.LEAVE, { roomId: valeRoom.roomDetail.id })).ok, true)
+  const joinVale = { roomId: valeRoom.roomDetail.id, password: 'vale password' }
+  const leaveRoom = { gameId: SPLENDOR_GAME_ID, roomId }
+  const staleConfirmation = await request(valeAsHost, RoomEvents.JOIN, {
+    ...joinVale, leaveRoom: { ...leaveRoom, roomId: valeRoom.roomDetail.id },
+  })
+  assert.equal(staleConfirmation.code, 'ALREADY_IN_ROOM')
+  const wrongPassword = await request(valeAsHost, RoomEvents.JOIN, { ...joinVale, leaveRoom, password: 'wrong' })
+  assert.equal(wrongPassword.code, 'WRONG_PASSWORD')
+  assert.equal((await request(valeAsHost, RoomEvents.JOIN, joinVale)).currentRoom.id, roomId)
+  const left = receive(host, RoomEvents.LEFT)
+  assert.equal((await request(valeAsHost, RoomEvents.JOIN, { ...joinVale, leaveRoom })).ok, true)
+  assert.equal((await left).roomId, roomId)
+
+  const nextRoom = await request(valeAsHost, RoomEvents.CREATE, {
+    name: 'Second room', leaveRoom: { gameId: VALE_GAME_ID, roomId: valeRoom.roomDetail.id },
+  })
+  assert.equal(nextRoom.ok, true)
+  assert.equal(nextRoom.roomDetail.name, 'Second room')
+  assert.equal((await request(valeAsHost, RoomEvents.LEAVE, { roomId: nextRoom.roomDetail.id })).ok, true)
   assert.equal((await request(valeHost, RoomEvents.LEAVE, { roomId: valeRoom.roomDetail.id })).ok, true)
 })
 

@@ -20,10 +20,11 @@ function discardGame(io, room) {
 	io.to("lobby").emit(LobbyEvents.ROOM_UPDATED, toRoomInfo(room));
 }
 
-export function registerSocketHandlers(io, resolveIdentity, acquireMembership, saveMatch) {
+export function registerSocketHandlers(io, resolveIdentity, acquireMembership, saveMatch, roomNamespaces) {
 	registerRoomSockets(io, {
 		store: valeRooms,
 		handlers: valeRoomHandlers,
+		roomNamespaces,
 		resolveIdentity,
 		acquireMembership,
 		saveMatch,

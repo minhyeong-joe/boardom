@@ -13,6 +13,8 @@ export const LobbyEvents = {
     ROOM_UPDATED: 'lobby:room-updated',
     /** server -> client | payload: string (roomId) | Broadcast when a room is removed */
     ROOM_REMOVED: 'lobby:room-removed',
+    /** Client subscribes with true or unsubscribes with false. Server sends the active room member count. */
+    ACTIVE_USERS: 'lobby:active-users',
 } as const;
 
 // ********** Room Events **********

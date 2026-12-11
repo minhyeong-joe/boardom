@@ -28,13 +28,6 @@ export function IdentityCardArt({
 	return <img src={artwork[identity][variant]} alt="" className={`w-full rounded-md ${className}`} />;
 }
 
-const identityStyle: Record<CardIdentity, string> = {
-	red: "bg-red-100 text-red-950",
-	blue: "bg-sky-100 text-sky-950",
-	bystander: "bg-stone-200 text-stone-900",
-	assassin: "bg-black text-white",
-};
-
 const keyStyle: Record<CardIdentity, string> = {
 	red: "bg-[#ef6267] text-[#210a0e]",
 	blue: "bg-[#4da8ef] text-[#07182b]",
@@ -45,6 +38,15 @@ const keyStyle: Record<CardIdentity, string> = {
 type Face =
 	| { state: "hidden" }
 	| { state: "key" | "revealed"; identity: CardIdentity; label: string; variant?: 0 | 1 };
+
+export function WordCardGrid({ label, children }: { label: string; children: ReactNode }) {
+	return (
+		<div className="grid grid-cols-5 gap-1 rounded-xl border border-line bg-surface p-1.5 sm:gap-2 sm:p-3"
+			role="group" aria-label={label}>
+			{children}
+		</div>
+	);
+}
 
 function FittedWordLabel({ word, language }: { word: string; language?: string }) {
 	const label = useRef<HTMLSpanElement>(null);
@@ -92,7 +94,6 @@ export function WordCard({
 	face = { state: "hidden" },
 	selected,
 	disabled,
-	matchTile,
 	motion,
 	onSelect,
 	onInspect,
@@ -103,22 +104,20 @@ export function WordCard({
 	face?: Face;
 	selected?: boolean;
 	disabled?: boolean;
-	matchTile?: boolean;
 	motion?: "pending" | "revealed";
 	onSelect?: () => void;
 	onInspect?: () => void;
 	children?: ReactNode;
 }) {
 	const faceStyle = face.state === "hidden"
-		? matchTile ? "bg-linear-to-br from-[#fae7c7] to-[#edcf9d] text-[#302012]" : "bg-paper text-ink"
-		: (face.state === "key" ? keyStyle : identityStyle)[face.identity];
-	const dimensions = matchTile ? "min-h-11 aspect-[3/2] self-start" : "min-h-12";
+		? "bg-linear-to-br from-[#fae7c7] to-[#edcf9d] text-[#302012]"
+		: keyStyle[face.identity];
 	const border = selected ? "border-info ring-2 ring-inset ring-info"
-		: matchTile && face.state === "hidden" ? "border-[#b99565]" : "border-line";
-	const className = `relative flex min-w-0 w-full flex-col items-center justify-center overflow-hidden rounded-lg border px-1 py-1.5 text-center shadow-sm ${dimensions} ${border} ${faceStyle} ${motion === "pending" ? "codenames-tile-pending z-10" : ""}`;
+		: face.state === "hidden" ? "border-[#b99565]" : "border-line";
+	const className = `relative flex aspect-[3/2] min-h-11 w-full min-w-0 flex-col items-center justify-center self-start overflow-hidden rounded-lg border px-1 py-1.5 text-center shadow-sm ${border} ${faceStyle} ${motion === "pending" ? "codenames-tile-pending z-10" : ""}`;
 	const description = face.state === "hidden" ? word : `${word} · ${face.label}`;
 	const buttonStyle = "touch-manipulation enabled:cursor-pointer enabled:hover:border-info focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-info";
-	if (matchTile && face.state === "revealed") {
+	if (face.state === "revealed") {
 		const artworkStyle = "absolute inset-0 size-full object-cover";
 		const revealStyle = `${className} ${motion === "revealed" ? "codenames-tile-revealed" : ""}`;
 		const src = artwork[face.identity][face.variant ?? 0];
@@ -133,33 +132,12 @@ export function WordCard({
 			</div>
 		);
 	}
-	const content = matchTile ? (
+	const content = (
 		<>
 			<span aria-hidden="true"
 				className="pointer-events-none absolute inset-[5%] rounded-[0.3rem] border border-current/20 bg-linear-to-br from-white/20 via-transparent to-black/5" />
 			<FittedWordLabel word={word} language={wordLanguage} />
 			{face.state === "key" && <span className="sr-only">{face.label}</span>}
-			{children}
-		</>
-	) : (
-		<>
-			{face.state === "revealed" && (
-				<IdentityCardArt
-					identity={face.identity}
-					variant={face.variant}
-					className="mb-1 aspect-[3/2] object-cover"
-				/>
-			)}
-			<span className="block max-w-full text-xs font-bold leading-tight [overflow-wrap:anywhere] sm:text-base">
-				{word}
-			</span>
-			{face.state !== "hidden" && (
-				<span className={face.state === "key"
-					? "sr-only"
-					: "block max-w-full text-[0.6875rem] leading-tight [overflow-wrap:anywhere]"}>
-					{face.label}
-				</span>
-			)}
 			{children}
 		</>
 	);

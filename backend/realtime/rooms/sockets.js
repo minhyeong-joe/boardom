@@ -17,16 +17,43 @@ export function registerRoomSockets(io, {
 	updateGamePlayerSocketId,
 	onConnection,
 	onRoomResume,
+	roomNamespaces = new Map(),
 }) {
 	const {
 		getAllRooms, getRoomBySocketId, getRoomByUserId, toRoomDetail, toRoomInfo,
 		setPlayerConnected, updatePlayerSocketId,
 	} = store;
 	const {
-		handleRoomCreate, handleRoomEntry, handleRoomJoin, handleRoomLeave,
+		handleRoomCreate, handleRoomEntry, handleRoomJoin, handleRoomLeave, validateRoomJoin, getActiveUserCount,
 		handleRoomReady, handleRoomRole, handleRoomUpdate, removeRoomMember,
 	} = handlers;
 	const { handleVoteStart, handleVoteCast } = createRoomVoteHandlers(store, handlers, voteOptions);
+	const gameId = io.name?.slice(1);
+	const roomNamespace = {
+		getRoomByUserId,
+		toRoomInfo,
+		leave(room, userId, requestingSocket) {
+			const member = roomMembers(room).find((entry) => entry.userId === userId);
+			const previousSocket = io.sockets.get(member.socketId);
+			previousSocket?.leave(room.id);
+			previousSocket?.join("lobby");
+			const departure = removeRoomMember(io, room.id, member.socketId, userId, member.username, { saveMatch });
+			if (previousSocket && previousSocket !== requestingSocket) {
+				previousSocket.emit(RoomEvents.LEFT, { roomId: room.id, finalStandings: departure?.finalStandings });
+			}
+			return departure?.release;
+		},
+	};
+	roomNamespaces.set(gameId, roomNamespace);
+
+	function findMembership(userId) {
+		const localRoom = getRoomByUserId(userId);
+		if (localRoom) return { gameId, room: localRoom, namespace: roomNamespace };
+		for (const [otherGameId, namespace] of roomNamespaces) {
+			const room = namespace.getRoomByUserId(userId);
+			if (room) return { gameId: otherGameId, room, namespace };
+		}
+	}
 
 	io.use(async (socket, next) => {
 		try {
@@ -59,8 +86,8 @@ export function registerRoomSockets(io, {
 				next();
 			});
 		}
-		const enter = (handler, payload, acknowledge) =>
-			acquireMembership
+		const enter = (handler, payload, acknowledge) => {
+			const join = () => acquireMembership
 				? handleRoomEntry(
 						io,
 						socket,
@@ -71,11 +98,49 @@ export function registerRoomSockets(io, {
 						saveMatch,
 					)
 				: handler(io, socket, payload, acknowledge);
+			const membership = findMembership(userId);
+			if (!membership) return join();
+
+			const { gameId: currentGameId, room, namespace } = membership;
+			const confirmation = payload?.leaveRoom;
+			const confirmedDeparture = confirmation?.gameId === currentGameId && confirmation?.roomId === room.id;
+			const joining = handler === handleRoomJoin;
+			const joiningCurrentRoom = joining && gameId === currentGameId && payload?.roomId === room.id;
+			if (joining && !joiningCurrentRoom && (confirmedDeparture || payload?.inviteToken !== undefined)) {
+				const error = validateRoomJoin(payload);
+				if (error) {
+					if (typeof acknowledge === "function") acknowledge({ ok: false, ...error });
+					else socket.emit(RoomEvents.ERROR, error);
+					return;
+				}
+			}
+			if (confirmedDeparture && !joiningCurrentRoom) {
+				return Promise.resolve(namespace.leave(room, userId, socket)).then(() => {
+					if (socket.connected) return join();
+				});
+			}
+			const error = {
+				code: "ALREADY_IN_ROOM",
+				message: "You already have a room. Return to it before joining another.",
+				roomId: room.id,
+				currentRoom: { ...namespace.toRoomInfo(room), gameId: currentGameId },
+			};
+			if (typeof acknowledge === "function") acknowledge({ ok: false, ...error });
+			else socket.emit(RoomEvents.ERROR, error);
+		};
 		socket.on(LobbyEvents.GET_ROOMS, () => {
 			socket.join("lobby");
 			socket.emit(LobbyEvents.ROOMS, getAllRooms().map(toRoomInfo));
 			const room = getRoomByUserId(userId);
 			socket.emit(RoomEvents.MEMBERSHIP, room ? toRoomInfo(room) : null);
+		});
+		socket.on(LobbyEvents.ACTIVE_USERS, (subscribe) => {
+			if (subscribe === true) {
+				socket.join(LobbyEvents.ACTIVE_USERS);
+				socket.emit(LobbyEvents.ACTIVE_USERS, getActiveUserCount());
+			} else if (subscribe === false) {
+				socket.leave(LobbyEvents.ACTIVE_USERS);
+			}
 		});
 		socket.on(RoomEvents.SESSION, (payload) => {
 			const room = getRoomBySocketId(socket.id);

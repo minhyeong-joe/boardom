@@ -1,83 +1,89 @@
-import { LogOut, Menu, Settings2, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
-import { RoomInfoDetails, type RoomInfoProps } from "./RoomInfo";
+import { Ellipsis, Flag, LogOut, Settings2, type LucideIcon } from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
 
-export function RoomActionsMenu({ info, t, disabled, onSettings, onEndEarly, onLeave }: {
-  info?: RoomInfoProps;
-  t: (key: "openMenu" | "closeMenu" | "settings" | "leave" | "endEarly") => string;
+export type RoomActions = {
+  t: (key: "more" | "settings" | "leave" | "endEarly") => string;
   disabled?: boolean;
   onSettings?: () => void;
   onEndEarly?: () => void;
+  endEarlyDisabled?: boolean;
   onLeave: () => void;
+};
+
+export const desktopRoomActionClass = "hidden min-h-10 shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-lg px-2 text-sm text-muted hover:enabled:bg-raised hover:enabled:text-ink disabled:opacity-50 sm:inline-flex";
+
+type ResourceAction = {
+  label: string;
+  icon: LucideIcon;
+  onSelect: () => void;
+};
+
+export function RoomActionsMenu({ t, disabled, onSettings, onEndEarly, endEarlyDisabled, onLeave, resource }: RoomActions & {
+  resource: ResourceAction;
 }) {
+  const menu = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
-  const panel = useRef<HTMLDivElement>(null);
-  const [top, setTop] = useState<number | null>(null);
-  const open = top !== null;
+  const id = useId();
+  const [open, setOpen] = useState(false);
 
   useEffect(() => {
     if (!open) return;
-    const onPointerDown = (event: PointerEvent) => {
-      if (event.target instanceof Node && !panel.current?.contains(event.target) && !trigger.current?.contains(event.target)) setTop(null);
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setTop(null);
-        trigger.current?.focus();
-      }
-    };
-    function reposition() {
-      const bottom = trigger.current?.closest("header")?.getBoundingClientRect().bottom;
-      setTop(bottom !== undefined && bottom > 0 ? bottom : null);
+    function closeOnOutsidePress(event: PointerEvent) {
+      if (event.target instanceof Node && !menu.current?.contains(event.target)) setOpen(false);
     }
-    window.addEventListener("resize", reposition);
-    window.addEventListener("scroll", reposition);
-    document.addEventListener("pointerdown", onPointerDown);
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      window.removeEventListener("resize", reposition);
-      window.removeEventListener("scroll", reposition);
-      document.removeEventListener("pointerdown", onPointerDown);
-      document.removeEventListener("keydown", onKeyDown);
-    };
+    document.addEventListener("pointerdown", closeOnOutsidePress);
+    return () => document.removeEventListener("pointerdown", closeOnOutsidePress);
   }, [open]);
 
-  const runAction = (action: () => void) => {
-    setTop(null);
+  function close() {
+    setOpen(false);
+    trigger.current?.focus();
+  }
+
+  function runAction(action: () => void) {
+    close();
     action();
-  };
-  const actionClass = "flex cursor-pointer items-center gap-3 rounded-lg min-h-11 px-3 py-2.5 text-left text-sm text-muted transition-colors hover:bg-raised/30 hover:text-ink disabled:opacity-50";
+  }
+
+  const actionClass = "flex min-h-10 w-full cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm text-ink hover:enabled:bg-raised disabled:opacity-50";
+  const ResourceIcon = resource.icon;
+
   return (
-    <>
-      <button ref={trigger} type="button" className="flex size-11 cursor-pointer items-center justify-center text-muted hover:text-ink"
-        aria-label={t(open ? "closeMenu" : "openMenu")} aria-expanded={open}
-        onClick={() => setTop(open ? null : trigger.current?.closest("header")?.getBoundingClientRect().bottom ?? null)}>
-        {open ? <X size={16} aria-hidden="true" /> : <Menu size={16} aria-hidden="true" />}
+    <div
+      ref={menu}
+      className="relative sm:hidden"
+      onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false); }}
+      onKeyDown={(event) => {
+        if (event.key !== "Escape" || !open) return;
+        event.stopPropagation();
+        close();
+      }}
+    >
+      <button ref={trigger} type="button"
+        className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border border-line px-2.5 text-sm font-medium text-ink hover:bg-raised"
+        aria-expanded={open} aria-controls={id} onClick={() => setOpen((wasOpen) => !wasOpen)}>
+        <Ellipsis size={16} aria-hidden="true" />{t("more")}
       </button>
-      {open && createPortal(
-        <div ref={panel} className="fixed inset-x-0 z-[9998] flex flex-col gap-1 overflow-y-auto overscroll-contain border-b border-line/50 bg-paper/95 px-4 py-3 backdrop-blur-sm sm:hidden" style={{ top, maxHeight: `calc(100dvh - ${top}px)` }}>
-          {info && (
-            <div className="mb-1 space-y-1.5 border-b border-line/50 px-3 py-2">
-              <RoomInfoDetails {...info} />
-            </div>
-          )}
-          {onSettings && (
-            <button type="button" className={actionClass} disabled={disabled} onClick={() => runAction(onSettings)}>
-              <Settings2 size={14} aria-hidden="true" />{t("settings")}
-            </button>
-          )}
-          {onEndEarly && (
-            <button type="button" className={actionClass} aria-haspopup="dialog" disabled={disabled} onClick={() => runAction(onEndEarly)}>
-              {t("endEarly")}
-            </button>
-          )}
-          <button type="button" className={actionClass} disabled={disabled} onClick={() => runAction(onLeave)}>
-            <LogOut size={14} aria-hidden="true" />{t("leave")}
+      <div id={id} hidden={!open}
+        className="absolute right-0 top-full z-10 mt-2 w-52 max-w-[calc(100vw-1.5rem)] rounded-xl border border-line bg-paper p-1.5 shadow-xl">
+        <button type="button" className={actionClass} aria-haspopup="dialog" onClick={() => runAction(resource.onSelect)}>
+          <ResourceIcon size={16} aria-hidden="true" />{resource.label}
+        </button>
+        {onSettings && (
+          <button type="button" className={actionClass} aria-haspopup="dialog" disabled={disabled} onClick={() => runAction(onSettings)}>
+            <Settings2 size={16} aria-hidden="true" />{t("settings")}
           </button>
-        </div>,
-        document.body,
-      )}
-    </>
+        )}
+        {onEndEarly && (
+          <button type="button" className={actionClass} aria-haspopup="dialog" disabled={disabled || endEarlyDisabled}
+            onClick={() => runAction(onEndEarly)}>
+            <Flag size={16} aria-hidden="true" />{t("endEarly")}
+          </button>
+        )}
+        <button type="button" className={actionClass} aria-haspopup="dialog" disabled={disabled} onClick={() => runAction(onLeave)}>
+          <LogOut size={16} aria-hidden="true" />{t("leave")}
+        </button>
+      </div>
+    </div>
   );
 }

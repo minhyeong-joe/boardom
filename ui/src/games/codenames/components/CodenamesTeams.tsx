@@ -1,5 +1,6 @@
 import { Check, Circle, Crown, HatGlasses, Plus, UserRound, UsersRound } from 'lucide-react'
 import { CODENAMES_TEAMS, codenamesTeamCapacity, type CodenamesWaitingAction } from '../../../../../shared/codenames-room.mjs'
+import { IdleIndicator } from '../../../components/IdleIndicator'
 import { MemberAvatar } from '../../../components/MemberAvatar'
 import { roomLobbyText } from '../../../i18n/roomLobbyText'
 import { translateRoom } from '../../../i18n/roomText'
@@ -25,12 +26,13 @@ export function CodenamesTeams({ room, player, language, disabled, onAction, onO
   const labels = codenamesWaitingText[language]
   const lobbyLabels = roomLobbyText[language]
   const capacity = codenamesTeamCapacity(room.maxPlayers)
+  const reviewers = new Set(room.reviewingUserIds)
   const t = (key: 'readyBadge' | 'notReadyBadge' | 'memberIdle') => translateRoom(language, key)
 
   return (
     <div className="grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
       {[...CODENAMES_TEAMS, null].map((team) => {
-        const members = room.players.filter((member) => member.team === team)
+        const members = room.players.filter((member) => (reviewers.has(member.userId) ? null : member.team) === team)
         const title = team ? labels.teams[team] : labels.waitingArea
         const colors = team ? teamColors[team] : waitingColors
         const Icon = team ? HatGlasses : UsersRound
@@ -84,7 +86,8 @@ export function CodenamesTeams({ room, player, language, disabled, onAction, onO
                       {host && <span title={lobbyLabels.host} className="text-warning">
                         <Crown size={15} aria-hidden="true" /><span className="sr-only">{lobbyLabels.host}</span>
                       </span>}
-                      {member.isIdle && member.isConnected && <span className="text-xs text-muted" title={t('memberIdle')}>…</span>}
+                      {reviewers.has(member.userId) ? <IdleIndicator label={labels.reviewingMatch} />
+                        : member.isIdle && member.isConnected && <span className="text-xs text-muted" title={t('memberIdle')}>…</span>}
                       {team && !host && member.isConnected && <span title={readyLabel}
                         className={`grid size-6 place-items-center rounded-full ${member.isReady ? 'bg-positive-surface text-positive' : 'bg-surface text-muted'}`}>
                         {member.isReady ? <Check size={14} aria-hidden="true" /> : <Circle size={10} aria-hidden="true" />}

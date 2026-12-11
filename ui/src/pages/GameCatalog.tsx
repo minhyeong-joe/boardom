@@ -39,6 +39,31 @@ function range(min: number, max: number) {
 	return min === max ? String(min) : `${min}–${max}`;
 }
 
+type ActiveUsersByGame = Partial<Record<string, number>>;
+
+function ActiveUsers({ count, language, compact = false }: {
+	count: number | undefined;
+	language: Language;
+	compact?: boolean;
+}) {
+	if (count === undefined) return null;
+	const label = translations[language].activeUsers(count);
+	const color = count > 0 ? "text-positive" : "text-muted";
+	const dot = count > 0 ? "bg-positive" : "bg-muted";
+	return (
+		<span className={`inline-flex shrink-0 items-center gap-1.5 text-sm font-semibold tabular-nums ${color}`}
+			title={compact ? label : undefined}>
+			<span className={`size-2 shrink-0 rounded-full ${dot}`} aria-hidden="true" />
+			{compact ? (
+				<>
+					<span aria-hidden="true">{count.toLocaleString(language)}</span>
+					<span className="sr-only">{label}</span>
+				</>
+			) : label}
+		</span>
+	);
+}
+
 function GameMetadata({ game, language }: { game: Game; language: Language }) {
 	const messages = translations[language];
 	const players = range(game.players.min, game.players.max);
@@ -78,7 +103,10 @@ const playerCounts = Array.from(
 	games.some(({ players }) => count >= players.min && count <= players.max),
 );
 
-export function GameCatalog({ language }: { language: Language }) {
+export function GameCatalog({ language, activeUsersByGame }: {
+	language: Language;
+	activeUsersByGame: ActiveUsersByGame;
+}) {
 	const [search, setSearch] = useState("");
 	const [selectedPlayers, setSelectedPlayers] = useState<number[]>([]);
 	const [selectedTimes, setSelectedTimes] = useState<
@@ -173,7 +201,10 @@ export function GameCatalog({ language }: { language: Language }) {
 									)}
 								</div>
 								<div className="p-4">
-									<h2>{game.title[language]}</h2>
+									<div className="mb-3 grid justify-items-start gap-1">
+										<h2>{game.title[language]}</h2>
+										<ActiveUsers count={activeUsersByGame[game.id]} language={language} compact />
+									</div>
 									<GameMetadata game={game} language={language} />
 								</div>
 							</Link>
@@ -199,9 +230,11 @@ function GameBackLink({ to, label }: { to: string; label: string }) {
 export function GameDetail({
 	language,
 	view = "detail",
+	activeUsersByGame,
 }: {
 	language: Language;
 	view?: "detail" | "rules" | "room";
+	activeUsersByGame?: ActiveUsersByGame;
 }) {
 	const { gameId } = useParams();
 	const game = games.find(({ id }) => id === gameId);
@@ -217,6 +250,7 @@ export function GameDetail({
 	}
 
 	const title = game.title[language];
+	const activeUsers = activeUsersByGame?.[game.id];
 	const lobbyPath =
 		game.id === VALE_GAME_ID
 			? VALE_LOBBY_PATH
@@ -328,6 +362,11 @@ export function GameDetail({
 					<h1>{title}</h1>
 					<GameMetadata game={game} language={language} />
 					<p className="game-description">{game.description[language]}</p>
+					{activeUsers !== undefined && (
+						<p className="mt-0 mb-2">
+							<ActiveUsers count={activeUsers} language={language} />
+						</p>
+					)}
 					{(game.rulebook || lobbyPath) && (
 						<div className="game-actions">
 							<Link

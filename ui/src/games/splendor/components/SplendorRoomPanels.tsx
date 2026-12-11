@@ -18,7 +18,7 @@ import type { CardActionTarget } from './SplendorCardActions'
 type Player = SplendorRoomDetail['players'][number]
 type PlayerState = SplendorGameState['players'][number]
 
-function PrestigeBadge({ label, points }: { label: string; points: number }) {
+export function PrestigeBadge({ label, points }: { label: string; points: number }) {
   return (
     <span className="splendor-prestige">
       <Trophy size={16} aria-hidden="true" />

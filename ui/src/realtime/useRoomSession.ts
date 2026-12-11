@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
 import { matchPath } from 'react-router'
-import { ChatEvents, RoomEvents, type ChatEntryPayload } from './roomEvents'
+import { ChatEvents, LobbyEvents, RoomEvents, type ChatEntryPayload } from './roomEvents'
 import { useGameConnection } from './useGameConnection'
 import type { useRoomChatSound } from './useRoomChatSound'
 import type { LobbyRoom } from './useRoomLobby'
 
-type RoomSummary = Pick<LobbyRoom, 'id' | 'status' | 'currentPlayers' | 'maxPlayers'>
+type RoomSummary = Pick<LobbyRoom, 'id' | 'name' | 'status' | 'currentPlayers' | 'maxPlayers'>
 type GameConnection = ReturnType<typeof useGameConnection>
 type RoomChatSound = ReturnType<typeof useRoomChatSound>
 
@@ -35,15 +35,37 @@ export function useRoomSession(
   accountId: string | undefined,
   pathname: string,
   sound: RoomChatSound,
+  trackActiveUsers: boolean,
 ) {
   const storageKey = accountId ? `boardom:room:${accountId}:${gameId}` : undefined
   const [membership, setMembership] = useState<RoomMembership | null>(null)
+  const [activeUserCount, setActiveUserCount] = useState<number>()
   const currentMembership = membership?.storageKey === storageKey ? membership : null
   const room = currentMembership?.room
-  const enabled = !!storageKey && (!!room || !!sessionStorage.getItem(storageKey) || !!matchPath(`/${gameId}/*`, pathname))
+  const enabled = !!storageKey &&
+    (trackActiveUsers || !!room || !!sessionStorage.getItem(storageKey) || !!matchPath(`/${gameId}/*`, pathname))
   const game = useGameConnection(gameId, enabled ? accountId : undefined)
   const { socket, connection } = game
   const { play } = sound
+
+  useEffect(() => {
+    if (!accountId || !trackActiveUsers) return
+
+    const subscribe = () => socket.emit(LobbyEvents.ACTIVE_USERS, true)
+    const clearCount = () => setActiveUserCount(undefined)
+    socket.on('connect', subscribe)
+    socket.on('disconnect', clearCount)
+    socket.on(LobbyEvents.ACTIVE_USERS, setActiveUserCount)
+    if (socket.connected) subscribe()
+
+    return () => {
+      socket.off('connect', subscribe)
+      socket.off('disconnect', clearCount)
+      socket.off(LobbyEvents.ACTIVE_USERS, setActiveUserCount)
+      if (socket.connected) socket.emit(LobbyEvents.ACTIVE_USERS, false)
+      clearCount()
+    }
+  }, [accountId, socket, trackActiveUsers])
 
   useEffect(() => {
     if (!enabled || !storageKey || !accountId) return
@@ -135,5 +157,6 @@ export function useRoomSession(
     : null
   const chatActivity: RoomChatActivity = { unreadRoomId: unreadMessageId !== undefined ? roomId : undefined, markRead, sound }
 
-  return { game, currentRoom, chatActivity }
+  const activeUsers = trackActiveUsers && connection === 'connected' ? activeUserCount : undefined
+  return { game, currentRoom, chatActivity, activeUsers }
 }

@@ -27,9 +27,10 @@ export function attachGameSockets(httpServer, { uiOrigin, resolveIdentity, acqui
     pingTimeout: 30_000,
   })
 
-  registerSocketHandlers(io.of(`/${VALE_GAME_ID}`), resolveIdentity, acquireMembership, saveMatch)
-  registerSplendorRoomSockets(io.of(`/${SPLENDOR_GAME_ID}`), resolveIdentity, acquireMembership, saveMatch)
-  registerCodenamesRooms(io.of(`/${CODENAMES_GAME_ID}`), resolveIdentity, acquireMembership, saveMatch)
+  const roomNamespaces = new Map()
+  registerSocketHandlers(io.of(`/${VALE_GAME_ID}`), resolveIdentity, acquireMembership, saveMatch, roomNamespaces)
+  registerSplendorRoomSockets(io.of(`/${SPLENDOR_GAME_ID}`), resolveIdentity, acquireMembership, saveMatch, roomNamespaces)
+  registerCodenamesRooms(io.of(`/${CODENAMES_GAME_ID}`), resolveIdentity, acquireMembership, saveMatch, roomNamespaces)
   return io
 }
 

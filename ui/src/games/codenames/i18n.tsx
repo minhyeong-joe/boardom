@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { Language } from "../../i18n/translations";
 import type { CodenamesEndReason } from "../../../../shared/codenames-game.mjs";
 import type { MatchOutcome } from "../../../../shared/match-history";
@@ -123,7 +124,7 @@ export const codenamesWaitingText = {
 		firstTurnBadge: "First turn",
 		joinTeam: { red: "Join Red Team", blue: "Join Blue Team" },
 		openSlot: "Open slot",
-		waitingCount: (count: number) => `${count} ${count === 1 ? "player" : "players"} waiting to join a team`,
+		waitingCount: (count: number) => `${count} ${count === 1 ? "player" : "players"} in the waiting area`,
 		allReady: "Both teams are ready",
 		duetTest: "Two-player test mode is available. Join the same team to play against an automated team.",
 		duetReady: "Ready for the two-player test",
@@ -133,6 +134,9 @@ export const codenamesWaitingText = {
 		returnToWaiting: "Return to waiting",
 		volunteer: "Volunteer for spymaster",
 		volunteered: "Spymaster volunteer",
+		reviewingMatch: "Reviewing the last match",
+		volunteerHint: (icon: ReactNode) => <>Join a team, then click {icon} next to your name.</>,
+		spymasterSelection: "At the start of the match, each team’s spymaster is picked at random from its volunteers. If nobody volunteers, the game picks someone from the whole team.",
 		gameStarted: "Game started",
 		gameHistory: "Game History",
 		noHistory: "No game history yet.",
@@ -143,7 +147,7 @@ export const codenamesWaitingText = {
 		firstTurnBadge: "선공",
 		joinTeam: { red: "빨간 팀 참가", blue: "파란 팀 참가" },
 		openSlot: "빈 자리",
-		waitingCount: (count: number) => `${count}명이 팀 참가 대기 중`,
+		waitingCount: (count: number) => `대기 중인 플레이어 ${count}명`,
 		allReady: "양 팀이 준비되었습니다",
 		duetTest: "2인 테스트를 할 수 있습니다. 같은 팀에 참가하면 자동으로 플레이하는 상대 팀과 겨룹니다.",
 		duetReady: "2인 테스트를 시작할 수 있습니다",
@@ -153,6 +157,9 @@ export const codenamesWaitingText = {
 		returnToWaiting: "대기 상태로 돌아가기",
 		volunteer: "팀장 지원",
 		volunteered: "팀장 지원 중",
+		reviewingMatch: "지난 경기 결과를 보는 중",
+		volunteerHint: (icon: ReactNode) => <>팀에 참가한 뒤 내 이름 옆의 {icon} 버튼을 눌러 주세요.</>,
+		spymasterSelection: "게임을 시작하면 팀마다 지원자 중 한 명을 무작위로 팀장으로 뽑습니다. 지원자가 없으면 팀원 전체에서 한 명을 뽑습니다.",
 		gameStarted: "게임이 시작되었습니다",
 		gameHistory: "게임 기록",
 		noHistory: "아직 게임 기록이 없습니다.",
@@ -254,6 +261,7 @@ export const codenamesRules = {
 		clueText: "If you’re the spymaster, start your team’s turn with a one-word clue and a number. The number tells your operatives how many of your agents the clue points to.",
 		example: "If WHALE and SHIP are both blue agents, the Blue spymaster could give “Ocean 2.”",
 		spymasterView: "The spymaster’s view",
+		operativeView: "The operative’s view",
 		words: [
 			"WHALE", "SHIP", "WOOD", "STONE", "STORM",
 			"BRIDGE", "APPLE", "MOON", "PIANO", "CROWN",
@@ -292,6 +300,7 @@ export const codenamesRules = {
 		clueText: "우리 팀 차례가 되면 팀장은 아군 요원을 떠올릴 수 있는 단어 하나와 그 단어가 가리키는 요원 수를 말합니다.",
 		example: "고래와 배가 모두 파란 팀 요원이라면 파란 팀장은 ‘바다 2’라는 힌트를 줄 수 있습니다.",
 		spymasterView: "팀장에게 보이는 카드",
+		operativeView: "팀원에게 보이는 카드",
 		words: [
 			"고래", "배", "나무", "돌", "폭풍",
 			"다리", "사과", "달", "피아노", "왕관",
