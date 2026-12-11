@@ -1,8 +1,8 @@
-import { Ellipsis, LogOut, Settings2, type LucideIcon } from "lucide-react";
+import { Ellipsis, Flag, LogOut, Settings2, type LucideIcon } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 
 export type RoomActions = {
-  t: (key: "more" | "settings" | "leave" | "exit" | "endEarly") => string;
+  t: (key: "more" | "settings" | "leave" | "endEarly") => string;
   disabled?: boolean;
   onSettings?: () => void;
   onEndEarly?: () => void;
@@ -77,7 +77,7 @@ export function RoomActionsMenu({ t, disabled, onSettings, onEndEarly, endEarlyD
         {onEndEarly && (
           <button type="button" className={actionClass} aria-haspopup="dialog" disabled={disabled || endEarlyDisabled}
             onClick={() => runAction(onEndEarly)}>
-            {t("endEarly")}
+            <Flag size={16} aria-hidden="true" />{t("endEarly")}
           </button>
         )}
         <button type="button" className={actionClass} aria-haspopup="dialog" disabled={disabled} onClick={() => runAction(onLeave)}>

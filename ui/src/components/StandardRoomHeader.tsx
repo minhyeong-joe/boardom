@@ -7,7 +7,7 @@ import { RoomInfo, type RoomInfoProps } from "./RoomInfo";
 import type { RoomActions } from "./RoomActionsMenu";
 import { RoomWaitingControls } from "./RoomWaitingControls";
 
-export type RoomHeaderLabel = "cancelReady" | "close" | "endEarly" | "exit" | "firstPlayerMode" | "host" | "leave" | "more" | "newGame" | "private" | "public" | "ready" | "settings" | "spectate" | "spectating" | "spectators" | "spectatorsAllowed" | "spectatorsNotAllowed" | "startGame" | "takeSeat";
+export type RoomHeaderLabel = "cancelReady" | "close" | "endEarly" | "firstPlayerMode" | "host" | "leave" | "more" | "newGame" | "private" | "public" | "ready" | "settings" | "spectate" | "spectating" | "spectators" | "spectatorsAllowed" | "spectatorsNotAllowed" | "startGame" | "takeSeat";
 
 export function StandardRoomHeader({
   status, roomName, roomHost, invite, isPrivate, isHost, isSpectator, spectators, myPlayerId, language, currentPlayers, maxPlayers,

@@ -56,7 +56,7 @@ export function GameResourceBar({ resource, closeLabel, loadingLabel, lobby, roo
           </button>
           <button type="button" aria-haspopup="dialog" className={desktopRoomActionClass}
             disabled={roomActions.disabled} onClick={roomActions.onLeave}>
-            <LogOut size={16} aria-hidden="true" />{roomActions.t('exit')}
+            <LogOut size={16} aria-hidden="true" />{roomActions.t('leave')}
           </button>
           <RoomActionsMenu {...roomActions} resource={{ label, icon: Icon, onSelect }} />
         </div>

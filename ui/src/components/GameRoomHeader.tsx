@@ -1,4 +1,4 @@
-import { Settings2 } from 'lucide-react'
+import { Flag, Settings2 } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { desktopRoomActionClass, type RoomActions } from './RoomActionsMenu'
 
@@ -33,7 +33,7 @@ export function GameRoomHeader({ identity, spectators, resources, actions, progr
         {actions.onEndEarly && (
           <button type="button" aria-haspopup="dialog" className={`${desktopRoomActionClass} justify-self-end`}
             disabled={actions.disabled || actions.endEarlyDisabled} onClick={actions.onEndEarly}>
-            {actions.t('endEarly')}
+            <Flag size={16} aria-hidden="true" />{actions.t('endEarly')}
           </button>
         )}
       </div>
