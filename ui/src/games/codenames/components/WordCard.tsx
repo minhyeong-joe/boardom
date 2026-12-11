@@ -156,6 +156,6 @@ export function WordCard({
 			{content}
 		</button>
 	) : (
-		<div className={className}>{content}</div>
+		<div className={className} title={description}>{content}</div>
 	);
 }

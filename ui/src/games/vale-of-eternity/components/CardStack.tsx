@@ -3,6 +3,7 @@ import { useState, useEffect, useId, useRef } from "react";
 import { createPortal } from "react-dom";
 import { GamePieceDetailsDialog } from "../../../components/GamePieceDetailsDialog";
 import { ModalDialog } from "../../../components/ModalDialog";
+import { useTouchInspection } from "../../../components/useTouchInspection";
 import type { Card, Family } from "../types/game";
 import { useI18n } from "../i18n";
 import { cardRuleNotes } from "../data/ruleNotes";
@@ -161,17 +162,20 @@ export function CardImage({ card, width, height, lazy = false, inspect = true, o
 	const tooltipId = useId();
 	const [tooltip, setTooltip] = useState<{ left: number; top: number; container: HTMLElement } | null>(null);
 	const [detailsOpen, setDetailsOpen] = useState(false);
+	const touchInspection = useTouchInspection();
 	const { t, cardName } = useI18n();
 	const name = cardName(card);
 	const detailsLabel = t("cardDetailsFor", { name });
-	const tapToInspect = inspect && !onSelect;
+	const tapToInspect = inspect && touchInspection && !onSelect;
+	const showInspectButton = inspect && touchInspection && !!onSelect;
+	const showDetails = touchInspection && detailsOpen;
 	const openDetails = () => {
 		setTooltip(null);
 		setDetailsOpen(true);
 	};
 
 	const trackHover = (event: React.PointerEvent<HTMLSpanElement>) => {
-		if (event.pointerType === "touch" || detailsOpen) return;
+		if (event.pointerType === "touch" || showDetails) return;
 		setTooltip({
 			...tooltipCoords(event.clientX, event.clientY),
 			container: event.currentTarget.closest("dialog") ?? document.body,
@@ -193,9 +197,19 @@ export function CardImage({ card, width, height, lazy = false, inspect = true, o
 			className="vale-card-image relative block shrink-0"
 			style={{ width, maxWidth: "100%", aspectRatio: `${width} / ${height}` }}
 			aria-describedby={tooltip ? tooltipId : undefined}
+			tabIndex={inspect && !touchInspection && !onSelect ? 0 : undefined}
 			onPointerEnter={trackHover}
 			onPointerMove={trackHover}
 			onPointerLeave={() => setTooltip(null)}
+			onFocus={(event) => {
+				if (touchInspection || !event.target.matches(":focus-visible")) return;
+				const anchor = event.currentTarget.getBoundingClientRect();
+				setTooltip({
+					...tooltipCoords(anchor.right, anchor.top),
+					container: event.currentTarget.closest("dialog") ?? document.body,
+				});
+			}}
+			onBlur={() => setTooltip(null)}
 		>
 			{onSelect || tapToInspect ? (
 				<button
@@ -214,7 +228,7 @@ export function CardImage({ card, width, height, lazy = false, inspect = true, o
 					)}
 				</button>
 			) : art}
-			{inspect && onSelect && (
+			{showInspectButton && (
 				<button
 					type="button"
 					aria-label={detailsLabel}
@@ -229,7 +243,7 @@ export function CardImage({ card, width, height, lazy = false, inspect = true, o
 				<TooltipPanel card={card} id={tooltipId} left={tooltip.left} top={tooltip.top} />,
 				tooltip.container,
 			)}
-			{detailsOpen && (
+			{showDetails && (
 				<GamePieceDetailsDialog title={detailsLabel} closeLabel={t("close")} onClose={() => setDetailsOpen(false)}>
 					<div className="mt-2 border-t border-line pt-3">
 						<CardDescription card={card} showName={false} />

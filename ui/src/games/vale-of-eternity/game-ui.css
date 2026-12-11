@@ -73,23 +73,6 @@
 	color: var(--ink);
 }
 
-@media (hover: hover) and (pointer: fine) {
-	.vale-card-inspect {
-		opacity: 0;
-	}
-
-	.vale-card-image:is(:hover, :focus-within) .vale-card-inspect,
-	.vale-card-inspect:focus-visible {
-		opacity: 1;
-	}
-}
-
-@media (any-pointer: coarse) {
-	.vale-card-inspect {
-		opacity: 1;
-	}
-}
-
 .vale-game-overlay-panel {
 	max-width: min(100%, 28rem);
 	max-height: calc(100dvh - 2rem);
