@@ -26,6 +26,7 @@ import AuthSession from '../models/AuthSession.js'
 import CompletedMatch from '../models/CompletedMatch.js'
 import User from '../models/User.js'
 import { authRouter } from '../routes/authRoutes.js'
+import { roomPreviewRouter } from '../routes/roomPreviewRoutes.js'
 import { attachGameSockets, removeGameAccount, updateGameAvatar } from './index.js'
 import { acquireRoomMembership, outsideRoomFilter } from './room-membership.js'
 import { findRoomPeer } from './room-profile.js'
@@ -37,6 +38,7 @@ async function startServer(t, { socketAccess, acquireMembership = null, ...optio
   app.locals.authOrigin = options.uiOrigin
   app.locals.socketAccess = socketAccess
   app.use('/api/auth', authRouter)
+  app.use('/api/rooms', roomPreviewRouter)
   const httpServer = createServer(app)
   const io = attachGameSockets(httpServer, {
     resolveIdentity: socketAccess?.resolveIdentity,
@@ -134,7 +136,7 @@ test('room ownership transfers only from the current host to another room member
 })
 
 test('room invites admit members without a password and stay out of public room data', { timeout: 8_000 }, async (t) => {
-  const { newClient } = await startServer(t, {
+  const { newClient, origin } = await startServer(t, {
     resolveIdentity(socket) {
       const userId = socket.handshake.auth.ticket
       return { userId, displayName: userId }
@@ -150,6 +152,11 @@ test('room invites admit members without a password and stay out of public room 
   assert.equal(typeof inviteToken, 'string')
   assert.notEqual(inviteToken, roomId)
   assert.equal('inviteToken' in await listed, false)
+  const previewUrl = `${origin}/api/rooms/${VALE_GAME_ID}/${roomId}/preview`
+  const preview = await fetch(previewUrl)
+  assert.equal(preview.status, 200)
+  assert.equal(preview.headers.get('cache-control'), 'no-store')
+  assert.deepEqual(await preview.json(), { name: 'Private room' })
 
   const other = await request(otherHost, RoomEvents.CREATE, { ...settings, name: 'Other private room' })
   assert.notEqual(other.roomDetail.inviteToken, inviteToken)
@@ -165,6 +172,7 @@ test('room invites admit members without a password and stay out of public room 
   assert.equal(invalidSwitch.code, 'INVALID_INVITE')
   assert.equal((await request(guest, RoomEvents.LEAVE, { roomId })).ok, true)
   assert.equal((await request(host, RoomEvents.LEAVE, { roomId })).ok, true)
+  assert.equal((await fetch(previewUrl)).status, 404)
   assert.equal((await request(guest, RoomEvents.JOIN, { roomId, inviteToken })).code, 'INVALID_INVITE')
   assert.equal((await request(otherHost, RoomEvents.LEAVE, { roomId: other.roomDetail.id })).ok, true)
 })

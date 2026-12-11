@@ -15,7 +15,7 @@ import { translations } from './i18n/translations'
 import type { Language } from './i18n/translations'
 import { VALE_GAME_ID, VALE_LOBBY_PATH, VALE_ROOM_PATH } from './games/vale-of-eternity/playContext'
 import { SPLENDOR_GAME_ID, SPLENDOR_LOBBY_PATH, SPLENDOR_ROOM_PATH } from './games/splendor/playContext'
-import { readRoomInvite } from './realtime/roomInvite'
+import { inviteLobbyHash, readRoomInvite } from './realtime/roomInvite'
 import { useRoomSession } from './realtime/useRoomSession'
 import { useRoomChatSound } from './realtime/useRoomChatSound'
 import './styles/App.css'
@@ -151,9 +151,12 @@ function AppShell() {
       loggingOut={loggingOut} logoutError={logoutError}
     />
   ) : catalogRedirect
-  const followingInvite = [VALE_LOBBY_PATH, SPLENDOR_LOBBY_PATH, CODENAMES_LOBBY_PATH].some((path) =>
+  const lobbyPaths = [VALE_LOBBY_PATH, SPLENDOR_LOBBY_PATH, CODENAMES_LOBBY_PATH]
+  const followingInvite = lobbyPaths.some((path) =>
     matchPath(path, location.pathname) !== null) && !!readRoomInvite(location.hash)
   const gameRouteFallback = followingInvite ? (user ? displayNameScreen : signInScreen) : catalogRedirect
+  const inviteParams = matchPath('/invite/:gameId/:roomId', location.pathname)?.params
+  const inviteLobby = lobbyPaths.find((path) => path === `/${inviteParams?.gameId}/lobby`)
 
   return (
     <>
@@ -187,6 +190,9 @@ function AppShell() {
             </div>
           ) : (
             <Routes location={roomLocation ?? location}>
+              <Route path="/invite/:gameId/:roomId" element={inviteLobby && inviteParams?.roomId ? (
+                <Navigate replace to={{ pathname: inviteLobby, hash: inviteLobbyHash(inviteParams.roomId, location.hash) }} />
+              ) : catalogRedirect} />
               <Route path="/" element={user
                 ? <Navigate to={home} replace />
                 : signInScreen}
