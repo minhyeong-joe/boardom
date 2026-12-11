@@ -226,6 +226,7 @@ export const codenamesWaitingText = {
 export const codenamesPlayText = {
 	en: {
 		board: "Word board",
+		showWords: "Show words",
 		spymaster: "Spymaster",
 		operative: "Operative",
 		turn: (team: string) => `${team}’s turn`,
@@ -263,6 +264,7 @@ export const codenamesPlayText = {
 	},
 	ko: {
 		board: "단어 보드",
+		showWords: "단어 보기",
 		spymaster: "팀장",
 		operative: "팀원",
 		turn: (team: string) => `${team} 차례`,
