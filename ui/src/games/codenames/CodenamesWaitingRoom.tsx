@@ -1,4 +1,4 @@
-import { CircleCheck, Clock3, HatGlasses, Languages, X } from 'lucide-react'
+import { CircleCheck, Clock3, HatGlasses, Languages } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { toast } from 'sonner'
@@ -7,7 +7,7 @@ import {
   CODENAMES_FIRST_TURNS, CODENAMES_PLAYER_COUNTS, CODENAMES_STARTED_EVENT,
   CODENAMES_WAITING_EVENT, codenamesAutomatedTeam, codenamesStartIssue, type CodenamesWaitingAction,
 } from '../../../../shared/codenames-room.mjs'
-import { GameRoomDock, GameRoomDockButton } from '../../components/GameRoomDock'
+import { GameRoomDock, GameRoomDockButton, GameRoomDockCloseButton } from '../../components/GameRoomDock'
 import { LeaveRoomDialog } from '../../components/LeaveRoomDialog'
 import { PlayerProfileDialog } from '../../components/PlayerProfileDialog'
 import { RoomChat } from '../../components/RoomChat'
@@ -287,10 +287,7 @@ export default function CodenamesWaitingRoom({ chatActivity, accountPageOpen }: 
           className="game-room-dock-panel absolute right-0 bottom-full mb-2 flex flex-col w-[min(24rem,calc(100vw-1.5rem))] rounded-xl border border-line bg-canvas shadow-2xl">
           <header className="flex items-center justify-between border-b border-line px-3 py-1">
             <h2 id={`${historyId}-title`} className="m-0 text-sm font-semibold">{waitingLabels.gameHistory}</h2>
-            <button type="button" aria-label={labels.close} onClick={() => setPanel(null)}
-              className="grid size-11 cursor-pointer place-items-center rounded-lg text-muted hover:bg-raised hover:text-ink">
-              <X size={16} aria-hidden="true" />
-            </button>
+            <GameRoomDockCloseButton label={labels.close} onClose={() => setPanel(null)} />
           </header>
           {game?.history.length ? <CodenamesHistory game={game} language={language} />
             : <p className="m-0 p-3 text-sm text-muted">{waitingLabels.noHistory}</p>}

@@ -1,4 +1,4 @@
-import type { LucideIcon } from 'lucide-react'
+import { X, type LucideIcon } from 'lucide-react'
 import { useEffect, useRef, type ReactNode } from 'react'
 
 export function GameRoomDock({ children, open, onClose, className = '' }: {
@@ -82,6 +82,23 @@ export function GameRoomDockButton({ label, accessibleLabel = label, icon: Icon,
       <Icon size={16} aria-hidden="true" />
       {!iconOnly && label}
       {children}
+    </button>
+  )
+}
+
+export function GameRoomDockCloseButton({ label, onClose, compact = false }: {
+  label: string
+  onClose: () => void
+  compact?: boolean
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      className={`grid shrink-0 cursor-pointer place-items-center rounded-lg border-0 bg-transparent p-0 text-muted hover:bg-raised hover:text-ink ${compact ? 'size-9' : 'size-11'}`}
+      onClick={onClose}
+    >
+      <X size={16} aria-hidden="true" />
     </button>
   )
 }
