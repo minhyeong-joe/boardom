@@ -126,41 +126,36 @@ export function createRoomHandlers(store, {
 		logSocketEvent(RoomEvents.CREATE, { roomId: room.id, userId });
 	}
 
+	function roomJoinError(room, password) {
+		if (!room) {
+			return { code: "ROOM_NOT_FOUND", message: "Room not found" };
+		}
+		if (room.status !== "waiting" && !room.allowSpectators) {
+			return { code: "GAME_IN_PROGRESS", message: "Game already started" };
+		}
+		if (room.players.length >= room.maxPlayers && !room.allowSpectators) {
+			return { code: "ROOM_FULL", message: "Room is full" };
+		}
+		if (room.isPrivate && room.password !== (password ?? null)) {
+			return { code: "WRONG_PASSWORD", message: "Incorrect password" };
+		}
+	}
+
+	function validateRoomJoin(payload) {
+		return roomJoinError(getRoom(payload?.roomId), payload?.password);
+	}
+
 	/**
 	 * @param {import("socket.io").Server} io
 	 * @param {import("socket.io").Socket} socket
-
 	 */
 	function handleRoomJoin(io, socket, payload, acknowledge) {
 		if (rejectExistingRoom(socket, acknowledge)) return;
 		const { roomId, password } = payload ?? {};
 		const { userId, username, avatarId } = socket.data;
-
 		const room = getRoom(roomId);
-		if (!room) {
-			return reply(socket, acknowledge, RoomEvents.ERROR, {
-				code: "ROOM_NOT_FOUND",
-				message: "Room not found",
-			});
-		}
-		if (room.status !== "waiting" && !room.allowSpectators) {
-			return reply(socket, acknowledge, RoomEvents.ERROR, {
-				code: "GAME_IN_PROGRESS",
-				message: "Game already started",
-			});
-		}
-		if (room.players.length >= room.maxPlayers && !room.allowSpectators) {
-			return reply(socket, acknowledge, RoomEvents.ERROR, {
-				code: "ROOM_FULL",
-				message: "Room is full",
-			});
-		}
-		if (room.isPrivate && room.password !== (password ?? null)) {
-			return reply(socket, acknowledge, RoomEvents.ERROR, {
-				code: "WRONG_PASSWORD",
-				message: "Incorrect password",
-			});
-		}
+		const error = roomJoinError(room, password);
+		if (error) return reply(socket, acknowledge, RoomEvents.ERROR, error);
 
 		const join = room.status === "waiting" && room.players.length < room.maxPlayers ? addPlayer : addSpectator;
 		const result = join(roomId, socket.id, userId, username, avatarId);
@@ -385,7 +380,7 @@ export function createRoomHandlers(store, {
 	}
 
 	return {
-		handleRoomEntry, handleRoomCreate, handleRoomJoin, handleRoomLeave,
+		handleRoomEntry, handleRoomCreate, handleRoomJoin, handleRoomLeave, validateRoomJoin,
 		handleRoomUpdate, handleRoomReady, handleRoomRole, removeRoomMember, removeAccountFromRooms,
 	};
 }

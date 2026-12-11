@@ -56,5 +56,5 @@ export function useRoomLobby<Room extends LobbyRoom>(socket: Socket) {
 		};
 	}, [socket]);
 
-	return { rooms, membership, setMembership };
+	return { rooms, membership };
 }

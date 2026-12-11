@@ -1,16 +1,11 @@
-import { ReturnToRoomButton } from "../../../components/ReturnToRoomButton";
 import { RoomLobbyList } from "../../../components/RoomLobbyList";
-import { refreshLobbyRooms, useAutoResumeRoom, useLobbyRoomCommand } from "../../../realtime/useLobbyRoomCommand";
+import { RoomSwitchDialog } from "../../../components/RoomSwitchDialog";
+import { useLobbyRoomCommand } from "../../../realtime/useLobbyRoomCommand";
 import { useRoomLobby } from "../../../realtime/useRoomLobby";
-import { useEffect, useRef, useState } from "react";
-import { useLocation, useNavigate } from "react-router";
-import { toast } from "sonner";
+import { useState } from "react";
 import {
 	RoomEvents,
 	type RoomCreatePayload,
-	type RoomJoinPayload,
-	type RoomJoinedPayload,
-	type RoomCommandResult,
 	type RoomInfo,
 } from "../sockets/contract";
 
@@ -24,20 +19,19 @@ import {
 import { useI18n } from "../i18n";
 
 export default function Lobby() {
-	const navigate = useNavigate();
-	const location = useLocation();
 	const { socket, member: user, connection } = useValePlay();
 	const { lang, t } = useI18n();
-	const { rooms, membership, setMembership } = useRoomLobby<RoomInfo>(socket);
+	const { rooms, membership } = useRoomLobby<RoomInfo>(socket);
 	const [showCreateModal, setShowCreateModal] = useState(false);
 	const [pendingJoinRoom, setPendingJoinRoom] = useState<RoomInfo | null>(null);
-
-	const membershipDialogRef = useRef<HTMLDialogElement>(null);
-	const skipAutoResume = location.state?.skipAutoResume === true;
-
-	useEffect(() => {
-		if (user && membership) membershipDialogRef.current?.showModal();
-	}, [user, membership]);
+	const [createError, setCreateError] = useState("");
+	const connected = connection === "connected";
+	const command = useLobbyRoomCommand({
+		socket, connected, roomPath: VALE_ROOM_PATH, membershipId: membership?.id,
+		timeoutMessage: t("roomRequestTimeout"),
+		roomError: (code, message) => code === "WRONG_PASSWORD" ? t("incorrectRoomPassword") : message,
+	});
+	const { busy, send } = command;
 
 	const handleJoin = (room: RoomInfo) => {
 		if (
@@ -52,50 +46,13 @@ export default function Lobby() {
 			return;
 		}
 
-		emitJoin(room.id, undefined);
+		void send(RoomEvents.JOIN, { roomId: room.id });
 	};
-
-	const sendCommand = useLobbyRoomCommand<RoomCommandResult<RoomJoinedPayload>>(socket);
-	const sendRoomCommand = (
-		event: typeof RoomEvents.CREATE | typeof RoomEvents.JOIN | typeof RoomEvents.RESUME,
-		payload: RoomCreatePayload | RoomJoinPayload,
-		automatic = false,
-	) => sendCommand(event, payload, {
-		onResult(result) {
-			if (result.ok) {
-				navigate(`${VALE_ROOM_PATH}/${result.roomDetail.id}`, {
-					replace: automatic,
-					state: { roomDetail: result.roomDetail },
-				});
-				return;
-			}
-			if (result.code === "ALREADY_IN_ROOM" && result.roomId) {
-				setMembership({ id: result.roomId });
-			} else if (event === RoomEvents.RESUME) {
-				setMembership(null);
-			}
-			toast.error(
-				result.code === "WRONG_PASSWORD"
-					? t("incorrectRoomPassword")
-					: result.message,
-			);
-		},
-		onTimeout() {
-			toast.error(t("roomRequestTimeout"));
-			refreshLobbyRooms(socket);
-		},
-	});
-
-	useAutoResumeRoom(membership?.id, !!user && !skipAutoResume, (roomId) => {
-		void sendRoomCommand(RoomEvents.RESUME, { roomId }, true);
-	});
 
 	if (!user) return null;
 
-	const emitJoin = (roomId: string, password?: string) =>
-		sendRoomCommand(RoomEvents.JOIN, { roomId, password });
-
 	const handleCreateRoom = () => {
+		setCreateError("");
 		setShowCreateModal(true);
 	};
 
@@ -110,8 +67,8 @@ export default function Lobby() {
 			password: data.password || undefined,
 		};
 
-		void sendRoomCommand(RoomEvents.CREATE, payload);
-		setShowCreateModal(false);
+		setCreateError("");
+		void send(RoomEvents.CREATE, payload, { onError: setCreateError });
 	};
 
 	return (
@@ -124,6 +81,7 @@ export default function Lobby() {
 					rooms={rooms}
 					language={lang}
 					connection={connection}
+					busy={busy}
 					t={(key) => t(key === "rooms" ? "roomName" : key)}
 					roomsAvailable={(count) => t("roomsAvailable", { count, plural: count === 1 ? "" : "s" })}
 					firstPlayerLabel={(mode) => t(mode ?? "rotating")}
@@ -132,33 +90,6 @@ export default function Lobby() {
 				/>
 			</div>
 
-			{membership && (
-				<dialog
-					ref={membershipDialogRef}
-					aria-labelledby="existing-room-message"
-					onCancel={(event) => event.preventDefault()}
-					className="vale-game-surface m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl border border-line/70 bg-paper p-8 text-center text-ink shadow-2xl backdrop:bg-black/70 backdrop:backdrop-blur-sm"
-				>
-					<p
-						id="existing-room-message"
-						className="mb-6 text-base font-semibold leading-relaxed text-ink"
-					>
-						{t("existingRoom")}
-					</p>
-					<ReturnToRoomButton
-						autoFocus
-						label={t("returnToRoom")}
-						iconSize={14}
-						iconClassName="inline-block"
-						onClick={() =>
-							void sendRoomCommand(RoomEvents.RESUME, { roomId: membership.id })
-						}
-						className="inline-flex cursor-pointer items-center justify-center gap-2.5 rounded-lg bg-action-blue px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-blue-950/40 transition-colors hover:bg-action-blue-hover focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-focus-blue"
-					/>
-				</dialog>
-			)}
-
-			{/* Create Room Modal */}
 			{showCreateModal && (
 				<RoomSettingsModal
 					defaultRoomName={
@@ -166,22 +97,25 @@ export default function Lobby() {
 							? `${user.displayName}의 방`
 							: `${user.displayName}'s Room`
 					}
+					pending={busy}
+					disableSubmit={!connected}
+					error={createError}
 					onClose={() => setShowCreateModal(false)}
 					onSave={handleCreate}
 				/>
 			)}
 
-			{/* Join Room Modal (private rooms) */}
 			{pendingJoinRoom && (
 				<JoinRoomModal
 					roomName={pendingJoinRoom.name}
 					onClose={() => setPendingJoinRoom(null)}
 					onJoin={(password) => {
 						setPendingJoinRoom(null);
-						emitJoin(pendingJoinRoom.id, password);
+						void send(RoomEvents.JOIN, { roomId: pendingJoinRoom.id, password });
 					}}
 				/>
 			)}
+			<RoomSwitchDialog command={command} language={lang} connected={connected} />
 		</>
 	);
 }

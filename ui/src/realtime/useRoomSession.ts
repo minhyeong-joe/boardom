@@ -5,7 +5,7 @@ import { useGameConnection } from './useGameConnection'
 import type { useRoomChatSound } from './useRoomChatSound'
 import type { LobbyRoom } from './useRoomLobby'
 
-type RoomSummary = Pick<LobbyRoom, 'id' | 'status' | 'currentPlayers' | 'maxPlayers'>
+type RoomSummary = Pick<LobbyRoom, 'id' | 'name' | 'status' | 'currentPlayers' | 'maxPlayers'>
 type GameConnection = ReturnType<typeof useGameConnection>
 type RoomChatSound = ReturnType<typeof useRoomChatSound>
 

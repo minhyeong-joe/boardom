@@ -100,8 +100,9 @@ const handlers = createRoomHandlers(codenamesRooms, {
 
 export const removeAccountFromCodenames = handlers.removeAccountFromRooms
 
-export function registerCodenamesRooms(io, resolveIdentity, acquireMembership, saveMatch) {
+export function registerCodenamesRooms(io, resolveIdentity, acquireMembership, saveMatch, roomNamespaces) {
   registerRoomSockets(io, {
+    roomNamespaces,
     store: codenamesRooms, handlers, resolveIdentity, acquireMembership, saveMatch,
     onRoomResume: sendGameState,
     voteOptions: {

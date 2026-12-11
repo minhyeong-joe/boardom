@@ -94,6 +94,9 @@ const english = {
   backToRoom: 'Back to room',
   currentRoom: {
     label: 'Current room',
+    alreadyInRoom: 'You’re already in a room',
+    returnToRoom: 'Return to Room',
+    exitRoom: 'Exit Room',
     status: { waiting: 'Waiting', 'in-progress': 'In progress', finished: 'Finished' },
     players: '{current}/{max} players',
     unreadChat: 'New room chat messages',
@@ -245,6 +248,9 @@ const korean: typeof english = {
   backToRoom: '방으로 돌아가기',
   currentRoom: {
     label: '현재 방',
+    alreadyInRoom: '이미 참가 중인 방이 있습니다',
+    returnToRoom: '방으로 돌아가기',
+    exitRoom: '방 나가기',
     status: { waiting: '대기 중', 'in-progress': '진행 중', finished: '종료' },
     players: '인원 {current}/{max}명',
     unreadChat: '새 방 채팅 메시지',
