@@ -32,7 +32,7 @@ export function CodenamesTeams({ room, player, language, disabled, onAction, onO
   return (
     <div className="grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
       {[...CODENAMES_TEAMS, null].map((team) => {
-        const members = room.players.filter((member) => (reviewers.has(member.userId) ? null : member.team) === team)
+        const members = room.players.filter((member) => member.team === team)
         const title = team ? labels.teams[team] : labels.waitingArea
         const colors = team ? teamColors[team] : waitingColors
         const Icon = team ? HatGlasses : UsersRound
@@ -67,6 +67,7 @@ export function CodenamesTeams({ room, player, language, disabled, onAction, onO
               {members.map((member) => {
                 const own = member.userId === player?.userId
                 const host = member.userId === room.hostUserId
+                const reviewing = reviewers.has(member.userId)
                 const readyLabel = t(member.isReady ? 'readyBadge' : 'notReadyBadge')
                 return (
                   <li key={member.userId} className="grid min-h-12 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 border-b border-line py-1.5 last:border-b-0">
@@ -86,9 +87,9 @@ export function CodenamesTeams({ room, player, language, disabled, onAction, onO
                       {host && <span title={lobbyLabels.host} className="text-warning">
                         <Crown size={15} aria-hidden="true" /><span className="sr-only">{lobbyLabels.host}</span>
                       </span>}
-                      {reviewers.has(member.userId) ? <IdleIndicator label={labels.reviewingMatch} />
+                      {reviewing ? <IdleIndicator label={labels.reviewingMatch} />
                         : member.isIdle && member.isConnected && <span className="text-xs text-muted" title={t('memberIdle')}>…</span>}
-                      {team && !host && member.isConnected && <span title={readyLabel}
+                      {team && !reviewing && !host && member.isConnected && <span title={readyLabel}
                         className={`grid size-6 place-items-center rounded-full ${member.isReady ? 'bg-positive-surface text-positive' : 'bg-surface text-muted'}`}>
                         {member.isReady ? <Check size={14} aria-hidden="true" /> : <Circle size={10} aria-hidden="true" />}
                         <span className="sr-only">{readyLabel}</span>
@@ -105,7 +106,7 @@ export function CodenamesTeams({ room, player, language, disabled, onAction, onO
                         <HatGlasses size={16} aria-hidden="true" />
                         {member.wantsSpymaster && <Check size={12} aria-hidden="true" />}
                       </button>}
-                      {team && !own && member.wantsSpymaster && <span title={labels.volunteered}
+                      {team && !reviewing && !own && member.wantsSpymaster && <span title={labels.volunteered}
                         className={`inline-flex h-8 items-center gap-0.5 rounded-full px-1.5 ${colors.accent}`}>
                         <HatGlasses size={16} aria-hidden="true" /><Check size={12} aria-hidden="true" />
                         <span className="sr-only">{labels.volunteered}</span>

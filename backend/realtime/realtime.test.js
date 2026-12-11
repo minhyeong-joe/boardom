@@ -376,26 +376,30 @@ test('Codenames waiting room preserves team choices on resume and checks both te
   assert.equal(partial.status, 'finished')
   assert.equal((await read(replacement)), null)
   assert.equal((await read(host)).phase, 'game-over')
-  assert.deepEqual(partial.players.filter(({ team }) => team === null).map(({ userId }) => userId), ['team-guest'])
+  const returned = partial.players.find(({ userId }) => userId === 'team-guest')
+  assert.equal(returned.team, 'blue')
+  assert.equal(returned.isReady, false)
+  assert.equal(returned.wantsSpymaster, false)
+  assert.deepEqual(new Set(partial.reviewingUserIds), new Set(['team-host', 'team-red', 'team-blue', 'team-extra']))
   assert.equal((await action(host, 'start')).code, 'WAITING_FOR_RETURNS')
   assert.equal((await action(replacement, 'team', { team: 'red' })).ok, true)
-  assert.equal((await action(replacement, 'team', { team: null })).ok, true)
-  for (const socket of [blue, host, red]) {
+  assert.equal((await play(blue, { type: 'return-to-waiting' })).ok, true)
+  assert.equal((await action(blue, 'team', { team: 'red' })).code, 'TEAM_FULL')
+  assert.equal((await action(replacement, 'team', { team: 'blue' })).ok, true)
+  for (const socket of [host, red]) {
     assert.equal((await play(socket, { type: 'return-to-waiting' })).ok, true)
   }
   const reset = await snapshot()
   assert.equal(reset.status, 'waiting')
-  assert.deepEqual(reset.players.map(({ userId }) => userId), ['team-guest', 'team-blue', 'team-host', 'team-red'])
-  assert.equal(reset.players.every(({ team }) => team === null), true)
+  assert.deepEqual(reset.players.map(({ userId, team }) => [userId, team]), [
+    ['team-host', 'red'], ['team-red', 'red'], ['team-blue', 'blue'], ['team-guest', 'blue'],
+  ])
+  assert.deepEqual(reset.reviewingUserIds, ['team-extra'])
   assert.equal(reset.players.some(({ wantsSpymaster }) => wantsSpymaster), false)
   assert.equal(reset.players.some(({ isReady }) => isReady), false)
   assert.equal((await read(extra)).phase, 'game-over')
   assert.equal((await play(extra, { type: 'return-to-waiting' })).ok, true)
   assert.equal((await read(extra)), null)
-
-  for (const [socket, team] of [[host, 'red'], [red, 'red'], [blue, 'blue'], [replacement, 'blue']]) {
-    assert.equal((await action(socket, 'team', { team })).ok, true)
-  }
 
   assert.equal((await request(host, RoomEvents.UPDATE, { roomId, maxPlayers: 8 })).ok, true)
   const [sixth, seventh, eighth, ninth] = await Promise.all(['sixth', 'seventh', 'eighth', 'ninth'].map(open))

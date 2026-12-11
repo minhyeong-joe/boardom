@@ -216,8 +216,7 @@ function applyWaitingAction(io, socket, room, payload, saveMatch) {
       const { team } = payload
       if (team !== null && !CODENAMES_TEAMS.includes(team)) return 'INVALID_PAYLOAD'
       if (team === current.team) return
-      if (team && room.players.filter((member) => !matchReviews.get(room)?.has(member.userId) &&
-        playerDetails(member).team === team).length >= codenamesTeamCapacity(room.maxPlayers)) {
+      if (team && room.players.filter((member) => playerDetails(member).team === team).length >= codenamesTeamCapacity(room.maxPlayers)) {
         return 'TEAM_FULL'
       }
       teamPreferences.set(player, { team, wantsSpymaster: false })
@@ -292,12 +291,10 @@ function returnToWaiting(io, socket, room, matchId) {
   if (!review) return { ok: false, code: 'STALE_MATCH' }
   if (review.matchId !== matchId) return { ok: false, code: 'STALE_MATCH' }
   reviews.delete(userId)
-  const index = room.players.findIndex((player) => player.userId === userId)
-  if (index !== -1) {
-    const [player] = room.players.splice(index, 1)
-    teamPreferences.delete(player)
+  const player = room.players.find((member) => member.userId === userId)
+  if (player) {
+    teamPreferences.set(player, { ...playerDetails(player), wantsSpymaster: false })
     player.isReady = false
-    room.players.push(player)
   }
   reopenWaitingRoom(room)
   publishRoom(io, room)
