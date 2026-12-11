@@ -252,7 +252,7 @@ const korean: typeof english = {
   artist: '일러스트레이터',
   developer: '개발자',
   creditsSource: '출판사 공식 크레디트',
-  comingSoon: '출시 예정',
+  comingSoon: '개발예정',
   howToPlay: '게임 방법',
   rulebook: '룰북',
   cardRepository: '카드 목록',
