@@ -1,11 +1,11 @@
-import { ArrowLeft, X, type LucideIcon } from 'lucide-react'
+import { ArrowLeft, LogOut, X, type LucideIcon } from 'lucide-react'
 import { Suspense, useId, useState, type MouseEvent, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { GameBanner } from './GameBanner'
 import { ModalDialog } from './ModalDialog'
+import { desktopRoomActionClass, RoomActionsMenu, type RoomActions } from './RoomActionsMenu'
 
-export type GameResource = {
-  id: string
+type GameResource = {
   label: string
   icon: LucideIcon
   content: ReactNode
@@ -34,21 +34,33 @@ function followDialogAnchor(event: MouseEvent<HTMLDivElement>) {
   target.scrollIntoView({ block: 'start', inline: 'nearest' })
 }
 
-export function GameResourceBar({ resources, closeLabel, loadingLabel, lobby, dialogClassName = '' }: {
-  resources: GameResource[]
+export function GameResourceBar({ resource, closeLabel, loadingLabel, lobby, roomActions, dialogClassName = '' }: {
+  resource: GameResource
   closeLabel: string
   loadingLabel: string
   lobby?: GameLobbyHeader
+  roomActions?: RoomActions
   dialogClassName?: string
 }) {
   const titleId = useId()
-  const [activeId, setActiveId] = useState<string | null>(null)
-  const active = resources.find((resource) => resource.id === activeId)
-  const close = () => setActiveId(null)
+  const [open, setOpen] = useState(false)
+  const { icon: Icon, label, content } = resource
+  const onSelect = () => setOpen(true)
 
   return (
     <>
-      <nav className={lobby
+      {roomActions ? (
+        <div className="flex shrink-0 items-center gap-3">
+          <button type="button" aria-haspopup="dialog" className={desktopRoomActionClass} onClick={onSelect}>
+            <Icon size={16} aria-hidden="true" />{label}
+          </button>
+          <button type="button" aria-haspopup="dialog" className={desktopRoomActionClass}
+            disabled={roomActions.disabled} onClick={roomActions.onLeave}>
+            <LogOut size={16} aria-hidden="true" />{roomActions.t('exit')}
+          </button>
+          <RoomActionsMenu {...roomActions} resource={{ label, icon: Icon, onSelect }} />
+        </div>
+      ) : <nav className={lobby
         ? 'mb-4 flex flex-wrap items-center justify-between gap-3'
         : 'flex flex-wrap items-center text-xs text-muted'}>
         {lobby && (
@@ -56,22 +68,13 @@ export function GameResourceBar({ resources, closeLabel, loadingLabel, lobby, di
             <ArrowLeft size={18} aria-hidden="true" />{lobby.backLabel}
           </Link>
         )}
-        <div className={`flex flex-wrap gap-x-3 gap-y-2 ${lobby ? 'ml-auto justify-end' : ''}`}>
-          {resources.map(({ id, label, icon: Icon }) => (
-            <button
-              key={id}
-              type="button"
-              className={lobby
-                ? 'game-back-link cursor-pointer'
-                : 'inline-flex cursor-pointer items-center gap-2 border-0 bg-transparent p-0 text-inherit hover:text-ink'}
-              aria-haspopup="dialog"
-              onClick={() => setActiveId(id)}
-            >
-              <Icon size={lobby ? 18 : 14} aria-hidden="true" />{label}
-            </button>
-          ))}
-        </div>
-      </nav>
+        <button type="button" aria-haspopup="dialog" onClick={onSelect}
+          className={lobby
+            ? 'game-back-link ml-auto cursor-pointer'
+            : 'inline-flex cursor-pointer items-center gap-2 border-0 bg-transparent p-0 text-inherit hover:text-ink'}>
+          <Icon size={lobby ? 18 : 14} aria-hidden="true" />{label}
+        </button>
+      </nav>}
       {lobby && (
         <GameBanner
           variant="lobby"
@@ -81,21 +84,21 @@ export function GameResourceBar({ resources, closeLabel, loadingLabel, lobby, di
           imagePosition={lobby.imagePosition}
         />
       )}
-      {active && (
+      {open && (
         <ModalDialog
           titleId={titleId}
-          onClose={close}
+          onClose={() => setOpen(false)}
           className={`m-auto h-[90dvh] max-h-[90dvh] w-[min(1100px,96vw)] max-w-none overflow-hidden rounded-xl border border-line bg-paper p-0 text-ink backdrop:bg-black/70 ${dialogClassName}`}
         >
           <div className="flex h-full min-h-0 flex-col">
             <header className="flex items-center justify-between gap-3 border-b border-line p-4">
-              <h2 id={titleId} className="m-0 text-lg font-bold">{active.label}</h2>
-              <button type="button" autoFocus onClick={close} className="inline-flex cursor-pointer items-center gap-2 rounded-lg border-0 bg-raised px-3 py-2 text-sm text-ink hover:bg-interactive">
+              <h2 id={titleId} className="m-0 text-lg font-bold">{label}</h2>
+              <button type="button" autoFocus onClick={() => setOpen(false)} className="inline-flex cursor-pointer items-center gap-2 rounded-lg border-0 bg-raised px-3 py-2 text-sm text-ink hover:bg-interactive">
                 <X size={14} aria-hidden="true" />{closeLabel}
               </button>
             </header>
             <div className="min-h-0 flex-1 overflow-auto overscroll-contain p-4" onClick={followDialogAnchor}>
-              <Suspense fallback={<p role="status">{loadingLabel}</p>}>{active.content}</Suspense>
+              <Suspense fallback={<p role="status">{loadingLabel}</p>}>{content}</Suspense>
             </div>
           </div>
         </ModalDialog>

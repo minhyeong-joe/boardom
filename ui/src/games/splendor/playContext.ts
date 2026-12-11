@@ -14,6 +14,7 @@ export const SPLENDOR_ROOM_PATH = `/${SPLENDOR_GAME_ID}/game-room`
 export type FirstPlayerMode = 'rotating' | 'randomized' | 'loser-first'
 export type SplendorRoomInfo = LobbyRoom<FirstPlayerMode> & { isPublic: boolean; maxScore: SplendorMaxScore }
 export type SplendorRoomDetail = SplendorRoomInfo & {
+  inviteToken?: string
   board: SplendorBoardState | null
   spectators: (RoomMemberIdentity & { isIdle?: boolean })[]
   players: (RoomMemberIdentity & { isConnected: boolean; isReady: boolean; isIdle?: boolean })[]

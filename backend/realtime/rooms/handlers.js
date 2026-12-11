@@ -135,7 +135,10 @@ export function createRoomHandlers(store, {
 		logSocketEvent(RoomEvents.CREATE, { roomId: room.id, userId });
 	}
 
-	function roomJoinError(room, password) {
+	function roomJoinError(room, { password, inviteToken } = {}) {
+		if (inviteToken !== undefined && (!room || inviteToken !== room.inviteToken)) {
+			return { code: "INVALID_INVITE", message: "This invite link is invalid or the room has closed." };
+		}
 		if (!room) {
 			return { code: "ROOM_NOT_FOUND", message: "Room not found" };
 		}
@@ -145,13 +148,13 @@ export function createRoomHandlers(store, {
 		if (room.players.length >= room.maxPlayers && !room.allowSpectators) {
 			return { code: "ROOM_FULL", message: "Room is full" };
 		}
-		if (room.isPrivate && room.password !== (password ?? null)) {
+		if (inviteToken === undefined && room.isPrivate && room.password !== (password ?? null)) {
 			return { code: "WRONG_PASSWORD", message: "Incorrect password" };
 		}
 	}
 
 	function validateRoomJoin(payload) {
-		return roomJoinError(getRoom(payload?.roomId), payload?.password);
+		return roomJoinError(getRoom(payload?.roomId), payload ?? {});
 	}
 
 	/**
@@ -160,10 +163,10 @@ export function createRoomHandlers(store, {
 	 */
 	function handleRoomJoin(io, socket, payload, acknowledge) {
 		if (rejectExistingRoom(socket, acknowledge)) return;
-		const { roomId, password } = payload ?? {};
+		const { roomId } = payload ?? {};
 		const { userId, username, avatarId } = socket.data;
 		const room = getRoom(roomId);
-		const error = roomJoinError(room, password);
+		const error = roomJoinError(room, payload ?? {});
 		if (error) return reply(socket, acknowledge, RoomEvents.ERROR, error);
 
 		const join = room.status === "waiting" && room.players.length < room.maxPlayers ? addPlayer : addSpectator;

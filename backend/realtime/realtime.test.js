@@ -95,6 +95,42 @@ function request(socket, event, payload) {
   return socket.timeout(1_500).emitWithAck(event, payload)
 }
 
+test('room invites admit members without a password and stay out of public room data', { timeout: 8_000 }, async (t) => {
+  const { newClient } = await startServer(t, {
+    resolveIdentity(socket) {
+      const userId = socket.handshake.auth.ticket
+      return { userId, displayName: userId }
+    },
+  })
+  const open = (ticket) => connect(newClient(`/${VALE_GAME_ID}`, { auth: { ticket } }))
+  const [host, guest, otherHost] = await Promise.all(['invite-host', 'invite-guest', 'invite-other-host'].map(open))
+  const settings = { isPrivate: true, password: 'private password' }
+  const listed = receive(guest, LobbyEvents.ROOM_ADDED)
+  const created = await request(host, RoomEvents.CREATE, { ...settings, name: 'Private room' })
+  assert.equal(created.ok, true)
+  const { id: roomId, inviteToken } = created.roomDetail
+  assert.equal(typeof inviteToken, 'string')
+  assert.notEqual(inviteToken, roomId)
+  assert.equal('inviteToken' in await listed, false)
+
+  const other = await request(otherHost, RoomEvents.CREATE, { ...settings, name: 'Other private room' })
+  assert.notEqual(other.roomDetail.inviteToken, inviteToken)
+  assert.equal((await request(guest, RoomEvents.JOIN, { roomId })).code, 'WRONG_PASSWORD')
+  assert.equal((await request(guest, RoomEvents.JOIN, { roomId, inviteToken: roomId })).code, 'INVALID_INVITE')
+  assert.equal((await request(guest, RoomEvents.JOIN, { roomId: other.roomDetail.id, inviteToken })).code, 'INVALID_INVITE')
+
+  const joined = await request(guest, RoomEvents.JOIN, { roomId, inviteToken })
+  assert.equal(joined.ok, true)
+  assert.equal(joined.roomDetail.inviteToken, inviteToken)
+  assert.equal(joined.roomDetail.players[1].userId, 'invite-guest')
+  const invalidSwitch = await request(guest, RoomEvents.JOIN, { roomId: other.roomDetail.id, inviteToken })
+  assert.equal(invalidSwitch.code, 'INVALID_INVITE')
+  assert.equal((await request(guest, RoomEvents.LEAVE, { roomId })).ok, true)
+  assert.equal((await request(host, RoomEvents.LEAVE, { roomId })).ok, true)
+  assert.equal((await request(guest, RoomEvents.JOIN, { roomId, inviteToken })).code, 'INVALID_INVITE')
+  assert.equal((await request(otherHost, RoomEvents.LEAVE, { roomId: other.roomDetail.id })).ok, true)
+})
+
 test('active user updates count players and spectators across all room statuses', { timeout: 8_000 }, async (t) => {
   const { newClient } = await startServer(t, {
     resolveIdentity(socket) {

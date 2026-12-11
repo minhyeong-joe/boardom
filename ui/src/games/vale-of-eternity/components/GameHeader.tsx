@@ -8,6 +8,7 @@ import type { RoomSettingsFormData } from "./RoomSettingsModal";
 import { useI18n } from "../i18n";
 import { GameReference } from "./GameReference";
 import { StandardRoomHeader } from "../../../components/StandardRoomHeader";
+import type { RoomInfoProps } from "../../../components/RoomInfo";
 import { translateRoom } from "../../../i18n/roomText";
 import type { RoomDetail } from "../sockets/contract";
 
@@ -45,6 +46,7 @@ interface GameHeaderProps {
 	/** Room metadata for the info chip + settings */
 	roomName?: string;
 	roomHost?: string;
+	invite?: RoomInfoProps["invite"];
 	isPrivate?: boolean;
 	/** True when the current player is the host */
 	isHost?: boolean;
@@ -79,6 +81,7 @@ export function GameHeader({
 	onStartGame,
 	roomName,
 	roomHost,
+	invite,
 	isPrivate,
 	isHost,
 	isSpectator,
@@ -114,6 +117,10 @@ export function GameHeader({
         status={status}
         roomName={roomName}
         roomHost={roomHost}
+        language={lang}
+        currentPlayers={currentPlayerCount}
+        maxPlayers={roomSettings?.maxPlayers}
+        invite={invite}
         isPrivate={isPrivate}
         isHost={isHost}
         isSpectator={isSpectator}
@@ -126,7 +133,7 @@ export function GameHeader({
         canPlay={canPlay}
         canStartGame={canStartGame}
         amIReady={amIReady}
-        resources={<GameReference />}
+        resources={(actions) => <GameReference roomActions={actions} />}
         idleIndicator={<IdleIndicator label={t("memberIdle")} />}
         onOpenProfile={onOpenProfile}
         onSwitchRole={onSwitchRole}

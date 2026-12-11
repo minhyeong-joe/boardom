@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { BrowserRouter, matchPath, Navigate, Outlet, Route, Routes, useLocation } from 'react-router'
 import { CODENAMES_GAME_ID } from '../../shared/codenames-room.mjs'
-import { CODENAMES_ROOM_PATH } from './games/codenames/playContext'
+import { CODENAMES_LOBBY_PATH, CODENAMES_ROOM_PATH } from './games/codenames/playContext'
 import { GameConnectionStatus } from './components/GameConnectionStatus'
 import { Toaster } from 'sonner'
 import { AuthError, authErrorMessage, getSession, logout } from './api/authApi'
@@ -13,8 +13,9 @@ import { DisplayNameSetup } from './pages/DisplayNameSetup'
 import { ProfileScreen } from './pages/ProfileScreen'
 import { translations } from './i18n/translations'
 import type { Language } from './i18n/translations'
-import { VALE_GAME_ID, VALE_ROOM_PATH } from './games/vale-of-eternity/playContext'
-import { SPLENDOR_GAME_ID, SPLENDOR_ROOM_PATH } from './games/splendor/playContext'
+import { VALE_GAME_ID, VALE_LOBBY_PATH, VALE_ROOM_PATH } from './games/vale-of-eternity/playContext'
+import { SPLENDOR_GAME_ID, SPLENDOR_LOBBY_PATH, SPLENDOR_ROOM_PATH } from './games/splendor/playContext'
+import { readRoomInvite } from './realtime/roomInvite'
 import { useRoomSession } from './realtime/useRoomSession'
 import { useRoomChatSound } from './realtime/useRoomChatSound'
 import './styles/App.css'
@@ -143,6 +144,17 @@ function AppShell() {
     }
   }
 
+  const signInScreen = <AuthScreen language={language} darkMode={darkMode} onSignedIn={onSignedIn} />
+  const displayNameScreen = user && !displayName ? (
+    <DisplayNameSetup
+      language={language} onComplete={setUser} onLogout={onLogout}
+      loggingOut={loggingOut} logoutError={logoutError}
+    />
+  ) : catalogRedirect
+  const followingInvite = [VALE_LOBBY_PATH, SPLENDOR_LOBBY_PATH, CODENAMES_LOBBY_PATH].some((path) =>
+    matchPath(path, location.pathname) !== null) && !!readRoomInvite(location.hash)
+  const gameRouteFallback = followingInvite ? (user ? displayNameScreen : signInScreen) : catalogRedirect
+
   return (
     <>
       <div className="app-shell">
@@ -177,15 +189,9 @@ function AppShell() {
             <Routes location={roomLocation ?? location}>
               <Route path="/" element={user
                 ? <Navigate to={home} replace />
-                : <AuthScreen language={language} darkMode={darkMode} onSignedIn={onSignedIn} />}
+                : signInScreen}
               />
-              <Route path="/setup-display-name" element={user && !displayName ? (
-                <DisplayNameSetup
-                  language={language} onComplete={setUser} onLogout={onLogout}
-                  loggingOut={loggingOut} logoutError={logoutError}
-                />
-              ) : <Navigate to={home} replace />}
-              />
+              <Route path="/setup-display-name" element={displayNameScreen} />
               <Route path="/catalog" element={displayName ? <GameCatalog language={language} activeUsersByGame={activeUsersByGame} /> : catalogRedirect} />
               {accountRoutes}
               <Route path="/catalog/:gameId" element={displayName ? <GameDetail language={language} activeUsersByGame={activeUsersByGame} /> : catalogRedirect} />
@@ -195,7 +201,7 @@ function AppShell() {
                 <Suspense fallback={<p role="status">{messages.loading}</p>}>
                   <ValePlay key={user.id} user={user} language={language} accountPageOpen={accountPageOpen} game={vale.game} />
                 </Suspense>
-              ) : catalogRedirect}>
+              ) : gameRouteFallback}>
                 <Route index element={<Navigate to="lobby" replace />} />
                 <Route path="lobby" element={<ValeLobby />} />
                 <Route path="game-room/:roomId" element={<ValeGameRoom accountPageOpen={accountPageOpen} chatActivity={vale.chatActivity} />} />
@@ -204,7 +210,7 @@ function AppShell() {
                 <Suspense fallback={<p role="status">{messages.loading}</p>}>
                   <SplendorPlay key={user.id} user={user} language={language} accountPageOpen={accountPageOpen} game={splendor.game} />
                 </Suspense>
-              ) : catalogRedirect}>
+              ) : gameRouteFallback}>
                 <Route index element={<Navigate to="lobby" replace />} />
                 <Route path="lobby" element={<SplendorLobby />} />
                 <Route path="game-room/:roomId" element={<SplendorRoom accountPageOpen={accountPageOpen} chatActivity={splendor.chatActivity} />} />
@@ -216,7 +222,7 @@ function AppShell() {
                     <Outlet context={{ socket: codenames.game.socket, connection: codenames.game.connection, language, user }} />
                   </Suspense>
                 </section>
-              ) : catalogRedirect}>
+              ) : gameRouteFallback}>
                 <Route index element={<Navigate to="lobby" replace />} />
                 <Route path="lobby" element={<CodenamesLobby />} />
                 <Route path="game-room/:roomId" element={<CodenamesWaitingRoom accountPageOpen={accountPageOpen} chatActivity={codenames.chatActivity} />} />

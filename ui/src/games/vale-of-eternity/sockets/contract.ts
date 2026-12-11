@@ -48,6 +48,7 @@ export interface RoomInfo extends LobbyRoom<FirstPlayerMode> {
 type RoomMember = RoomMemberIdentity & { username: string; isIdle?: boolean };
 
 export interface RoomDetail extends RoomInfo {
+    inviteToken?: string;
     reconnectGraceMs?: number;
     spectators?: RoomMember[];
     players: (RoomMember & { isConnected: boolean; isReady: boolean })[];

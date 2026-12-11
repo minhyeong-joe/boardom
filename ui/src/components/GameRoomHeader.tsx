@@ -1,32 +1,41 @@
-import type { ReactNode, Ref } from 'react'
+import { Settings2 } from 'lucide-react'
+import type { ReactNode } from 'react'
+import { desktopRoomActionClass, type RoomActions } from './RoomActionsMenu'
 
-export function GameRoomHeader({ headerRef, identity, resources, progress, actions, mobileActions }: {
-  headerRef?: Ref<HTMLElement>
+export function GameRoomHeader({ identity, spectators, resources, actions, progress }: {
   identity: ReactNode
-  resources: ReactNode
+  spectators?: ReactNode
+  resources: (actions: RoomActions) => ReactNode
+  actions: RoomActions
   progress: ReactNode
-  actions: ReactNode
-  mobileActions?: ReactNode
 }) {
   return (
     <>
-      <header
-        ref={headerRef}
-        className="room-ui relative z-30 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 border-b border-line/50 bg-paper/80 px-4 py-2.5 text-ink backdrop-blur-sm lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]"
-      >
-        <div className="col-start-1 row-start-2 min-w-0 lg:row-start-1">
-          {resources}
-        </div>
-        <div className="col-span-2 col-start-1 row-start-1 flex min-w-0 flex-wrap items-center justify-center gap-x-3 gap-y-1 lg:col-span-1 lg:col-start-2">
+      <header className="room-ui relative z-30 flex items-center justify-between gap-2 border-b border-line/50 bg-paper/90 px-3 py-2 text-ink backdrop-blur-sm sm:gap-4 sm:px-4">
+        <div className="flex min-w-0 items-center gap-1 sm:gap-3">
           {identity}
+          {actions.onSettings && (
+            <button type="button" aria-haspopup="dialog" className={desktopRoomActionClass}
+              disabled={actions.disabled} onClick={actions.onSettings}>
+              <Settings2 size={16} aria-hidden="true" />{actions.t('settings')}
+            </button>
+          )}
+          {spectators}
         </div>
-        <div className={`col-start-2 row-start-2 min-w-0 items-center justify-end gap-3 lg:col-start-3 lg:row-start-1 ${mobileActions ? 'hidden sm:flex' : 'flex'}`}>
-          {actions}
-        </div>
-        {mobileActions && <div className="col-start-2 row-start-2 justify-self-end sm:hidden">{mobileActions}</div>}
+        {resources(actions)}
       </header>
-      <div className="room-ui relative z-20 flex min-h-12 flex-wrap items-center justify-center gap-x-3 gap-y-2 border-b border-line/50 bg-paper/90 px-4 py-2 text-ink">
-        {progress}
+      <div className={`room-ui relative z-20 flex min-h-12 items-center border-b border-line/50 bg-paper/90 px-4 py-2 text-ink ${
+        actions.onEndEarly ? 'sm:grid sm:grid-cols-[1fr_minmax(0,5fr)_1fr] sm:gap-x-3' : ''
+      }`}>
+        <div className="flex w-full min-w-0 flex-wrap items-center justify-center gap-x-3 gap-y-2 sm:col-start-2">
+          {progress}
+        </div>
+        {actions.onEndEarly && (
+          <button type="button" aria-haspopup="dialog" className={`${desktopRoomActionClass} justify-self-end`}
+            disabled={actions.disabled || actions.endEarlyDisabled} onClick={actions.onEndEarly}>
+            {actions.t('endEarly')}
+          </button>
+        )}
       </div>
     </>
   )

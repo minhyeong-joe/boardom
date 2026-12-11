@@ -1,8 +1,6 @@
 import {
 	ArrowLeft,
 	Clock3,
-	LogOut,
-	Settings2,
 	Volume2,
 	VolumeX,
 } from "lucide-react";
@@ -24,7 +22,6 @@ import { PlayerProfileDialog } from "../../components/PlayerProfileDialog";
 import { RoomChat } from "../../components/RoomChat";
 import { RoomSpectators } from "../../components/RoomSpectators";
 import { RoomInfo } from "../../components/RoomInfo";
-import { RoomActionsMenu } from "../../components/RoomActionsMenu";
 import { RoomWaitingControls } from "../../components/RoomWaitingControls";
 import { RoomVoteDialog, VoteButtons, VoteCountdown } from "../../components/RoomVoteDialog";
 import {
@@ -463,6 +460,10 @@ export default function SplendorRoom({
 	const maxScore = room.maxScore ?? SPLENDOR_DEFAULT_MAX_SCORE;
 	const roomInfo = {
 		name: room.name,
+		language,
+		status: room.status,
+		currentPlayers: room.currentPlayers,
+		maxPlayers: room.maxPlayers,
 		host: members.find((member) => member.userId === room.hostUserId)?.displayName ?? room.hostUsername,
 		isPrivate: !room.isPublic,
 		settings: {
@@ -480,27 +481,32 @@ export default function SplendorRoom({
 		room.players.length < 2
 			? roomLabels.needPlayers
 			: roomLabels.waitingForReady;
-	const actionClass =
-		"inline-flex min-h-9 min-w-9 items-center justify-center gap-1.5 whitespace-nowrap border-0 bg-transparent p-0 text-sm text-muted hover:text-ink sm:min-w-0";
-
 	return (
 		<>
 			{syncError}
 			{!accountPageOpen && <GameRoomHeader
 				identity={
-					<>
-						<RoomInfo {...roomInfo} />
-						<RoomSpectators
-							spectators={room.allowSpectators ? room.spectators : undefined}
-							label={labels.spectators}
-							closeLabel={labels.close}
-							myPlayerId={user.id}
-							onOpenProfile={setProfileMemberId}
-							idleIndicator={<IdleIndicator label={translateRoom(language, "memberIdle")} />}
-						/>
-					</>
+					<RoomInfo {...roomInfo} invite={{ lobbyPath: SPLENDOR_LOBBY_PATH, roomId: room.id, token: room.inviteToken }} />
 				}
-				resources={<SplendorGameResources />}
+				spectators={
+					<RoomSpectators
+						spectators={room.allowSpectators ? room.spectators : undefined}
+						label={labels.spectators}
+						closeLabel={labels.close}
+						myPlayerId={user.id}
+						onOpenProfile={setProfileMemberId}
+						idleIndicator={<IdleIndicator label={translateRoom(language, "memberIdle")} />}
+					/>
+				}
+				resources={(actions) => <SplendorGameResources roomActions={actions} />}
+				actions={{
+					t,
+					disabled: !connected,
+					onSettings: isHost && waiting ? () => setEditing(true) : undefined,
+					onEndEarly: canEndEarly ? () => setEndEarlyPrompt(true) : undefined,
+					endEarlyDisabled: !canOpenEndEarly,
+					onLeave: () => setLeaveDestination(SPLENDOR_LOBBY_PATH),
+				}}
 				progress={
 					<>
 						<RoomWaitingControls
@@ -550,48 +556,6 @@ export default function SplendorRoom({
 							onClick={toggleSound}
 						>
 							{soundEnabled ? <Volume2 size={17} aria-hidden="true" /> : <VolumeX size={17} aria-hidden="true" />}
-						</button>
-					</>
-				}
-				mobileActions={
-					<RoomActionsMenu
-						info={roomInfo}
-						t={roomInfo.t}
-						disabled={!connected}
-						onSettings={isHost && waiting ? () => setEditing(true) : undefined}
-						onEndEarly={canOpenEndEarly ? () => setEndEarlyPrompt(true) : undefined}
-						onLeave={() => setLeaveDestination(SPLENDOR_LOBBY_PATH)}
-					/>
-				}
-				actions={
-					<>
-						{isHost && waiting && (
-							<button
-								type="button"
-								className={actionClass}
-								disabled={!connected}
-								aria-label={labels.roomSettings}
-								onClick={() => setEditing(true)}
-							>
-								<Settings2 size={16} aria-hidden="true" />
-								<span className="hidden sm:inline">{labels.settings}</span>
-							</button>
-						)}
-						{canEndEarly && (
-							<button type="button" className={actionClass} aria-haspopup="dialog"
-								disabled={!connected || !canOpenEndEarly} onClick={() => setEndEarlyPrompt(true)}>
-								{t("endEarly")}
-							</button>
-						)}
-						<button
-							type="button"
-							className={actionClass}
-							disabled={!connected}
-							aria-label={labels.leaveRoom}
-							onClick={() => setLeaveDestination(SPLENDOR_LOBBY_PATH)}
-						>
-							<LogOut size={16} aria-hidden="true" />
-							<span className="hidden sm:inline">{labels.leave}</span>
 						</button>
 					</>
 				}

@@ -27,7 +27,7 @@ export default function Lobby() {
 	const [createError, setCreateError] = useState("");
 	const connected = connection === "connected";
 	const command = useLobbyRoomCommand({
-		socket, connected, roomPath: VALE_ROOM_PATH, membershipId: membership?.id,
+		socket, connected, roomPath: VALE_ROOM_PATH, membershipId: membership?.id, language: lang,
 		timeoutMessage: t("roomRequestTimeout"),
 		roomError: (code, message) => code === "WRONG_PASSWORD" ? t("incorrectRoomPassword") : message,
 	});

@@ -2,7 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import type { Socket } from 'socket.io-client'
 import { toast } from 'sonner'
+import { translations, type Language } from '../i18n/translations'
 import { LobbyEvents, RoomEvents } from './roomEvents'
+import { readRoomInvite } from './roomInvite'
 import type { LobbyRoom } from './useRoomLobby'
 
 type LobbyCommand = typeof RoomEvents.CREATE | typeof RoomEvents.JOIN | typeof RoomEvents.RESUME
@@ -11,10 +13,10 @@ type RoomConflict = Pick<LobbyRoom, 'id' | 'name' | 'status' | 'currentPlayers' 
 type RoomResult =
   | { ok: true; roomDetail: LobbyRoom }
   | { ok: false; code: string; message: string; currentRoom?: RoomConflict }
-type RoomSwitch = { room: RoomConflict; event: RoomEntry; payload: object; onError?: (message: string) => void }
+type RoomSwitch = { room: RoomConflict; event: RoomEntry; payload: object; replace: boolean; onError?: (message: string) => void }
 
 export function useLobbyRoomCommand({
-  socket, connected, roomPath, membershipId, timeoutMessage, roomError,
+  socket, connected, roomPath, membershipId, timeoutMessage, roomError, language,
 }: {
   socket: Socket
   connected: boolean
@@ -22,14 +24,16 @@ export function useLobbyRoomCommand({
   membershipId?: string
   timeoutMessage: string
   roomError: (code: string, message: string) => string
+  language: Language
 }) {
   const navigate = useNavigate()
-  const { state } = useLocation()
+  const { hash, key, state } = useLocation()
   const [busy, setBusy] = useState(false)
   const [roomSwitch, setRoomSwitch] = useState<RoomSwitch | null>(null)
   const pending = useRef(false)
   const mounted = useRef(false)
   const attemptedResume = useRef(false)
+  const attemptedInvite = useRef<string | undefined>(undefined)
 
   useEffect(() => {
     mounted.current = true
@@ -54,10 +58,10 @@ export function useLobbyRoomCommand({
       if (result.ok) {
         void navigate(`${roomPath}/${result.roomDetail.id}`, { replace, state: { roomDetail: result.roomDetail } })
       } else if (event !== RoomEvents.RESUME && result.code === 'ALREADY_IN_ROOM' && result.currentRoom) {
-        setRoomSwitch({ room: result.currentRoom, event, payload, onError })
+        setRoomSwitch({ room: result.currentRoom, event, payload, replace, onError })
       } else {
         setRoomSwitch(null)
-        showError(roomError(result.code, result.message))
+        showError(result.code === 'INVALID_INVITE' ? translations[language].roomInvite.invalid : roomError(result.code, result.message))
       }
     } catch {
       if (!mounted.current) return
@@ -68,14 +72,25 @@ export function useLobbyRoomCommand({
       pending.current = false
       if (mounted.current) setBusy(false)
     }
-  }, [navigate, roomError, roomPath, socket, timeoutMessage])
+  }, [language, navigate, roomError, roomPath, socket, timeoutMessage])
 
   const roomToResume = typeof state?.roomToResume === 'string' ? state.roomToResume : membershipId
 
   useEffect(() => {
-    if (!roomToResume || !connected || state?.skipAutoResume || attemptedResume.current) return
-    void send(RoomEvents.RESUME, { roomId: roomToResume }, { replace: true })
-  }, [connected, roomToResume, send, state?.skipAutoResume])
+    if (!connected || busy) return
+    const invite = readRoomInvite(hash)
+    const roomId = invite?.roomId ?? roomToResume
+    if (!roomId) return
+
+    if (invite) {
+      if (attemptedInvite.current === key) return
+      attemptedInvite.current = key
+    } else if (state?.skipAutoResume || attemptedResume.current) {
+      return
+    }
+    const joining = invite && membershipId !== roomId
+    void send(joining ? RoomEvents.JOIN : RoomEvents.RESUME, joining ? invite : { roomId }, { replace: true })
+  }, [busy, connected, hash, key, membershipId, roomToResume, send, state?.skipAutoResume])
 
   const alreadyJoiningCurrentRoom = roomSwitch?.event === RoomEvents.JOIN &&
     roomPath === `/${roomSwitch.room.gameId}/game-room` &&
@@ -89,14 +104,14 @@ export function useLobbyRoomCommand({
       if (!roomSwitch || pending.current) return
       const { gameId, id } = roomSwitch.room
       if (roomPath === `/${gameId}/game-room`) {
-        void send(RoomEvents.RESUME, { roomId: id })
+        void send(RoomEvents.RESUME, { roomId: id }, { replace: roomSwitch.replace })
       } else {
-        void navigate(`/${gameId}/lobby`, { state: { roomToResume: id } })
+        void navigate(`/${gameId}/lobby`, { replace: roomSwitch.replace, state: { roomToResume: id } })
       }
     },
     confirmSwitch: roomSwitch && !alreadyJoiningCurrentRoom ? () => {
-      const { event, payload, onError, room } = roomSwitch
-      void send(event, payload, { onError, leaveRoom: room })
+      const { event, payload, replace, onError, room } = roomSwitch
+      void send(event, payload, { replace, onError, leaveRoom: room })
     } : undefined,
   }
 }

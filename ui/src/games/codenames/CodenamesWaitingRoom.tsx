@@ -208,6 +208,10 @@ export default function CodenamesWaitingRoom({ chatActivity, accountPageOpen }: 
         status={reviewing ? 'finished' : waiting ? 'waiting' : 'in-progress'}
         roomName={room.name}
         roomHost={room.hostUsername}
+        language={language}
+        currentPlayers={room.currentPlayers}
+        maxPlayers={room.maxPlayers}
+        invite={{ lobbyPath: CODENAMES_LOBBY_PATH, roomId: room.id, token: room.inviteToken }}
         isPrivate={room.isPrivate}
         isHost={isHost}
         isSpectator={isSpectator}
@@ -223,7 +227,7 @@ export default function CodenamesWaitingRoom({ chatActivity, accountPageOpen }: 
         startDisabledHint={issue ? codenamesRoomError(language, issue) : undefined}
         amIReady={player?.isReady}
         disabled={!ready || busy}
-        resources={<CodenamesResources />}
+        resources={(actions) => <CodenamesResources roomActions={actions} />}
         gameProgress={game ? <>
           <CodenamesGameStatus game={game} language={language} />
           {endEarly.waiting && <span role="status" className="text-xs text-muted">{translateRoom(language, 'voteWaiting')}</span>}

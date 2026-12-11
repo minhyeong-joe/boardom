@@ -2,21 +2,22 @@ import { BookOpen } from 'lucide-react'
 import type { ReactNode } from 'react'
 import type { Game } from '../data/games'
 import { translations, type Language } from '../i18n/translations'
-import { GameResourceBar, type GameResource } from './GameResourceBar'
+import { GameResourceBar } from './GameResourceBar'
+import type { RoomActions } from './RoomActionsMenu'
 
 export function BoardGameResources({
-  game, language, closeLabel, lobbyTitle, lobby, imagePosition, dialogClassName,
-  renderRulebook, extraResources = [],
+  game, language, closeLabel, lobbyTitle, lobby, roomActions, imagePosition, dialogClassName,
+  renderRulebook,
 }: {
   game: Game | undefined
   language: Language
   closeLabel: string
   lobbyTitle: string
   lobby: boolean
+  roomActions?: RoomActions
   imagePosition?: string
   dialogClassName?: string
   renderRulebook: (url: string) => ReactNode
-  extraResources?: GameResource[]
 }) {
   if (!game?.rulebook) return null
   const messages = translations[language]
@@ -24,6 +25,7 @@ export function BoardGameResources({
   return (
     <GameResourceBar
       closeLabel={closeLabel}
+      roomActions={roomActions}
       loadingLabel={messages.loading}
       dialogClassName={dialogClassName}
       lobby={lobby ? {
@@ -34,10 +36,7 @@ export function BoardGameResources({
         banner: game.banner,
         imagePosition,
       } : undefined}
-      resources={[
-        { id: 'rules', label: messages.howToPlay, icon: BookOpen, content: renderRulebook(game.rulebook.url) },
-        ...extraResources,
-      ]}
+      resource={{ label: messages.howToPlay, icon: BookOpen, content: renderRulebook(game.rulebook.url) }}
     />
   )
 }

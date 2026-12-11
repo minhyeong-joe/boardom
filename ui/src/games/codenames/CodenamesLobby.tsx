@@ -2,6 +2,7 @@ import { BookOpen } from 'lucide-react'
 import { lazy } from 'react'
 import { CODENAMES_FIRST_TURNS, CODENAMES_GAME_ID, CODENAMES_PLAYER_COUNTS } from '../../../../shared/codenames-room.mjs'
 import { GameResourceBar } from '../../components/GameResourceBar'
+import type { RoomActions } from '../../components/RoomActionsMenu'
 import { MultiplayerLobby } from '../../components/MultiplayerLobby'
 import { games } from '../../data/games'
 import { roomLobbyText } from '../../i18n/roomLobbyText'
@@ -13,13 +14,14 @@ const game = games.find(({ id }) => id === CODENAMES_GAME_ID)
 const RuleBook = lazy(() => import('./CodenamesHowToPlay')
   .then(({ CodenamesRuleBookContent }) => ({ default: CodenamesRuleBookContent })))
 
-export function CodenamesResources({ lobby = false }: { lobby?: boolean }) {
+export function CodenamesResources({ lobby = false, roomActions }: { lobby?: boolean; roomActions?: RoomActions }) {
   const { language } = useCodenamesPlay()
   const messages = translations[language]
   return (
     <GameResourceBar
       closeLabel={roomLobbyText[language].close}
       loadingLabel={messages.loading}
+      roomActions={roomActions}
       lobby={lobby && game ? {
         backTo: `/catalog/${game.id}`,
         backLabel: messages.backToGame,
@@ -27,7 +29,7 @@ export function CodenamesResources({ lobby = false }: { lobby?: boolean }) {
         gameTitle: game.title[language],
         banner: game.banner,
       } : undefined}
-      resources={[{ id: 'rules', label: messages.howToPlay, icon: BookOpen, content: <RuleBook language={language} /> }]}
+      resource={{ label: messages.howToPlay, icon: BookOpen, content: <RuleBook language={language} /> }}
     />
   )
 }

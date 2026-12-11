@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { MouseEvent } from 'react'
 import { ArrowRight, ChevronDown, DoorOpen, History, LogOut, Moon, Sun, UserRound } from 'lucide-react'
-import { Link, useLocation } from 'react-router'
+import { Link, matchPath, useLocation } from 'react-router'
 import type { authErrorMessage } from '../api/authApi'
 import { translations } from '../i18n/translations'
 import type { Language } from '../i18n/translations'
@@ -116,8 +116,9 @@ function AccountMenu({ language, displayName, avatarId, onLogout, loggingOut, lo
   )
 }
 
-export function SiteHeader({ home, currentRoom, displayName, darkMode, onToggleTheme, ...accountProps }: HeaderProps) {
+export function SiteHeader({ home, currentRoom: activeRoom, displayName, darkMode, onToggleTheme, ...accountProps }: HeaderProps) {
   const { pathname } = useLocation()
+  const currentRoom = activeRoom && !matchPath({ path: activeRoom.path, caseSensitive: true }, pathname) ? activeRoom : null
   const messages = translations[accountProps.language]
   const ThemeIcon = darkMode ? Sun : Moon
   const roomLabels = messages.currentRoom
@@ -163,16 +164,14 @@ export function SiteHeader({ home, currentRoom, displayName, darkMode, onToggleT
       ? 'grid grid-cols-[auto_minmax(0,1fr)] md:grid-cols-[minmax(0,1fr)_minmax(0,24rem)_minmax(0,1fr)]'
       : 'flex justify-between'}`}>
       <Link className="header-logo" to={home}><img src={logo} alt="Boardom" /></Link>
-      {currentRoom && (pathname === currentRoom.path ? (
-        <div className={roomClassName} role="group" aria-label={roomLabels.label}>{roomSummary}</div>
-      ) : (
+      {currentRoom && (
         <Link to={currentRoom.path} className={`${roomClassName} hover:border-positive focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-blue`}>
           {roomSummary}
           <span className="flex shrink-0 items-center gap-1 rounded-lg bg-action-green px-2 py-1.5 text-xs font-semibold text-white sm:px-3">
             {messages.backToRoom}<ArrowRight size={15} aria-hidden="true" />
           </span>
         </Link>
-      ))}
+      )}
       <div className="flex min-w-0 items-center justify-end gap-2">
         {displayName && <AccountMenu key={pathname} displayName={displayName} {...accountProps} />}
         <button

@@ -14,7 +14,7 @@ export function RoomSpectators({ spectators, label, closeLabel, myPlayerId, onOp
 }) {
   const [open, setOpen] = useState(false);
   const titleId = useId();
-  if (!spectators) return null;
+  if (!spectators?.length) return null;
 
   const count = (
     <>
@@ -24,10 +24,10 @@ export function RoomSpectators({ spectators, label, closeLabel, myPlayerId, onOp
   );
   const title = `${label}: ${spectators.length}`;
 
-  return spectators.length ? (
+  return (
     <>
       <button type="button" aria-label={title} aria-haspopup="dialog" onClick={() => setOpen(true)}
-        className="flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-sm text-muted hover:bg-raised">
+        className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg px-2 text-sm text-muted hover:bg-raised">
         {count}
       </button>
       {open && (
@@ -78,7 +78,5 @@ export function RoomSpectators({ spectators, label, closeLabel, myPlayerId, onOp
         </ModalDialog>
       )}
     </>
-  ) : (
-    <div role="group" aria-label={title} className="flex items-center gap-1.5 px-2 text-sm text-muted">{count}</div>
   );
 }

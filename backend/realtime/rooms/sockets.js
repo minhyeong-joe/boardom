@@ -103,17 +103,21 @@ export function registerRoomSockets(io, {
 
 			const { gameId: currentGameId, room, namespace } = membership;
 			const confirmation = payload?.leaveRoom;
-			const joiningCurrentRoom = handler === handleRoomJoin && gameId === currentGameId && payload?.roomId === room.id;
-			if (!joiningCurrentRoom && confirmation?.gameId === currentGameId && confirmation?.roomId === room.id) {
-				const error = handler === handleRoomJoin ? validateRoomJoin(payload) : undefined;
-				if (!error) {
-					return Promise.resolve(namespace.leave(room, userId, socket)).then(() => {
-						if (socket.connected) return join();
-					});
+			const confirmedDeparture = confirmation?.gameId === currentGameId && confirmation?.roomId === room.id;
+			const joining = handler === handleRoomJoin;
+			const joiningCurrentRoom = joining && gameId === currentGameId && payload?.roomId === room.id;
+			if (joining && !joiningCurrentRoom && (confirmedDeparture || payload?.inviteToken !== undefined)) {
+				const error = validateRoomJoin(payload);
+				if (error) {
+					if (typeof acknowledge === "function") acknowledge({ ok: false, ...error });
+					else socket.emit(RoomEvents.ERROR, error);
+					return;
 				}
-				if (typeof acknowledge === "function") acknowledge({ ok: false, ...error });
-				else socket.emit(RoomEvents.ERROR, error);
-				return;
+			}
+			if (confirmedDeparture && !joiningCurrentRoom) {
+				return Promise.resolve(namespace.leave(room, userId, socket)).then(() => {
+					if (socket.connected) return join();
+				});
 			}
 			const error = {
 				code: "ALREADY_IN_ROOM",

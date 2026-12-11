@@ -1208,6 +1208,7 @@ function GameRoom({
 				onStartGame={handleStartGame}
 				roomName={roomInfo?.name ?? ""}
 				roomHost={roomHostName}
+				invite={{ lobbyPath: VALE_LOBBY_PATH, roomId: roomInfo.id, token: roomInfo.inviteToken }}
 				isPrivate={roomInfo?.isPrivate ?? false}
 				isHost={isHost}
 				isSpectator={isSpectator}

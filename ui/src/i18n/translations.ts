@@ -93,6 +93,12 @@ const english = {
   noPublicUsername: 'No public username',
   back: 'Back',
   backToRoom: 'Back to room',
+  roomInvite: {
+    label: 'Invite link',
+    copied: 'Invite link copied.',
+    copyFailed: 'Could not copy the invite link.',
+    invalid: 'This invite link is invalid or the room has closed.',
+  },
   currentRoom: {
     label: 'Current room',
     alreadyInRoom: 'You’re already in a room',
@@ -248,6 +254,12 @@ const korean: typeof english = {
   noPublicUsername: '공개 사용자 이름 없음',
   back: '뒤로',
   backToRoom: '방으로 돌아가기',
+  roomInvite: {
+    label: '초대 링크',
+    copied: '초대 링크를 복사했습니다.',
+    copyFailed: '초대 링크를 복사하지 못했습니다.',
+    invalid: '유효하지 않은 초대 링크이거나 이미 닫힌 방입니다.',
+  },
   currentRoom: {
     label: '현재 방',
     alreadyInRoom: '이미 참가 중인 방이 있습니다',

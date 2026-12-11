@@ -47,6 +47,7 @@ export function createRoomStore({
 		const id = randomUUID();
 		const room = {
 			id,
+			inviteToken: randomUUID(),
 			name,
 			hostSocketId,
 			hostUserId: userId,
@@ -222,6 +223,7 @@ export function createRoomStore({
 	function toRoomDetail(room) {
 		return {
 			...toRoomInfo(room),
+			inviteToken: room.inviteToken,
 			reconnectGraceMs: RECONNECT_GRACE_MS,
 			...detailSettings(room),
 			spectators: room.spectators.map(toRoomMember),

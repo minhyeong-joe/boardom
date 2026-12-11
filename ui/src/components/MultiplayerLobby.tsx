@@ -39,7 +39,7 @@ export function MultiplayerLobby<Mode extends string>({
   const [error, setError] = useState('')
   const connected = connection === 'connected'
   const command = useLobbyRoomCommand({
-    socket, connected, roomPath, membershipId: membership?.id, timeoutMessage: labels.roomRequestTimeout, roomError,
+    socket, connected, roomPath, membershipId: membership?.id, timeoutMessage: labels.roomRequestTimeout, roomError, language,
   })
   const { busy, send } = command
 
