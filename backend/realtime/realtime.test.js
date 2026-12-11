@@ -960,7 +960,7 @@ test('Splendor End Early vote resets the room without saving history', { timeout
   assert.deepEqual(saved, [])
 })
 
-test('Splendor kick votes require three seated players and agreement from everyone except the target', { timeout: 8_000 }, async (t) => {
+test('Splendor kick votes are limited to the waiting room and require unanimous agreement', { timeout: 8_000 }, async (t) => {
   const saved = []
   const { open, host, guest, roomId, join, start, state } = await splendorSocketRoom(t, {
     settings: { maxPlayers: 3 },
@@ -975,7 +975,27 @@ test('Splendor kick votes require three seated players and agreement from everyo
   const ready = receive(host, RoomEvents.UPDATED)
   third.emit(RoomEvents.READY)
   await ready
+
+  const lobbyBallot = receive(third, RoomEvents.VOTE_STATE)
+  assert.equal((await request(host, RoomEvents.VOTE_START, kick)).ok, true)
+  const { vote: lobbyVote } = await lobbyBallot
+  const cancelled = receive(third, RoomEvents.VOTE_STATE)
   await start()
+  assert.deepEqual(await cancelled, { roomId, vote: null })
+  assert.deepEqual(await request(third, RoomEvents.VOTE_CAST, { roomId, voteId: lobbyVote.id, yes: true }), unavailable)
+  assert.deepEqual(await request(host, RoomEvents.VOTE_START, kick), unavailable)
+  assert.equal((await state(host)).phase, 'action')
+
+  const endBallot = receive(guest, RoomEvents.VOTE_STATE)
+  assert.equal((await request(host, RoomEvents.VOTE_START, { roomId, kind: 'end-early' })).ok, true)
+  const { vote: endVote } = await endBallot
+  const endCast = { roomId, voteId: endVote.id, yes: true }
+  assert.equal((await request(guest, RoomEvents.VOTE_CAST, endCast)).ok, true)
+  const ended = receive(host, SplendorGameEvents.ENDED)
+  const reopened = receive(host, RoomEvents.UPDATED)
+  assert.equal((await request(third, RoomEvents.VOTE_CAST, endCast)).ok, true)
+  assert.equal((await ended).reason, 'ended_early')
+  assert.equal((await reopened).roomDetail.status, 'waiting')
 
   const ballot = receive(third, RoomEvents.VOTE_STATE)
   assert.equal((await request(host, RoomEvents.VOTE_START, kick)).ok, true)
@@ -983,16 +1003,14 @@ test('Splendor kick votes require three seated players and agreement from everyo
   assert.equal(vote.kind, 'kick')
   assert.equal(vote.targetName, 'socket-guest')
   assert.equal(vote.hasVoted, false)
-  assert.equal((await state(host)).phase, 'action')
+  assert.equal(await state(host), null)
   const cast = { roomId, voteId: vote.id, yes: true }
   assert.deepEqual(await request(guest, RoomEvents.VOTE_CAST, cast), unavailable)
 
   const kicked = receive(guest, RoomEvents.KICKED)
-  const ended = receive(host, SplendorGameEvents.ENDED)
   const waiting = receive(host, RoomEvents.LEFT)
   assert.equal((await request(third, RoomEvents.VOTE_CAST, cast)).ok, true)
   assert.deepEqual(await kicked, { roomId })
-  assert.equal((await ended).reason, 'ended_early')
   const { roomDetail } = await waiting
   assert.equal(roomDetail.status, 'waiting')
   assert.deepEqual(roomDetail.players.map(({ userId }) => userId), ['socket-host', 'socket-third'])

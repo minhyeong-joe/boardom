@@ -1009,6 +1009,8 @@ function GameRoom({
 		(player) => player.userId === myPlayerId,
 	);
 	const canKickVote =
+		roomInfo.status === "waiting" &&
+		gameStatus === "waiting" &&
 		canVote &&
 		roomInfo.players.length >= MIN_PLAYERS_FOR_KICK_VOTE &&
 		roomInfo.players.some((player) => player.userId === profileMember?.userId);
@@ -1020,12 +1022,7 @@ function GameRoom({
 	const voteTitle = t(roomVote?.kind === "kick" ? "kickVote" : "endEarly");
 	const voteDescription =
 		roomVote?.kind === "kick"
-			? t(
-					gameStatus === "in-progress"
-						? "kickVoteInGameQuestion"
-						: "kickVoteQuestion",
-					{ name: roomVote.targetName ?? t("aPlayer") },
-				)
+			? t("kickVoteQuestion", { name: roomVote.targetName ?? t("aPlayer") })
 			: t("endEarlyQuestion");
 	const canChooseView = isSpectator && gameStatus === "in-progress";
 	const displayedPlayerId = isSpectator
