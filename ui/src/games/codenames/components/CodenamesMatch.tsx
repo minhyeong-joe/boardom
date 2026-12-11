@@ -6,6 +6,7 @@ import {
 import { CODENAMES_TEAMS, type CodenamesTeam } from '../../../../../shared/codenames-room.mjs'
 import { GamePieceDetailsDialog } from '../../../components/GamePieceDetailsDialog'
 import { MemberAvatar } from '../../../components/MemberAvatar'
+import { useTouchInspection } from '../../../components/useTouchInspection'
 import { translateRoom } from '../../../i18n/roomText'
 import type { Language } from '../../../i18n/translations'
 import { codenamesPlayText, codenamesText, codenamesWaitingText } from '../i18n'
@@ -152,7 +153,8 @@ export function CodenamesMatch({ game, language, userId, disabled, sound, onActi
   const { teams } = codenamesWaitingText[language]
   const [inspection, setInspection] = useState<{ matchId: string; tileId: string }>()
   const [showWords, setShowWords] = useState(false)
-  const inspectedTile = inspection?.matchId === game.matchId
+  const touchInspection = useTouchInspection()
+  const inspectedTile = touchInspection && inspection?.matchId === game.matchId
     ? game.tiles.find((tile) => tile.id === inspection.tileId)
     : undefined
   const inspectedVoters = inspectedTile ? game.players.filter((member) =>
@@ -222,7 +224,7 @@ export function CodenamesMatch({ game, language, userId, disabled, sound, onActi
                 selected={isPending || isLatestReveal || (isVoting && vote?.choice?.type === 'tile' && vote.choice.tileId === tile.id)}
                 disabled={canVoteForTile && disabled}
                 onSelect={canVoteForTile ? () => select({ type: 'tile', tileId: tile.id }) : undefined}
-                onInspect={canVoteForTile ? undefined : () => inspect(tile.id)}
+                onInspect={touchInspection && !canVoteForTile ? () => inspect(tile.id) : undefined}
               >
                 {markers.length > 0 && <span className="absolute inset-x-[8%] top-[7%] flex justify-end gap-px [container-type:inline-size]">
                   {markers.map((marker) => {
@@ -256,7 +258,7 @@ export function CodenamesMatch({ game, language, userId, disabled, sound, onActi
           </p>}
           {isVoting && <>
             {(!canEndTurn || !vote || vote.confirmed) && <p className="m-0 text-sm font-semibold">{vote && !vote.confirmed ? labels.selectWord : labels.waitVotes}</p>}
-            {selectedTile && (
+            {touchInspection && selectedTile && (
               <button type="button" aria-haspopup="dialog" onClick={() => inspect(selectedTile.id)}
                 className="flex min-h-11 w-fit max-w-full cursor-pointer items-center gap-2 rounded-lg border border-info-line bg-info-surface px-3 text-start text-sm font-semibold text-info hover:underline">
                 <span className="min-w-0 wrap-anywhere">{labels.selectedWord(selectedTile.word)}</span>

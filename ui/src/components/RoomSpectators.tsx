@@ -3,6 +3,7 @@ import { useId, useState, type ReactNode } from "react";
 import type { RoomMemberIdentity } from "../../../shared/room-member";
 import { ModalDialog } from "./ModalDialog";
 import { MemberAvatar } from "./MemberAvatar";
+import { useTouchInspection } from "./useTouchInspection";
 
 export function RoomSpectators({ spectators, label, closeLabel, myPlayerId, onOpenProfile, idleIndicator }: {
   spectators?: (RoomMemberIdentity & { isIdle?: boolean })[];
@@ -14,6 +15,7 @@ export function RoomSpectators({ spectators, label, closeLabel, myPlayerId, onOp
 }) {
   const [open, setOpen] = useState(false);
   const titleId = useId();
+  const touchInspection = useTouchInspection();
   if (!spectators?.length) return null;
 
   const count = (
@@ -23,6 +25,43 @@ export function RoomSpectators({ spectators, label, closeLabel, myPlayerId, onOp
     </>
   );
   const title = `${label}: ${spectators.length}`;
+  const entries = spectators.map((viewer) => (
+    <li key={viewer.userId} className="flex items-center gap-2 px-1 py-0.5 wrap-anywhere">
+      {viewer.userId === myPlayerId ? (
+        <>
+          <MemberAvatar avatarId={viewer.avatarId} size={20} />
+          {viewer.displayName}
+        </>
+      ) : (
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          onClick={() => {
+            setOpen(false);
+            onOpenProfile(viewer.userId);
+          }}
+          className={`${touchInspection ? 'min-h-11' : 'py-1'} flex cursor-pointer items-center gap-2 rounded text-left hover:underline`}
+        >
+          <MemberAvatar avatarId={viewer.avatarId} size={20} />
+          {viewer.displayName}
+        </button>
+      )}
+      {viewer.isIdle && idleIndicator}
+    </li>
+  ));
+
+  if (!touchInspection) {
+    return (
+      <div className="group/spectators relative z-50 shrink-0 text-sm text-muted">
+        <div role="group" aria-label={title} tabIndex={0} className="flex items-center gap-1.5 rounded px-2 py-1">
+          {count}
+        </div>
+        <ul aria-label={label} className="absolute start-0 top-full m-0 hidden max-h-48 w-max max-w-56 list-none overflow-y-auto rounded border border-line bg-paper p-2 shadow-lg group-hover/spectators:block group-focus-within/spectators:block">
+          {entries}
+        </ul>
+      </div>
+    );
+  }
 
   return (
     <>
@@ -40,41 +79,7 @@ export function RoomSpectators({ spectators, label, closeLabel, myPlayerId, onOp
               <X size={18} aria-hidden="true" />
             </button>
           </div>
-          <ul className="space-y-1">
-            {spectators.map((viewer) => (
-              <li
-                key={viewer.userId}
-                className="flex items-center gap-2 px-1 py-0.5 wrap-anywhere"
-              >
-                {viewer.userId === myPlayerId ? (
-                  <>
-                    <MemberAvatar
-                      avatarId={viewer.avatarId}
-                      size={20}
-                    />
-                    {viewer.displayName}
-                  </>
-                ) : (
-                  <button
-                    type="button"
-                    aria-haspopup="dialog"
-                    onClick={() => {
-                      setOpen(false);
-                      onOpenProfile(viewer.userId);
-                    }}
-                    className="flex min-h-11 cursor-pointer items-center gap-2 rounded text-left hover:underline"
-                  >
-                    <MemberAvatar
-                      avatarId={viewer.avatarId}
-                      size={20}
-                    />
-                    {viewer.displayName}
-                  </button>
-                )}
-                {viewer.isIdle && idleIndicator}
-              </li>
-            ))}
-          </ul>
+          <ul className="space-y-1">{entries}</ul>
         </ModalDialog>
       )}
     </>

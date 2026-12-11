@@ -1,4 +1,5 @@
 import { GamePieceDetailsDialog } from '../../../components/GamePieceDetailsDialog'
+import { useTouchInspection } from '../../../components/useTouchInspection'
 import { translateRoom } from '../../../i18n/roomText'
 import type { Language } from '../../../i18n/translations'
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
@@ -14,18 +15,22 @@ export function AssetDetails({ children, language, label, details, size = 'regul
   motionKey?: string
 }) {
   const id = useId()
-  const trigger = useRef<HTMLButtonElement>(null)
+  const trigger = useRef<HTMLDivElement>(null)
   const panel = useRef<HTMLDivElement>(null)
   const [openBy, setOpenBy] = useState<'hover' | 'focus' | null>(null)
   const [detailsOpen, setDetailsOpen] = useState(false)
-  const open = openBy !== null && !detailsOpen
+  const touchInspection = useTouchInspection()
+  const tapToInspect = touchInspection && !onActivate
+  const Trigger = onActivate || tapToInspect ? 'button' : 'span'
+  const showDialog = tapToInspect && detailsOpen
+  const open = openBy !== null && !showDialog
 
   useLayoutEffect(() => {
-    const button = trigger.current
+    const anchorElement = trigger.current
     const tooltip = panel.current
-    if (!open || !button || !tooltip) return
+    if (!open || !anchorElement || !tooltip) return
     const position = () => {
-      const anchor = button.getBoundingClientRect()
+      const anchor = anchorElement.getBoundingClientRect()
       const { width, height } = tooltip.getBoundingClientRect()
       const margin = 8
       const placeAbove = anchor.bottom + height > window.innerHeight - margin &&
@@ -38,7 +43,7 @@ export function AssetDetails({ children, language, label, details, size = 'regul
     tooltip.showPopover()
     position()
     const observer = new ResizeObserver(position)
-    observer.observe(button)
+    observer.observe(anchorElement)
     observer.observe(tooltip)
     window.addEventListener('scroll', position, true)
     window.addEventListener('resize', position)
@@ -63,18 +68,16 @@ export function AssetDetails({ children, language, label, details, size = 'regul
   }, [open])
 
   return (
-    <div className={`inline-flex min-w-0 shrink-0 ${wrapperClassName}`} data-splendor-motion={motionKey}>
-      <button
-        ref={trigger}
-        type="button"
-        className={`inline-flex w-full min-w-0 rounded-lg border-0 bg-transparent p-0 text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-blue ${onActivate ? 'cursor-pointer' : 'cursor-help'}`}
+    <div ref={trigger} className={`inline-flex min-w-0 shrink-0 ${wrapperClassName}`} data-splendor-motion={motionKey}>
+      <Trigger
+        type={Trigger === 'button' ? 'button' : undefined}
+        role={Trigger === 'span' ? 'img' : undefined}
+        tabIndex={Trigger === 'span' ? 0 : undefined}
+        className={`inline-flex w-full min-w-0 rounded-lg border-0 bg-transparent p-0 text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-blue ${Trigger === 'button' ? 'cursor-pointer' : 'cursor-help'}`}
         aria-label={label}
         aria-describedby={details ? id : undefined}
-        aria-haspopup="dialog"
+        aria-haspopup={Trigger === 'button' ? 'dialog' : undefined}
         onPointerEnter={(event) => {
-          if (event.pointerType !== 'touch') setOpenBy('hover')
-        }}
-        onPointerDown={(event) => {
           if (event.pointerType !== 'touch') setOpenBy('hover')
         }}
         onPointerLeave={() => setOpenBy((current) => current === 'hover' ? null : current)}
@@ -82,14 +85,14 @@ export function AssetDetails({ children, language, label, details, size = 'regul
           if (event.currentTarget.matches(':focus-visible')) setOpenBy('focus')
         }}
         onBlur={() => setOpenBy((current) => current === 'focus' ? null : current)}
-        onClick={() => {
+        onClick={Trigger === 'button' ? () => {
           setOpenBy(null)
           if (onActivate) onActivate()
           else setDetailsOpen(true)
-        }}
+        } : undefined}
       >
         {children}
-      </button>
+      </Trigger>
       <div
         ref={panel}
         id={id}
@@ -104,7 +107,7 @@ export function AssetDetails({ children, language, label, details, size = 'regul
         <strong>{label}</strong>
         {details}
       </div>
-      {detailsOpen && (
+      {showDialog && (
         <GamePieceDetailsDialog title={label} closeLabel={translateRoom(language, 'close')} onClose={() => setDetailsOpen(false)}>
           {details}
         </GamePieceDetailsDialog>
