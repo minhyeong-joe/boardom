@@ -7,7 +7,7 @@ import { Toaster } from 'sonner'
 import { AuthError, authErrorMessage, getSession, logout } from './api/authApi'
 import type { SessionUser } from './api/authApi'
 import { AuthScreen } from './pages/AuthScreen'
-import { GameCatalog, GameDetail } from './pages/GameCatalog'
+import { GameCatalog } from './pages/GameCatalog'
 import { SiteHeader } from './components/SiteHeader'
 import { DisplayNameSetup } from './pages/DisplayNameSetup'
 import { ProfileScreen } from './pages/ProfileScreen'
@@ -50,10 +50,9 @@ function AppShell() {
   const accountId = displayName ? user?.id : undefined
   const roomChatSound = useRoomChatSound()
   const onCatalog = matchPath('/catalog', location.pathname) !== null
-  const catalogGameId = matchPath('/catalog/:gameId', location.pathname)?.params.gameId
-  const vale = useRoomSession(VALE_GAME_ID, VALE_ROOM_PATH, accountId, location.pathname, roomChatSound, onCatalog || catalogGameId === VALE_GAME_ID)
-  const splendor = useRoomSession(SPLENDOR_GAME_ID, SPLENDOR_ROOM_PATH, accountId, location.pathname, roomChatSound, onCatalog || catalogGameId === SPLENDOR_GAME_ID)
-  const codenames = useRoomSession(CODENAMES_GAME_ID, CODENAMES_ROOM_PATH, accountId, location.pathname, roomChatSound, onCatalog || catalogGameId === CODENAMES_GAME_ID)
+  const vale = useRoomSession(VALE_GAME_ID, VALE_ROOM_PATH, accountId, location.pathname, roomChatSound, onCatalog)
+  const splendor = useRoomSession(SPLENDOR_GAME_ID, SPLENDOR_ROOM_PATH, accountId, location.pathname, roomChatSound, onCatalog)
+  const codenames = useRoomSession(CODENAMES_GAME_ID, CODENAMES_ROOM_PATH, accountId, location.pathname, roomChatSound, onCatalog)
   const activeUsersByGame = {
     [VALE_GAME_ID]: vale.activeUsers,
     [SPLENDOR_GAME_ID]: splendor.activeUsers,
@@ -200,9 +199,6 @@ function AppShell() {
               <Route path="/setup-display-name" element={displayNameScreen} />
               <Route path="/catalog" element={displayName ? <GameCatalog language={language} activeUsersByGame={activeUsersByGame} /> : catalogRedirect} />
               {accountRoutes}
-              <Route path="/catalog/:gameId" element={displayName ? <GameDetail language={language} activeUsersByGame={activeUsersByGame} /> : catalogRedirect} />
-              <Route path="/catalog/:gameId/rules" element={displayName ? <GameDetail language={language} view="rules" /> : catalogRedirect} />
-              <Route path="/catalog/:gameId/room" element={displayName ? <GameDetail language={language} view="room" /> : catalogRedirect} />
               <Route path="/vale-of-eternity" element={user && displayName ? (
                 <Suspense fallback={<p role="status">{messages.loading}</p>}>
                   <ValePlay key={user.id} user={user} language={language} accountPageOpen={accountPageOpen} game={vale.game} />

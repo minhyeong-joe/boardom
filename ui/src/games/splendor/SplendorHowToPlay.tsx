@@ -1,6 +1,5 @@
 import { ArrowUpRight } from "lucide-react";
 import { SPLENDOR_GEMS } from "../../../../shared/splendor-room.mjs";
-import { HowToPlayBanner } from "../../components/HowToPlayBanner";
 import { translations, type Language } from "../../i18n/translations";
 import { AssetDetails } from "./components/AssetDetails";
 import { Card } from "./components/Card";
@@ -72,32 +71,6 @@ function GemAmount({
 				className={`${imageSize} object-contain`}
 			/>
 		</span>
-	);
-}
-
-export default function SplendorHowToPlay({
-	language,
-	title,
-	banner,
-	rulebookUrl,
-}: {
-	language: Language;
-	title: string;
-	banner?: string;
-	rulebookUrl: string;
-}) {
-	return (
-		<article className="mt-5 min-w-0 text-ink">
-			<HowToPlayBanner
-				language={language}
-				title={title}
-				banner={banner}
-				imagePosition="object-bottom sm:object-[center_67%]"
-			/>
-			<div className="mt-3 rounded-2xl border border-line bg-paper px-4 sm:px-8">
-				<SplendorRuleBookContent language={language} rulebookUrl={rulebookUrl} />
-			</div>
-		</article>
 	);
 }
 

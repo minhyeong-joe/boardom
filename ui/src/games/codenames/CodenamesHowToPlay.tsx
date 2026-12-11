@@ -1,6 +1,5 @@
 import { ArrowUpRight } from "lucide-react";
 import { useState } from "react";
-import { HowToPlayBanner } from "../../components/HowToPlayBanner";
 import { translations, type Language } from "../../i18n/translations";
 import { WordCard, WordCardGrid, type CardIdentity } from "./components/WordCard";
 import { codenamesRules, codenamesText } from "./i18n";
@@ -16,25 +15,6 @@ const keyIdentities = [
 const revealCards = [0, 2, 3, 4] as const;
 const sectionClass = "scroll-mt-6 border-t border-line py-7 [&_p]:mt-2 [&_p]:mb-0";
 const headingClass = "m-0 mb-3 text-xl font-bold text-ink sm:text-2xl";
-
-export default function CodenamesHowToPlay({
-	language,
-	title,
-	banner,
-}: {
-	language: Language;
-	title: string;
-	banner?: string;
-}) {
-	return (
-		<article className="mt-5 min-w-0 text-ink">
-			<HowToPlayBanner language={language} title={title} banner={banner} />
-			<div className="mt-3 rounded-2xl border border-line bg-paper px-4 sm:px-8">
-				<CodenamesRuleBookContent language={language} />
-			</div>
-		</article>
-	);
-}
 
 export function CodenamesRuleBookContent({ language }: { language: Language }) {
 	const rules = codenamesRules[language];

@@ -23,8 +23,8 @@ export function CodenamesResources({ lobby = false, roomActions }: { lobby?: boo
       loadingLabel={messages.loading}
       roomActions={roomActions}
       lobby={lobby && game ? {
-        backTo: `/catalog/${game.id}`,
-        backLabel: messages.backToGame,
+        backTo: '/catalog',
+        backLabel: messages.backToCatalog,
         lobbyTitle: roomLobbyText[language].lobby,
         gameTitle: game.title[language],
         banner: game.banner,

@@ -77,7 +77,6 @@ export function GameResourceBar({ resource, closeLabel, loadingLabel, lobby, roo
       </nav>}
       {lobby && (
         <GameBanner
-          variant="lobby"
           title={lobby.gameTitle}
           heading={lobby.lobbyTitle}
           banner={lobby.banner}

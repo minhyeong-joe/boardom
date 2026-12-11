@@ -29,8 +29,8 @@ export function BoardGameResources({
       loadingLabel={messages.loading}
       dialogClassName={dialogClassName}
       lobby={lobby ? {
-        backTo: `/catalog/${game.id}`,
-        backLabel: messages.backToGame,
+        backTo: '/catalog',
+        backLabel: messages.backToCatalog,
         gameTitle: game.title[language],
         lobbyTitle,
         banner: game.banner,
