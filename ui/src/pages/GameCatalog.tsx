@@ -41,13 +41,24 @@ function range(min: number, max: number) {
 
 type ActiveUsersByGame = Partial<Record<string, number>>;
 
-function ActiveUsers({ count, language, compact = false }: {
+const lobbyPaths: Partial<Record<string, string>> = {
+	[VALE_GAME_ID]: VALE_LOBBY_PATH,
+	[SPLENDOR_GAME_ID]: SPLENDOR_LOBBY_PATH,
+	[CODENAMES_GAME_ID]: CODENAMES_LOBBY_PATH,
+};
+
+function GameStatus({ gameId, count = 0, language, compact = false }: {
+	gameId: string;
 	count: number | undefined;
 	language: Language;
 	compact?: boolean;
 }) {
-	if (count === undefined) return null;
-	const label = translations[language].activeUsers(count);
+	const messages = translations[language];
+	if (!lobbyPaths[gameId]) {
+		return <span className="text-sm font-semibold text-muted">{messages.comingSoon}</span>;
+	}
+
+	const label = messages.activeUsers(count);
 	const color = count > 0 ? "text-positive" : "text-muted";
 	const dot = count > 0 ? "bg-positive" : "bg-muted";
 	return (
@@ -203,7 +214,7 @@ export function GameCatalog({ language, activeUsersByGame }: {
 								<div className="p-4">
 									<div className="mb-3 grid justify-items-start gap-1">
 										<h2>{game.title[language]}</h2>
-										<ActiveUsers count={activeUsersByGame[game.id]} language={language} compact />
+										<GameStatus gameId={game.id} count={activeUsersByGame[game.id]} language={language} compact />
 									</div>
 									<GameMetadata game={game} language={language} />
 								</div>
@@ -250,15 +261,7 @@ export function GameDetail({
 	}
 
 	const title = game.title[language];
-	const activeUsers = activeUsersByGame?.[game.id];
-	const lobbyPath =
-		game.id === VALE_GAME_ID
-			? VALE_LOBBY_PATH
-			: game.id === SPLENDOR_GAME_ID
-				? SPLENDOR_LOBBY_PATH
-				: game.id === CODENAMES_GAME_ID
-					? CODENAMES_LOBBY_PATH
-					: undefined;
+	const lobbyPath = lobbyPaths[game.id];
 	if (view === "room" && lobbyPath) {
 		return <Navigate to={lobbyPath} replace />;
 	}
@@ -362,11 +365,9 @@ export function GameDetail({
 					<h1>{title}</h1>
 					<GameMetadata game={game} language={language} />
 					<p className="game-description">{game.description[language]}</p>
-					{activeUsers !== undefined && (
-						<p className="mt-0 mb-2">
-							<ActiveUsers count={activeUsers} language={language} />
-						</p>
-					)}
+					<p className="mt-0 mb-2">
+						<GameStatus gameId={game.id} count={activeUsersByGame?.[game.id]} language={language} />
+					</p>
 					{(game.rulebook || lobbyPath) && (
 						<div className="game-actions">
 							<Link
