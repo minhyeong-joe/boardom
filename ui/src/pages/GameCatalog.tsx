@@ -135,6 +135,16 @@ function CatalogGameCard({ game, language, activeUsers, onInspect }: {
 	const titleId = useId();
 	const descriptionId = `${titleId}-description`;
 	const title = game.title[language];
+	const titleContent = (
+		<>
+			<span>{title}</span>
+			{game.id === SECRET_HITLER_GAME_ID && (
+				<span className="rounded-full border border-warning-line bg-warning-surface px-2 py-0.5 text-xs leading-tight font-semibold whitespace-nowrap text-warning">
+					{translations[language].betaTest}
+				</span>
+			)}
+		</>
+	);
 	const destination = lobbyPaths[game.id];
 	const summary = (
 		<>
@@ -143,7 +153,7 @@ function CatalogGameCard({ game, language, activeUsers, onInspect }: {
 			</div>
 			<div className="p-4">
 				<div className="mb-3 grid justify-items-start gap-1">
-					<h2 id={titleId}>{title}</h2>
+					<h2 id={titleId} className="flex flex-wrap items-center gap-x-2 gap-y-1">{titleContent}</h2>
 					<GameStatus gameId={game.id} count={activeUsers} language={language} compact />
 				</div>
 				<GameMetadata game={game} language={language} />
@@ -164,7 +174,7 @@ function CatalogGameCard({ game, language, activeUsers, onInspect }: {
 		<>
 			{summary}
 			<div className="game-card-preview">
-				<p className="m-0 text-base font-bold">{title}</p>
+				<p className="m-0 flex flex-wrap items-center gap-x-2 gap-y-1 text-base font-bold">{titleContent}</p>
 				<CatalogGameDetails game={game} language={language} descriptionId={descriptionId} />
 			</div>
 		</>
