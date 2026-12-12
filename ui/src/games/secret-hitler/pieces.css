@@ -13,6 +13,9 @@
 .sh-card-back-ballot { aspect-ratio: 730 / 539; background: #5c3329; }
 .sh-card-back svg { width: 42%; height: auto; }
 
+.sh-inspect { width: 100%; }
+.sh-inspect img { display: block; width: 100%; }
+
 .sh-placard {
   display: inline-block;
   padding: .25em .65em;
@@ -68,6 +71,8 @@
   filter: drop-shadow(0 2px 2px #0006);
 }
 
+.sh-board-slot { display: grid; width: 100%; place-items: center; }
+
 .sh-policy-hotspots {
   position: absolute;
   inset: 24.5% 9.2% 26.5%;
@@ -75,18 +80,21 @@
   grid-template-columns: repeat(6, minmax(0, 1fr));
 }
 
-.sh-policy-hotspot > :is(button, span) {
+.sh-board-summary { position: absolute; inset: 5% 9.2% 77%; }
+.sh-board-setup { position: absolute; inset: 77% 9.2% 10%; }
+
+:is(.sh-policy-hotspot, .sh-board-summary, .sh-board-setup) > :is(button, span) {
   border-radius: .15rem;
   outline-offset: -3px;
   touch-action: manipulation;
 }
 
-.sh-policy-hotspot > :is(button, span):is(:hover, :focus-visible) {
+:is(.sh-policy-hotspot, .sh-board-summary, .sh-board-setup) > :is(button, span):is(:hover, :focus-visible) {
   outline: 2px solid #ffe3a2;
   background: #ffe3a222;
 }
 
-.sh-tracker-embedded { position: absolute; inset: 0; }
+.sh-tracker-embedded { position: absolute; inset: 0; pointer-events: none; }
 
 .sh-tracker-marker {
   position: absolute;
@@ -113,6 +121,7 @@
 }
 
 .sh-pile img { width: min(100%, 64px); border-radius: 5%; }
+.sh-pile .sh-inspect > :is(button, span) { justify-content: center; }
 .sh-pile figcaption span { display: block; opacity: .83; font-size: .68rem; margin-top: .2rem; }
 
 .sh-folder { position: relative; display: grid; min-width: 0; }

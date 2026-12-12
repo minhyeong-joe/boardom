@@ -1,13 +1,226 @@
 import type { Language } from "../../i18n/translations";
+import type { ReactNode } from "react";
+import type {
+	SecretHitlerGameView,
+	SecretHitlerHistoryEntry,
+} from "../../../../shared/secret-hitler-game.mjs";
 import { SECRET_HITLER_FIRST_PRESIDENT_MODES } from "../../../../shared/secret-hitler-room.mjs";
 
 export const secretHitlerTitle = { en: "Secret Hitler", ko: "시크릿 히틀러" };
 
+export const secretHitlerHistoryText = {
+	en: {
+		enacted: "Enacted",
+		chaos: "Chaos",
+		nomination: (player: ReactNode, special: boolean) => (
+			<>
+				{player} is the{" "}
+				<strong>
+					{special ? "Special Election Candidate" : "Presidential Candidate"}
+				</strong>
+				.
+			</>
+		),
+		candidate: (player: ReactNode) => (
+			<>
+				{player} is the <strong>Chancellor Candidate</strong>.
+			</>
+		),
+		powerEarned: (player: ReactNode, power: string) => (
+			<>
+				{player} earned <strong>{power}</strong>.
+			</>
+		),
+		powerUsed: {
+			"policy-peek": (player: ReactNode) => (
+				<>
+					{player} used <strong>Policy Peek</strong>.
+				</>
+			),
+			"investigate-loyalty": (player: ReactNode, target: ReactNode) => (
+				<>
+					{player} <strong>investigated</strong> {target}.
+				</>
+			),
+			"special-election": (player: ReactNode, target: ReactNode) => (
+				<>
+					{player} <strong>appointed</strong> {target} for a{" "}
+					<strong>Special Election</strong>.
+				</>
+			),
+			execution: (player: ReactNode, target: ReactNode) => (
+				<>
+					{player} <strong>executed</strong> {target}.
+				</>
+			),
+		},
+		hitlerElected: (player: ReactNode) => (
+			<>
+				{player} was <strong>Hitler</strong> and was elected{" "}
+				<strong>Chancellor</strong>.
+			</>
+		),
+		hitlerExecuted: (player: ReactNode) => (
+			<>
+				{player} was <strong>Hitler</strong> and was executed.
+			</>
+		),
+	},
+	ko: {
+		enacted: "통과",
+		chaos: "혼란",
+		nomination: (player: ReactNode, special: boolean) => (
+			<>
+				{player}님이{" "}
+				<strong>{special ? "특별 선거 대통령 후보" : "대통령 후보"}</strong>가
+				되었습니다.
+			</>
+		),
+		candidate: (player: ReactNode) => (
+			<>
+				{player}님이 <strong>총리 후보</strong>로 지명되었습니다.
+			</>
+		),
+		powerEarned: (player: ReactNode, power: string) => (
+			<>
+				{player}님이 <strong>{power}</strong> 권한을 얻었습니다.
+			</>
+		),
+		powerUsed: {
+			"policy-peek": (player: ReactNode) => (
+				<>
+					{player}님이 <strong>정책 엿보기</strong> 권한을 사용했습니다.
+				</>
+			),
+			"investigate-loyalty": (player: ReactNode, target: ReactNode) => (
+				<>
+					{player}님이 {target}님의 <strong>당적을 조사했습니다</strong>.
+				</>
+			),
+			"special-election": (player: ReactNode, target: ReactNode) => (
+				<>
+					{player}님이 {target}님을 <strong>특별 선거 대통령 후보</strong>로
+					지명했습니다.
+				</>
+			),
+			execution: (player: ReactNode, target: ReactNode) => (
+				<>
+					{player}님이 {target}님을 <strong>처형했습니다</strong>.
+				</>
+			),
+		},
+		hitlerElected: (player: ReactNode) => (
+			<>
+				<strong>히틀러</strong>인 {player}님이 <strong>총리</strong>로
+				선출되었습니다.
+			</>
+		),
+		hitlerExecuted: (player: ReactNode) => (
+			<>
+				<strong>히틀러</strong>인 {player}님이 처형되었습니다.
+			</>
+		),
+	},
+};
+
+export function resultText(
+	result: NonNullable<SecretHitlerGameView["result"]>,
+	language: Language,
+	name: (id: string) => string,
+) {
+	const text = secretHitlerPlayText[language];
+	switch (result.reason) {
+		case "hitler-elected":
+			return text.hitlerElected(name(result.targetUserId));
+		case "hitler-executed":
+			return text.hitlerExecuted(name(result.targetUserId));
+		case "policy-track":
+			return text.policyWin;
+		case "forfeit":
+			return text.forfeit;
+		case "aborted":
+			return text.aborted;
+	}
+}
+
+export function eventText(
+	entry: SecretHitlerHistoryEntry,
+	language: Language,
+	name: (id: string) => string,
+) {
+	const text = secretHitlerPlayText[language];
+	const pieces = secretHitlerText[language];
+	switch (entry.type) {
+		case "nomination":
+			return (entry.special ? text.specialPresident : text.newPresident)(
+				name(entry.presidentId),
+			);
+		case "candidate":
+			return text.candidate(name(entry.chancellorId));
+		case "election": {
+			const yes = entry.ballots.filter(({ vote }) => vote === "ja").length;
+			return `${entry.elected ? text.elected : text.rejected} · ${text.tally(yes, entry.ballots.length - yes)}`;
+		}
+		case "tracker":
+			return text.tracker(entry.value);
+		case "policy-deal":
+			return text.policyDealt(name(entry.presidentId));
+		case "policy-handoff":
+			return text.policyHandoff(name(entry.chancellorId));
+		case "policy":
+			return (entry.source === "chaos" ? text.chaos : text.policyEnacted)(
+				pieces.role[entry.party],
+			);
+		case "deck-replenished":
+			return text.replenish;
+		case "power-earned":
+			return text.powerEarned(text.power[entry.power]);
+		case "power-used":
+			return entry.targetUserId
+				? text.powerUsed(text.power[entry.power], name(entry.targetUserId))
+				: text.power[entry.power];
+		case "veto-request":
+			return text.vetoRequested;
+		case "veto-response":
+			return entry.accepted ? text.vetoAccepted : text.vetoRefused;
+		case "end":
+			return resultText(entry, language, name);
+		case "ballot-cast":
+			return null;
+	}
+}
+
+export function tableFeedbackText(entry: SecretHitlerHistoryEntry, language: Language, name: (id: string) => string) {
+	const text = secretHitlerPlayText[language];
+	switch (entry.type) {
+		case "ballot-cast":
+		case "tracker":
+		case "deck-replenished":
+		case "power-earned":
+			return null;
+		case "nomination":
+			return entry.round === 1 ? eventText(entry, language, name) : null;
+		case "election":
+			return entry.elected ? text.elected : text.rejected;
+		case "policy":
+			return text.policyEnacted(secretHitlerText[language].role[entry.party]);
+		case "power-used": {
+			const president = name(entry.presidentId);
+			if (entry.power === "policy-peek") return text.powerFeedback[entry.power](president);
+			return entry.targetUserId ? text.powerFeedback[entry.power](president, name(entry.targetUserId)) : null;
+		}
+		default:
+			return eventText(entry, language, name);
+	}
+}
+
 export const secretHitlerRoomText = {
 	en: {
-		waitingRoom: "Waiting room",
-		gameplayPending: "Game play is coming soon.",
-		startReady: "The host is seated and all players are ready.",
+		startWithBots: "Start with bots",
+		botSeats: (count: number) =>
+			`${count} empty ${count === 1 ? "seat" : "seats"} will be filled by bots.`,
+		botMinimum: "Seat at least two human players to start with bots.",
+		activeChatReadOnly: "Only players still alive can send messages during the match.",
 		startIssues: {
 			ROOM_UNAVAILABLE: "The room is unavailable.",
 			HOST_NOT_SEATED: "The host needs to take a seat.",
@@ -24,7 +237,8 @@ export const secretHitlerRoomText = {
 			},
 			rotating: {
 				label: "Rotating",
-				description: "The host opens the first match. The opening seat then moves clockwise between matches.",
+				description:
+					"The host opens the first match. The opening seat then moves clockwise between matches.",
 			},
 		},
 		errors: {
@@ -34,13 +248,15 @@ export const secretHitlerRoomText = {
 			MAX_PLAYERS_TOO_LOW:
 				"The player limit cannot be lower than the number of seated players.",
 			NOT_HOST: "Only the host can change room settings.",
+			TEST_BOTS_DISABLED: "Test bots are disabled on this server.",
 			default: "Could not complete the room request. Please try again.",
 		},
 	},
 	ko: {
-		waitingRoom: "대기실",
-		gameplayPending: "게임 플레이는 추후 추가됩니다.",
-		startReady: "방장이 참가했고 모든 플레이어가 준비되었습니다.",
+		startWithBots: "봇과 함께 시작",
+		botSeats: (count: number) => `빈자리 ${count}개를 봇으로 채웁니다.`,
+		botMinimum: "봇과 함께 시작하려면 실제 플레이어가 최소 2명 필요합니다.",
+		activeChatReadOnly: "게임 중에는 살아 있는 플레이어만 메시지를 보낼 수 있습니다.",
 		startIssues: {
 			ROOM_UNAVAILABLE: "현재 이 방을 이용할 수 없습니다.",
 			HOST_NOT_SEATED: "방장이 플레이어로 참가해야 합니다.",
@@ -57,7 +273,8 @@ export const secretHitlerRoomText = {
 			},
 			rotating: {
 				label: "순서대로",
-				description: "첫 게임은 방장이 대통령으로 시작합니다. 이후 게임에서는 시계 방향으로 첫 대통령이 바뀝니다.",
+				description:
+					"첫 게임은 방장이 대통령으로 시작합니다. 이후 게임에서는 시계 방향으로 첫 대통령이 바뀝니다.",
 			},
 		},
 		errors: {
@@ -66,6 +283,7 @@ export const secretHitlerRoomText = {
 			ROOM_NOT_FOUND: "이 방은 닫혔습니다.",
 			MAX_PLAYERS_TOO_LOW: "최대 인원은 현재 참가 인원보다 적을 수 없습니다.",
 			NOT_HOST: "방장만 방 설정을 변경할 수 있습니다.",
+			TEST_BOTS_DISABLED: "이 서버에서는 테스트용 봇을 사용할 수 없습니다.",
 			default: "방 요청을 완료할 수 없습니다. 다시 시도해 주세요.",
 		},
 	},
@@ -83,11 +301,222 @@ export function secretHitlerRoomError(language: Language, code: string) {
 	return errors[code] ?? errors.default;
 }
 
+export const secretHitlerPlayText = {
+	en: {
+		phase: {
+			nomination: "Nomination",
+			election: "Election",
+			"president-discard": "Legislative session",
+			"chancellor-discard": "Legislative session",
+			"veto-response": "Veto decision",
+			"executive-action": "Executive action",
+			"executive-feedback": "Executive action",
+			"round-feedback": "Table feedback",
+			"game-over": "Result",
+		},
+		power: {
+			"policy-peek": "Policy Peek",
+			"investigate-loyalty": "Investigate Loyalty",
+			"special-election": "Call Special Election",
+			execution: "Execution",
+		},
+		round: (round: number) => `Round ${round}`,
+		specialRound: "Special election",
+		presidentCandidate: "Pres. candidate",
+		chancellorCandidate: "Chanc. candidate",
+		you: "You",
+		eliminated: "Executed",
+		termLimited: "Term-limited",
+		showIdentity: "Show roles",
+		hideIdentity: "Hide roles",
+		lastGovernment: (president: string, chancellor: string) =>
+			`Last elected · ${president} and ${chancellor}`,
+		nominate: "Nominate Chancellor",
+		nominateHint: "Choose an eligible seat.",
+		vote: "Vote on this government",
+		voteHint: "Your ballot stays sealed until everyone has voted.",
+		ballots: (count: number, total: number) =>
+			`${count} of ${total} ballots cast`,
+		sealed: "Your ballot is sealed.",
+		tally: (yes: number, no: number) => `${yes} Ja! · ${no} Nein`,
+		elected: "Government elected",
+		rejected: "Government rejected",
+		discard: "Discard policy",
+		discardHint: "The other two go to the Chancellor together.",
+		enact: "Enact policy",
+		enactHint: "The other policy goes face down into the discard pile.",
+		requestVeto: "Request veto",
+		vetoQuestion: "Discard both policies?",
+		vetoHint: "An accepted veto advances the Election Tracker.",
+		acceptVeto: "Agree to veto",
+		refuseVeto: "Refuse veto",
+		vetoAccepted: "Veto accepted",
+		vetoRefused: "Veto refused",
+		peekHint: "Read the top three policies from left to right.",
+		confirmPeek: "Return policies to deck",
+		investigate: "Investigate",
+		appoint: "Appoint",
+		execute: "Execute",
+		targetHint: "Choose a player at the table.",
+		waitingFor: (name: string) => `Waiting for ${name}`,
+		waitingBallots: "Waiting for the remaining ballots",
+		executiveFeedback: "Resolving the President’s action…",
+		roundFeedback: "Resolving the last action…",
+		waitingReturns: "Waiting for players to return from the results.",
+		viewingResults: "Viewing results",
+		endEarlyQuestion: "End the match early? Every living player must agree.",
+		endEarlyWaiting: "Waiting for the end-early vote.",
+		bot: "Bot",
+		botEndEarlyQuestion:
+			"End the test match early? Every living human player must agree.",
+		leaveLosesMatch:
+			"Leave the room? The match will end because your seat is still in play.",
+		sound: "Game sounds",
+		history: "Game History",
+		returnToRoom: "Back to table",
+		closedMatch: "Match ended",
+		forfeit: "A living player left the match.",
+		aborted: "The players agreed to end the match early.",
+		policyWin: "The winning policy track is complete.",
+		hitlerElected: (name: string) =>
+			`${name} was Hitler and was elected Chancellor.`,
+		hitlerExecuted: (name: string) => `${name} was Hitler and was executed.`,
+		candidate: (name: string) => `${name} is the Chancellor candidate.`,
+		newPresident: (name: string) => `${name} is the Presidential Candidate.`,
+		specialPresident: (name: string) =>
+			`${name} is the Special Election candidate.`,
+		policyDealt: (name: string) => `Three policies dealt to ${name}`,
+		policyHandoff: (name: string) => `Two policies passed to ${name}`,
+		policyEnacted: (party: string) => `${party} policy enacted`,
+		chaos: (party: string) => `Chaos · ${party} policy enacted`,
+		tracker: (value: number) => `Election Tracker ${value}/3`,
+		replenish: "Policy deck replenished",
+		powerEarned: (power: string) => `${power} granted`,
+		powerUsed: (power: string, name: string) => `${power} · ${name}`,
+		powerFeedback: {
+			"policy-peek": (player: string) => `${player} used Policy Peek`,
+			"investigate-loyalty": (player: string, target: string) => `${player} investigated ${target}`,
+			"special-election": (player: string, target: string) => `${player} appointed ${target} for a Special Election`,
+			execution: (player: string, target: string) => `${player} executed ${target}`,
+		},
+		vetoRequested: "Veto requested",
+		frozen: "Reconnecting to the match…",
+		rejectedAction:
+			"That action is no longer available. The table has been refreshed.",
+		invalidChoice: "That choice is unavailable. Select another option.",
+	},
+	ko: {
+		phase: {
+			nomination: "후보 지명",
+			election: "선거",
+			"president-discard": "입법 단계",
+			"chancellor-discard": "입법 단계",
+			"veto-response": "거부권 결정",
+			"executive-action": "대통령 권한",
+			"executive-feedback": "대통령 권한",
+			"round-feedback": "진행 결과",
+			"game-over": "결과",
+		},
+		power: {
+			"policy-peek": "정책 엿보기",
+			"investigate-loyalty": "당적 조사",
+			"special-election": "특별 선거 소집",
+			execution: "처형",
+		},
+		round: (round: number) => `${round}라운드`,
+		specialRound: "특별 선거",
+		presidentCandidate: "대통령 후보",
+		chancellorCandidate: "총리 후보",
+		you: "나",
+		eliminated: "처형",
+		termLimited: "연임 제한",
+		showIdentity: "역할 보기",
+		hideIdentity: "역할 숨기기",
+		lastGovernment: (president: string, chancellor: string) =>
+			`직전 선출 정부 · ${president}, ${chancellor}`,
+		nominate: "총리 지명",
+		nominateHint: "지명할 수 있는 자리를 선택하세요.",
+		vote: "정부 구성 투표",
+		voteHint: "모두 투표할 때까지 투표 내용은 공개되지 않습니다.",
+		ballots: (count: number, total: number) => `${total}명 중 ${count}명 투표`,
+		sealed: "비공개로 투표했습니다.",
+		tally: (yes: number, no: number) => `찬성 ${yes}표 · 반대 ${no}표`,
+		elected: "정부 선출",
+		rejected: "정부 구성 부결",
+		discard: "정책 버리기",
+		discardHint: "나머지 두 정책은 총리에게 함께 전달됩니다.",
+		enact: "정책 통과",
+		enactHint: "나머지 정책 한 장은 뒷면이 보이게 버립니다.",
+		requestVeto: "거부권 요청",
+		vetoQuestion: "정책 두 장을 모두 버릴까요?",
+		vetoHint: "동의하면 선거 실패 표시가 한 칸 전진합니다.",
+		acceptVeto: "거부권 동의",
+		refuseVeto: "거부권 거절",
+		vetoAccepted: "거부권 동의",
+		vetoRefused: "거부권 거절",
+		peekHint: "왼쪽부터 정책 더미 위의 세 장을 확인하세요.",
+		confirmPeek: "정책 더미에 돌려놓기",
+		investigate: "조사하기",
+		appoint: "지명하기",
+		execute: "처형하기",
+		targetHint: "테이블에서 플레이어를 선택하세요.",
+		waitingFor: (name: string) => `${name}님의 결정을 기다리는 중`,
+		waitingBallots: "남은 투표를 기다리는 중",
+		executiveFeedback: "대통령 권한을 처리하는 중…",
+		roundFeedback: "직전 행동을 처리하는 중…",
+		waitingReturns: "플레이어가 결과 확인을 마치기를 기다리는 중입니다.",
+		viewingResults: "결과 확인 중",
+		endEarlyQuestion:
+			"게임을 조기 종료할까요? 생존 플레이어 모두가 동의해야 합니다.",
+		endEarlyWaiting: "조기 종료 투표 결과를 기다리는 중입니다.",
+		bot: "봇",
+		botEndEarlyQuestion:
+			"테스트 게임을 조기 종료할까요? 생존한 실제 플레이어 모두가 동의해야 합니다.",
+		leaveLosesMatch:
+			"방을 나갈까요? 아직 생존 중이므로 방을 나가면 게임이 종료됩니다.",
+		sound: "게임 효과음",
+		history: "게임 기록",
+		returnToRoom: "테이블로 돌아가기",
+		closedMatch: "게임 종료",
+		forfeit: "생존 플레이어가 게임을 떠났습니다.",
+		aborted: "플레이어들이 게임 조기 종료에 동의했습니다.",
+		policyWin: "승리에 필요한 정책이 모두 통과되었습니다.",
+		hitlerElected: (name: string) =>
+			`히틀러인 ${name}님이 총리로 선출되었습니다.`,
+		hitlerExecuted: (name: string) => `히틀러인 ${name}님이 처형되었습니다.`,
+		candidate: (name: string) => `${name}님이 총리 후보로 지명되었습니다.`,
+		newPresident: (name: string) => `${name}님이 대통령 후보가 되었습니다.`,
+		specialPresident: (name: string) =>
+			`${name}님이 특별 선거의 대통령 후보가 되었습니다.`,
+		policyDealt: (name: string) => `${name}님에게 정책 세 장 배부`,
+		policyHandoff: (name: string) => `${name}님에게 정책 두 장 전달`,
+		policyEnacted: (party: string) => `${party} 정책 통과`,
+		chaos: (party: string) => `혼란 · ${party} 정책 통과`,
+		tracker: (value: number) => `선거 실패 표시 ${value}/3`,
+		replenish: "정책 더미를 다시 섞었습니다",
+		powerEarned: (power: string) => `${power} 권한 부여`,
+		powerUsed: (power: string, name: string) => `${power} · ${name}`,
+		powerFeedback: {
+			"policy-peek": (player: string) => `${player} 님이 정책을 엿봤습니다`,
+			"investigate-loyalty": (player: string, target: string) => `${player} 님이 ${target} 님의 당적을 조사했습니다`,
+			"special-election": (player: string, target: string) => `${player} 님이 특별 선거에 ${target} 님을 지명했습니다`,
+			execution: (player: string, target: string) => `${player} 님이 ${target} 님을 처형했습니다`,
+		},
+		vetoRequested: "거부권 요청",
+		frozen: "게임에 다시 연결하는 중…",
+		rejectedAction: "이 행동은 이제 할 수 없습니다. 테이블을 새로 고쳤습니다.",
+		invalidChoice: "선택할 수 없습니다. 다른 항목을 선택하세요.",
+	},
+};
+
 export const secretHitlerText = {
 	en: {
 		membership: "Party Membership",
 		hidden: "Face down",
 		role: { liberal: "Liberal", fascist: "Fascist", hitler: "Hitler" },
+		roleSetup: (players: number, { liberal, fascist, hitler }: { liberal: number; fascist: number; hitler: number }) =>
+			`${players}-player setup · ${liberal} Liberals · ${fascist} ${fascist === 1 ? 'Fascist' : 'Fascists'} · ${hitler} Hitler`,
+		policy: { liberal: "Liberal policy", fascist: "Fascist policy" },
 		office: { president: "President", chancellor: "Chancellor" },
 		vote: { yes: "Ja!", no: "Nein" },
 		draw: "Draw pile",
@@ -98,6 +527,7 @@ export const secretHitlerText = {
 		enacted: (current: number, total: number) =>
 			`${current} of ${total} policies enacted`,
 		fascistSlot: (number: number) => `Fascist policy ${number}`,
+		enactedSlot: "Enacted",
 		fascistEffects: {
 			none: [
 				"No executive action",
@@ -135,6 +565,9 @@ export const secretHitlerText = {
 		membership: "당원증",
 		hidden: "뒷면",
 		role: { liberal: "자유주의자", fascist: "파시스트", hitler: "히틀러" },
+		roleSetup: (players: number, { liberal, fascist, hitler }: { liberal: number; fascist: number; hitler: number }) =>
+			`${players}인 구성 · 자유주의자 ${liberal}명 · 파시스트 ${fascist}명 · 히틀러 ${hitler}명`,
+		policy: { liberal: "자유주의 정책", fascist: "파시스트 정책" },
 		office: { president: "대통령", chancellor: "총리" },
 		vote: { yes: "찬성 (Ja!)", no: "반대 (Nein)" },
 		draw: "정책 더미",
@@ -145,6 +578,7 @@ export const secretHitlerText = {
 		enacted: (current: number, total: number) =>
 			`정책 ${total}개 중 ${current}개 통과`,
 		fascistSlot: (number: number) => `파시스트 정책 ${number}번째 칸`,
+		enactedSlot: "통과됨",
 		fascistEffects: {
 			none: [
 				"대통령 권한 없음",

@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { applySecretHitlerAction, createSecretHitlerGame, secretHitlerGameView } from './game.js'
+import {
+  advanceSecretHitlerExecutiveFeedback, advanceSecretHitlerRoundFeedback, applySecretHitlerAction,
+  createSecretHitlerGame, secretHitlerGameView,
+} from './game.js'
 
 function setup(count = 5) {
   const players = Array.from({ length: count }, (_, index) => ({ userId: `p${index}`, displayName: `Player ${index}` }))
@@ -10,6 +13,9 @@ function setup(count = 5) {
 const view = (game, userId) => secretHitlerGameView(game, userId)
 const act = (game, userId, type, details) => {
   assert.equal(applySecretHitlerAction(game, userId, game.decisionId, { type, ...details }), undefined)
+  while (advanceSecretHitlerRoundFeedback(game)) {
+    // These rules tests skip the display time between decisions.
+  }
 }
 
 function elect(game, target = view(game, game.presidentId).private.decision.targetUserIds.find((id) => id !== 'p0'), yes = Infinity) {
@@ -99,6 +105,12 @@ test('private hands stay with their owners and policy peek uses the replenished 
   const deck = game.deck.slice()
   act(game, 'p2', 'use-power')
   assert.deepEqual(game.deck, deck)
+  assert.equal(game.phase, 'executive-feedback')
+  assert.equal(view(game, 'p3').private.decision, null)
+  assert.equal(applySecretHitlerAction(game, 'p3', game.decisionId, { type: 'nominate', targetUserId: 'p4' }), 'ACTION_UNAVAILABLE')
+  assert.equal(advanceSecretHitlerExecutiveFeedback(game), true)
+  assert.equal(view(game, 'p3').private.decision.type, 'nominate')
+  assert.equal(advanceSecretHitlerExecutiveFeedback(game), false)
 })
 
 test('loyalty reveals only party to the president and forbids investigating the same player again', () => {
@@ -110,6 +122,8 @@ test('loyalty reveals only party to the president and forbids investigating the 
   act(game, 'p2', 'use-power', { targetUserId: 'p0' })
   assert.deepEqual(view(game, 'p2').private.history.at(-1), { id: 3, round: 1, type: 'investigate-loyalty', targetUserId: 'p0', party: 'fascist' })
   assert.equal(view(game).history.find(({ type }) => type === 'power-used').party, undefined)
+  assert.equal(game.phase, 'executive-feedback')
+  advanceSecretHitlerExecutiveFeedback(game)
   elect(game, 'p5')
   discard(game, 'p3')
   discard(game, 'p5')
@@ -125,6 +139,8 @@ test('the seat clockwise from the special election caller can be presidential ca
   discard(game, 'p0')
   assert.equal(game.result, null)
   act(game, 'p2', 'use-power', { targetUserId: 'p3' })
+  assert.equal(game.presidentId, 'p2')
+  advanceSecretHitlerExecutiveFeedback(game)
   assert.equal(game.presidentId, 'p3')
   elect(game, 'p4', 0)
   assert.equal(game.presidentId, 'p3')
@@ -170,7 +186,13 @@ test('chaos skips executive powers while advancing the Hitler-election threshold
   assert.equal(game.power, null)
   assert.equal(game.lastGovernment, null)
   const deckCount = game.deck.length
-  elect(game, 'p0')
+  act(game, game.presidentId, 'nominate', { targetUserId: 'p0' })
+  for (const { userId } of game.seats.slice(0, -1)) act(game, userId, 'vote', { vote: 'ja' })
+  assert.equal(applySecretHitlerAction(game, game.seats.at(-1).userId, game.decisionId, { type: 'vote', vote: 'ja' }), undefined)
+  assert.equal(view(game).history.at(-1).hitlerCheck, null)
+  assert.equal(view(game).result, null)
+  assert.equal(view(game).revealedRoles, undefined)
+  assert.equal(advanceSecretHitlerRoundFeedback(game), true)
   assert.equal(game.deck.length, deckCount)
   assert.deepEqual(game.result, { winner: 'fascist', reason: 'hitler-elected', targetUserId: 'p0' })
   assert.equal(game.history.findLast(({ type }) => type === 'election').hitlerCheck, 'hitler')
@@ -211,6 +233,12 @@ test('liberals win through their fifth policy or Hitler’s execution', () => {
   discard(execution, 'p3')
   assert.equal(execution.power, 'execution')
   act(execution, 'p2', 'use-power', { targetUserId: 'p0' })
+  assert.equal(execution.phase, 'executive-feedback')
+  assert.equal(execution.seats[0].alive, false)
+  assert.equal(view(execution).revealedRoles, undefined)
+  advanceSecretHitlerExecutiveFeedback(execution)
   assert.deepEqual(execution.result, { winner: 'liberal', reason: 'hitler-executed', targetUserId: 'p0' })
+  assert.deepEqual(view(execution).revealedRoles, execution.seats.map(({ userId, role }) => ({ userId, role })))
+  assert.equal(view(execution).private, null)
   assert.equal(view(execution, 'p0').private.decision, null)
 })

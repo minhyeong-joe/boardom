@@ -1,5 +1,7 @@
 import { randomInt, randomUUID } from 'node:crypto'
-import { SECRET_HITLER_FASCIST_TRACKS } from '../../../shared/secret-hitler-game.mjs'
+import {
+  SECRET_HITLER_FASCIST_TRACKS, SECRET_HITLER_STARTING_POLICIES, secretHitlerBoardForPlayerCount, secretHitlerRoleCounts,
+} from '../../../shared/secret-hitler-game.mjs'
 import { SECRET_HITLER_PLAYER_COUNTS } from '../../../shared/secret-hitler-room.mjs'
 
 function shuffle(cards, pickIndex) {
@@ -17,15 +19,16 @@ export function createSecretHitlerGame({ roomId, players, firstPresidentId, pick
   if (!SECRET_HITLER_PLAYER_COUNTS.includes(count) || new Set(players.map(({ userId }) => userId)).size !== count) {
     throw new RangeError('Invalid Secret Hitler roster')
   }
-  const fascists = Math.floor((count - 3) / 2)
-  const roles = shuffle(['hitler', ...Array(fascists).fill('fascist'), ...Array(count - fascists - 1).fill('liberal')], pickIndex)
-  const board = count <= 6 ? '5-6' : count <= 8 ? '7-8' : '9-10'
-  const seats = players.map(({ userId, displayName, avatarId }, index) => ({
-    userId, displayName, avatarId, role: roles[index], alive: true,
+  const { liberal, fascist } = secretHitlerRoleCounts(count)
+  const roles = shuffle(['hitler', ...Array(fascist).fill('fascist'), ...Array(liberal).fill('liberal')], pickIndex)
+  const board = secretHitlerBoardForPlayerCount(count)
+  const seats = players.map(({ userId, displayName, avatarId, isBot }, index) => ({
+    userId, displayName, avatarId, role: roles[index], alive: true, ...(isBot && { isBot: true }),
   }))
   const president = seats.find(({ userId }) => userId === firstPresidentId) ?? seats[pickIndex(count)]
   const deck = shuffle([
-    ...Array(6).fill('liberal'), ...Array(11).fill('fascist'),
+    ...Array(SECRET_HITLER_STARTING_POLICIES.liberal).fill('liberal'),
+    ...Array(SECRET_HITLER_STARTING_POLICIES.fascist).fill('fascist'),
   ].map((party) => ({ party })), pickIndex)
 
   return {
@@ -33,7 +36,7 @@ export function createSecretHitlerGame({ roomId, players, firstPresidentId, pick
     seats, board, firstPresidentId: president.userId, presidentId: president.userId, chancellorId: null,
     specialElectionCallerId: null, lastGovernment: null, electionTracker: 0, votes: new Map(),
     policies: { liberal: 0, fascist: 0 }, deck, discards: [], hand: [], vetoRequested: false,
-    power: null, investigated: new Set(), result: null, pickIndex,
+    power: null, executiveFeedback: null, roundFeedback: null, investigated: new Set(), result: null, pickIndex,
     history: [{ id: 1, type: 'nomination', round: 1, presidentId: president.userId, special: false }],
     privateHistory: new Map(seats.map(({ userId }) => [userId, []])),
   }
@@ -60,6 +63,21 @@ function powerTargets(game) {
 function phase(game, next) {
   game.phase = next
   game.decisionId++
+}
+
+function pauseRound(game, event, resume, result = null) {
+  game.roundFeedback = { event, resume, result }
+  phase(game, 'round-feedback')
+}
+
+export function advanceSecretHitlerRoundFeedback(game) {
+  if (game.phase !== 'round-feedback') return false
+  const { resume, result } = game.roundFeedback
+  game.roundFeedback = null
+  if (result) finish(game, result.winner, result.reason, result.targetUserId)
+  else resume()
+  game.revision++
+  return true
 }
 
 function record(game, entry) {
@@ -101,6 +119,8 @@ function replenishDeck(game) {
 function finish(game, winner, reason, targetUserId) {
   game.result = { winner, reason, ...(targetUserId && { targetUserId }) }
   game.power = null
+  game.executiveFeedback = null
+  game.roundFeedback = null
   game.discards.push(...game.hand.splice(0))
   game.votes.clear()
   phase(game, 'game-over')
@@ -119,17 +139,21 @@ function enact(game, policy, source) {
   record(game, { type: 'policy', party: policy.party, slot: game.policies[policy.party], source })
   replenishDeck(game)
   const { liberal, fascist } = game.policies
-  if (liberal === 5 || fascist === 6) return finish(game, policy.party, 'policy-track')
+  if (liberal === 5 || fascist === 6) {
+    return pauseRound(game, 'policy', null, { winner: policy.party, reason: 'policy-track' })
+  }
 
   const effect = source === 'government' && policy.party === 'fascist' && SECRET_HITLER_FASCIST_TRACKS[game.board][fascist - 1]
-  if (!effect || effect === 'none') return nextNomination(game)
-  const power = effect === 'execution-and-veto' ? 'execution' : effect
-  game.power = power
-  phase(game, 'executive-action')
-  record(game, { type: 'power-earned', power, presidentId: game.presidentId })
-  if (power === 'policy-peek') {
-    recordPrivate(game, game.presidentId, { type: 'policy-peek', policies: game.deck.slice(0, 3).map(({ party }) => party) })
-  }
+  pauseRound(game, 'policy', () => {
+    if (!effect || effect === 'none') return nextNomination(game)
+    const power = effect === 'execution-and-veto' ? 'execution' : effect
+    game.power = power
+    phase(game, 'executive-action')
+    record(game, { type: 'power-earned', power, presidentId: game.presidentId })
+    if (power === 'policy-peek') {
+      recordPrivate(game, game.presidentId, { type: 'policy-peek', policies: game.deck.slice(0, 3).map(({ party }) => party) })
+    }
+  })
 }
 
 function advanceTracker(game, source) {
@@ -153,14 +177,17 @@ function resolveElection(game, living) {
   const hitlerCheck = checkHitler ? (isHitler ? 'hitler' : 'not-hitler') : null
   record(game, { type: 'election', ...government, elected, ballots, hitlerCheck })
   game.votes.clear()
-  if (!elected) return advanceTracker(game, 'rejected')
-
-  game.lastGovernment = government
-  if (isHitler) return finish(game, 'fascist', 'hitler-elected', game.chancellorId)
-  game.hand = game.deck.splice(0, 3)
-  record(game, { type: 'policy-deal', presidentId: game.presidentId })
-  recordPrivate(game, game.presidentId, { type: 'policy-hand', policies: game.hand.map(({ party }) => party) })
-  phase(game, 'president-discard')
+  if (elected) game.lastGovernment = government
+  if (isHitler) {
+    return pauseRound(game, 'election', null, { winner: 'fascist', reason: 'hitler-elected', targetUserId: game.chancellorId })
+  }
+  pauseRound(game, 'election', () => {
+    if (!elected) return advanceTracker(game, 'rejected')
+    game.hand = game.deck.splice(0, 3)
+    record(game, { type: 'policy-deal', presidentId: game.presidentId })
+    recordPrivate(game, game.presidentId, { type: 'policy-hand', policies: game.hand.map(({ party }) => party) })
+    phase(game, 'president-discard')
+  })
 }
 
 function choosePolicy(game, userId, policyId, selectingEnactedPolicy) {
@@ -171,9 +198,11 @@ function choosePolicy(game, userId, policyId, selectingEnactedPolicy) {
   game.discards.push(discard)
   recordPrivate(game, userId, { type: 'policy-discard', party: discard.party })
   if (game.phase === 'president-discard') {
-    recordPrivate(game, game.chancellorId, { type: 'policy-hand', policies: game.hand.map(({ party }) => party) })
     record(game, { type: 'policy-handoff', presidentId: game.presidentId, chancellorId: game.chancellorId })
-    phase(game, 'chancellor-discard')
+    pauseRound(game, 'policy-handoff', () => {
+      recordPrivate(game, game.chancellorId, { type: 'policy-hand', policies: game.hand.map(({ party }) => party) })
+      phase(game, 'chancellor-discard')
+    })
   } else {
     enact(game, game.hand.pop(), 'government')
   }
@@ -184,18 +213,29 @@ function resolvePower(game, targetUserId) {
   if (power === 'policy-peek' ? targetUserId !== undefined : !powerTargets(game).includes(targetUserId)) return 'INVALID_TARGET'
   record(game, { type: 'power-used', power, presidentId, ...(power !== 'policy-peek' && { targetUserId }) })
 
-  if (power === 'special-election') return nextNomination(game, targetUserId)
   if (power === 'investigate-loyalty') {
     const target = game.seats.find(({ userId }) => userId === targetUserId)
     game.investigated.add(targetUserId)
     recordPrivate(game, presidentId, { type: power, targetUserId, party: partyOf(target) })
   }
+  let result = null
   if (power === 'execution') {
     const target = game.seats.find(({ userId }) => userId === targetUserId)
     target.alive = false
-    if (target.role === 'hitler') return finish(game, 'liberal', 'hitler-executed', targetUserId)
+    if (target.role === 'hitler') result = { winner: 'liberal', reason: 'hitler-executed', targetUserId }
   }
-  nextNomination(game)
+  game.executiveFeedback = { specialPresidentId: power === 'special-election' ? targetUserId : undefined, result }
+  phase(game, 'executive-feedback')
+}
+
+export function advanceSecretHitlerExecutiveFeedback(game) {
+  if (game.phase !== 'executive-feedback') return false
+  const { specialPresidentId, result } = game.executiveFeedback
+  game.executiveFeedback = null
+  if (result) finish(game, result.winner, result.reason, result.targetUserId)
+  else nextNomination(game, specialPresidentId)
+  game.revision++
+  return true
 }
 
 function activeDecision(game, userId) {
@@ -264,18 +304,16 @@ export function applySecretHitlerAction(game, userId, decisionId, action) {
     case 'request-veto':
       game.vetoRequested = true
       record(game, { type: 'veto-request' })
-      phase(game, 'veto-response')
+      pauseRound(game, 'veto-request', () => phase(game, 'veto-response'))
       break
     case 'respond-to-veto':
       if (typeof action.accept !== 'boolean') return 'INVALID_PAYLOAD'
       record(game, { type: 'veto-response', accepted: action.accept })
-      if (action.accept) {
-        game.discards.push(...game.hand)
-        game.hand = []
-        advanceTracker(game, 'veto')
-      } else {
-        phase(game, 'chancellor-discard')
-      }
+      if (action.accept) game.discards.push(...game.hand.splice(0))
+      pauseRound(game, 'veto-response', () => {
+        if (action.accept) advanceTracker(game, 'veto')
+        else phase(game, 'chancellor-discard')
+      })
       break
     case 'use-power': {
       const error = resolvePower(game, action.targetUserId)
@@ -297,18 +335,22 @@ export function secretHitlerGameView(game, userId) {
   const seat = game.seats.find((player) => player.userId === userId)
   const knownRoles = seat ? game.seats.filter((other) => other !== seat && other.role !== 'liberal' &&
     (seat.role === 'fascist' || (seat.role === 'hitler' && game.board === '5-6'))) : []
+  const history = game.roundFeedback?.result?.reason === 'hitler-elected'
+    ? [...game.history.slice(0, -1), { ...game.history.at(-1), hitlerCheck: null }]
+    : game.history
 
   return {
     roomId: game.roomId, matchId: game.matchId, revision: game.revision, decisionId: game.decisionId,
     phase: game.phase, round: game.round, board: game.board,
-    seats: game.seats.map(({ userId, displayName, avatarId, alive }) => ({ userId, displayName, avatarId, alive })),
+    seats: game.seats.map(({ userId, displayName, avatarId, alive, isBot }) => ({ userId, displayName, avatarId, alive, ...(isBot && { isBot }) })),
     presidentId: game.presidentId, chancellorId: game.chancellorId,
     specialElectionCallerId: game.specialElectionCallerId, lastGovernment: game.lastGovernment,
     ...nominationOptions(game),
     electionTracker: game.electionTracker, policies: { ...game.policies }, vetoUnlocked: game.policies.fascist >= 5,
     votedUserIds: [...game.votes.keys()], deckCount: game.deck.length, discardCount: game.discards.length,
-    handCount: game.hand.length, power: game.power, result: game.result, history: game.history,
-    canRequestEndEarly: Boolean(!game.result && seat?.alive),
+    handCount: game.hand.length, power: game.power, result: game.result, history,
+    ...(game.result && { revealedRoles: game.seats.map(({ userId, role }) => ({ userId, role })) }),
+    canRequestEndEarly: Boolean(!game.result && !game.executiveFeedback && !game.roundFeedback && seat?.alive),
     private: seat ? {
       role: seat.role, party: partyOf(seat),
       knownRoles: knownRoles.map(({ userId, role }) => ({ userId, role })),

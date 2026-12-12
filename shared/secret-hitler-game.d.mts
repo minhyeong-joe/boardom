@@ -11,11 +11,16 @@ export type SecretHitlerParty = 'liberal' | 'fascist'
 export type SecretHitlerRole = SecretHitlerParty | 'hitler'
 export type SecretHitlerBallot = 'ja' | 'nein'
 export type SecretHitlerPower = 'policy-peek' | 'investigate-loyalty' | 'special-election' | 'execution'
+export const SECRET_HITLER_EXECUTIVE_FEEDBACK_MS: Readonly<Record<SecretHitlerPower, number>>
+export const SECRET_HITLER_ROUND_FEEDBACK_MS: Readonly<Record<'election' | 'policy-handoff' | 'policy' | 'veto-request' | 'veto-response', number>>
 export type SecretHitlerBoard = '5-6' | '7-8' | '9-10'
+export const SECRET_HITLER_STARTING_POLICIES: Readonly<{ liberal: 6; fascist: 11 }>
+export function secretHitlerBoardForPlayerCount(count: number): SecretHitlerBoard
+export function secretHitlerRoleCounts(playerCount: number): Record<SecretHitlerRole, number>
 export type SecretHitlerTrackEffect = SecretHitlerPower | 'none' | 'execution-and-veto' | 'victory'
 export const SECRET_HITLER_FASCIST_TRACKS: Readonly<Record<SecretHitlerBoard, readonly SecretHitlerTrackEffect[]>>
 export type SecretHitlerPhase = 'nomination' | 'election' | 'president-discard' | 'chancellor-discard'
-  | 'veto-response' | 'executive-action' | 'game-over'
+  | 'veto-response' | 'executive-action' | 'executive-feedback' | 'round-feedback' | 'game-over'
 
 export type SecretHitlerAction =
   | { type: 'nominate'; targetUserId: string }
@@ -78,7 +83,7 @@ export type SecretHitlerGameView = {
   phase: SecretHitlerPhase
   round: number
   board: SecretHitlerBoard
-  seats: { userId: string; displayName: string; avatarId?: string; alive: boolean }[]
+  seats: { userId: string; displayName: string; avatarId?: string; alive: boolean; isBot?: true }[]
   presidentId: string
   chancellorId: string | null
   specialElectionCallerId: string | null
@@ -94,6 +99,7 @@ export type SecretHitlerGameView = {
   handCount: number
   power: SecretHitlerPower | null
   result: Result | null
+  revealedRoles?: { userId: string; role: SecretHitlerRole }[]
   history: SecretHitlerHistoryEntry[]
   canRequestEndEarly: boolean
   private: {
@@ -111,7 +117,7 @@ export type SecretHitlerStatePayload = { roomId: string; state: SecretHitlerGame
 
 type RequestError = { ok: false; code: 'INVALID_PAYLOAD' | 'NOT_IN_ROOM' }
 export type SecretHitlerStartResult = { ok: true; matchId: string }
-  | RequestError | { ok: false; code: 'NOT_HOST' | SecretHitlerStartIssue }
+  | RequestError | { ok: false; code: 'NOT_HOST' | 'TEST_BOTS_DISABLED' | SecretHitlerStartIssue }
 export type SecretHitlerStateResult = ({ ok: true } & SecretHitlerStatePayload) | RequestError
 export type SecretHitlerActionResult = { ok: true; revision?: number } | RequestError | {
   ok: false
@@ -120,7 +126,7 @@ export type SecretHitlerActionResult = { ok: true; revision?: number } | Request
 }
 
 export interface SecretHitlerClientEvents {
-  [SecretHitlerGameEvents.START]: (payload: { roomId: string }, reply: (result: SecretHitlerStartResult) => void) => void
+  [SecretHitlerGameEvents.START]: (payload: { roomId: string; fillBots?: boolean }, reply: (result: SecretHitlerStartResult) => void) => void
   [SecretHitlerGameEvents.REQUEST_STATE]: (payload: { roomId: string }, reply: (result: SecretHitlerStateResult) => void) => void
   [SecretHitlerGameEvents.ACTION]: (payload: SecretHitlerActionRequest, reply: (result: SecretHitlerActionResult) => void) => void
 }

@@ -1,5 +1,7 @@
 import { ArrowUpRight, Info } from 'lucide-react'
 import { useId, useState, type ReactNode } from 'react'
+import { secretHitlerRoleCounts } from '../../../../shared/secret-hitler-game.mjs'
+import { SECRET_HITLER_PLAYER_COUNTS } from '../../../../shared/secret-hitler-room.mjs'
 import { translations, type Language } from '../../i18n/translations'
 import { Ballot, IdentityCard, OfficePlacard, PartyMembershipCard, PolicyTile, VictoryBanner, type Party } from './GamePieces'
 import { ElectionTracker, PolicyBoard } from './GameTable'
@@ -8,10 +10,6 @@ import { fascistBoardSizes, fascistPolicyEffects, type FascistBoardSize } from '
 
 const topics = ['winning', 'setup', 'election', 'legislation', 'powers', 'chaos', 'veto'] as const
 const parties = ['liberal', 'fascist'] as const
-const roleCounts = [
-  [5, 3, 1, 1], [6, 4, 1, 1], [7, 4, 2, 1],
-  [8, 5, 2, 1], [9, 5, 3, 1], [10, 6, 3, 1],
-] as const
 const examplePolicies: readonly (readonly Party[])[] = [
   ['liberal', 'fascist', 'fascist'], ['liberal', 'fascist'], ['liberal'],
 ]
@@ -80,7 +78,7 @@ export function SecretHitlerRulebook({ language }: { language: Language }) {
         <div className="grid gap-3 sm:grid-cols-2">
           {parties.map((party) => (
             <div key={party} className="rounded-lg border border-line bg-surface p-3">
-              <div className="mb-2 max-w-72 [&>img]:block [&>img]:w-full"><VictoryBanner party={party} language={language} /></div>
+              <div className="mb-2 max-w-72"><VictoryBanner party={party} language={language} /></div>
               <ul className="m-0 list-disc space-y-1 ps-5">
                 {rules.win[party].map((condition) => <li key={condition}>{condition}</li>)}
               </ul>
@@ -100,18 +98,19 @@ export function SecretHitlerRulebook({ language }: { language: Language }) {
               </tr>
             </thead>
             <tbody>
-              {roleCounts.map(([players, liberal, fascist, hitler]) => (
-                <tr key={players}>
+              {SECRET_HITLER_PLAYER_COUNTS.map((players) => {
+                const { liberal, fascist, hitler } = secretHitlerRoleCounts(players)
+                return <tr key={players}>
                   <th scope="row">{players}</th><td>{liberal}</td><td>{fascist}</td><td>{hitler}</td>
                 </tr>
-              ))}
+              })}
             </tbody>
           </table>
           <figure className="m-0 flex items-center gap-3 self-start rounded-lg border border-line bg-surface p-3">
-            <div className="w-16 shrink-0 [&>img]:block [&>img]:w-full">
+            <div className="w-16 shrink-0">
               <IdentityCard identity={{ role: 'hitler' }} language={language} />
             </div>
-            <div className="w-16 shrink-0 [&>img]:block [&>img]:w-full">
+            <div className="w-16 shrink-0">
               <PartyMembershipCard party="fascist" language={language} />
             </div>
             <figcaption className="text-sm">{rules.hitlerMembership}</figcaption>
@@ -130,8 +129,8 @@ export function SecretHitlerRulebook({ language }: { language: Language }) {
         <div className="flex flex-wrap items-center gap-2">
           <OfficePlacard office="president" language={language} />
           <OfficePlacard office="chancellor" language={language} />
-          <div className="flex items-center gap-2 [&>img]:block [&>img]:w-14">
-            <Ballot vote="yes" language={language} /><Ballot vote="no" language={language} />
+          <div className="flex items-center gap-2">
+            <Ballot vote="yes" language={language} wrapperClassName="w-14" /><Ballot vote="no" language={language} wrapperClassName="w-14" />
           </div>
         </div>
         <p>{rules.nomination}</p>
@@ -143,8 +142,8 @@ export function SecretHitlerRulebook({ language }: { language: Language }) {
         <ol className="m-0 grid list-none gap-2 p-0 sm:grid-cols-3">
           {rules.legislativeSteps.map(({ title, detail }, index) => (
             <li key={title} className="rounded-lg border border-line bg-surface p-3">
-              <div className="mb-2 flex items-center gap-1.5 [&>img]:block [&>img]:w-9" aria-hidden="true">
-                {examplePolicies[index].map((party, slot) => <PolicyTile key={slot} party={party} language={language} />)}
+              <div className="mb-2 flex items-center gap-1.5">
+                {examplePolicies[index].map((party, slot) => <PolicyTile key={slot} party={party} language={language} wrapperClassName="w-9" />)}
               </div>
               <h4 className="m-0 font-bold">{title}</h4>
               <p className="mt-1 text-sm">{detail}</p>

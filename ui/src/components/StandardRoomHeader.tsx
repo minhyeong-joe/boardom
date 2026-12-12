@@ -12,7 +12,7 @@ export type RoomHeaderLabel = "cancelReady" | "close" | "endEarly" | "firstPlaye
 export function StandardRoomHeader({
   status, roomName, roomHost, invite, isPrivate, isHost, isSpectator, spectators, myPlayerId, language, currentPlayers, maxPlayers,
   settings, canPlay, canStartGame, startDisabledHint, amIReady, disabled, resources, gameProgress,
-  idleIndicator, onOpenProfile, onSwitchRole, onStartGame,
+  idleIndicator, additionalProgress, onOpenProfile, onSwitchRole, onStartGame,
   onReady, onLeave, onEndEarly, onSettings, t,
 }: {
   status: "waiting" | "finished" | "in-progress";
@@ -35,6 +35,7 @@ export function StandardRoomHeader({
   disabled?: boolean;
   resources: (actions: RoomActions) => ReactNode;
   gameProgress: ReactNode;
+  additionalProgress?: ReactNode;
   idleIndicator?: ReactNode;
   onOpenProfile: (userId: string) => void;
   onSwitchRole?: () => void;
@@ -83,6 +84,7 @@ export function StandardRoomHeader({
 						t={t}
 					/>
 					{status === "in-progress" && gameProgress}
+					{additionalProgress}
 				</>
 			}
 		/>

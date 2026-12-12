@@ -52,6 +52,10 @@ export function createRoomVoteHandlers(store, { removeRoomMember }, {
 		}
 
 		openRoomVote(io, room, { kind, target, initiatorId: socket.data.userId, canVote });
+		if (kind === "end-early" && getRoomVote(room).eligible.size === 1) {
+			closeRoomVote(io, room, "passed");
+			discardGame(io, room);
+		}
 		reply({ ok: true });
 	}
 

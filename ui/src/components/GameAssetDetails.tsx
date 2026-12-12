@@ -2,15 +2,16 @@ import { GamePieceDetailsDialog } from './GamePieceDetailsDialog'
 import { useTouchInspection } from './useTouchInspection'
 import { translateRoom } from '../i18n/roomText'
 import type { Language } from '../i18n/translations'
-import { useEffect, useId, useLayoutEffect, useRef, useState, type HTMLAttributes, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type HTMLAttributes, type ReactNode } from 'react'
 
-export function GameAssetDetails({ children, language, label, details, size = 'regular', onActivate, wrapperClassName = '', wrapperAttributes }: {
+export function GameAssetDetails({ children, language, label, details, size = 'regular', onActivate, activationAttributes, wrapperClassName = '', wrapperAttributes }: {
   children: ReactNode
   language: Language
   label: string
   details?: ReactNode
   size?: 'regular' | 'large'
   onActivate?: () => void
+  activationAttributes?: Pick<ButtonHTMLAttributes<HTMLButtonElement>, 'disabled' | 'aria-pressed'>
   wrapperClassName?: string
   wrapperAttributes?: HTMLAttributes<HTMLDivElement> & Record<`data-${string}`, string | undefined>
 }) {
@@ -70,13 +71,14 @@ export function GameAssetDetails({ children, language, label, details, size = 'r
   return (
     <div {...wrapperAttributes} ref={trigger} className={`inline-flex min-w-0 shrink-0 ${wrapperClassName}`}>
       <Trigger
+        {...(onActivate && activationAttributes)}
         type={Trigger === 'button' ? 'button' : undefined}
         role={Trigger === 'span' ? 'img' : undefined}
         tabIndex={Trigger === 'span' ? 0 : undefined}
         className={`inline-flex w-full min-w-0 rounded-lg border-0 bg-transparent p-0 text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-blue ${Trigger === 'button' ? 'cursor-pointer' : 'cursor-help'}`}
         aria-label={label}
         aria-describedby={details ? id : undefined}
-        aria-haspopup={Trigger === 'button' ? 'dialog' : undefined}
+        aria-haspopup={tapToInspect ? 'dialog' : undefined}
         onPointerEnter={(event) => {
           if (event.pointerType !== 'touch') setOpenBy('hover')
         }}

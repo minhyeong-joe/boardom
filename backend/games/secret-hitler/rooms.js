@@ -1,23 +1,33 @@
+import { randomUUID } from 'node:crypto'
 import {
   SECRET_HITLER_DEFAULT_FIRST_PRESIDENT, SECRET_HITLER_FIRST_PRESIDENT_MODES,
   SECRET_HITLER_GAME_ID, SECRET_HITLER_PLAYER_COUNTS,
 } from '../../../shared/secret-hitler-room.mjs'
-import { SecretHitlerGameEvents } from '../../../shared/secret-hitler-game.mjs'
+import { SECRET_HITLER_EXECUTIVE_FEEDBACK_MS, SECRET_HITLER_ROUND_FEEDBACK_MS, SecretHitlerGameEvents } from '../../../shared/secret-hitler-game.mjs'
 import { LobbyEvents, RoomEvents } from '../../realtime/rooms/events.js'
 import { createRoomHandlers } from '../../realtime/rooms/handlers.js'
 import { registerRoomSockets } from '../../realtime/rooms/sockets.js'
 import { createRoomStore, roomMembers } from '../../realtime/rooms/store.js'
 import { closeRoomVote } from '../../realtime/rooms/votes.js'
-import { applySecretHitlerAction, createSecretHitlerGame, secretHitlerGameView, stopSecretHitlerGame } from './game.js'
+import { nextSecretHitlerBotAction } from './bots.js'
+import {
+  advanceSecretHitlerExecutiveFeedback, advanceSecretHitlerRoundFeedback, applySecretHitlerAction, createSecretHitlerGame,
+  secretHitlerGameView, stopSecretHitlerGame,
+} from './game.js'
 
 const limits = { minPlayers: SECRET_HITLER_PLAYER_COUNTS[0], maxPlayers: SECRET_HITLER_PLAYER_COUNTS.at(-1) }
 const games = new WeakMap()
 const reviews = new WeakMap()
+const botTimers = new WeakMap()
+const feedbackTimers = new WeakMap()
+const botDelayMs = 750
+const testBotsEnabled = () => process.env.NODE_ENV !== 'production' && process.env.SECRET_HITLER_TEST_BOTS === '1'
 
-function startIssue({ status, players, maxPlayers, hostUserId }) {
+function startIssue({ status, players, maxPlayers, hostUserId }, fillBots = false) {
   if (status !== 'waiting') return 'ROOM_UNAVAILABLE'
   if (!players.some(({ userId }) => userId === hostUserId)) return 'HOST_NOT_SEATED'
-  if (players.length < limits.minPlayers || players.length > maxPlayers) return 'INVALID_PLAYER_COUNT'
+  if (fillBots ? players.length < 2 || players.length >= maxPlayers
+    : players.length < limits.minPlayers || players.length > maxPlayers) return 'INVALID_PLAYER_COUNT'
   if (players.some(({ isConnected }) => !isConnected)) return 'PLAYERS_DISCONNECTED'
   if (players.some(({ userId, isReady }) => userId !== hostUserId && !isReady)) return 'PLAYERS_NOT_READY'
   return null
@@ -28,7 +38,12 @@ export const secretHitlerRooms = createRoomStore({
   defaultMaxPlayers: limits.maxPlayers,
   firstPlayerModes: SECRET_HITLER_FIRST_PRESIDENT_MODES,
   defaultFirstPlayerMode: SECRET_HITLER_DEFAULT_FIRST_PRESIDENT,
-  detailSettings: (room) => ({ startIssue: startIssue(room) }),
+  detailSettings: (room) => ({
+    startIssue: startIssue(room),
+    reviewingUserIds: room.status === 'finished' ? reviewingPlayerIds(room) : [],
+    testBotsEnabled: testBotsEnabled(),
+    botStartIssue: testBotsEnabled() ? startIssue(room, true) : null,
+  }),
 })
 
 const handlers = createRoomHandlers(secretHitlerRooms, {
@@ -44,6 +59,7 @@ const handlers = createRoomHandlers(secretHitlerRooms, {
     if (room.status === 'finished') reopenRoom(room)
     if (deleted || !wasPlayer || room.status !== 'in-progress' || !isLivingPlayer(room, userId)) return
     const game = games.get(room)
+    if (game.executiveFeedback?.result || game.roundFeedback?.result) return
     stopSecretHitlerGame(game, 'forfeit')
     finishRoom(room)
     logGameEvent('secret-hitler:match-ended', room, userId, { game })
@@ -72,13 +88,18 @@ export function registerSecretHitlerRooms(io, resolveIdentity, acquireMembership
   registerRoomSockets(io, {
     store: secretHitlerRooms, handlers, resolveIdentity, acquireMembership, roomNamespaces,
     onRoomResume: sendGameState,
+    canSendRoomChat: (room, { userId }) => room.status !== 'in-progress' ||
+      (room.players.some((player) => player.userId === userId) && isLivingPlayer(room, userId)),
     voteOptions: {
       getGame: (roomId) => {
         const room = secretHitlerRooms.getRoom(roomId)
         if (room?.status === 'in-progress') return games.get(room)
         if (room?.status === 'finished') return { phase: 'finished' }
       },
-      canVote: (room, userId) => room.status !== 'in-progress' || isLivingPlayer(room, userId),
+      canVote(room, userId) {
+        const game = games.get(room)
+        return room.status !== 'in-progress' || (!game?.executiveFeedback && !game?.roundFeedback && isLivingPlayer(room, userId))
+      },
       discardGame(namespace, room) {
         const game = games.get(room)
         stopSecretHitlerGame(game, 'aborted')
@@ -87,7 +108,7 @@ export function registerSecretHitlerRooms(io, resolveIdentity, acquireMembership
       },
     },
     onConnection(socket, restoreRoom) {
-      registerRequest(socket, SecretHitlerGameEvents.START, (_payload, room) => startMatch(io, socket, room))
+      registerRequest(socket, SecretHitlerGameEvents.START, (payload, room) => startMatch(io, socket, room, payload.fillBots))
       registerRequest(socket, SecretHitlerGameEvents.REQUEST_STATE, ({ roomId }, room) => {
         const membership = room ?? restoreRoom(roomId, false)
         if (!membership) return { ok: false, code: 'NOT_IN_ROOM' }
@@ -100,34 +121,35 @@ export function registerSecretHitlerRooms(io, resolveIdentity, acquireMembership
         const game = games.get(room)
         if (!game || game.matchId !== matchId) return { ok: false, code: 'STALE_MATCH' }
         if (!room.players.some(({ socketId }) => socketId === socket.id)) return { ok: false, code: 'NOT_A_PLAYER' }
-        const executing = game.power === 'execution'
-        const code = applySecretHitlerAction(game, userId, decisionId, action)
+        const code = applyMatchAction(io, room, game, userId, decisionId, action)
         if (code) return { ok: false, code }
-        // Refresh the end-early electorate when an execution changes who can vote.
-        if (executing) closeRoomVote(io, room)
-        publishTransition(io, room, game)
         return { ok: true, revision: game.revision }
       })
     },
   })
 }
 
-function startMatch(io, socket, room) {
+function startMatch(io, socket, room, fillBots = false) {
   if (room.hostSocketId !== socket.id) return { ok: false, code: 'NOT_HOST' }
-  const issue = startIssue(room)
+  if (typeof fillBots !== 'boolean') return { ok: false, code: 'INVALID_PAYLOAD' }
+  if (fillBots && !testBotsEnabled()) return { ok: false, code: 'TEST_BOTS_DISABLED' }
+  const issue = startIssue(room, fillBots)
   if (issue) return { ok: false, code: issue }
   const { players } = secretHitlerRooms.toRoomDetail(room)
   const seats = players.map(({ userId }) => userId)
   const firstPresidentId = room.firstPlayerMode === 'rotating' ? rotatingPresident(room, seats) : undefined
-  const game = createSecretHitlerGame({ roomId: room.id, players, firstPresidentId })
+  const bots = fillBots ? Array.from({ length: room.maxPlayers - players.length }, (_, index) => ({
+    userId: `bot:${randomUUID()}`, displayName: `Bot ${index + 1}`, isBot: true,
+  })) : []
+  const game = createSecretHitlerGame({ roomId: room.id, players: [...players, ...bots], firstPresidentId })
   const index = seats.indexOf(game.firstPresidentId)
-  room.previousStartingOrder = [...seats.slice(index), ...seats.slice(0, index)]
+  if (index !== -1) room.previousStartingOrder = [...seats.slice(index), ...seats.slice(0, index)]
   reviews.delete(room)
   games.set(room, game)
   closeRoomVote(io, room)
   room.status = 'in-progress'
   publishRoom(io, room)
-  publishGame(io, room)
+  publishTransition(io, room, game)
   return { ok: true, matchId: game.matchId }
 }
 
@@ -143,6 +165,10 @@ function isLivingPlayer(room, userId) {
 }
 
 function finishRoom(room) {
+  clearTimeout(botTimers.get(room))
+  botTimers.delete(room)
+  clearTimeout(feedbackTimers.get(room))
+  feedbackTimers.delete(room)
   const game = games.get(room)
   const roomReviews = reviews.get(room) ?? new Map()
   for (const member of roomMembers(room)) {
@@ -154,9 +180,15 @@ function finishRoom(room) {
   reopenRoom(room)
 }
 
-function reopenRoom(room) {
+function reviewingPlayerIds(room) {
   const game = games.get(room)
-  if (room.players.some(({ userId }) => reviews.get(room)?.get(userId) === game)) return
+  const roomReviews = reviews.get(room)
+  if (!game || !roomReviews) return []
+  return room.players.filter(({ userId }) => roomReviews.get(userId) === game).map(({ userId }) => userId)
+}
+
+function reopenRoom(room) {
+  if (reviewingPlayerIds(room).length) return
   games.delete(room)
   room.status = 'waiting'
 }
@@ -201,6 +233,46 @@ function publishTransition(io, room, game) {
     publishRoom(io, room)
   }
   publishGame(io, room)
+  if (game.executiveFeedback || game.roundFeedback) scheduleFeedback(io, room, game)
+  else if (!game.result) scheduleBotAction(io, room, game)
+}
+
+function applyMatchAction(io, room, game, userId, decisionId, action) {
+  const executing = game.power === 'execution'
+  const code = applySecretHitlerAction(game, userId, decisionId, action)
+  if (code) return code
+  // Refresh the end-early electorate when an execution changes who can vote.
+  if (executing) closeRoomVote(io, room)
+  publishTransition(io, room, game)
+}
+
+function scheduleFeedback(io, room, game) {
+  if (feedbackTimers.has(room)) return
+  const duration = game.executiveFeedback ? SECRET_HITLER_EXECUTIVE_FEEDBACK_MS[game.power]
+    : SECRET_HITLER_ROUND_FEEDBACK_MS[game.roundFeedback.event]
+  const timer = setTimeout(() => {
+    if (feedbackTimers.get(room) !== timer) return
+    feedbackTimers.delete(room)
+    if (secretHitlerRooms.getRoom(room.id) !== room || games.get(room) !== game || room.status !== 'in-progress') return
+    if (advanceSecretHitlerExecutiveFeedback(game) || advanceSecretHitlerRoundFeedback(game)) publishTransition(io, room, game)
+  }, duration)
+  feedbackTimers.set(room, timer)
+  timer.unref()
+}
+
+function scheduleBotAction(io, room, game) {
+  if (botTimers.has(room) || !nextSecretHitlerBotAction(game)) return
+  const timer = setTimeout(() => {
+    botTimers.delete(room)
+    if (secretHitlerRooms.getRoom(room.id) !== room || games.get(room) !== game || room.status !== 'in-progress') return
+    const move = nextSecretHitlerBotAction(game)
+    if (!move) return
+    const { userId, action } = move
+    const code = applyMatchAction(io, room, game, userId, game.decisionId, action)
+    logGameEvent('secret-hitler:bot-action', room, userId, { game, code, actionType: action.type })
+  }, botDelayMs)
+  botTimers.set(room, timer)
+  timer.unref()
 }
 
 function logGameEvent(event, room, userId, { game, code, actionType } = {}) {
