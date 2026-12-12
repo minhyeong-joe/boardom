@@ -182,7 +182,9 @@ export function createRoomHandlers(store, {
 
 		socket.leave("lobby");
 		socket.join(roomId);
-		publishChatEntry(io, room, socket.data, { kind: "join" });
+		publishChatEntry(io, room, socket.data, join === addSpectator
+			? { kind: "join", role: "spectator" }
+			: { kind: "join" });
 
 		const joined = { roomDetail: toRoomDetail(room) };
 		socket.emit(RoomEvents.SESSION, toRoomInfo(room));
@@ -322,13 +324,18 @@ export function createRoomHandlers(store, {
 				? Math.min(Math.max(Number(maxPlayers), minPlayers), playerLimit)
 				: undefined;
 
+		const previousRoom = { ...room };
 		updateRoom(roomId, {
 			...settings,
 			name: name?.trim(),
 			maxPlayers: clampedMaxPlayers,
 		});
 
-		io.to(roomId).emit(RoomEvents.UPDATED, { roomDetail: toRoomDetail(room) });
+		const settingsChanged = Object.keys(room).some((key) => room[key] !== previousRoom[key]);
+		io.to(roomId).emit(RoomEvents.UPDATED, {
+			roomDetail: toRoomDetail(room),
+			...(settingsChanged && { settingsChanged }),
+		});
 		io.to("lobby").emit(LobbyEvents.ROOM_UPDATED, toRoomInfo(room));
 
 		logSocketEvent(RoomEvents.UPDATE, { roomId, userId });
@@ -365,31 +372,41 @@ export function createRoomHandlers(store, {
 	 * @param {import("socket.io").Server} io
 	 * @param {import("socket.io").Socket} socket
 	 */
-	function handleRoomReady(io, socket) {
+	function handleRoomReady(io, socket, payload, acknowledge) {
 		const { userId } = socket.data;
 		const room = getRoomBySocketId(socket.id);
+		if (payload !== undefined && (typeof payload?.roomId !== "string" || typeof payload?.isReady !== "boolean")) {
+			return reply(socket, acknowledge, RoomEvents.ERROR, { code: "INVALID_PAYLOAD", message: "Invalid readiness request" });
+		}
 		if (!room) {
-			return socket.emit(RoomEvents.ERROR, {
+			return reply(socket, acknowledge, RoomEvents.ERROR, {
 				code: "ROOM_NOT_FOUND",
 				message: "Room not found",
 			});
 		}
+		if (payload && payload.roomId !== room.id) {
+			return reply(socket, acknowledge, RoomEvents.ERROR, { code: "NOT_IN_ROOM", message: "Room membership changed" });
+		}
 
-		if (room.status !== "waiting" || !canToggleReady(room, userId)) return;
-		const success = togglePlayerReady(room.id, userId);
-		if (!success) {
-			return socket.emit(RoomEvents.ERROR, {
+		if (room.status !== "waiting" || !canToggleReady(room, userId)) {
+			return acknowledge?.({ ok: false, code: "READY_UNAVAILABLE" });
+		}
+		const player = room.players.find((member) => member.socketId === socket.id && member.userId === userId);
+		if (!player) {
+			return reply(socket, acknowledge, RoomEvents.ERROR, {
 				code: "PLAYER_NOT_FOUND",
 				message: "Player not found in room",
 			});
 		}
+		if (payload && payload.isReady === player.isReady) return acknowledge?.({ ok: true });
 
-		const player = room.players.find((member) => member.userId === userId);
+		togglePlayerReady(room.id, userId);
 		publishChatEntry(io, room, player, { kind: "ready", isReady: player.isReady });
 		io.to(room.id).emit(RoomEvents.UPDATED, { roomDetail: toRoomDetail(room) });
 		io.to("lobby").emit(LobbyEvents.ROOM_UPDATED, toRoomInfo(room));
 
 		logSocketEvent(RoomEvents.READY, { roomId: room.id, userId });
+		acknowledge?.({ ok: true });
 	}
 
 	function handleRoomRole(io, socket, payload, response) {

@@ -1,6 +1,9 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useEffectEvent, useState } from 'react'
 import { matchPath } from 'react-router'
+import { translateRoom, type RoomTextKey } from '../i18n/roomText'
+import type { Language } from '../i18n/translations'
 import { ChatEvents, LobbyEvents, RoomEvents, type ChatEntryPayload } from './roomEvents'
+import { roomToast } from './roomToast'
 import { useGameConnection } from './useGameConnection'
 import type { useRoomChatSound } from './useRoomChatSound'
 import type { LobbyRoom } from './useRoomLobby'
@@ -36,6 +39,7 @@ export function useRoomSession(
   pathname: string,
   sound: RoomChatSound,
   trackActiveUsers: boolean,
+  language: Language,
 ) {
   const storageKey = accountId ? `boardom:room:${accountId}:${gameId}` : undefined
   const [membership, setMembership] = useState<RoomMembership | null>(null)
@@ -47,6 +51,13 @@ export function useRoomSession(
   const game = useGameConnection(gameId, enabled ? accountId : undefined)
   const { socket, connection } = game
   const { play } = sound
+
+  const notifyRoom = useEffectEvent((roomId: string, key: RoomTextKey, name?: string) => {
+    if (storageKey && sessionStorage.getItem(storageKey) === roomId &&
+      matchPath(`${roomBasePath}/:roomId`, pathname)?.params.roomId === roomId) {
+      roomToast(translateRoom(language, key, name === undefined ? undefined : { name }))
+    }
+  })
 
   useEffect(() => {
     if (!accountId || !trackActiveUsers) return
@@ -87,8 +98,9 @@ export function useRoomSession(
       })
     }
 
-    const onRoomChanged = ({ roomDetail }: { roomDetail?: RoomSummary }) => {
+    const onRoomChanged = ({ roomDetail, settingsChanged }: { roomDetail?: RoomSummary; settingsChanged?: boolean }) => {
       if (!roomDetail) return
+      if (settingsChanged) notifyRoom(roomDetail.id, 'toastSettingsChanged')
       setMembership((current) => current?.storageKey === storageKey && current.room.id === roomDetail.id
         ? { ...current, room: roomDetail }
         : current)
@@ -100,6 +112,13 @@ export function useRoomSession(
 
     let lastMessage: { roomId: string; id: number } | undefined
     const onChatEntry = ({ roomId, entry }: ChatEntryPayload) => {
+      if (entry.kind === 'join' && entry.userId !== accountId) {
+        notifyRoom(roomId, entry.role === 'spectator' ? 'toastJoinedAsSpectator' : 'toastJoined', entry.username)
+      } else if (entry.kind === 'leave') {
+        notifyRoom(roomId, 'toastLeft', entry.username)
+      } else if (entry.kind === 'role') {
+        notifyRoom(roomId, entry.role === 'spectator' ? 'toastJoinedAsSpectator' : 'toastTookSeat', entry.username)
+      }
       if (entry.kind !== 'message' || entry.userId === accountId || roomId !== sessionStorage.getItem(storageKey)) return
       if (lastMessage?.roomId === roomId && entry.id <= lastMessage.id) return
       lastMessage = { roomId, id: entry.id }

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import type { Socket } from 'socket.io-client'
-import { toast } from 'sonner'
+import { roomToast } from './roomToast'
 import { translations, type Language } from '../i18n/translations'
 import { LobbyEvents, RoomEvents } from './roomEvents'
 import { readRoomInvite } from './roomInvite'
@@ -47,7 +47,7 @@ export function useLobbyRoomCommand({
     pending.current = true
     attemptedResume.current = true
     setBusy(true)
-    const showError = onError ?? ((message: string) => toast.error(message, { position: 'top-right' }))
+    const showError = onError ?? ((message: string) => roomToast(message, 'error'))
 
     try {
       const request = leaveRoom

@@ -16,7 +16,7 @@ export function RoomLobbyList<Room extends LobbyRoom>({
 	className?: string;
 	t: (key: LobbyLabel) => string;
 	roomsAvailable: (count: number) => string;
-	firstPlayerLabel: (mode: Room["firstPlayerMode"]) => string;
+	firstPlayerLabel?: (mode: Room["firstPlayerMode"]) => string;
 	maxScore?: { label: string; defaultValue: number };
 	onCreate: () => void;
 	onJoin: (room: Room) => void;
@@ -137,7 +137,7 @@ export function RoomLobbyList<Room extends LobbyRoom>({
 								<th scope="col" aria-sort={sortDirection("name")} className={`${column} text-left!`}>{sortHeader(t("roomName"), "name")}</th>
 								<th scope="col" aria-sort={sortDirection("host")} className={`${column} ${desktopColumn} text-left!`}>{sortHeader(t("host"), "host")}</th>
 								<th scope="col" aria-sort={sortDirection("players")} className={column}>{sortHeader(t("players"), "players", "center")}</th>
-								<th scope="col" className={`${column} ${desktopColumn}`}>{t("firstPlayerMode")}</th>
+								{firstPlayerLabel && <th scope="col" className={`${column} ${desktopColumn}`}>{t("firstPlayerMode")}</th>}
 								{maxScore && <th scope="col" className={`${column} ${desktopColumn}`}>{maxScore.label}</th>}
 								<th scope="col" aria-sort={sortDirection("status")} className={`${column} ${desktopColumn}`}>{sortHeader(t("status"), "status", "center")}</th>
 								<th scope="col" aria-sort={sortDirection("access")} className={`${column} ${desktopColumn}`}>{sortHeader(t("access"), "access", "center")}</th>
@@ -147,7 +147,7 @@ export function RoomLobbyList<Room extends LobbyRoom>({
 						<tbody className="divide-y divide-line">
 							{connection === "connected" && filteredRooms.length === 0 && (
 								<tr>
-									<td colSpan={maxScore ? 8 : 7} className="py-9 text-center text-sm text-muted">
+									<td colSpan={6 + Number(Boolean(firstPlayerLabel)) + Number(Boolean(maxScore))} className="py-9 text-center text-sm text-muted">
 										<div className="flex flex-col items-center gap-2">
 											<SearchX size={26} aria-hidden="true" />
 											<span>{t("noRooms")}</span>
@@ -163,7 +163,7 @@ export function RoomLobbyList<Room extends LobbyRoom>({
 								const status = t(waiting ? "waiting" : room.status === "finished" ? "gameOver" : "inProgress");
 								const access = t(room.isPrivate ? "private" : "public");
 								const AccessIcon = room.isPrivate ? Lock : LockOpen;
-								const mode = firstPlayerLabel(room.firstPlayerMode);
+								const mode = firstPlayerLabel?.(room.firstPlayerMode);
 								const score = room.maxScore ?? maxScore?.defaultValue;
 
 								return (
@@ -174,7 +174,7 @@ export function RoomLobbyList<Room extends LobbyRoom>({
 												<span>{room.hostUsername}</span>
 												<span className="flex flex-wrap items-center gap-x-1.5">
 													<AccessIcon size={12} aria-label={access} role="img" />
-													{status} · {mode}
+												{status}{mode && ` · ${mode}`}
 												</span>
 												{maxScore && <span>{maxScore.label} · {score}</span>}
 											</div>
@@ -188,7 +188,7 @@ export function RoomLobbyList<Room extends LobbyRoom>({
 												</span>
 											)}
 										</td>
-										<td className={`${desktopColumn} py-3 pr-3 text-center text-sm text-muted`}>{mode}</td>
+										{firstPlayerLabel && <td className={`${desktopColumn} py-3 pr-3 text-center text-sm text-muted`}>{mode}</td>}
 										{maxScore && <td className={`${desktopColumn} py-3 pr-3 text-center text-sm tabular-nums text-muted`}>{score}</td>}
 										<td className={`${desktopColumn} py-3 pr-3 text-center`}>
 											<span className={`inline-block rounded-full border px-2.5 py-1 text-xs font-medium ${waiting

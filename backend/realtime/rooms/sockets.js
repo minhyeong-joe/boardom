@@ -184,8 +184,8 @@ export function registerRoomSockets(io, {
 			member.isIdle = payload.isIdle;
 			io.to(room.id).emit(RoomEvents.UPDATED, { roomDetail: toRoomDetail(room) });
 		});
-		socket.on(RoomEvents.READY, () => {
-			handleRoomReady(io, socket);
+		socket.on(RoomEvents.READY, (payload, acknowledge) => {
+			handleRoomReady(io, socket, payload, typeof acknowledge === "function" ? acknowledge : undefined);
 		});
 		socket.on(ChatEvents.HISTORY, (payload, acknowledge) => {
 			if (typeof acknowledge !== "function") return;
@@ -241,6 +241,7 @@ export function registerRoomSockets(io, {
 				io.to(roomId).emit(RoomEvents.PLAYER_RECONNECTING, {
 					userId,
 					username,
+					roomDetail: toRoomDetail(room),
 				});
 			} else if (idleSpectator) {
 				io.to(roomId).emit(RoomEvents.UPDATED, { roomDetail: toRoomDetail(room) });

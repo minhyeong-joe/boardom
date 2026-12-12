@@ -37,8 +37,8 @@ export function closeRoomVote(io, room, outcome = "cancelled") {
 	if (vote.kind === "end-early") publishChatEntry(io, room, null, { kind: "end-early-vote", outcome });
 }
 
-export function openRoomVote(io, room, { kind, target, initiatorId }) {
-	const voters = room.players.filter((player) => player !== target);
+export function openRoomVote(io, room, { kind, target, initiatorId, canVote = () => true }) {
+	const voters = room.players.filter((player) => player !== target && canVote(room, player.userId));
 	const vote = {
 		id: randomUUID(),
 		kind,

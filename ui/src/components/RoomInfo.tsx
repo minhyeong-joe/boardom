@@ -1,7 +1,7 @@
 import { DoorOpen, Eye, EyeOff, Info, Languages, Link2, ListOrdered, Lock, LockOpen, Trophy, UserRound } from "lucide-react";
 import { useId, useState } from "react";
 import { createPortal } from "react-dom";
-import { toast } from "sonner";
+import { roomToast } from "../realtime/roomToast";
 import { translations, type Language } from "../i18n/translations";
 import { roomInviteUrl } from "../realtime/roomInvite";
 
@@ -16,7 +16,7 @@ export type RoomInfoProps = {
   invite?: { lobbyPath: string; roomId: string; token?: string };
   settings?: {
     allowSpectators: boolean;
-    firstPlayerLabel: string;
+    firstPlayerLabel?: string;
     language?: { label: string; name: string; code: string };
     maxScore?: { label: string; value: number };
   };
@@ -44,10 +44,10 @@ function RoomInfoDetails({ name, host, isPrivate, settings, t }: RoomInfoProps) 
       </div>
       {settings && (
         <>
-          <div className="flex items-center gap-2 text-xs text-muted">
+          {settings.firstPlayerLabel && <div className="flex items-center gap-2 text-xs text-muted">
             <ListOrdered size={14} className="shrink-0" aria-hidden="true" />
             <span>{t("firstPlayerMode")} · {settings.firstPlayerLabel}</span>
-          </div>
+          </div>}
           {settings.maxScore && (
             <div className="flex items-center gap-2 text-xs text-muted">
               <Trophy size={14} className="shrink-0" aria-hidden="true" />
@@ -86,9 +86,9 @@ export function RoomInfo(props: RoomInfoProps) {
     if (!invite?.token) return;
     try {
       await navigator.clipboard.writeText(roomInviteUrl(invite.lobbyPath, invite.roomId, invite.token));
-      toast.success(inviteLabels.copied);
+      roomToast(inviteLabels.copied, "success");
     } catch {
-      toast.error(inviteLabels.copyFailed);
+      roomToast(inviteLabels.copyFailed, "error");
     }
   }
 

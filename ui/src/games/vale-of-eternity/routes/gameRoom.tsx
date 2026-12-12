@@ -6,6 +6,7 @@ import {
 } from "react";
 import { useNavigate, useLocation, useParams } from "react-router";
 import { toast } from "sonner";
+import { roomToast } from "../../../realtime/roomToast";
 import { MIN_PLAYERS_FOR_KICK_VOTE } from "../../../../../shared/room-votes.mjs";
 import { VALE_LOBBY_PATH, useValePlay } from "../playContext";
 import { valeAudio } from "../data/audio";
@@ -449,7 +450,7 @@ function GameRoom({
 			setGameResult(finalStandings);
 		} else if (reason === "session_expired") {
 			if (exitAfterResult) return;
-			toast.error(t("roomUnavailable"));
+			roomToast(t("roomUnavailable"), "error");
 			// Another tab may own the room now; do not reclaim it automatically.
 			navigate(VALE_LOBBY_PATH, {
 				replace: true,
@@ -499,16 +500,7 @@ function GameRoom({
 				setRoomSync({ socketId: socket.id, includesGameState: false });
 				setSelfReconnectStart(null);
 			}
-			const prevPlayers = roomInfoRef.current?.players ?? [];
-			const joined = payload.roomDetail.players.find(
-				(p) => !prevPlayers.some((pp) => pp.userId === p.userId),
-			);
 			applyRoom(payload.roomDetail);
-			if (joined && joined.userId !== user.userId) {
-				toast.success(t("roomPlayerJoined", { name: joined.displayName }), {
-					position: "top-right",
-				});
-			}
 		};
 
 		const onLeft = (payload: RoomLeftPayload) => {
@@ -517,16 +509,7 @@ function GameRoom({
 				navigate(VALE_LOBBY_PATH, { replace: true, state: { skipAutoResume: true } });
 				return;
 			}
-			const prevPlayers = roomInfoRef.current?.players ?? [];
-			const left = prevPlayers.find(
-				(p) =>
-					!payload.roomDetail!.players.some((pp) => pp.userId === p.userId),
-			);
 			applyRoom(payload.roomDetail);
-			if (left && !payload.kicked)
-				toast.warning(t("roomPlayerLeft", { name: left.displayName }), {
-					position: "top-right",
-				});
 		};
 
 		const onUpdated = (payload: RoomUpdatedPayload) => {
@@ -542,26 +525,11 @@ function GameRoom({
 					gameStatusRef.current === "waiting" &&
 					!gameStarting
 				) {
-					if (newP.isReady)
-						toast.success(t("roomPlayerReady", { name: newP.displayName }), {
-							position: "top-right",
-						});
-					else
-						toast.warning(t("roomPlayerNotReady", { name: newP.displayName }), {
-							position: "top-right",
-						});
+					roomToast(
+						t(newP.isReady ? "roomPlayerReady" : "roomPlayerNotReady", { name: newP.displayName }),
+						newP.isReady ? "success" : "warning",
+					);
 				}
-			}
-			if (
-				prev &&
-				(prev.name !== payload.roomDetail.name ||
-					prev.pace !== payload.roomDetail.pace ||
-					prev.maxPlayers !== payload.roomDetail.maxPlayers ||
-					prev.isPrivate !== payload.roomDetail.isPrivate)
-			) {
-				toast.success(t("roomSettingsUpdated"), {
-					position: "top-right",
-				});
 			}
 			applyRoom(payload.roomDetail);
 		};
@@ -584,9 +552,7 @@ function GameRoom({
 			const now = Date.now();
 			setClock(now);
 			setPlayerDisconnectTimes((prev) => ({ ...prev, [dcUserId]: now }));
-			toast.warning(t("roomPlayerDisconnected", { name: dcUsername }), {
-				position: "top-right",
-			});
+			roomToast(t("roomPlayerDisconnected", { name: dcUsername }), "warning");
 		};
 
 		socket.on(RoomEvents.JOINED, onJoined);
@@ -596,9 +562,7 @@ function GameRoom({
 
 		const onReplaced = (payload: { roomId: string }) => {
 			if (payload.roomId !== roomId) return;
-			toast.warning(t("roomConnectionReplaced"), {
-				position: "top-right",
-			});
+			roomToast(t("roomConnectionReplaced"), "warning");
 			navigate(VALE_LOBBY_PATH, {
 				replace: true,
 				state: { skipAutoResume: true },
@@ -607,16 +571,14 @@ function GameRoom({
 		socket.on(RoomEvents.REPLACED, onReplaced);
 		const onSpectatingDisabled = (payload: { roomId: string }) => {
 			if (payload.roomId !== roomId) return;
-			toast.info(t("spectatingDisabled"), {
-				position: "top-right",
-			});
+			roomToast(t("spectatingDisabled"));
 			navigate(VALE_LOBBY_PATH, {
 				replace: true,
 				state: { skipAutoResume: true },
 			});
 		};
 		const onRoomError = ({ message }: { message: string }) => {
-			toast.error(message);
+			roomToast(message, "error");
 		};
 		const onRoomVote = (payload: RoomVoteState) => {
 			if (payload.roomId !== roomId) return;
@@ -630,19 +592,15 @@ function GameRoom({
 		};
 		const onEndEarlyVoteStarted = (payload: { roomId: string }) => {
 			if (payload.roomId === roomId)
-				toast.info(t("endEarlyVoteStarted"), { position: "top-right" });
+				roomToast(t("endEarlyVoteStarted"));
 		};
 		const onVoteChat = (payload: ChatEntryPayload) => {
 			if (payload.roomId !== roomId) return;
 			const { entry } = payload;
 			if (entry.kind === "end-early-vote") {
-				toast.info(t(endEarlyVoteMessages[entry.outcome]), {
-					position: "top-right",
-				});
+				roomToast(t(endEarlyVoteMessages[entry.outcome]));
 			} else if (entry.kind === "kicked") {
-				toast.warning(t("chatKicked", { name: entry.username }), {
-					position: "top-right",
-				});
+				roomToast(t("chatKicked", { name: entry.username }), "warning");
 			}
 		};
 		const onKicked = (payload: { roomId: string }) => {
@@ -1062,11 +1020,12 @@ function GameRoom({
 				.timeout(5000)
 				.emitWithAck(event, { roomId, ...payload });
 			if (!result.ok && isEndEarly)
-				toast.error(
+				roomToast(
 					t(result.code === "VOTE_ACTIVE" ? "voteActive" : "voteUnavailable"),
+					"error",
 				);
 		} catch {
-			if (isEndEarly) toast.error(t("roomRequestTimeout"));
+			if (isEndEarly) roomToast(t("roomRequestTimeout"), "error");
 			if (socket.connected) socket.emit(GameEvents.REQUEST_STATE, { roomId });
 		} finally {
 			setVotePending(false);
@@ -1093,10 +1052,10 @@ function GameRoom({
 				}
 				return;
 			}
-			toast.error(result.message);
+			roomToast(result.message, "error");
 			socket.emit(GameEvents.REQUEST_STATE, { roomId });
 		} catch {
-			toast.error(t("roomRequestTimeout"));
+			roomToast(t("roomRequestTimeout"), "error");
 			if (socket.connected) socket.emit(GameEvents.REQUEST_STATE, { roomId });
 		} finally {
 			leavePending.current = false;
@@ -1198,7 +1157,7 @@ function GameRoom({
 					canVote && gameStatus === "in-progress"
 						? () => {
 								if (roomVote)
-									toast.info(t("voteActive"), { position: "top-right" });
+								roomToast(t("voteActive"));
 								else setEndEarlyPrompt(true);
 							}
 						: undefined

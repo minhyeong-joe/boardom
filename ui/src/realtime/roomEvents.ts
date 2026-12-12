@@ -41,7 +41,7 @@ export const RoomEvents = {
     JOINED:  'room:joined',
     /** server -> client | payload: RoomLeftPayload    | Sent to leaving socket and remaining sockets */
     LEFT:    'room:left',
-    /** server -> client | payload: RoomUpdatedPayload | Broadcast to all room sockets when settings change */
+    /** server -> client | payload: { roomDetail, settingsChanged? } | Broadcast when room details change */
     UPDATED: 'room:updated',
     /** server -> client | payload: RoomErrorPayload   | Sent to the requesting socket only on error */
     ERROR:   'room:error',
@@ -52,7 +52,7 @@ export const RoomEvents = {
     MEMBERSHIP: 'room:membership',
     SESSION: 'room:session',
     REPLACED: 'room:replaced',
-    /** client -> server | payload: none |Emit to toggle player's ready state in the game room. */
+    /** client -> server | optional { roomId, isReady } sets readiness, no payload toggles it for legacy rooms. */
     READY:    'room:ready',
 } as const;
 export const ChatEvents = {
@@ -68,7 +68,8 @@ export type ChatEntry = {
     | { kind: 'end-early-vote'; outcome: EndEarlyVoteOutcome; userId?: never; username?: never }
     | ({ userId: string; username: string } & (
         | { kind: 'message'; text: string; team?: 'red' | 'blue' }
-        | { kind: 'join' | 'leave' | 'kicked' }
+        | { kind: 'join'; role?: 'spectator' }
+        | { kind: 'leave' | 'kicked' }
         | { kind: 'ready'; isReady: boolean }
         | { kind: 'role'; role: 'player' | 'spectator' }
     ))

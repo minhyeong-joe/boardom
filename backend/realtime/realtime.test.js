@@ -15,6 +15,8 @@ import { splendorRooms } from '../games/splendor/rooms.js'
 import { SplendorGameEvents } from '../../shared/splendor-game.mjs'
 import { SPLENDOR_START_EVENT } from '../../shared/splendor-room.mjs'
 import { CODENAMES_GAME_ID, CODENAMES_STARTED_EVENT, CODENAMES_WAITING_EVENT } from '../../shared/codenames-room.mjs'
+import { SECRET_HITLER_GAME_ID } from '../../shared/secret-hitler-room.mjs'
+import { SECRET_HITLER_EXECUTIVE_FEEDBACK_MS, SECRET_HITLER_ROUND_FEEDBACK_MS, SecretHitlerGameEvents } from '../../shared/secret-hitler-game.mjs'
 import { CodenamesGameEvents, CodenamesSpymasterChatEvents } from '../../shared/codenames-game.mjs'
 import { ChatEvents, GameEvents, LobbyEvents, RoomEvents } from '../games/vale-of-eternity/socket/contracts.js'
 import { VALE_GAME_ID } from '../games/vale-of-eternity/socket/game-id.js'
@@ -83,6 +85,17 @@ function receiveCodenamesPhase(socket, phase) {
   })
 }
 
+function receiveSecretHitlerPhase(socket, ...phases) {
+  return new Promise((resolve) => {
+    const listener = ({ state }) => {
+      if (!state || !phases.includes(state.phase)) return
+      socket.off(SecretHitlerGameEvents.STATE, listener)
+      resolve(state)
+    }
+    socket.on(SecretHitlerGameEvents.STATE, listener)
+  })
+}
+
 async function connect(socket) {
   const connected = new Promise((resolve, reject) => {
     socket.once('connect', resolve)
@@ -96,6 +109,397 @@ async function connect(socket) {
 function request(socket, event, payload) {
   return socket.timeout(1_500).emitWithAck(event, payload)
 }
+
+test('Secret Hitler sockets start, resume and finish a match with seat-specific views', { timeout: 8_000 }, async (t) => {
+  const { newClient } = await startServer(t, {
+    resolveIdentity(socket) {
+      const userId = socket.handshake.auth.ticket
+      return { userId, displayName: userId }
+    },
+  })
+  const open = (ticket) => connect(newClient(`/${SECRET_HITLER_GAME_ID}`, { auth: { ticket } }))
+  const [host, chancellor, ...guests] = await Promise.all(['match-host', 'match-chancellor', 'match-a', 'match-b', 'match-c'].map(open))
+  const spectator = await open('match-spectator')
+  const { roomDetail } = await request(host, RoomEvents.CREATE, {
+    name: 'Match test', maxPlayers: 5, allowSpectators: true, firstPlayerMode: 'rotating',
+  })
+  const roomId = roomDetail.id
+  const send = (socket, event, payload = {}) => request(socket, event, { roomId, ...payload })
+  const read = async (socket) => (await send(socket, SecretHitlerGameEvents.REQUEST_STATE)).state
+  assert.equal((await send(spectator, SecretHitlerGameEvents.REQUEST_STATE)).code, 'NOT_IN_ROOM')
+  for (const guest of [chancellor, ...guests]) assert.equal((await send(guest, RoomEvents.JOIN)).ok, true)
+  assert.equal((await send(chancellor, SecretHitlerGameEvents.START)).code, 'NOT_HOST')
+  assert.equal((await send(host, SecretHitlerGameEvents.START)).code, 'PLAYERS_NOT_READY')
+  for (const guest of [chancellor, ...guests]) assert.equal((await send(guest, RoomEvents.READY, { isReady: true })).ok, true)
+  const firstState = receive(host, SecretHitlerGameEvents.STATE)
+  const { matchId } = await send(host, SecretHitlerGameEvents.START)
+  const { state: initial } = await firstState
+  assert.equal(initial.matchId, matchId)
+  assert.equal(initial.presidentId, 'match-host')
+  assert.equal(initial.private.decision.type, 'nominate')
+  const spectatorJoined = receive(spectator, SecretHitlerGameEvents.STATE)
+  assert.equal((await send(spectator, RoomEvents.JOIN)).ok, true)
+  assert.equal((await spectatorJoined).state.private, null)
+  const action = (socket, decisionId, type, details) => send(socket, SecretHitlerGameEvents.ACTION, {
+    matchId, decisionId, action: { type, ...details },
+  })
+  assert.equal((await action(spectator, initial.decisionId, 'nominate', { targetUserId: 'match-a' })).code, 'NOT_A_PLAYER')
+  assert.equal((await action(host, initial.decisionId, 'nominate', { targetUserId: 'match-chancellor' })).ok, true)
+  const { decisionId } = await read(chancellor)
+  for (const voter of [host, chancellor, ...guests.slice(0, 2)]) assert.equal((await action(voter, decisionId, 'vote', { vote: 'ja' })).ok, true)
+  const sealed = await read(spectator)
+  assert.equal(sealed.phase, 'election')
+  assert.equal(sealed.votedUserIds.length, 4)
+  assert.equal(sealed.history.some(({ type }) => type === 'election'), false)
+
+  const reveal = receive(spectator, SecretHitlerGameEvents.STATE)
+  const elected = receiveSecretHitlerPhase(host, 'president-discard')
+  const lastBallotAt = performance.now()
+  assert.equal((await action(guests[2], decisionId, 'vote', { vote: 'nein' })).ok, true)
+  const { state: revealed } = await reveal
+  assert.equal(revealed.history.find(({ type }) => type === 'election').ballots.length, 5)
+  assert.equal(revealed.phase, 'round-feedback')
+  assert.equal(revealed.round, initial.round)
+  assert.equal(revealed.private, null)
+  assert.equal(revealed.handCount, 0)
+  assert.equal((await read(host)).private.decision, null)
+  assert.equal((await action(host, revealed.decisionId, 'discard', { policyId: '1-president-0' })).code, 'ACTION_UNAVAILABLE')
+  const president = await elected
+  assert.ok(performance.now() - lastBallotAt >= SECRET_HITLER_ROUND_FEEDBACK_MS.election - 40)
+  assert.equal(president.private.decision.policies.length, 3)
+  assert.equal((await read(chancellor)).private.decision, null)
+  const post = (socket, text = 'table discussion') => send(socket, ChatEvents.SEND, { text, requestId: randomUUID() })
+  assert.equal((await post(host)).ok, true)
+  assert.equal((await post(chancellor)).ok, true)
+  assert.equal((await post(guests[0])).ok, true)
+  assert.equal((await post(spectator, 'spectator message')).code, 'CHAT_READ_ONLY')
+  const spectatorChat = await send(spectator, ChatEvents.HISTORY)
+  assert.equal(spectatorChat.ok, true)
+  assert.ok(spectatorChat.entries.some(({ text }) => text === 'table discussion'))
+  assert.ok(spectatorChat.entries.every(({ text }) => text !== 'spectator message'))
+  const chancellorTurn = receiveSecretHitlerPhase(chancellor, 'chancellor-discard')
+  assert.equal((await action(host, president.decisionId, 'discard', { policyId: president.private.decision.policies[0].id })).ok, true)
+  const handoff = await read(chancellor)
+  assert.equal(handoff.phase, 'round-feedback')
+  assert.equal(handoff.handCount, 2)
+  assert.equal(handoff.private.decision, null)
+  assert.equal(handoff.private.history.some(({ type }) => type === 'policy-hand'), false)
+  const beforeDisconnect = await chancellorTurn
+  const disconnect = receive(host, RoomEvents.PLAYER_RECONNECTING)
+  chancellor.disconnect()
+  await disconnect
+  const resumed = await open('match-chancellor')
+  const resumedState = receive(resumed, SecretHitlerGameEvents.STATE)
+  assert.equal((await send(resumed, RoomEvents.RESUME)).ok, true)
+  assert.deepEqual((await resumedState).state, beforeDisconnect)
+  assert.equal((await read(host)).private.decision, null)
+  assert.equal((await send(resumed, RoomEvents.LEAVE)).ok, true)
+  assert.equal((await read(host)).result.reason, 'forfeit')
+  assert.equal((await post(spectator)).ok, true)
+
+  assert.equal((await action(host, undefined, 'return-to-waiting')).ok, true)
+  const partialReturn = (await send(host, RoomEvents.RESUME)).roomDetail
+  assert.equal(partialReturn.status, 'finished')
+  assert.deepEqual(partialReturn.reviewingUserIds, ['match-a', 'match-b', 'match-c'])
+  for (const player of guests) assert.equal((await action(player, undefined, 'return-to-waiting')).ok, true)
+  assert.equal((await read(host)), null)
+  const { roomDetail: waiting } = await send(host, RoomEvents.RESUME)
+  assert.equal(waiting.status, 'waiting')
+  assert.deepEqual(waiting.reviewingUserIds, [])
+  assert.equal(waiting.players.filter(({ isReady }) => isReady).length, 1)
+  assert.equal((await post(spectator)).ok, true)
+  assert.equal((await action(host, decisionId, 'vote', { vote: 'ja' })).code, 'STALE_MATCH')
+  assert.equal((await read(spectator)).matchId, matchId)
+  assert.equal((await send(host, RoomEvents.LEAVE)).ok, true)
+  const newSeats = await Promise.all(['match-d', 'match-e'].map(open))
+  for (const guest of newSeats) assert.equal((await send(guest, RoomEvents.JOIN)).ok, true)
+  for (const guest of [...guests.slice(1), ...newSeats]) assert.equal((await send(guest, RoomEvents.READY, { isReady: true })).ok, true)
+  const rematch = await send(guests[0], SecretHitlerGameEvents.START)
+  assert.equal(rematch.ok, true)
+  const observing = await read(spectator)
+  assert.equal(observing.matchId, rematch.matchId)
+  assert.equal(observing.presidentId, 'match-a')
+  assert.equal(observing.private, null)
+  assert.equal(observing.canRequestEndEarly, false)
+  assert.equal((await read(guests[0])).canRequestEndEarly, true)
+})
+
+test('Secret Hitler test bots fill a two-player room and take turns through normal game actions', { timeout: 10_000 }, async (t) => {
+  const oldSetting = process.env.SECRET_HITLER_TEST_BOTS
+  delete process.env.SECRET_HITLER_TEST_BOTS
+  t.after(() => {
+    if (oldSetting === undefined) delete process.env.SECRET_HITLER_TEST_BOTS
+    else process.env.SECRET_HITLER_TEST_BOTS = oldSetting
+  })
+  const { newClient } = await startServer(t, {
+    resolveIdentity(socket) {
+      const userId = socket.handshake.auth.ticket
+      return { userId, displayName: userId }
+    },
+  })
+  const open = (ticket) => connect(newClient(`/${SECRET_HITLER_GAME_ID}`, { auth: { ticket } }))
+  const [host, guest] = await Promise.all(['bots-host', 'bots-guest'].map(open))
+  const { roomDetail } = await request(host, RoomEvents.CREATE, {
+    name: 'Two-person test', maxPlayers: 5, firstPlayerMode: 'rotating', allowSpectators: true,
+  })
+  const roomId = roomDetail.id
+  const send = (socket, event, payload = {}) => request(socket, event, { roomId, ...payload })
+  const start = (socket, fillBots) => send(socket, SecretHitlerGameEvents.START, { fillBots })
+  const read = async (socket) => (await send(socket, SecretHitlerGameEvents.REQUEST_STATE)).state
+  assert.equal(roomDetail.testBotsEnabled, false)
+  assert.equal((await start(host, true)).code, 'TEST_BOTS_DISABLED')
+  process.env.SECRET_HITLER_TEST_BOTS = '1'
+  assert.equal((await start(host, true)).code, 'INVALID_PLAYER_COUNT')
+  assert.equal((await send(guest, RoomEvents.JOIN)).ok, true)
+  assert.equal((await start(guest, true)).code, 'NOT_HOST')
+  assert.equal((await start(host, true)).code, 'PLAYERS_NOT_READY')
+  assert.equal((await send(guest, RoomEvents.READY, { isReady: true })).ok, true)
+  const lobby = (await send(host, RoomEvents.RESUME)).roomDetail
+  assert.equal(lobby.testBotsEnabled, true)
+  assert.equal(lobby.botStartIssue, null)
+  assert.equal((await start(host, false)).code, 'INVALID_PLAYER_COUNT')
+  const { matchId } = await start(host, true)
+  assert.ok(matchId)
+  const nomination = await read(host)
+  const bots = nomination.seats.filter(({ isBot }) => isBot)
+  assert.equal(bots.length, 3)
+  assert.ok(bots.every((bot) => !('role' in bot)))
+  const action = (socket, decisionId, action) => send(socket, SecretHitlerGameEvents.ACTION, { matchId, decisionId, action })
+  const governmentElected = receiveSecretHitlerPhase(host, 'president-discard')
+  assert.equal((await action(host, nomination.decisionId, { type: 'nominate', targetUserId: bots[0].userId })).ok, true)
+  const election = await read(host)
+  for (const voter of [host, guest]) assert.equal((await action(voter, election.decisionId, { type: 'vote', vote: 'ja' })).ok, true)
+  const legislation = await governmentElected
+  assert.equal(legislation.history.find(({ type }) => type === 'election').ballots.length, 5)
+  const enacted = receiveSecretHitlerPhase(host, 'nomination')
+  const policyId = legislation.private.decision.policies[0].id
+  assert.equal((await action(host, legislation.decisionId, { type: 'discard', policyId })).ok, true)
+  const nextRound = await enacted
+  assert.equal(nextRound.policies.liberal + nextRound.policies.fascist, 1)
+  const voteOffer = receive(guest, RoomEvents.VOTE_STATE)
+  assert.equal((await send(host, RoomEvents.VOTE_START, { kind: 'end-early' })).ok, true)
+  const { vote } = await voteOffer
+  assert.equal((await send(guest, RoomEvents.VOTE_CAST, { voteId: vote.id, yes: true })).ok, true)
+  assert.equal((await read(host)).result.reason, 'aborted')
+  for (const player of [host, guest]) assert.equal((await action(player, undefined, { type: 'return-to-waiting' })).ok, true)
+  const waiting = (await send(host, RoomEvents.RESUME)).roomDetail
+  assert.equal(waiting.status, 'waiting')
+  assert.equal(waiting.players.length, 2)
+})
+
+test('Secret Hitler pauses for policy enactment and presidential actions and makes executed seats read-only', { timeout: 30_000 }, async (t) => {
+  const { newClient } = await startServer(t, {
+    resolveIdentity(socket) {
+      const userId = socket.handshake.auth.ticket
+      return { userId, displayName: userId }
+    },
+  })
+  const ids = ['feedback-a', 'feedback-b', 'feedback-c', 'feedback-d', 'feedback-e']
+  const sockets = new Map(await Promise.all(ids.map(async (userId) => [userId,
+    await connect(newClient(`/${SECRET_HITLER_GAME_ID}`, { auth: { ticket: userId } })),
+  ])))
+  const host = sockets.get(ids[0])
+  const { roomDetail } = await request(host, RoomEvents.CREATE, {
+    name: 'Executive feedback', maxPlayers: 5, firstPlayerMode: 'rotating',
+  })
+  const roomId = roomDetail.id
+  const send = (socket, event, payload = {}) => request(socket, event, { roomId, ...payload })
+  const read = async (socket) => (await send(socket, SecretHitlerGameEvents.REQUEST_STATE)).state
+  for (const id of ids.slice(1)) {
+    assert.equal((await send(sockets.get(id), RoomEvents.JOIN)).ok, true)
+    assert.equal((await send(sockets.get(id), RoomEvents.READY, { isReady: true })).ok, true)
+  }
+  const { matchId } = await send(host, SecretHitlerGameEvents.START)
+  const act = (socket, decisionId, action) => send(socket, SecretHitlerGameEvents.ACTION, { matchId, decisionId, action })
+  const post = (socket, text) => send(socket, ChatEvents.SEND, { text, requestId: randomUUID() })
+  const roles = await Promise.all([...sockets].map(async ([id, socket]) => [id, (await read(socket)).private.role]))
+  const hitlerId = roles.find(([, role]) => role === 'hitler')[0]
+
+  async function playGovernment(game) {
+    const president = sockets.get(game.presidentId)
+    const chancellorId = game.eligibleChancellorIds.find((id) => id !== hitlerId)
+    const chancellor = sockets.get(chancellorId)
+    assert.equal((await act(president, game.decisionId, { type: 'nominate', targetUserId: chancellorId })).ok, true)
+    game = await read(host)
+    const dealt = receiveSecretHitlerPhase(president, 'president-discard')
+    for (const socket of sockets.values()) assert.equal((await act(socket, game.decisionId, { type: 'vote', vote: 'ja' })).ok, true)
+    const dealing = await dealt
+    const hand = dealing.private.decision.policies
+    const discard = hand.find(({ party }) => party === 'liberal') ?? hand[0]
+    const handedOff = receiveSecretHitlerPhase(chancellor, 'chancellor-discard')
+    assert.equal((await act(president, dealing.decisionId, { type: 'discard', policyId: discard.id })).ok, true)
+    const enacting = await handedOff
+    const options = enacting.private.decision.policies
+    const enact = options.find(({ party }) => party === 'fascist') ?? options[0]
+    const nextPhase = receiveSecretHitlerPhase(host, 'nomination', 'executive-action')
+    assert.equal((await act(chancellor, enacting.decisionId, { type: 'enact', policyId: enact.id })).ok, true)
+    const enacted = await read(president)
+    assert.equal(enacted.phase, 'round-feedback')
+    assert.equal(enacted.round, game.round)
+    assert.equal(enacted.private.decision, null)
+    assert.equal(enacted.policies[enact.party], game.policies[enact.party] + 1)
+    return nextPhase
+  }
+
+  let game = await read(host)
+  for (let session = 0; session < 5 && game.phase === 'nomination'; session++) game = await playGovernment(game)
+
+  assert.equal(game.power, 'policy-peek')
+  const president = sockets.get(game.presidentId)
+  const resumed = receiveSecretHitlerPhase(host, 'nomination')
+  const submittedAt = performance.now()
+  assert.equal((await act(president, game.decisionId, { type: 'use-power' })).ok, true)
+  const feedback = await read(president)
+  assert.equal(feedback.phase, 'executive-feedback')
+  assert.equal(feedback.round, game.round)
+  assert.equal(feedback.private.decision, null)
+  assert.equal((await act(president, feedback.decisionId, { type: 'use-power' })).code, 'ACTION_UNAVAILABLE')
+  assert.equal((await send(host, RoomEvents.VOTE_START, { kind: 'end-early' })).code, 'UNAVAILABLE')
+  assert.equal((await send(host, RoomEvents.RESUME)).ok, true)
+  assert.equal((await read(host)).phase, 'executive-feedback')
+  const next = await resumed
+  assert.ok(performance.now() - submittedAt >= SECRET_HITLER_EXECUTIVE_FEEDBACK_MS['policy-peek'] - 40)
+  assert.equal(next.round, game.round + 1)
+  assert.equal((await read(sockets.get(next.presidentId))).private.decision.type, 'nominate')
+
+  game = next
+  for (let session = 0; session < 4 && game.phase === 'nomination'; session++) game = await playGovernment(game)
+  assert.equal(game.power, 'execution')
+  const executioner = sockets.get(game.presidentId)
+  const targetId = ids.find((id) => id !== game.presidentId && id !== hitlerId)
+  const target = sockets.get(targetId)
+  assert.equal((await post(target, 'before execution')).ok, true)
+  const afterExecution = receiveSecretHitlerPhase(executioner, 'nomination')
+  assert.equal((await act(executioner, game.decisionId, { type: 'use-power', targetUserId: targetId })).ok, true)
+  assert.equal((await post(target, 'blocked after execution')).code, 'CHAT_READ_ONLY')
+  assert.equal((await post(executioner, 'discussion continues')).ok, true)
+  await afterExecution
+  assert.equal((await post(target, 'still blocked')).code, 'CHAT_READ_ONLY')
+  const targetChat = await send(target, ChatEvents.HISTORY)
+  const lastMessages = targetChat.entries.filter(({ kind }) => kind === 'message').slice(-2)
+  assert.deepEqual(lastMessages.map(({ text }) => text), ['before execution', 'discussion continues'])
+  assert.equal((await send(executioner, RoomEvents.LEAVE)).ok, true)
+  assert.equal((await read(target)).result.reason, 'forfeit')
+  assert.equal((await post(target, 'back in chat')).ok, true)
+})
+
+test('Secret Hitler rooms enforce the seat cap and share private room controls', { timeout: 8_000 }, async (t) => {
+  const { newClient } = await startServer(t, {
+    resolveIdentity(socket) {
+      const userId = socket.handshake.auth.ticket
+      return { userId, displayName: userId }
+    },
+  })
+  const open = (ticket) => connect(newClient(`/${SECRET_HITLER_GAME_ID}`, { auth: { ticket } }))
+  const [host, guest] = await Promise.all(['secret-hitler-host', 'secret-hitler-guest'].map(open))
+  const create = (maxPlayers) => request(host, RoomEvents.CREATE, {
+    name: 'Evening room', maxPlayers, isPublic: false, password: 'test-room', allowSpectators: true,
+  })
+  assert.equal((await create(4)).code, 'INVALID_PAYLOAD')
+  assert.equal((await create(11)).code, 'INVALID_PAYLOAD')
+  const { ok, roomDetail } = await create(10)
+  assert.equal(ok, true)
+  const { id: roomId, maxPlayers, isPrivate, firstPlayerMode } = roomDetail
+  assert.equal(maxPlayers, 10)
+  assert.equal(isPrivate, true)
+  assert.equal(firstPlayerMode, 'randomized')
+  assert.equal('password' in roomDetail, false)
+
+  const listed = receive(guest, LobbyEvents.ROOMS)
+  guest.emit(LobbyEvents.GET_ROOMS)
+  assert.equal((await listed).find(({ id }) => id === roomId).maxPlayers, 10)
+  assert.equal((await request(guest, RoomEvents.JOIN, { roomId })).code, 'WRONG_PASSWORD')
+  assert.equal((await request(guest, RoomEvents.JOIN, { roomId, password: 'test-room' })).ok, true)
+  assert.equal((await request(guest, RoomEvents.UPDATE, { roomId, maxPlayers: 5 })).code, 'NOT_HOST')
+  assert.equal((await request(host, RoomEvents.UPDATE, { roomId, firstPlayerMode: 'loser-first' })).code, 'INVALID_PAYLOAD')
+  assert.equal((await request(host, RoomEvents.UPDATE, { roomId, maxPlayers: 5, firstPlayerMode: 'rotating' })).ok, true)
+  assert.equal((await request(guest, RoomEvents.SET_ROLE, { roomId, role: 'spectator' })).ok, true)
+  assert.equal((await request(host, RoomEvents.UPDATE, { roomId, allowSpectators: false })).code, 'CONFIRM_REMOVE_SPECTATORS')
+
+  const removed = receive(guest, RoomEvents.SPECTATING_DISABLED)
+  assert.equal((await request(host, RoomEvents.UPDATE, { roomId, allowSpectators: false, confirmRemoveSpectators: true })).ok, true)
+  assert.equal((await removed).roomId, roomId)
+  const result = await request(host, RoomEvents.RESUME, { roomId })
+  assert.equal(result.roomDetail.maxPlayers, 5)
+  assert.equal(result.roomDetail.firstPlayerMode, 'rotating')
+  assert.equal(result.roomDetail.allowSpectators, false)
+  await request(host, RoomEvents.LEAVE, { roomId })
+})
+
+test('Secret Hitler keeps explicit room readiness on reconnect and ignores repeated requests', { timeout: 8_000 }, async (t) => {
+  const { newClient } = await startServer(t, {
+    resolveIdentity(socket) {
+      const userId = socket.handshake.auth.ticket
+      return { userId, displayName: userId }
+    },
+  })
+  const open = (ticket) => connect(newClient(`/${SECRET_HITLER_GAME_ID}`, { auth: { ticket } }))
+  const [host, guest, outsider] = await Promise.all(['ready-host', 'ready-guest', 'ready-outsider'].map(open))
+  const created = await request(host, RoomEvents.CREATE, { name: 'Readiness test', maxPlayers: 5, allowSpectators: true })
+  const roomId = created.roomDetail.id
+  assert.equal((await request(guest, RoomEvents.JOIN, { roomId })).ok, true)
+  assert.equal((await request(outsider, RoomEvents.RESUME, { roomId })).ok, false)
+
+  assert.equal((await request(guest, RoomEvents.READY, { roomId: randomUUID(), isReady: true })).code, 'NOT_IN_ROOM')
+  assert.equal((await request(guest, RoomEvents.READY, { roomId, isReady: 'true' })).code, 'INVALID_PAYLOAD')
+  const ready = receive(host, RoomEvents.UPDATED)
+  assert.equal((await request(guest, RoomEvents.READY, { roomId, isReady: true })).ok, true)
+  assert.equal((await ready).roomDetail.players.find(({ userId }) => userId === 'ready-guest')?.isReady, true)
+  assert.equal((await request(guest, RoomEvents.READY, { roomId, isReady: true })).ok, true)
+
+  const disconnected = receive(host, RoomEvents.PLAYER_RECONNECTING)
+  guest.disconnect()
+  await disconnected
+  const resumed = await open('ready-guest')
+  const { roomDetail } = await request(resumed, RoomEvents.RESUME, { roomId })
+  assert.equal(roomDetail.players.find(({ userId }) => userId === 'ready-guest')?.isReady, true)
+  const history = await request(resumed, ChatEvents.HISTORY, { roomId })
+  assert.equal(history.entries.filter((entry) => entry.kind === 'ready').length, 1)
+
+  assert.equal((await request(resumed, RoomEvents.SET_ROLE, { roomId, role: 'spectator' })).ok, true)
+  assert.equal((await request(resumed, RoomEvents.READY, { roomId, isReady: true })).code, 'PLAYER_NOT_FOUND')
+  await request(resumed, RoomEvents.LEAVE, { roomId })
+  await request(host, RoomEvents.LEAVE, { roomId })
+})
+
+test('Secret Hitler derives start readiness from seated players and refreshes it on reconnect', { timeout: 8_000 }, async (t) => {
+  const { newClient } = await startServer(t, {
+    resolveIdentity(socket) {
+      const userId = socket.handshake.auth.ticket
+      return { userId, displayName: userId }
+    },
+  })
+  const open = (ticket) => connect(newClient(`/${SECRET_HITLER_GAME_ID}`, { auth: { ticket } }))
+  const [host, ...guests] = await Promise.all(['start-check-host', 'start-check-a', 'start-check-b', 'start-check-c', 'start-check-d'].map(open))
+  const { roomDetail } = await request(host, RoomEvents.CREATE, {
+    name: 'Start check', maxPlayers: 10, allowSpectators: true,
+  })
+  const roomId = roomDetail.id
+  const readRoom = async (socket) => (await request(socket, RoomEvents.RESUME, { roomId })).roomDetail
+  assert.equal(roomDetail.startIssue, 'INVALID_PLAYER_COUNT')
+
+  for (const guest of guests) assert.equal((await request(guest, RoomEvents.JOIN, { roomId })).ok, true)
+  assert.equal((await readRoom(host)).startIssue, 'PLAYERS_NOT_READY')
+  for (const guest of guests) assert.equal((await request(guest, RoomEvents.READY, { roomId, isReady: true })).ok, true)
+  assert.equal((await readRoom(host)).startIssue, null)
+
+  assert.equal((await request(host, RoomEvents.SET_ROLE, { roomId, role: 'spectator' })).ok, true)
+  assert.equal((await readRoom(host)).startIssue, 'HOST_NOT_SEATED')
+  assert.equal((await request(host, RoomEvents.SET_ROLE, { roomId, role: 'player' })).ok, true)
+  assert.equal((await readRoom(host)).startIssue, null)
+
+  const disconnect = receive(host, RoomEvents.PLAYER_RECONNECTING)
+  guests[0].disconnect()
+  assert.equal((await disconnect).roomDetail.startIssue, 'PLAYERS_DISCONNECTED')
+  const replacement = await open('start-check-a')
+  const reconnected = receive(host, RoomEvents.UPDATED)
+  assert.equal((await readRoom(replacement)).startIssue, null)
+  assert.equal((await reconnected).roomDetail.startIssue, null)
+
+  for (const socket of [replacement, ...guests.slice(1), host]) {
+    await request(socket, RoomEvents.LEAVE, { roomId })
+  }
+})
 
 test('room ownership transfers only from the current host to another room member', { timeout: 8_000 }, async (t) => {
   const { newClient } = await startServer(t, {
@@ -665,6 +1069,7 @@ test('Splendor deals a board once after host and readiness checks, and resumes w
   const host = await open('deal-host')
   const guest = await open('deal-guest')
   const watcher = await open('deal-watcher')
+  const lateWatcher = await open('deal-late-watcher')
   const created = await request(host, RoomEvents.CREATE, { name: 'Deal test', maxPlayers: 2, allowSpectators: true })
   const { id: roomId, board } = created.roomDetail
   assert.equal(board, null)
@@ -687,6 +1092,14 @@ test('Splendor deals a board once after host and readiness checks, and resumes w
   assert.equal(started.roomDetail.status, 'in-progress')
   const deal = started.roomDetail.board
   assert.deepEqual((await publicUpdate).roomDetail.board, deal)
+  const spectatorJoined = receive(host, ChatEvents.ENTRY)
+  const watching = await request(lateWatcher, RoomEvents.JOIN, { roomId })
+  assert.equal(watching.ok, true)
+  assert.deepEqual(watching.roomDetail.board, deal)
+  const { entry: spectatorEntry } = await spectatorJoined
+  assert.equal(spectatorEntry.kind, 'join')
+  assert.equal(spectatorEntry.role, 'spectator')
+  assert.equal(spectatorEntry.username, 'deal-late-watcher')
   assert.deepEqual(Object.values(deal.supply).sort(), [4, 4, 4, 4, 4, 5])
   assert.equal(deal.nobles.length, 3)
   assert.equal(new Set(deal.nobles).size, 3)
@@ -702,6 +1115,7 @@ test('Splendor deals a board once after host and readiness checks, and resumes w
   const waiting = (await reset).roomDetail
   assert.equal(waiting.status, 'waiting')
   assert.equal(waiting.board, null)
+  await request(lateWatcher, RoomEvents.LEAVE, { roomId })
   await request(watcher, RoomEvents.LEAVE, { roomId })
   await request(host, RoomEvents.LEAVE, { roomId })
 })
@@ -1247,14 +1661,18 @@ test('Splendor shares account sessions and room behavior while keeping rooms and
   assert.equal((await request(guest, RoomEvents.JOIN, { roomId, password: 'wrong' })).code, 'WRONG_PASSWORD')
 
   const join = (socket) => request(socket, RoomEvents.JOIN, { roomId, password: 'gem room password' })
+  const playerJoined = receive(host, ChatEvents.ENTRY)
   assert.equal((await join(guest)).roomDetail.players.length, 2)
+  assert.equal((await playerJoined).entry.kind, 'join')
   assert.equal((await join(watcher)).roomDetail.spectators[0].userId, users[2].id)
   assert.equal(findRoomPeer(users[0].id, users[2].id).identity.displayName, 'Spectator')
   assert.equal(findRoomPeer(users[0].id, users[3].id), null)
 
   const ready = receive(host, RoomEvents.UPDATED)
   guest.emit(RoomEvents.READY)
-  assert.equal((await ready).roomDetail.players[1].isReady, true)
+  const readyUpdate = await ready
+  assert.equal(readyUpdate.roomDetail.players[1].isReady, true)
+  assert.equal(readyUpdate.settingsChanged, undefined)
   const chat = receive(host, ChatEvents.ENTRY)
   assert.equal((await request(watcher, ChatEvents.SEND, { roomId, requestId: 'welcome', text: 'Hello' })).ok, true)
   assert.equal((await chat).entry.text, 'Hello')
@@ -1263,6 +1681,14 @@ test('Splendor shares account sessions and room behavior while keeping rooms and
   const switched = receive(host, RoomEvents.UPDATED)
   guest.emit(RoomEvents.SET_ROLE, { roomId, role: 'spectator' })
   assert.equal((await switched).roomDetail.spectators.length, 2)
+  const seated = receive(host, ChatEvents.ENTRY)
+  guest.emit(RoomEvents.SET_ROLE, { roomId, role: 'player' })
+  const { entry: seatEntry } = await seated
+  assert.equal(seatEntry.kind, 'role')
+  assert.equal(seatEntry.role, 'player')
+  const spectatingAgain = receive(host, RoomEvents.UPDATED)
+  guest.emit(RoomEvents.SET_ROLE, { roomId, role: 'spectator' })
+  assert.equal((await spectatingAgain).roomDetail.spectators.length, 2)
   const reconnected = receive(host, RoomEvents.UPDATED)
   const newGuest = await open(splendor, accounts[1])
   const replaced = receive(guest, RoomEvents.REPLACED)
@@ -1277,17 +1703,23 @@ test('Splendor shares account sessions and room behavior while keeping rooms and
   host.emit(RoomEvents.UPDATE, { roomId, allowSpectators: false })
   assert.equal((await confirmation).code, 'CONFIRM_REMOVE_SPECTATORS')
   const disabled = receive(newGuest, RoomEvents.SPECTATING_DISABLED)
+  const spectatorLeft = receive(host, ChatEvents.ENTRY)
   const updated = receive(host, RoomEvents.UPDATED)
   host.emit(RoomEvents.UPDATE, {
     roomId, name: 'Open Splendor', isPublic: true, firstPlayerMode: 'randomized',
     allowSpectators: false, confirmRemoveSpectators: true,
   })
   await disabled
-  const { roomDetail } = await updated
+  assert.equal((await spectatorLeft).entry.kind, 'leave')
+  const { roomDetail, settingsChanged } = await updated
+  assert.equal(settingsChanged, true)
   assert.equal(roomDetail.isPublic, true)
   assert.equal(roomDetail.firstPlayerMode, 'randomized')
   assert.equal(roomDetail.allowSpectators, false)
   assert.deepEqual(roomDetail.spectators, [])
+  const unchanged = receive(host, RoomEvents.UPDATED)
+  host.emit(RoomEvents.UPDATE, { roomId, name: 'Open Splendor' })
+  assert.equal((await unchanged).settingsChanged, undefined)
   const joinVale = { roomId: valeRoom.roomDetail.id, password: 'vale password' }
   const leaveRoom = { gameId: SPLENDOR_GAME_ID, roomId }
   const staleConfirmation = await request(valeAsHost, RoomEvents.JOIN, {

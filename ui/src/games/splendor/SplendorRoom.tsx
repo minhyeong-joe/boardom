@@ -15,7 +15,7 @@ import {
 import { SPLENDOR_DEFAULT_MAX_SCORE, SPLENDOR_START_EVENT } from "../../../../shared/splendor-room.mjs";
 import { useEffect, useId, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
-import { toast } from "sonner";
+import { roomToast } from "../../realtime/roomToast";
 import { MIN_PLAYERS_FOR_KICK_VOTE, type RoomVoteRequest, type RoomVoteState } from "../../../../shared/room-votes.mjs";
 import { LeaveRoomDialog } from "../../components/LeaveRoomDialog";
 import { PlayerProfileDialog } from "../../components/PlayerProfileDialog";
@@ -122,7 +122,7 @@ export default function SplendorRoom({
 		let gameVersion = 0;
 		let playerNames: Record<string, string> = {};
 		const returnToLobby = (code: string) => {
-			toast.error(splendorRoomError(language, code), { position: "top-right" });
+			roomToast(splendorRoomError(language, code), "error");
 			void navigate(SPLENDOR_LOBBY_PATH, {
 				replace: true,
 				state: { skipAutoResume: true },
@@ -147,7 +147,7 @@ export default function SplendorRoom({
 			else returnToLobby("NOT_IN_ROOM");
 		};
 		const roomError = ({ code }: { code: string }) =>
-			toast.error(splendorRoomError(language, code), { position: "top-right" });
+			roomToast(splendorRoomError(language, code), "error");
 		const reconnecting = ({ userId }: { userId: string }) =>
 			setRoom(
 				(current) =>
@@ -177,15 +177,15 @@ export default function SplendorRoom({
 		};
 		const voteStarted = (event: { roomId: string }) => {
 			if (event.roomId === roomId) {
-				toast.info(translateRoom(language, "endEarlyVoteStarted"), { position: "top-right" });
+				roomToast(translateRoom(language, "endEarlyVoteStarted"));
 			}
 		};
 		const voteChat = ({ roomId: entryRoomId, entry }: ChatEntryPayload) => {
 			if (entryRoomId !== roomId) return;
 			if (entry.kind === "end-early-vote") {
-				toast.info(translateRoom(language, endEarlyVoteMessages[entry.outcome]), { position: "top-right" });
+				roomToast(translateRoom(language, endEarlyVoteMessages[entry.outcome]));
 			} else if (entry.kind === "kicked") {
-				toast.warning(translateRoom(language, "chatKicked", { name: entry.username }), { position: "top-right" });
+				roomToast(translateRoom(language, "chatKicked", { name: entry.username }), "warning");
 			}
 		};
 		const disconnectVotes = () => {
@@ -328,11 +328,9 @@ export default function SplendorRoom({
 					.emitWithAck(SPLENDOR_START_EVENT, { roomId });
 			if (result.ok) setRoom(result.roomDetail);
 			else
-				toast.error(splendorRoomError(language, result.code), {
-					position: "top-right",
-				});
+				roomToast(splendorRoomError(language, result.code), "error");
 		} catch {
-			toast.error(labels.roomRequestTimeout, { position: "top-right" });
+			roomToast(labels.roomRequestTimeout, "error");
 		} finally {
 			setStarting(false);
 		}
@@ -353,12 +351,10 @@ export default function SplendorRoom({
 			if (result.ok || result.code === "NOT_IN_ROOM") {
 				void navigate(destination, { replace: true });
 			} else {
-				toast.error(splendorRoomError(language, result.code), {
-					position: "top-right",
-				});
+				roomToast(splendorRoomError(language, result.code), "error");
 			}
 		} catch {
-			toast.error(labels.roomRequestTimeout, { position: "top-right" });
+			roomToast(labels.roomRequestTimeout, "error");
 		} finally {
 			setLeaving(false);
 		}
@@ -434,10 +430,10 @@ export default function SplendorRoom({
 				{ roomId, ...payload },
 			);
 			if (!result.ok) {
-				toast.error(translateRoom(language, result.code === "VOTE_ACTIVE" ? "voteActive" : "voteUnavailable"), { position: "top-right" });
+			roomToast(translateRoom(language, result.code === "VOTE_ACTIVE" ? "voteActive" : "voteUnavailable"), "error");
 			}
 		} catch {
-			toast.error(labels.roomRequestTimeout, { position: "top-right" });
+			roomToast(labels.roomRequestTimeout, "error");
 			if (socket.connected) {
 				setVote(undefined);
 				setResumeAttempt((attempt) => attempt + 1);

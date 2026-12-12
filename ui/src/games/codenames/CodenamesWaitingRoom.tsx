@@ -2,6 +2,7 @@ import { CircleCheck, Clock3, HatGlasses, Languages } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { toast } from 'sonner'
+import { roomToast } from '../../realtime/roomToast'
 import { CodenamesGameEvents, CodenamesSpymasterChatEvents, type CodenamesAction, type CodenamesGameView } from '../../../../shared/codenames-game.mjs'
 import {
   CODENAMES_FIRST_TURNS, CODENAMES_PLAYER_COUNTS, CODENAMES_STARTED_EVENT,
@@ -140,7 +141,7 @@ export default function CodenamesWaitingRoom({ chatActivity, accountPageOpen }: 
 
   useEffect(() => {
     function gameStarted({ roomId: startedRoomId }: { roomId: string }) {
-      if (startedRoomId === roomId) toast.success(waitingLabels.gameStarted, { position: 'top-right' })
+      if (startedRoomId === roomId) roomToast(waitingLabels.gameStarted, 'success')
     }
     socket.on(CODENAMES_STARTED_EVENT, gameStarted)
     return () => { socket.off(CODENAMES_STARTED_EVENT, gameStarted) }
@@ -156,7 +157,8 @@ export default function CodenamesWaitingRoom({ chatActivity, accountPageOpen }: 
     setError('')
     const showError = (message: string) => {
       if (event === RoomEvents.UPDATE || event === RoomEvents.LEAVE) setError(message)
-      else toast.error(message, { position: 'top-right' })
+      else if (event === CodenamesGameEvents.ACTION) toast.error(message, { position: 'top-right' })
+      else roomToast(message, 'error')
     }
     try {
       const result: { ok: boolean; code?: string } = await socket.timeout(5_000).emitWithAck(event, { ...settings, roomId })
