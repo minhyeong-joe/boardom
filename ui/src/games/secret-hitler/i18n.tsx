@@ -7,6 +7,14 @@ export const secretHitlerRoomText = {
 	en: {
 		waitingRoom: "Waiting room",
 		gameplayPending: "Game play is coming soon.",
+		startReady: "The host is seated and all players are ready.",
+		startIssues: {
+			ROOM_UNAVAILABLE: "The room is unavailable.",
+			HOST_NOT_SEATED: "The host needs to take a seat.",
+			INVALID_PLAYER_COUNT: "At least five seated players are needed.",
+			PLAYERS_DISCONNECTED: "Waiting for a seated player to reconnect.",
+			PLAYERS_NOT_READY: "Waiting for seated players to ready up.",
+		},
 		firstPlayerMode: "First President",
 		firstPlayerModeHelp: "How the first President is chosen",
 		firstPresident: {
@@ -16,7 +24,7 @@ export const secretHitlerRoomText = {
 			},
 			rotating: {
 				label: "Rotating",
-				description: "The opening presidency passes clockwise between matches.",
+				description: "The host opens the first match. The opening seat then moves clockwise between matches.",
 			},
 		},
 		errors: {
@@ -32,6 +40,14 @@ export const secretHitlerRoomText = {
 	ko: {
 		waitingRoom: "대기실",
 		gameplayPending: "게임 플레이는 추후 추가됩니다.",
+		startReady: "방장이 참가했고 모든 플레이어가 준비되었습니다.",
+		startIssues: {
+			ROOM_UNAVAILABLE: "현재 이 방을 이용할 수 없습니다.",
+			HOST_NOT_SEATED: "방장이 플레이어로 참가해야 합니다.",
+			INVALID_PLAYER_COUNT: "플레이어가 최소 5명 필요합니다.",
+			PLAYERS_DISCONNECTED: "플레이어가 다시 연결되기를 기다리는 중입니다.",
+			PLAYERS_NOT_READY: "플레이어가 준비를 마치기를 기다리는 중입니다.",
+		},
 		firstPlayerMode: "첫 대통령",
 		firstPlayerModeHelp: "첫 대통령 선택 방식",
 		firstPresident: {
@@ -41,7 +57,7 @@ export const secretHitlerRoomText = {
 			},
 			rotating: {
 				label: "순서대로",
-				description: "다음 게임에서는 시계 방향으로 첫 대통령이 바뀝니다.",
+				description: "첫 게임은 방장이 대통령으로 시작합니다. 이후 게임에서는 시계 방향으로 첫 대통령이 바뀝니다.",
 			},
 		},
 		errors: {
@@ -87,23 +103,23 @@ export const secretHitlerText = {
 				"No executive action",
 				"Enacting this policy grants the President no power.",
 			],
-			peek: [
+			"policy-peek": [
 				"Policy Peek",
 				"The President privately looks at the top three policies and returns them to the deck in the same order.",
 			],
-			investigate: [
+			"investigate-loyalty": [
 				"Investigate Loyalty",
 				"The President privately checks another player’s Party Membership. Each player can be investigated only once.",
 			],
-			specialElection: [
+			"special-election": [
 				"Call Special Election",
 				"The President chooses another player as the next Presidential Candidate. After the special election round, regular rotation resumes clockwise from the President who called it.",
 			],
-			execute: [
+			execution: [
 				"Execution",
 				"The President removes one player from the game. If that player is Hitler, the Liberals win immediately.",
 			],
-			veto: [
+			"execution-and-veto": [
 				"Execution and veto unlock",
 				"The President must execute one player. From the next Legislative Session onward, the Chancellor can request a veto and the President must agree for it to take effect.",
 			],
@@ -134,23 +150,23 @@ export const secretHitlerText = {
 				"대통령 권한 없음",
 				"이 정책이 통과되어도 대통령에게 별도의 권한이 주어지지 않습니다.",
 			],
-			peek: [
+			"policy-peek": [
 				"정책 엿보기",
 				"대통령은 정책 더미 맨 위의 타일 3장을 몰래 확인한 뒤 같은 순서로 돌려놓습니다.",
 			],
-			investigate: [
+			"investigate-loyalty": [
 				"당적 조사",
 				"대통령은 다른 플레이어 한 명의 당원증을 몰래 확인합니다. 각 플레이어는 한 번만 조사할 수 있습니다.",
 			],
-			specialElection: [
+			"special-election": [
 				"특별 선거 소집",
 				"대통령은 다른 플레이어 한 명을 다음 대통령 후보로 지명합니다. 특별 선거 라운드가 끝나면 특별 선거를 소집한 대통령의 다음 자리부터 시계 방향으로 순서를 이어갑니다.",
 			],
-			execute: [
+			execution: [
 				"처형",
 				"대통령은 플레이어 한 명을 게임에서 제외합니다. 그 플레이어가 히틀러라면 자유주의자가 즉시 승리합니다.",
 			],
-			veto: [
+			"execution-and-veto": [
 				"처형 및 거부권 해제",
 				"대통령은 플레이어 한 명을 처형합니다. 다음 입법 단계부터 총리는 거부권을 요청할 수 있으며 대통령이 동의해야 거부권이 발동합니다.",
 			],

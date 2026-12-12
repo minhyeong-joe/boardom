@@ -52,7 +52,7 @@ export const RoomEvents = {
     MEMBERSHIP: 'room:membership',
     SESSION: 'room:session',
     REPLACED: 'room:replaced',
-    /** client -> server | payload: none |Emit to toggle player's ready state in the game room. */
+    /** client -> server | optional { roomId, isReady } sets readiness, no payload toggles it for legacy rooms. */
     READY:    'room:ready',
 } as const;
 export const ChatEvents = {

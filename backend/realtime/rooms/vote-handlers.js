@@ -2,7 +2,9 @@ import { MIN_PLAYERS_FOR_KICK_VOTE } from "../../../shared/room-votes.mjs";
 import { RoomEvents } from "./events.js";
 import { closeRoomVote, getRoomVote, openRoomVote, sendRoomVote } from "./votes.js";
 
-export function createRoomVoteHandlers(store, { removeRoomMember }, { getGame = () => undefined, discardGame } = {}) {
+export function createRoomVoteHandlers(store, { removeRoomMember }, {
+	getGame = () => undefined, discardGame, canVote = () => true,
+} = {}) {
 	const { getRoomBySocketId } = store;
 	function validateVoteRequest(payload, acknowledge) {
 		// With no payload, Socket.IO passes the acknowledgement as the first argument.
@@ -24,7 +26,7 @@ export function createRoomVoteHandlers(store, { removeRoomMember }, { getGame = 
 		const reply = validateVoteRequest(payload, acknowledge);
 		if (!reply) return;
 		const room = votingRoom(socket, payload.roomId);
-		if (!room) return reply({ ok: false, code: "UNAVAILABLE" });
+		if (!room || !canVote(room, socket.data.userId)) return reply({ ok: false, code: "UNAVAILABLE" });
 		const activeVote = getRoomVote(room);
 		if (activeVote) {
 			if (activeVote.deadline <= Date.now()) {
@@ -49,7 +51,7 @@ export function createRoomVoteHandlers(store, { removeRoomMember }, { getGame = 
 			return reply({ ok: false, code: "UNAVAILABLE" });
 		}
 
-		openRoomVote(io, room, { kind, target, initiatorId: socket.data.userId });
+		openRoomVote(io, room, { kind, target, initiatorId: socket.data.userId, canVote });
 		reply({ ok: true });
 	}
 
@@ -59,7 +61,7 @@ export function createRoomVoteHandlers(store, { removeRoomMember }, { getGame = 
 		const room = votingRoom(socket, payload.roomId);
 		const vote = room && getRoomVote(room);
 		const { userId } = socket.data;
-		if (!vote || vote.id !== payload.voteId || !vote.eligible.has(userId) ||
+		if (!vote || !canVote(room, userId) || vote.id !== payload.voteId || !vote.eligible.has(userId) ||
 			vote.yes.has(userId) || typeof payload.yes !== "boolean") {
 			return reply({ ok: false, code: "UNAVAILABLE" });
 		}

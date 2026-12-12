@@ -1,7 +1,7 @@
 import { useOutletContext } from 'react-router'
 import type { Socket } from 'socket.io-client'
 import type { RoomMemberIdentity } from '../../../../shared/room-member'
-import type { SecretHitlerFirstPresident } from '../../../../shared/secret-hitler-room.mjs'
+import type { SecretHitlerFirstPresident, SecretHitlerStartIssue } from '../../../../shared/secret-hitler-room.mjs'
 import type { SessionUser } from '../../api/authApi'
 import type { Language } from '../../i18n/translations'
 import type { GameConnection } from '../../realtime/useGameConnection'
@@ -11,6 +11,7 @@ type Member = RoomMemberIdentity & { isIdle?: boolean }
 
 export type SecretHitlerRoomDetail = LobbyRoom<SecretHitlerFirstPresident> & {
   inviteToken?: string
+  startIssue: SecretHitlerStartIssue | null
   players: (Member & { isConnected: boolean; isReady: boolean })[]
   spectators: Member[]
 }

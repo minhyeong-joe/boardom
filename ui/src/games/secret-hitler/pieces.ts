@@ -1,8 +1,5 @@
-export const fascistBoardSizes = ['5-6', '7-8', '9-10'] as const
-export type FascistBoardSize = typeof fascistBoardSizes[number]
+import { SECRET_HITLER_FASCIST_TRACKS, type SecretHitlerBoard } from '../../../../shared/secret-hitler-game.mjs'
 
-export const fascistPolicyEffects = {
-  '5-6': ['none', 'none', 'peek', 'execute', 'veto', 'victory'],
-  '7-8': ['none', 'investigate', 'specialElection', 'execute', 'veto', 'victory'],
-  '9-10': ['investigate', 'investigate', 'specialElection', 'execute', 'veto', 'victory'],
-} as const
+export type FascistBoardSize = SecretHitlerBoard
+export const fascistBoardSizes = Object.keys(SECRET_HITLER_FASCIST_TRACKS) as FascistBoardSize[]
+export const fascistPolicyEffects = SECRET_HITLER_FASCIST_TRACKS

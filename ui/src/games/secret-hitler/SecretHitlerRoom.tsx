@@ -21,7 +21,7 @@ import { useSecretHitlerPlay, type SecretHitlerRoomDetail } from './playContext'
 import { SecretHitlerResources } from './SecretHitlerLobby'
 
 type RoomSnapshot = { roomDetail: SecretHitlerRoomDetail }
-type RoomCommand = typeof RoomEvents.UPDATE | typeof RoomEvents.LEAVE | typeof RoomEvents.SET_ROLE
+type RoomCommand = typeof RoomEvents.UPDATE | typeof RoomEvents.LEAVE | typeof RoomEvents.SET_ROLE | typeof RoomEvents.READY
 type RoomDialog = typeof RoomEvents.UPDATE | typeof RoomEvents.LEAVE
 const exitOptions = { replace: true, state: { skipAutoResume: true } }
 
@@ -50,7 +50,7 @@ export default function SecretHitlerRoom({ accountPageOpen, chatActivity }: {
   useEffect(() => {
     let mounted = true
     function receive({ roomDetail }: RoomSnapshot) {
-      if (roomDetail.id === roomId && socket.id) {
+      if (roomDetail && roomDetail.id === roomId && socket.id) {
         setSnapshot({ room: roomDetail, socketId: socket.id })
         setSyncFailed(false)
       }
@@ -61,13 +61,6 @@ export default function SecretHitlerRoom({ accountPageOpen, chatActivity }: {
     function left(event: { roomId: string; roomDetail?: SecretHitlerRoomDetail }) {
       if (event.roomDetail) receive({ roomDetail: event.roomDetail })
       else removed(event)
-    }
-    function reconnecting({ userId }: { userId: string }) {
-      setSnapshot((current) => current?.room.id === roomId && current ? {
-        ...current,
-        room: { ...current.room, players: current.room.players.map((player) =>
-          player.userId === userId ? { ...player, isConnected: false } : player) },
-      } : current)
     }
     async function resume() {
       if (!roomId) return
@@ -89,7 +82,7 @@ export default function SecretHitlerRoom({ accountPageOpen, chatActivity }: {
     socket.on(RoomEvents.REPLACED, removed)
     socket.on(RoomEvents.KICKED, removed)
     socket.on(RoomEvents.SPECTATING_DISABLED, removed)
-    socket.on(RoomEvents.PLAYER_RECONNECTING, reconnecting)
+    socket.on(RoomEvents.PLAYER_RECONNECTING, receive)
     if (socket.connected) void resume()
     return () => {
       mounted = false
@@ -100,7 +93,7 @@ export default function SecretHitlerRoom({ accountPageOpen, chatActivity }: {
       socket.off(RoomEvents.REPLACED, removed)
       socket.off(RoomEvents.KICKED, removed)
       socket.off(RoomEvents.SPECTATING_DISABLED, removed)
-      socket.off(RoomEvents.PLAYER_RECONNECTING, reconnecting)
+      socket.off(RoomEvents.PLAYER_RECONNECTING, receive)
     }
   }, [navigate, retry, roomId, socket])
 
@@ -110,7 +103,7 @@ export default function SecretHitlerRoom({ accountPageOpen, chatActivity }: {
     setBusy(true)
     setError('')
     const report = (message: string) => {
-      if (event === RoomEvents.SET_ROLE) toast.error(message, { position: 'top-right' })
+      if (event === RoomEvents.SET_ROLE || event === RoomEvents.READY) toast.error(message, { position: 'top-right' })
       else setError(message)
     }
     try {
@@ -158,12 +151,15 @@ export default function SecretHitlerRoom({ accountPageOpen, chatActivity }: {
         resources={(actions) => <SecretHitlerResources roomActions={actions} />} gameProgress={null}
         onOpenProfile={setProfileId} onLeave={() => openDialog(RoomEvents.LEAVE)} onSettings={() => openDialog(RoomEvents.UPDATE)}
         onSwitchRole={room.allowSpectators ? () => void submit(RoomEvents.SET_ROLE, { role: isSpectator ? 'player' : 'spectator' }) : undefined}
-        onReady={player ? () => socket.emit(RoomEvents.READY) : undefined}
+        onReady={player ? () => void submit(RoomEvents.READY, { isReady: !player.isReady }) : undefined}
         t={(key) => key === 'firstPlayerMode' ? text.firstPlayerMode : translateRoom(language, key)}
       />
       <section className="room-ui mx-auto grid w-full max-w-5xl gap-3 px-4 pt-6 pb-20 sm:px-6">
         <h2 className="m-0 text-lg font-semibold">{text.waitingRoom}</h2>
         <p className="m-0 text-sm text-muted">{text.gameplayPending}</p>
+        {ready && <p role="status" className="m-0 text-sm text-muted">
+          {room.startIssue ? text.startIssues[room.startIssue] : text.startReady}
+        </p>}
         <ul aria-label={labels.players} className="m-0 grid list-none gap-2 p-0 sm:grid-cols-2 lg:grid-cols-3">
           {room.players.map((member) => (
             <li key={member.userId} className="flex min-w-0 items-center justify-between gap-2 rounded-xl border border-line bg-paper p-2 text-sm">
