@@ -182,7 +182,9 @@ export function createRoomHandlers(store, {
 
 		socket.leave("lobby");
 		socket.join(roomId);
-		publishChatEntry(io, room, socket.data, { kind: "join" });
+		publishChatEntry(io, room, socket.data, join === addSpectator
+			? { kind: "join", role: "spectator" }
+			: { kind: "join" });
 
 		const joined = { roomDetail: toRoomDetail(room) };
 		socket.emit(RoomEvents.SESSION, toRoomInfo(room));
@@ -322,13 +324,18 @@ export function createRoomHandlers(store, {
 				? Math.min(Math.max(Number(maxPlayers), minPlayers), playerLimit)
 				: undefined;
 
+		const previousRoom = { ...room };
 		updateRoom(roomId, {
 			...settings,
 			name: name?.trim(),
 			maxPlayers: clampedMaxPlayers,
 		});
 
-		io.to(roomId).emit(RoomEvents.UPDATED, { roomDetail: toRoomDetail(room) });
+		const settingsChanged = Object.keys(room).some((key) => room[key] !== previousRoom[key]);
+		io.to(roomId).emit(RoomEvents.UPDATED, {
+			roomDetail: toRoomDetail(room),
+			...(settingsChanged && { settingsChanged }),
+		});
 		io.to("lobby").emit(LobbyEvents.ROOM_UPDATED, toRoomInfo(room));
 
 		logSocketEvent(RoomEvents.UPDATE, { roomId, userId });

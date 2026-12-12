@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { toast } from 'sonner'
+import { roomToast } from '../realtime/roomToast'
 import type { Socket } from 'socket.io-client'
 import type { RoomVoteState } from '../../../shared/room-votes.mjs'
 import { RoomVoteDialog, VoteButtons, VoteCountdown } from './RoomVoteDialog'
@@ -29,12 +29,12 @@ export function useRoomEndEarly({ socket, language, roomId, eligible, ready, blo
       setPromptRoom(undefined)
     }
     function started({ roomId: voteRoomId }: { roomId: string }) {
-      if (voteRoomId === roomId) toast.info(translateRoom(language, 'endEarlyVoteStarted'), { position: 'top-right' })
+      if (voteRoomId === roomId) roomToast(translateRoom(language, 'endEarlyVoteStarted'))
     }
     function finished({ roomId: voteRoomId, entry }: ChatEntryPayload) {
       if (voteRoomId !== roomId || entry.kind !== 'end-early-vote') return
       const message = entry.outcome === 'passed' && passedMessage ? passedMessage : translateRoom(language, endEarlyVoteMessages[entry.outcome])
-      toast.info(message, { position: 'top-right' })
+      roomToast(message)
     }
     function reset() {
       setBallot(undefined)
@@ -62,9 +62,9 @@ export function useRoomEndEarly({ socket, language, roomId, eligible, ready, blo
         choice ? RoomEvents.VOTE_CAST : RoomEvents.VOTE_START,
         choice ? { roomId, ...choice } : { roomId, kind: 'end-early' },
       )
-      if (!result.ok) toast.error(t(result.code === 'VOTE_ACTIVE' ? 'voteActive' : 'voteUnavailable'), { position: 'top-right' })
+      if (!result.ok) roomToast(t(result.code === 'VOTE_ACTIVE' ? 'voteActive' : 'voteUnavailable'), 'error')
     } catch {
-      toast.error(roomLobbyText[language].roomRequestTimeout, { position: 'top-right' })
+      roomToast(roomLobbyText[language].roomRequestTimeout, 'error')
     } finally {
       submitting.current = false
       setPending(false)

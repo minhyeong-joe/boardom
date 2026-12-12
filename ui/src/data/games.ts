@@ -106,6 +106,23 @@ export const games: readonly Game[] = [
     cover: codenamesCover,
   },
   {
+    id: SECRET_HITLER_GAME_ID,
+    title: secretHitlerTitle,
+    description: {
+      en: 'In this social deduction game set in 1930s Germany, players vote on governments while hiding their allegiances. The liberals must work out whom to trust before the fascists can bring Hitler to power.',
+      ko: '1930년대 독일을 배경으로 한 사회적 추리 게임입니다. 플레이어는 자신의 소속을 숨기고 새 정부를 뽑는 투표에 참여합니다. 자유주의자들은 파시스트가 히틀러를 권력에 앉히기 전에 누구를 믿을지 판단해야 합니다.',
+    },
+    players: { min: SECRET_HITLER_PLAYER_COUNTS[0], max: SECRET_HITLER_PLAYER_COUNTS[5] },
+    playTime: { min: 45, max: 45, category: 'medium' },
+    complexity: 'casual',
+    publishedAt: 2016,
+    publisher: 'Goat Wolf & Cabbage',
+    designer: 'Mike Boxleiter, Tommy Maranges, Max Temkin',
+    artist: 'Mackenzie Schubert',
+    banner: secretHitlerCover,
+    cover: secretHitlerCover,
+  },
+  {
     id: 'coup',
     title: { en: 'Coup', ko: '쿠' },
     description: {
@@ -137,22 +154,5 @@ export const games: readonly Game[] = [
     artist: 'Matthew Inman',
     banner: explodingKittensBanner,
     cover: explodingKittensCover,
-  },
-  {
-    id: SECRET_HITLER_GAME_ID,
-    title: secretHitlerTitle,
-    description: {
-      en: 'In this social deduction game set in 1930s Germany, players vote on governments while hiding their allegiances. The liberals must work out whom to trust before the fascists can bring Hitler to power.',
-      ko: '1930년대 독일을 배경으로 한 사회적 추리 게임입니다. 플레이어는 자신의 소속을 숨기고 새 정부를 뽑는 투표에 참여합니다. 자유주의자들은 파시스트가 히틀러를 권력에 앉히기 전에 누구를 믿을지 판단해야 합니다.',
-    },
-    players: { min: SECRET_HITLER_PLAYER_COUNTS[0], max: SECRET_HITLER_PLAYER_COUNTS[5] },
-    playTime: { min: 45, max: 45, category: 'medium' },
-    complexity: 'casual',
-    publishedAt: 2016,
-    publisher: 'Goat Wolf & Cabbage',
-    designer: 'Mike Boxleiter, Tommy Maranges, Max Temkin',
-    artist: 'Mackenzie Schubert',
-    banner: secretHitlerCover,
-    cover: secretHitlerCover,
   },
 ]

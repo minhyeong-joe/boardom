@@ -3,7 +3,7 @@ import { useId, useState, type ReactNode } from 'react'
 import { secretHitlerRoleCounts } from '../../../../shared/secret-hitler-game.mjs'
 import { SECRET_HITLER_PLAYER_COUNTS } from '../../../../shared/secret-hitler-room.mjs'
 import { translations, type Language } from '../../i18n/translations'
-import { Ballot, IdentityCard, OfficePlacard, PartyMembershipCard, PolicyTile, VictoryBanner, type Party } from './GamePieces'
+import { Ballot, IdentityCard, PartyMembershipCard, PolicyTile, VictoryBanner, type Party } from './GamePieces'
 import { ElectionTracker, PolicyBoard } from './GameTable'
 import { secretHitlerRules, secretHitlerText } from './i18n'
 import { fascistBoardSizes, fascistPolicyEffects, type FascistBoardSize } from './pieces'
@@ -78,7 +78,7 @@ export function SecretHitlerRulebook({ language }: { language: Language }) {
         <div className="grid gap-3 sm:grid-cols-2">
           {parties.map((party) => (
             <div key={party} className="rounded-lg border border-line bg-surface p-3">
-              <div className="mb-2 max-w-72"><VictoryBanner party={party} language={language} /></div>
+              <div className="mb-2"><VictoryBanner party={party} language={language} /></div>
               <ul className="m-0 list-disc space-y-1 ps-5">
                 {rules.win[party].map((condition) => <li key={condition}>{condition}</li>)}
               </ul>
@@ -127,11 +127,8 @@ export function SecretHitlerRulebook({ language }: { language: Language }) {
 
       <RuleSection id={sectionId('election')} title={rules.topics.election}>
         <div className="flex flex-wrap items-center gap-2">
-          <OfficePlacard office="president" language={language} />
-          <OfficePlacard office="chancellor" language={language} />
-          <div className="flex items-center gap-2">
-            <Ballot vote="yes" language={language} wrapperClassName="w-14" /><Ballot vote="no" language={language} wrapperClassName="w-14" />
-          </div>
+          <Ballot vote="yes" language={language} wrapperClassName="w-28 [&_img]:w-full" />
+          <Ballot vote="no" language={language} wrapperClassName="w-28 [&_img]:w-full" />
         </div>
         <p>{rules.nomination}</p>
         <p>{rules.termLimits}</p>
@@ -139,11 +136,11 @@ export function SecretHitlerRulebook({ language }: { language: Language }) {
       </RuleSection>
 
       <RuleSection id={sectionId('legislation')} title={rules.topics.legislation}>
-        <ol className="m-0 grid list-none gap-2 p-0 sm:grid-cols-3">
+        <ol className="m-0 grid list-none gap-2 p-0 sm:grid-cols-[minmax(0,3fr)_minmax(0,2fr)_minmax(0,2fr)]">
           {rules.legislativeSteps.map(({ title, detail }, index) => (
             <li key={title} className="rounded-lg border border-line bg-surface p-3">
-              <div className="mb-2 flex items-center gap-1.5">
-                {examplePolicies[index].map((party, slot) => <PolicyTile key={slot} party={party} language={language} wrapperClassName="w-9" />)}
+              <div className="mb-2 flex items-center gap-1.5 [&>div]:shrink">
+                {examplePolicies[index].map((party, slot) => <PolicyTile key={slot} party={party} language={language} wrapperClassName="w-[5.625rem] [&_img]:w-full" />)}
               </div>
               <h4 className="m-0 font-bold">{title}</h4>
               <p className="mt-1 text-sm">{detail}</p>
@@ -157,7 +154,7 @@ export function SecretHitlerRulebook({ language }: { language: Language }) {
         <PowerGuide language={language} />
       </RuleSection>
       <RuleSection id={sectionId('chaos')} title={rules.topics.chaos}>
-        <div className="w-full max-w-56"><ElectionTracker position={2} language={language} /></div>
+        <div className="w-full max-w-[25.2rem]"><ElectionTracker position={2} language={language} /></div>
         <p>{rules.tracker}</p>
         <p>{rules.chaos}</p>
       </RuleSection>

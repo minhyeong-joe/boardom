@@ -54,10 +54,10 @@ function AppShell() {
   const accountId = displayName ? user?.id : undefined
   const roomChatSound = useRoomChatSound()
   const onCatalog = matchPath('/catalog', location.pathname) !== null
-  const vale = useRoomSession(VALE_GAME_ID, VALE_ROOM_PATH, accountId, location.pathname, roomChatSound, onCatalog)
-  const splendor = useRoomSession(SPLENDOR_GAME_ID, SPLENDOR_ROOM_PATH, accountId, location.pathname, roomChatSound, onCatalog)
-  const codenames = useRoomSession(CODENAMES_GAME_ID, CODENAMES_ROOM_PATH, accountId, location.pathname, roomChatSound, onCatalog)
-  const secretHitler = useRoomSession(SECRET_HITLER_GAME_ID, SECRET_HITLER_ROOM_PATH, accountId, location.pathname, roomChatSound, onCatalog)
+  const vale = useRoomSession(VALE_GAME_ID, VALE_ROOM_PATH, accountId, location.pathname, roomChatSound, onCatalog, language)
+  const splendor = useRoomSession(SPLENDOR_GAME_ID, SPLENDOR_ROOM_PATH, accountId, location.pathname, roomChatSound, onCatalog, language)
+  const codenames = useRoomSession(CODENAMES_GAME_ID, CODENAMES_ROOM_PATH, accountId, location.pathname, roomChatSound, onCatalog, language)
+  const secretHitler = useRoomSession(SECRET_HITLER_GAME_ID, SECRET_HITLER_ROOM_PATH, accountId, location.pathname, roomChatSound, onCatalog, language)
   const activeUsersByGame = {
     [VALE_GAME_ID]: vale.activeUsers,
     [SPLENDOR_GAME_ID]: splendor.activeUsers,

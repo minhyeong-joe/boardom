@@ -1,7 +1,7 @@
 import { DoorOpen, Eye, EyeOff, Info, Languages, Link2, ListOrdered, Lock, LockOpen, Trophy, UserRound } from "lucide-react";
 import { useId, useState } from "react";
 import { createPortal } from "react-dom";
-import { toast } from "sonner";
+import { roomToast } from "../realtime/roomToast";
 import { translations, type Language } from "../i18n/translations";
 import { roomInviteUrl } from "../realtime/roomInvite";
 
@@ -86,9 +86,9 @@ export function RoomInfo(props: RoomInfoProps) {
     if (!invite?.token) return;
     try {
       await navigator.clipboard.writeText(roomInviteUrl(invite.lobbyPath, invite.roomId, invite.token));
-      toast.success(inviteLabels.copied);
+      roomToast(inviteLabels.copied, "success");
     } catch {
-      toast.error(inviteLabels.copyFailed);
+      roomToast(inviteLabels.copyFailed, "error");
     }
   }
 

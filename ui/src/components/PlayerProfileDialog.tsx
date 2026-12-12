@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { Link } from "react-router";
 import { Crown, History, UserX, X } from "lucide-react";
 import type { Socket } from "socket.io-client";
-import { toast } from "sonner";
+import { roomToast } from "../realtime/roomToast";
 import type { RoomMemberIdentity } from "../../../shared/room-member";
 import { MemberAvatar } from "./MemberAvatar";
 import { ModalDialog } from "./ModalDialog";
@@ -48,7 +48,7 @@ export function PlayerProfileDialog({
 			);
 			if (!dialog.current) return;
 			if (result.ok) {
-				toast.success(labels.success(member.displayName));
+				roomToast(labels.success(member.displayName), "success");
 				onClose();
 			} else {
 				setTransferError(result.code === "TARGET_UNAVAILABLE" ? labels.unavailable

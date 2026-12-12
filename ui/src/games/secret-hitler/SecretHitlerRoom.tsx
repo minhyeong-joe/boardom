@@ -2,6 +2,7 @@ import { Bot, Clock3 } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { toast } from 'sonner'
+import { roomToast } from '../../realtime/roomToast'
 import { SECRET_HITLER_STARTING_POLICIES, SecretHitlerGameEvents, secretHitlerBoardForPlayerCount,
   type SecretHitlerAction, type SecretHitlerActionRequest, type SecretHitlerActionResult,
   type SecretHitlerStartResult, type SecretHitlerStatePayload, type SecretHitlerStateResult } from '../../../../shared/secret-hitler-game.mjs'
@@ -157,11 +158,13 @@ export default function SecretHitlerRoom({ accountPageOpen, chatActivity }: {
         : text.startIssues[result.code as SecretHitlerStartIssue]
       const message = starting ? startIssue ?? secretHitlerRoomError(language, result.code)
         : result.code === 'INVALID_TARGET' || result.code === 'INVALID_POLICY' ? playText.invalidChoice : playText.rejectedAction
-      toast.error(message, { position: 'bottom-right' })
+      if (starting || command.type === 'return-to-waiting') roomToast(message, 'error')
+      else toast.error(message, { position: 'bottom-right' })
       if (!starting) await refreshMatch(socketId)
     } catch {
       if (socket.id !== socketId) return
-      toast.error(labels.roomRequestTimeout, { position: 'bottom-right' })
+      if (starting || command.type === 'return-to-waiting') roomToast(labels.roomRequestTimeout, 'error')
+      else toast.error(labels.roomRequestTimeout, { position: 'bottom-right' })
       await refreshMatch(socketId)
     } finally {
       pending.current = false
@@ -175,7 +178,7 @@ export default function SecretHitlerRoom({ accountPageOpen, chatActivity }: {
     setBusy(true)
     setError('')
     const report = (message: string) => {
-      if (event === RoomEvents.SET_ROLE || event === RoomEvents.READY) toast.error(message, { position: 'top-right' })
+      if (event === RoomEvents.SET_ROLE || event === RoomEvents.READY) roomToast(message, 'error')
       else setError(message)
     }
     try {

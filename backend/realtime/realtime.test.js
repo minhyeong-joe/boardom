@@ -1069,6 +1069,7 @@ test('Splendor deals a board once after host and readiness checks, and resumes w
   const host = await open('deal-host')
   const guest = await open('deal-guest')
   const watcher = await open('deal-watcher')
+  const lateWatcher = await open('deal-late-watcher')
   const created = await request(host, RoomEvents.CREATE, { name: 'Deal test', maxPlayers: 2, allowSpectators: true })
   const { id: roomId, board } = created.roomDetail
   assert.equal(board, null)
@@ -1091,6 +1092,14 @@ test('Splendor deals a board once after host and readiness checks, and resumes w
   assert.equal(started.roomDetail.status, 'in-progress')
   const deal = started.roomDetail.board
   assert.deepEqual((await publicUpdate).roomDetail.board, deal)
+  const spectatorJoined = receive(host, ChatEvents.ENTRY)
+  const watching = await request(lateWatcher, RoomEvents.JOIN, { roomId })
+  assert.equal(watching.ok, true)
+  assert.deepEqual(watching.roomDetail.board, deal)
+  const { entry: spectatorEntry } = await spectatorJoined
+  assert.equal(spectatorEntry.kind, 'join')
+  assert.equal(spectatorEntry.role, 'spectator')
+  assert.equal(spectatorEntry.username, 'deal-late-watcher')
   assert.deepEqual(Object.values(deal.supply).sort(), [4, 4, 4, 4, 4, 5])
   assert.equal(deal.nobles.length, 3)
   assert.equal(new Set(deal.nobles).size, 3)
@@ -1106,6 +1115,7 @@ test('Splendor deals a board once after host and readiness checks, and resumes w
   const waiting = (await reset).roomDetail
   assert.equal(waiting.status, 'waiting')
   assert.equal(waiting.board, null)
+  await request(lateWatcher, RoomEvents.LEAVE, { roomId })
   await request(watcher, RoomEvents.LEAVE, { roomId })
   await request(host, RoomEvents.LEAVE, { roomId })
 })
@@ -1651,14 +1661,18 @@ test('Splendor shares account sessions and room behavior while keeping rooms and
   assert.equal((await request(guest, RoomEvents.JOIN, { roomId, password: 'wrong' })).code, 'WRONG_PASSWORD')
 
   const join = (socket) => request(socket, RoomEvents.JOIN, { roomId, password: 'gem room password' })
+  const playerJoined = receive(host, ChatEvents.ENTRY)
   assert.equal((await join(guest)).roomDetail.players.length, 2)
+  assert.equal((await playerJoined).entry.kind, 'join')
   assert.equal((await join(watcher)).roomDetail.spectators[0].userId, users[2].id)
   assert.equal(findRoomPeer(users[0].id, users[2].id).identity.displayName, 'Spectator')
   assert.equal(findRoomPeer(users[0].id, users[3].id), null)
 
   const ready = receive(host, RoomEvents.UPDATED)
   guest.emit(RoomEvents.READY)
-  assert.equal((await ready).roomDetail.players[1].isReady, true)
+  const readyUpdate = await ready
+  assert.equal(readyUpdate.roomDetail.players[1].isReady, true)
+  assert.equal(readyUpdate.settingsChanged, undefined)
   const chat = receive(host, ChatEvents.ENTRY)
   assert.equal((await request(watcher, ChatEvents.SEND, { roomId, requestId: 'welcome', text: 'Hello' })).ok, true)
   assert.equal((await chat).entry.text, 'Hello')
@@ -1667,6 +1681,14 @@ test('Splendor shares account sessions and room behavior while keeping rooms and
   const switched = receive(host, RoomEvents.UPDATED)
   guest.emit(RoomEvents.SET_ROLE, { roomId, role: 'spectator' })
   assert.equal((await switched).roomDetail.spectators.length, 2)
+  const seated = receive(host, ChatEvents.ENTRY)
+  guest.emit(RoomEvents.SET_ROLE, { roomId, role: 'player' })
+  const { entry: seatEntry } = await seated
+  assert.equal(seatEntry.kind, 'role')
+  assert.equal(seatEntry.role, 'player')
+  const spectatingAgain = receive(host, RoomEvents.UPDATED)
+  guest.emit(RoomEvents.SET_ROLE, { roomId, role: 'spectator' })
+  assert.equal((await spectatingAgain).roomDetail.spectators.length, 2)
   const reconnected = receive(host, RoomEvents.UPDATED)
   const newGuest = await open(splendor, accounts[1])
   const replaced = receive(guest, RoomEvents.REPLACED)
@@ -1681,17 +1703,23 @@ test('Splendor shares account sessions and room behavior while keeping rooms and
   host.emit(RoomEvents.UPDATE, { roomId, allowSpectators: false })
   assert.equal((await confirmation).code, 'CONFIRM_REMOVE_SPECTATORS')
   const disabled = receive(newGuest, RoomEvents.SPECTATING_DISABLED)
+  const spectatorLeft = receive(host, ChatEvents.ENTRY)
   const updated = receive(host, RoomEvents.UPDATED)
   host.emit(RoomEvents.UPDATE, {
     roomId, name: 'Open Splendor', isPublic: true, firstPlayerMode: 'randomized',
     allowSpectators: false, confirmRemoveSpectators: true,
   })
   await disabled
-  const { roomDetail } = await updated
+  assert.equal((await spectatorLeft).entry.kind, 'leave')
+  const { roomDetail, settingsChanged } = await updated
+  assert.equal(settingsChanged, true)
   assert.equal(roomDetail.isPublic, true)
   assert.equal(roomDetail.firstPlayerMode, 'randomized')
   assert.equal(roomDetail.allowSpectators, false)
   assert.deepEqual(roomDetail.spectators, [])
+  const unchanged = receive(host, RoomEvents.UPDATED)
+  host.emit(RoomEvents.UPDATE, { roomId, name: 'Open Splendor' })
+  assert.equal((await unchanged).settingsChanged, undefined)
   const joinVale = { roomId: valeRoom.roomDetail.id, password: 'vale password' }
   const leaveRoom = { gameId: SPLENDOR_GAME_ID, roomId }
   const staleConfirmation = await request(valeAsHost, RoomEvents.JOIN, {
