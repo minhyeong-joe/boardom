@@ -26,6 +26,7 @@ import { RECONNECT_GRACE_MS } from '../games/vale-of-eternity/socket/store/sessi
 import { beginTransaction, getTransaction } from '../games/vale-of-eternity/socket/store/transactions.js'
 import AuthSession from '../models/AuthSession.js'
 import CompletedMatch from '../models/CompletedMatch.js'
+import Friendship from '../models/Friendship.js'
 import User from '../models/User.js'
 import { authRouter } from '../routes/authRoutes.js'
 import { roomPreviewRouter } from '../routes/roomPreviewRoutes.js'
@@ -2055,18 +2056,72 @@ test('leaving an active match saves committed standings and shares them with bot
   assert.equal(saved.length, 1)
 })
 
-test('room peers can view public profiles and match history while outsiders cannot', async (t) => {
+test('room peers and accepted friends can view match history while pending friends and outsiders cannot', async (t) => {
   const createSession = testAccounts(t)
   const viewer = { id: new mongoose.Types.ObjectId().toHexString(), displayName: 'Viewer' }
   const target = { id: new mongoose.Types.ObjectId().toHexString(), displayName: 'Target', avatarId: 'avatar_3' }
   const viewerAccount = createSession(viewer)
+  const targetAccount = createSession(target)
   const outsiderAccount = createSession({ id: new mongoose.Types.ObjectId().toHexString() })
   const identities = new Map([viewer, target].map((user) => [user.id, { ...user, userId: user.id }]))
   const publicAccount = { provider: 'Boardom', username: 'target123', email: 'private@example.com' }
   t.mock.method(User, 'findById', (id, projection) => {
     assert.equal(id.toHexString(), target.id)
+    if (projection.displayName) {
+      assert.deepEqual(projection, { displayName: 1, avatarId: 1 })
+      return { lean: async () => ({ _id: id, displayName: target.displayName, avatarId: target.avatarId }) }
+    }
     assert.deepEqual(projection, { username: 1, provider: 1 })
     return { lean: async () => publicAccount }
+  })
+  const requestId = new mongoose.Types.ObjectId()
+  const pairKey = [viewer.id, target.id].sort().join(':')
+  let relationship
+  t.mock.method(User, 'find', (filter, projection) => {
+    if (filter.displayName) {
+      assert.equal(filter.displayName, 'tArGeT')
+      assert.deepEqual(projection, { _id: 1 })
+      return {
+        collation: (collation) => {
+          assert.equal(collation.strength, 2)
+          return { limit: () => ({ lean: async () => [{ _id: new mongoose.Types.ObjectId(target.id) }] }) }
+        },
+      }
+    }
+    assert.deepEqual(projection, { displayName: 1, avatarId: 1 })
+    return { lean: async () => [viewer, target].filter(({ id }) => filter._id.$in.some((peer) => peer.equals(id)))
+      .map(({ id, displayName, avatarId }) => ({ _id: new mongoose.Types.ObjectId(id), displayName, avatarId })) }
+  })
+  t.mock.method(User, 'updateMany', async (_filter, update, { session }) => {
+    assert.ok(session)
+    assert.deepEqual(update, { $inc: { friendshipRevision: 1 } })
+    return { matchedCount: 2 }
+  })
+  t.mock.method(Friendship, 'findOne', ({ pairKey: key }) => ({
+    session: () => ({ lean: async () => key === pairKey ? relationship : null }),
+  }))
+  t.mock.method(Friendship, 'create', async ([data], { session }) => {
+    assert.ok(session)
+    assert.equal(data.pairKey, pairKey)
+    relationship = {
+      ...data, _id: requestId, members: data.members.map((id) => new mongoose.Types.ObjectId(id)),
+      createdAt: new Date(), requesterId: new mongoose.Types.ObjectId(data.requesterId), accepted: false,
+    }
+  })
+  t.mock.method(Friendship, 'find', ({ members }) => ({
+    sort: () => ({ lean: async () => relationship?.members.some((id) => id.equals(members)) ? [relationship] : [] }),
+  }))
+  t.mock.method(Friendship, 'updateOne', async (filter, { $set }) => {
+    assert.equal(filter._id.toString(), requestId.toString())
+    if (!relationship || String(filter.members) !== target.id) return { matchedCount: 0 }
+    assert.equal(filter.requesterId.$ne, target.id)
+    assert.equal(filter.accepted, false)
+    Object.assign(relationship, $set)
+    return { matchedCount: 1 }
+  })
+  t.mock.method(Friendship, 'exists', async (filter) => {
+    if (!relationship?.accepted || filter.accepted !== true) return null
+    return filter.pairKey === pairKey ? { _id: requestId } : null
   })
 
   const matchId = randomUUID()
@@ -2124,9 +2179,30 @@ test('room peers can view public profiles and match history while outsiders cann
   })
   assert.equal((await get(`match-history/${matchId}`, viewerAccount)).status, 404)
 
+  const post = (endpoint, account, payload) => postAuth(origin, endpoint, account.cookie, {
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+  assert.deepEqual(await (await post('friends/requests', viewerAccount, { userId: target.id })).json(), { status: 'sent' })
+  assert.deepEqual(await (await post('friends/requests', viewerAccount, { displayName: 'tArGeT' })).json(), { status: 'pending' })
+  assert.deepEqual((await (await get('friends', viewerAccount)).json()).outgoing, [target.id])
+  assert.equal((await (await get('friends', targetAccount)).json()).incoming[0].id, requestId.toString())
   assert.ok((await request(targetSocket, RoomEvents.LEAVE, { roomId: roomDetail.id })).ok)
   assert.equal((await get(profilePath, viewerAccount)).status, 404)
   assert.equal((await get(listPath, viewerAccount)).status, 404)
+  assert.equal((await get(detailPath, viewerAccount)).status, 404)
+  const acceptPath = `friends/requests/${requestId}`
+  assert.equal((await post(acceptPath, viewerAccount, { accepted: true })).status, 404)
+  assert.equal((await post(acceptPath, outsiderAccount, { accepted: true })).status, 404)
+  assert.equal((await post(acceptPath, targetAccount, { accepted: true })).status, 204)
+  assert.deepEqual(await (await get('friends', viewerAccount)).json(), { friends: [identity], incoming: [], outgoing: [] })
+  assert.deepEqual((await (await get(listPath, viewerAccount)).json()).player, identity)
+  assert.equal((await get(detailPath, viewerAccount)).status, 200)
+  assert.equal((await get(detailPath, outsiderAccount)).status, 404)
+  assert.equal((await get(profilePath, viewerAccount)).status, 404)
+  relationship = null
+  assert.equal((await get(listPath, viewerAccount)).status, 404)
+  assert.equal((await get(detailPath, viewerAccount)).status, 404)
   assert.ok((await request(viewerSocket, RoomEvents.LEAVE, { roomId: roomDetail.id })).ok)
 })
 
@@ -2332,6 +2408,10 @@ test('match history limits the latest results by game and applies the signed-in 
 
 test('account deletion clears Vale connections, room membership and chat while other accounts retain access', { timeout: 8_000 }, async (t) => {
   const createSession = testAccounts(t)
+  const deleteFriendships = t.mock.method(Friendship, 'deleteMany', async (filter, { session }) => {
+    assert.ok(session)
+    assert.equal(filter.members, 'host')
+  })
   const sharedMatch = { players: [{ userId: 'host', displayName: 'Host', avatarId: 'avatar_1', rank: 1 }, { userId: 'guest', rank: 2 }] }
   const singleAccountMatch = { players: [{ userId: 'host', displayName: 'Host', rank: 1 }, { rank: 2 }] }
   const otherMatch = { players: [{ userId: 'guest', rank: 1 }] }
@@ -2372,6 +2452,7 @@ test('account deletion clears Vale connections, room membership and chat while o
     body: JSON.stringify({ confirmed: true }),
   })
   assert.equal(deleted.status, 204)
+  assert.equal(deleteFriendships.mock.callCount(), 1)
   assert.equal(deleteMatches.mock.callCount(), 1)
   assert.equal(anonymizeMatches.mock.callCount(), 1)
   assert.deepEqual([...matches], [sharedMatch, otherMatch])

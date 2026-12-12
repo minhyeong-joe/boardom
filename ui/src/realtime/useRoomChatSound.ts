@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import answerTone from '../assets/audio/answer-tone.wav'
 import message from '../assets/audio/message.mp3'
+import sent from '../assets/audio/message-sent.wav'
 import userEntrance from '../assets/audio/user-entrance.wav'
 
 const SOUND_KEY = 'vale-room-chat-sound'
-const sources = { message, join: userEntrance, ready: answerTone }
+const sources = { message, sent, join: userEntrance, ready: answerTone }
 
 export function useRoomChatSound() {
   const [enabled, setEnabled] = useState(() => localStorage.getItem(SOUND_KEY) !== 'off')

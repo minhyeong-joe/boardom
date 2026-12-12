@@ -1,6 +1,7 @@
 import mongoose from 'mongoose'
 import AuthSession from '../models/AuthSession.js'
 import CompletedMatch from '../models/CompletedMatch.js'
+import Friendship from '../models/Friendship.js'
 import User, { ensureUserIndexes } from '../models/User.js'
 
 const cluster = 'mongodb+srv://main.hjuuh70.mongodb.net/'
@@ -31,6 +32,7 @@ export async function initializeUserDatabase() {
       await ensureUserIndexes()
       await AuthSession.createIndexes()
       await CompletedMatch.createIndexes()
+      await Friendship.createIndexes()
     }
   } catch (error) {
     await mongoose.disconnect()

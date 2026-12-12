@@ -234,9 +234,10 @@ export function RoomChat({
 			} else {
 				setSendFailed(true);
 			}
-			if (result.ok) {
+			if (result.ok && pendingRequestId.current === requestId) {
 				pendingRequestId.current = null;
 				setDraft("");
+				play("sent");
 			}
 		} catch {
 			setSendFailed(true);

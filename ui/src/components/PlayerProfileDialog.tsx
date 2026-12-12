@@ -1,14 +1,16 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "react-router";
-import { Crown, History, UserX, X } from "lucide-react";
+import { Crown, History, UserPlus, UserX, X } from "lucide-react";
 import type { Socket } from "socket.io-client";
 import { roomToast } from "../realtime/roomToast";
 import type { RoomMemberIdentity } from "../../../shared/room-member";
 import { MemberAvatar } from "./MemberAvatar";
 import { ModalDialog } from "./ModalDialog";
 import { translations, type Language } from "../i18n/translations";
+import { friendsText } from "../i18n/friendsText";
 import { RoomEvents } from "../realtime/roomEvents";
+import { useFriendsPreview } from "./friends/friendsPreviewContext";
 
 export function PlayerProfileDialog({
 	member,
@@ -28,6 +30,12 @@ export function PlayerProfileDialog({
 	onKickVote?: () => void;
 }) {
 	const messages = translations[language];
+	const friends = useFriendsPreview();
+	const friendLabels = friendsText[language];
+	const friendRequestPending = friends?.hasOutgoingRequest(member);
+	const alreadyFriends = friends?.friends.some(({ userId }) => userId === member.userId);
+	const [sendingFriendRequest, setSendingFriendRequest] = useState(false);
+	const [friendRequestError, setFriendRequestError] = useState(false);
 	const labels = messages.hostTransfer;
 	const dialog = useRef<HTMLDialogElement>(null);
 	const transferTitleId = useId();
@@ -37,6 +45,19 @@ export function PlayerProfileDialog({
 	useEffect(() => {
 		dialog.current?.showModal();
 	}, []);
+
+	async function addFriend() {
+		if (!friends || sendingFriendRequest) return;
+		setSendingFriendRequest(true);
+		setFriendRequestError(false);
+		try {
+			await friends.requestFriend(member);
+		} catch {
+			setFriendRequestError(true);
+		} finally {
+			setSendingFriendRequest(false);
+		}
+	}
 
 	async function transfer() {
 		if (!hostTransfer || hostTransfer.disabled || !hostTransfer.socket.connected || transferring) return;
@@ -102,6 +123,17 @@ export function PlayerProfileDialog({
 				<History size={16} aria-hidden="true" />
 				{messages.matchHistory}
 			</Link>
+			{friends && member.userId !== friends.accountId && (
+				<>
+					<button type="button" className="secondary-button mt-2 flex w-full items-center justify-center gap-2"
+						disabled={friendRequestPending || alreadyFriends || sendingFriendRequest}
+						onClick={() => void addFriend()}>
+						<UserPlus size={16} aria-hidden="true" />
+						{alreadyFriends ? friendLabels.alreadyFriends : friendRequestPending ? friendLabels.requestPending : friendLabels.addFriend}
+					</button>
+					{friendRequestError && <p role="alert" className="mt-1 text-center text-xs text-danger-red">{friendLabels.requestFailed}</p>}
+				</>
+			)}
 			{hostTransfer && (
 				<button type="button" aria-haspopup="dialog" disabled={hostTransfer.disabled}
 					onClick={() => { setTransferError(""); setConfirmTransfer(true); }}

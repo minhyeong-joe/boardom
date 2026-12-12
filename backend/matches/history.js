@@ -1,5 +1,6 @@
 import { findActiveSession } from '../auth/sessions.js'
 import { sendAuthError } from '../auth/logging.js'
+import { findAcceptedFriend } from '../auth/friends.js'
 import { CODENAMES_GAME_ID } from '../../shared/codenames-room.mjs'
 import { SPLENDOR_DEFAULT_MAX_SCORE, SPLENDOR_MAX_SCORES } from '../../shared/splendor-room.mjs'
 import { codenamesHistoryStats } from '../games/codenames/results.js'
@@ -18,6 +19,10 @@ const gameStats = new Map([
   [CODENAMES_GAME_ID, codenamesHistoryStats],
 ])
 const averageRank = { $avg: { $cond: [{ $eq: ['$players.status', 'forfeited'] }, '$playerCount', '$players.rank'] } }
+
+async function findHistoryPlayer(viewerId, player) {
+  return findRoomPeer(viewerId, player) ?? findAcceptedFriend(viewerId, player)
+}
 
 async function summarizeHistory(filter, userId, game) {
   const rankedGame = game === VALE_GAME_ID || game === SPLENDOR_GAME_ID
@@ -81,7 +86,7 @@ export async function listMatchHistory(req, res) {
   if (maxScore !== undefined && (game !== SPLENDOR_GAME_ID || target === undefined)) {
     return sendAuthError(res, 400, 'invalidHistoryFilter')
   }
-  const peer = player === undefined ? null : findRoomPeer(session.userId, player)
+  const peer = player === undefined ? null : await findHistoryPlayer(session.userId, player)
   if (player !== undefined && !peer) return sendAuthError(res, 404, 'playerNotFound')
 
   const userId = peer?.userId ?? session.userId
@@ -93,7 +98,7 @@ export async function listMatchHistory(req, res) {
       .sort({ completedAt: -1, _id: -1 }).limit(historyLimit).lean(),
     summarizeHistory(filter, userId, game),
   ])
-  if (peer && !findRoomPeer(session.userId, player)) return sendAuthError(res, 404, 'playerNotFound')
+  if (peer && !await findHistoryPlayer(session.userId, player)) return sendAuthError(res, 404, 'playerNotFound')
 
   res.json({
     matches: matches.map(({ _id, gameId, completedAt, maxScore, players: [player] }) => ({
@@ -113,10 +118,10 @@ export async function getMatchHistoryDetail(req, res) {
   if (!matchIdPattern.test(matchId)) return sendAuthError(res, 404, 'matchNotFound')
 
   const { player } = req.query
-  const peer = player === undefined ? null : findRoomPeer(session.userId, player)
+  const peer = player === undefined ? null : await findHistoryPlayer(session.userId, player)
   if (player !== undefined && !peer) return sendAuthError(res, 404, 'matchNotFound')
   const match = await CompletedMatch.findOne({ _id: matchId, 'players.userId': peer?.userId ?? session.userId }).lean()
-  if (!match || (peer && !findRoomPeer(session.userId, player))) return sendAuthError(res, 404, 'matchNotFound')
+  if (!match || (peer && !await findHistoryPlayer(session.userId, player))) return sendAuthError(res, 404, 'matchNotFound')
   const players = match.gameId === SPLENDOR_GAME_ID && match.resultVersion === 1
     ? restoreLegacySplendorArtwork(match.players)
     : match.players

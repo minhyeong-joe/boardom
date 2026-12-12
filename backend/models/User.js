@@ -32,6 +32,7 @@ const userSchema = new mongoose.Schema(
 			},
 		},
 		displayNameClaimed: { type: Boolean, select: false },
+		friendshipRevision: { type: Number, select: false },
 		roomMembership: {
 			type: new mongoose.Schema({ token: String, expiresAt: Date }, { _id: false }),
 			select: false,
@@ -119,7 +120,7 @@ userSchema.index(
 	},
 );
 
-const displayNameCollation = { locale: "en", strength: 2 };
+export const displayNameCollation = { locale: "en", strength: 2 };
 
 // Legacy accounts can keep their names even if there were duplicates before claims existed.
 userSchema.index(

@@ -7,6 +7,7 @@ import {
 import { logAuthEvent, logAuthRequest, sendAuthError } from '../auth/logging.js'
 import { getMatchHistoryDetail, listMatchHistory } from '../matches/history.js'
 import { getRoomPlayerProfile } from '../realtime/room-profile.js'
+import { listFriends, respondToFriendRequest, sendFriendRequest } from '../auth/friends.js'
 
 export const authRouter = express.Router()
 
@@ -16,6 +17,15 @@ const limitAuthAttempts = rateLimit({
   standardHeaders: 'draft-8',
   legacyHeaders: false,
   // Use Express's trusted X-Forwarded-For path and ignore the separate Forwarded header.
+  validate: { forwardedHeader: false },
+  handler: (_req, res) => sendAuthError(res, 429, 'rateLimited'),
+})
+
+const limitFriendRequests = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 20,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
   validate: { forwardedHeader: false },
   handler: (_req, res) => sendAuthError(res, 429, 'rateLimited'),
 })
@@ -46,6 +56,9 @@ authRouter.get('/session', getSession)
 authRouter.get('/players/:userId', getRoomPlayerProfile)
 authRouter.get('/match-history', listMatchHistory)
 authRouter.get('/match-history/:matchId', getMatchHistoryDetail)
+authRouter.get('/friends', listFriends)
+authRouter.post('/friends/requests', limitFriendRequests, sendFriendRequest)
+authRouter.post('/friends/requests/:requestId', limitFriendRequests, respondToFriendRequest)
 authRouter.post('/socket-ticket', createSocketTicket)
 authRouter.post('/setup-display-name', limitAuthAttempts, setUpDisplayName)
 authRouter.post('/profile', limitAuthAttempts, updateProfile)
