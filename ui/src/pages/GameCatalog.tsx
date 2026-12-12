@@ -9,6 +9,8 @@ import {
 import { Link } from "react-router";
 import { CODENAMES_GAME_ID } from "../../../shared/codenames-room.mjs";
 import { CODENAMES_LOBBY_PATH } from "../games/codenames/playContext";
+import { secretHitlerText } from "../games/secret-hitler/i18n";
+import { SECRET_HITLER_GAME_ID, SECRET_HITLER_PREVIEW_PATH } from "../games/secret-hitler/paths";
 import { CatalogFilter } from "../components/CatalogFilter";
 import { GamePieceDetailsDialog } from "../components/GamePieceDetailsDialog";
 import { useTouchInspection } from "../components/useTouchInspection";
@@ -45,6 +47,9 @@ function GameStatus({ gameId, count = 0, language, compact = false }: {
 	compact?: boolean;
 }) {
 	const messages = translations[language];
+	if (gameId === SECRET_HITLER_GAME_ID) {
+		return <span className="text-sm font-semibold text-muted">{secretHitlerText[language].preview}</span>;
+	}
 	if (!lobbyPaths[gameId]) {
 		return <span className="text-sm font-semibold text-muted">{messages.comingSoon}</span>;
 	}
@@ -132,7 +137,7 @@ function CatalogGameCard({ game, language, activeUsers, onInspect }: {
 	const titleId = useId();
 	const descriptionId = `${titleId}-description`;
 	const title = game.title[language];
-	const lobbyPath = lobbyPaths[game.id];
+	const destination = game.id === SECRET_HITLER_GAME_ID ? SECRET_HITLER_PREVIEW_PATH : lobbyPaths[game.id];
 	const summary = (
 		<>
 			<div className="game-banner" aria-hidden="true">
@@ -168,8 +173,8 @@ function CatalogGameCard({ game, language, activeUsers, onInspect }: {
 	);
 	return (
 		<li className="game-card">
-			{lobbyPath ? (
-				<Link className="game-card-surface" to={lobbyPath} aria-labelledby={titleId} aria-describedby={descriptionId}>
+			{destination ? (
+				<Link className="game-card-surface" to={destination} aria-labelledby={titleId} aria-describedby={descriptionId}>
 					{content}
 				</Link>
 			) : (
@@ -303,7 +308,7 @@ export function GameCatalog({ language, activeUsersByGame }: {
 				<ul className="game-grid m-0 grid list-none gap-4 p-0">
 					{matchingGames.map((game) => (
 						<CatalogGameCard key={game.id} game={game} language={language} activeUsers={activeUsersByGame[game.id]}
-							onInspect={touchInspection ? () => setInspectedGame(game) : undefined} />
+						onInspect={touchInspection && game.id !== SECRET_HITLER_GAME_ID ? () => setInspectedGame(game) : undefined} />
 					))}
 				</ul>
 			) : (

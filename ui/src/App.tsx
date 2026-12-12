@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useState } from 'react'
 import { BrowserRouter, matchPath, Navigate, Outlet, Route, Routes, useLocation } from 'react-router'
 import { CODENAMES_GAME_ID } from '../../shared/codenames-room.mjs'
 import { CODENAMES_LOBBY_PATH, CODENAMES_ROOM_PATH } from './games/codenames/playContext'
+import { SECRET_HITLER_PREVIEW_PATH } from './games/secret-hitler/paths'
 import { GameConnectionStatus } from './components/GameConnectionStatus'
 import { Toaster } from 'sonner'
 import { AuthError, authErrorMessage, getSession, logout } from './api/authApi'
@@ -28,6 +29,7 @@ const SplendorLobby = lazy(() => import('./games/splendor/SplendorLobby'))
 const SplendorRoom = lazy(() => import('./games/splendor/SplendorRoom'))
 const CodenamesLobby = lazy(() => import('./games/codenames/CodenamesLobby'))
 const CodenamesWaitingRoom = lazy(() => import('./games/codenames/CodenamesWaitingRoom'))
+const SecretHitlerPreview = lazy(() => import('./games/secret-hitler/SecretHitlerPreview'))
 const MatchHistory = lazy(() => import('./pages/MatchHistory'))
 
 function App() {
@@ -198,6 +200,11 @@ function AppShell() {
               />
               <Route path="/setup-display-name" element={displayNameScreen} />
               <Route path="/catalog" element={displayName ? <GameCatalog language={language} activeUsersByGame={activeUsersByGame} /> : catalogRedirect} />
+              <Route path={SECRET_HITLER_PREVIEW_PATH} element={displayName ? (
+                <Suspense fallback={<p role="status">{messages.loading}</p>}>
+                  <SecretHitlerPreview language={language} />
+                </Suspense>
+              ) : catalogRedirect} />
               {accountRoutes}
               <Route path="/vale-of-eternity" element={user && displayName ? (
                 <Suspense fallback={<p role="status">{messages.loading}</p>}>
