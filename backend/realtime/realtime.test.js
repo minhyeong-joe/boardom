@@ -15,6 +15,7 @@ import { splendorRooms } from '../games/splendor/rooms.js'
 import { SplendorGameEvents } from '../../shared/splendor-game.mjs'
 import { SPLENDOR_START_EVENT } from '../../shared/splendor-room.mjs'
 import { CODENAMES_GAME_ID, CODENAMES_STARTED_EVENT, CODENAMES_WAITING_EVENT } from '../../shared/codenames-room.mjs'
+import { SECRET_HITLER_GAME_ID } from '../../shared/secret-hitler-room.mjs'
 import { CodenamesGameEvents, CodenamesSpymasterChatEvents } from '../../shared/codenames-game.mjs'
 import { ChatEvents, GameEvents, LobbyEvents, RoomEvents } from '../games/vale-of-eternity/socket/contracts.js'
 import { VALE_GAME_ID } from '../games/vale-of-eternity/socket/game-id.js'
@@ -96,6 +97,49 @@ async function connect(socket) {
 function request(socket, event, payload) {
   return socket.timeout(1_500).emitWithAck(event, payload)
 }
+
+test('Secret Hitler rooms enforce the seat cap and share private room controls', { timeout: 8_000 }, async (t) => {
+  const { newClient } = await startServer(t, {
+    resolveIdentity(socket) {
+      const userId = socket.handshake.auth.ticket
+      return { userId, displayName: userId }
+    },
+  })
+  const open = (ticket) => connect(newClient(`/${SECRET_HITLER_GAME_ID}`, { auth: { ticket } }))
+  const [host, guest] = await Promise.all(['secret-hitler-host', 'secret-hitler-guest'].map(open))
+  const create = (maxPlayers) => request(host, RoomEvents.CREATE, {
+    name: 'Evening room', maxPlayers, isPublic: false, password: 'test-room', allowSpectators: true,
+  })
+  assert.equal((await create(4)).code, 'INVALID_PAYLOAD')
+  assert.equal((await create(11)).code, 'INVALID_PAYLOAD')
+  const { ok, roomDetail } = await create(10)
+  assert.equal(ok, true)
+  const { id: roomId, maxPlayers, isPrivate, firstPlayerMode } = roomDetail
+  assert.equal(maxPlayers, 10)
+  assert.equal(isPrivate, true)
+  assert.equal(firstPlayerMode, 'randomized')
+  assert.equal('password' in roomDetail, false)
+
+  const listed = receive(guest, LobbyEvents.ROOMS)
+  guest.emit(LobbyEvents.GET_ROOMS)
+  assert.equal((await listed).find(({ id }) => id === roomId).maxPlayers, 10)
+  assert.equal((await request(guest, RoomEvents.JOIN, { roomId })).code, 'WRONG_PASSWORD')
+  assert.equal((await request(guest, RoomEvents.JOIN, { roomId, password: 'test-room' })).ok, true)
+  assert.equal((await request(guest, RoomEvents.UPDATE, { roomId, maxPlayers: 5 })).code, 'NOT_HOST')
+  assert.equal((await request(host, RoomEvents.UPDATE, { roomId, firstPlayerMode: 'loser-first' })).code, 'INVALID_PAYLOAD')
+  assert.equal((await request(host, RoomEvents.UPDATE, { roomId, maxPlayers: 5, firstPlayerMode: 'rotating' })).ok, true)
+  assert.equal((await request(guest, RoomEvents.SET_ROLE, { roomId, role: 'spectator' })).ok, true)
+  assert.equal((await request(host, RoomEvents.UPDATE, { roomId, allowSpectators: false })).code, 'CONFIRM_REMOVE_SPECTATORS')
+
+  const removed = receive(guest, RoomEvents.SPECTATING_DISABLED)
+  assert.equal((await request(host, RoomEvents.UPDATE, { roomId, allowSpectators: false, confirmRemoveSpectators: true })).ok, true)
+  assert.equal((await removed).roomId, roomId)
+  const result = await request(host, RoomEvents.RESUME, { roomId })
+  assert.equal(result.roomDetail.maxPlayers, 5)
+  assert.equal(result.roomDetail.firstPlayerMode, 'rotating')
+  assert.equal(result.roomDetail.allowSpectators, false)
+  await request(host, RoomEvents.LEAVE, { roomId })
+})
 
 test('room ownership transfers only from the current host to another room member', { timeout: 8_000 }, async (t) => {
   const { newClient } = await startServer(t, {

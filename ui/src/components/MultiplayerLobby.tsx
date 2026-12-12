@@ -3,6 +3,7 @@ import { RoomLobbyList } from './RoomLobbyList'
 import { ModalDialog } from './ModalDialog'
 import { RoomSettingsDialog, type RoomSettingsDialogProps } from './RoomSettingsDialog'
 import { RoomSwitchDialog } from './RoomSwitchDialog'
+import { ReturnToRoomButton } from './ReturnToRoomButton'
 import type { ReactNode } from 'react'
 import type { Socket } from 'socket.io-client'
 import type { GameConnection } from '../realtime/useGameConnection'
@@ -16,14 +17,14 @@ type RoomDialog<Room> = { kind: 'create' } | { kind: 'join'; room: Room }
 
 export function MultiplayerLobby<Mode extends string>({
   socket, language, connection, displayName, roomPath, labels, roomError,
-  defaultFirstPlayerMode, firstPlayerOptions, playerCounts, playerCountDropdown, wordList, maxScoreOptions, resources,
+  defaultFirstPlayerMode, firstPlayerOptions, playerCounts, playerCountDropdown, wordList, maxScoreOptions, resources, showReturnToRoom,
 }: {
   socket: Socket
   language: Language
   connection: GameConnection
   displayName: string
   roomPath: string
-  labels: typeof roomLobbyText.en & { firstPlayerMode: string; firstPlayerModeHelp: string }
+  labels: typeof roomLobbyText.en & { firstPlayerMode?: string; firstPlayerModeHelp?: string }
   roomError: (code: string) => string
   defaultFirstPlayerMode: Mode
   firstPlayerOptions: RoomSettingsDialogProps<Mode>['firstPlayerOptions']
@@ -32,6 +33,7 @@ export function MultiplayerLobby<Mode extends string>({
   wordList?: RoomSettingsDialogProps<Mode>['wordList']
   maxScoreOptions?: RoomSettingsDialogProps<Mode>['maxScoreOptions']
   resources: ReactNode
+  showReturnToRoom?: boolean
 }) {
   type Room = LobbyRoom<Mode>
   const { rooms, membership } = useRoomLobby<Room>(socket)
@@ -51,15 +53,20 @@ export function MultiplayerLobby<Mode extends string>({
   return (
     <>
       {resources}
+      {showReturnToRoom && membership && <ReturnToRoomButton label={labels.returnToRoom}
+        className="secondary-button mt-3 inline-flex items-center gap-2" disabled={!connected || busy}
+        onClick={() => void send(RoomEvents.RESUME, { roomId: membership.id })} />}
       <RoomLobbyList
         className="mt-3"
         rooms={rooms}
         language={language}
         connection={connection}
         busy={busy}
-        t={(key) => labels[key]}
+        t={(key) => labels[key] ?? ''}
         roomsAvailable={labels.roomsAvailable}
-        firstPlayerLabel={(mode) => firstPlayerOptions.find(({ value }) => value === (mode ?? defaultFirstPlayerMode))?.label ?? ''}
+        firstPlayerLabel={firstPlayerOptions.length > 1
+          ? (mode) => firstPlayerOptions.find(({ value }) => value === (mode ?? defaultFirstPlayerMode))?.label ?? ''
+          : undefined}
         maxScore={maxScoreOptions && { label: maxScoreOptions.label, defaultValue: maxScoreOptions.values[0] }}
         onCreate={() => openDialog({ kind: 'create' })}
         onJoin={(room) => !room.isPrivate
@@ -67,7 +74,7 @@ export function MultiplayerLobby<Mode extends string>({
           : openDialog({ kind: 'join', room })}
       />
       {dialog?.kind === 'create' && <RoomSettingsDialog
-        t={(key) => key === 'cancel' ? translations[language].cancel : labels[key]}
+        t={(key) => key === 'cancel' ? translations[language].cancel : labels[key] ?? ''}
         minimumPlayersLabel={labels.minimumRoomPlayers}
         defaultFirstPlayerMode={defaultFirstPlayerMode}
         firstPlayerOptions={firstPlayerOptions}

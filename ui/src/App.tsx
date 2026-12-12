@@ -1,8 +1,9 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { BrowserRouter, matchPath, Navigate, Outlet, Route, Routes, useLocation } from 'react-router'
 import { CODENAMES_GAME_ID } from '../../shared/codenames-room.mjs'
+import { SECRET_HITLER_GAME_ID } from '../../shared/secret-hitler-room.mjs'
 import { CODENAMES_LOBBY_PATH, CODENAMES_ROOM_PATH } from './games/codenames/playContext'
-import { SECRET_HITLER_PREVIEW_PATH } from './games/secret-hitler/paths'
+import { SECRET_HITLER_LOBBY_PATH, SECRET_HITLER_ROOM_PATH } from './games/secret-hitler/paths'
 import { GameConnectionStatus } from './components/GameConnectionStatus'
 import { Toaster } from 'sonner'
 import { AuthError, authErrorMessage, getSession, logout } from './api/authApi'
@@ -29,7 +30,8 @@ const SplendorLobby = lazy(() => import('./games/splendor/SplendorLobby'))
 const SplendorRoom = lazy(() => import('./games/splendor/SplendorRoom'))
 const CodenamesLobby = lazy(() => import('./games/codenames/CodenamesLobby'))
 const CodenamesWaitingRoom = lazy(() => import('./games/codenames/CodenamesWaitingRoom'))
-const SecretHitlerPreview = lazy(() => import('./games/secret-hitler/SecretHitlerPreview'))
+const SecretHitlerLobby = lazy(() => import('./games/secret-hitler/SecretHitlerLobby'))
+const SecretHitlerRoom = lazy(() => import('./games/secret-hitler/SecretHitlerRoom'))
 const MatchHistory = lazy(() => import('./pages/MatchHistory'))
 
 function App() {
@@ -55,19 +57,21 @@ function AppShell() {
   const vale = useRoomSession(VALE_GAME_ID, VALE_ROOM_PATH, accountId, location.pathname, roomChatSound, onCatalog)
   const splendor = useRoomSession(SPLENDOR_GAME_ID, SPLENDOR_ROOM_PATH, accountId, location.pathname, roomChatSound, onCatalog)
   const codenames = useRoomSession(CODENAMES_GAME_ID, CODENAMES_ROOM_PATH, accountId, location.pathname, roomChatSound, onCatalog)
+  const secretHitler = useRoomSession(SECRET_HITLER_GAME_ID, SECRET_HITLER_ROOM_PATH, accountId, location.pathname, roomChatSound, onCatalog)
   const activeUsersByGame = {
     [VALE_GAME_ID]: vale.activeUsers,
     [SPLENDOR_GAME_ID]: splendor.activeUsers,
     [CODENAMES_GAME_ID]: codenames.activeUsers,
+    [SECRET_HITLER_GAME_ID]: secretHitler.activeUsers,
   }
-  const currentRoom = vale.currentRoom ?? splendor.currentRoom ?? codenames.currentRoom
+  const currentRoom = vale.currentRoom ?? splendor.currentRoom ?? codenames.currentRoom ?? secretHitler.currentRoom
   const home = user ? (displayName ? '/catalog' : '/setup-display-name') : '/'
   const catalogRedirect = <Navigate to={home} replace />
   const onProfilePage = matchPath('/profile', location.pathname) !== null
   const onAccountPage = onProfilePage || matchPath('/match-history', location.pathname) !== null
   const [lastRoomLocation, setLastRoomLocation] = useState<typeof location | null>(null)
   // Keep the room route mounted underneath the account page until we leave either view.
-  const onRoomPage = [VALE_ROOM_PATH, SPLENDOR_ROOM_PATH, CODENAMES_ROOM_PATH].some((path) =>
+  const onRoomPage = [VALE_ROOM_PATH, SPLENDOR_ROOM_PATH, CODENAMES_ROOM_PATH, SECRET_HITLER_ROOM_PATH].some((path) =>
     matchPath(`${path}/:roomId`, location.pathname) !== null)
   const roomLocation = !displayName ? null
     : onRoomPage ? location
@@ -152,7 +156,7 @@ function AppShell() {
       loggingOut={loggingOut} logoutError={logoutError}
     />
   ) : catalogRedirect
-  const lobbyPaths = [VALE_LOBBY_PATH, SPLENDOR_LOBBY_PATH, CODENAMES_LOBBY_PATH]
+  const lobbyPaths = [VALE_LOBBY_PATH, SPLENDOR_LOBBY_PATH, CODENAMES_LOBBY_PATH, SECRET_HITLER_LOBBY_PATH]
   const followingInvite = lobbyPaths.some((path) =>
     matchPath(path, location.pathname) !== null) && !!readRoomInvite(location.hash)
   const gameRouteFallback = followingInvite ? (user ? displayNameScreen : signInScreen) : catalogRedirect
@@ -200,11 +204,6 @@ function AppShell() {
               />
               <Route path="/setup-display-name" element={displayNameScreen} />
               <Route path="/catalog" element={displayName ? <GameCatalog language={language} activeUsersByGame={activeUsersByGame} /> : catalogRedirect} />
-              <Route path={SECRET_HITLER_PREVIEW_PATH} element={displayName ? (
-                <Suspense fallback={<p role="status">{messages.loading}</p>}>
-                  <SecretHitlerPreview language={language} />
-                </Suspense>
-              ) : catalogRedirect} />
               {accountRoutes}
               <Route path="/vale-of-eternity" element={user && displayName ? (
                 <Suspense fallback={<p role="status">{messages.loading}</p>}>
@@ -235,6 +234,18 @@ function AppShell() {
                 <Route index element={<Navigate to="lobby" replace />} />
                 <Route path="lobby" element={<CodenamesLobby />} />
                 <Route path="game-room/:roomId" element={<CodenamesWaitingRoom accountPageOpen={accountPageOpen} chatActivity={codenames.chatActivity} />} />
+              </Route>
+              <Route path={`/${SECRET_HITLER_GAME_ID}`} element={user && displayName ? (
+                <section className={onRoomPage || accountPageOpen ? 'secret-hitler-room-shell w-full min-w-0' : 'game-detail min-w-0'} hidden={accountPageOpen}>
+                  <GameConnectionStatus connection={secretHitler.game.connection} language={language} onRetry={secretHitler.game.retryConnection} />
+                  <Suspense fallback={<p role="status">{messages.loading}</p>}>
+                    <Outlet context={{ socket: secretHitler.game.socket, connection: secretHitler.game.connection, language, user }} />
+                  </Suspense>
+                </section>
+              ) : gameRouteFallback}>
+                <Route index element={<Navigate to="lobby" replace />} />
+                <Route path="lobby" element={<SecretHitlerLobby />} />
+                <Route path="game-room/:roomId" element={<SecretHitlerRoom accountPageOpen={accountPageOpen} chatActivity={secretHitler.chatActivity} />} />
               </Route>
               <Route path="*" element={<Navigate to={home} replace />} />
             </Routes>

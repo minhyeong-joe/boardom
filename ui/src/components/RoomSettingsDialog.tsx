@@ -392,7 +392,7 @@ export function RoomSettingsDialog<FirstTurn extends string = Mode>({
 					</fieldset>
 				)}
 
-				<fieldset className="m-0 min-w-0 border-0 p-0">
+				{firstPlayerOptions.length > 1 && <fieldset className="m-0 min-w-0 border-0 p-0">
 					<legend className="mb-2 p-0 text-sm font-medium text-muted">
 						<span className="inline-flex items-center gap-2">
 							{t("firstPlayerMode")}
@@ -429,7 +429,7 @@ export function RoomSettingsDialog<FirstTurn extends string = Mode>({
 							</label>
 						))}
 					</div>
-				</fieldset>
+				</fieldset>}
 
 				<div>
 					<div className="flex items-center justify-between gap-3 mt-5">

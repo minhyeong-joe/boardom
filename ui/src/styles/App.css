@@ -687,6 +687,7 @@ button:disabled:not(:where(.vale-game-surface *, .room-ui *)) {
 
 .page-content:has(> .splendor-room-shell:not([hidden])),
 .page-content:has(> .codenames-room-shell:not([hidden])),
+.page-content:has(> .secret-hitler-room-shell:not([hidden])),
 .page-content:has(> .vale-play) {
 	padding: 0;
 	align-items: stretch;
@@ -694,6 +695,7 @@ button:disabled:not(:where(.vale-game-surface *, .room-ui *)) {
 
 .app-shell:has(.splendor-room-shell:not([hidden])) > .site-footer,
 .app-shell:has(.codenames-room-shell:not([hidden])) > .site-footer,
+.app-shell:has(.secret-hitler-room-shell:not([hidden])) > .site-footer,
 .app-shell:has(.vale-play) > .site-footer {
 	min-height: 0;
 }

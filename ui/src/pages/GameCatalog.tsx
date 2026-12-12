@@ -9,8 +9,8 @@ import {
 import { Link } from "react-router";
 import { CODENAMES_GAME_ID } from "../../../shared/codenames-room.mjs";
 import { CODENAMES_LOBBY_PATH } from "../games/codenames/playContext";
-import { secretHitlerText } from "../games/secret-hitler/i18n";
-import { SECRET_HITLER_GAME_ID, SECRET_HITLER_PREVIEW_PATH } from "../games/secret-hitler/paths";
+import { SECRET_HITLER_GAME_ID } from "../../../shared/secret-hitler-room.mjs";
+import { SECRET_HITLER_LOBBY_PATH } from "../games/secret-hitler/paths";
 import { CatalogFilter } from "../components/CatalogFilter";
 import { GamePieceDetailsDialog } from "../components/GamePieceDetailsDialog";
 import { useTouchInspection } from "../components/useTouchInspection";
@@ -38,6 +38,7 @@ const lobbyPaths: Partial<Record<string, string>> = {
 	[VALE_GAME_ID]: VALE_LOBBY_PATH,
 	[SPLENDOR_GAME_ID]: SPLENDOR_LOBBY_PATH,
 	[CODENAMES_GAME_ID]: CODENAMES_LOBBY_PATH,
+	[SECRET_HITLER_GAME_ID]: SECRET_HITLER_LOBBY_PATH,
 };
 
 function GameStatus({ gameId, count = 0, language, compact = false }: {
@@ -47,9 +48,6 @@ function GameStatus({ gameId, count = 0, language, compact = false }: {
 	compact?: boolean;
 }) {
 	const messages = translations[language];
-	if (gameId === SECRET_HITLER_GAME_ID) {
-		return <span className="text-sm font-semibold text-muted">{secretHitlerText[language].preview}</span>;
-	}
 	if (!lobbyPaths[gameId]) {
 		return <span className="text-sm font-semibold text-muted">{messages.comingSoon}</span>;
 	}
@@ -137,7 +135,7 @@ function CatalogGameCard({ game, language, activeUsers, onInspect }: {
 	const titleId = useId();
 	const descriptionId = `${titleId}-description`;
 	const title = game.title[language];
-	const destination = game.id === SECRET_HITLER_GAME_ID ? SECRET_HITLER_PREVIEW_PATH : lobbyPaths[game.id];
+	const destination = lobbyPaths[game.id];
 	const summary = (
 		<>
 			<div className="game-banner" aria-hidden="true">

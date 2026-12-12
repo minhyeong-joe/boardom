@@ -18,9 +18,16 @@ const en = {
 	cost: "Cost",
 	requirements: "Requirements",
 	nobleNames: {
-		catherine: "Catherine de’ Medici", elisabeth: "Elisabeth of Austria", isabella: "Isabella I of Castile",
-		machiavelli: "Niccolò Machiavelli", suleiman: "Suleiman the Magnificent", anne: "Anne of Brittany",
-		charles: "Charles V", francis: "Francis I of France", henry: "Henry VIII", mary: "Mary Stuart",
+		catherine: "Catherine de’ Medici",
+		elisabeth: "Elisabeth of Austria",
+		isabella: "Isabella I of Castile",
+		machiavelli: "Niccolò Machiavelli",
+		suleiman: "Suleiman the Magnificent",
+		anne: "Anne of Brittany",
+		charles: "Charles V",
+		francis: "Francis I of France",
+		henry: "Henry VIII",
+		mary: "Mary Stuart",
 	},
 	historyAveragePrestige: "Average prestige",
 	historyMaxPrestige: "Highest prestige",
@@ -48,9 +55,16 @@ const ko: typeof en = {
 	cost: "비용",
 	requirements: "방문 조건",
 	nobleNames: {
-		catherine: "카트린 드 메디시스", elisabeth: "오스트리아의 엘리자베트", isabella: "카스티야의 이사벨 1세",
-		machiavelli: "니콜로 마키아벨리", suleiman: "쉴레이만 대제", anne: "브르타뉴의 안",
-		charles: "카를 5세", francis: "프랑수아 1세", henry: "헨리 8세", mary: "메리 스튜어트",
+		catherine: "카트린 드 메디시스",
+		elisabeth: "오스트리아의 엘리자베트",
+		isabella: "카스티야의 이사벨 1세",
+		machiavelli: "니콜로 마키아벨리",
+		suleiman: "쉴레이만 대제",
+		anne: "브르타뉴의 안",
+		charles: "카를 5세",
+		francis: "프랑수아 1세",
+		henry: "헨리 8세",
+		mary: "메리 스튜어트",
 	},
 	historyAveragePrestige: "평균 명성 점수",
 	historyMaxPrestige: "최고 명성 점수",
@@ -79,16 +93,22 @@ const lobbyEn = {
 	firstPlayerMode: "First player",
 	maxScore: "Max Score",
 	firstPlayerModeHelp: "How the first player is chosen",
-	firstPlayerModes: { rotating: "Rotating", randomized: "Randomized", "loser-first": "Loser first" },
+	firstPlayerModes: {
+		rotating: "Rotating",
+		randomized: "Randomized",
+		"loser-first": "Loser first",
+	},
 	firstPlayerDescriptions: {
 		rotating: "The starting seat advances by one each game.",
 		randomized: "The first player is chosen randomly each game.",
-		"loser-first": "The lowest-placed player from the previous game goes first.",
+		"loser-first":
+			"The lowest-placed player from the previous game goes first.",
 	},
 	errors: {
 		WRONG_PASSWORD: "Incorrect room password.",
 		ALREADY_IN_ROOM: "You already have a room.",
-		ROOM_MEMBERSHIP_UNAVAILABLE: "Could not reserve a seat. If you’re in another room, leave it first.",
+		ROOM_MEMBERSHIP_UNAVAILABLE:
+			"Could not reserve a seat. If you’re in another room, leave it first.",
 		ROOM_NOT_FOUND: "This room is no longer available.",
 		ROOM_FULL: "This room is full.",
 		GAME_IN_PROGRESS: "The game has already started.",
@@ -106,16 +126,22 @@ const lobbyKo: typeof lobbyEn = {
 	firstPlayerMode: "선 플레이어",
 	maxScore: "목표 점수",
 	firstPlayerModeHelp: "선 플레이어 정하는 방법",
-	firstPlayerModes: { rotating: "순환", randomized: "무작위", "loser-first": "지난 게임 패자 우선" },
+	firstPlayerModes: {
+		rotating: "순서대로",
+		randomized: "무작위",
+		"loser-first": "패자 우선",
+	},
 	firstPlayerDescriptions: {
 		rotating: "게임마다 시작 자리가 한 칸씩 이동합니다.",
 		randomized: "게임마다 선 플레이어를 무작위로 정합니다.",
-		"loser-first": "지난 게임에서 순위가 가장 낮았던 플레이어가 먼저 시작합니다.",
+		"loser-first":
+			"지난 게임에서 순위가 가장 낮았던 플레이어가 먼저 시작합니다.",
 	},
 	errors: {
 		WRONG_PASSWORD: "방 비밀번호가 올바르지 않습니다.",
 		ALREADY_IN_ROOM: "이미 참가 중인 방이 있습니다.",
-		ROOM_MEMBERSHIP_UNAVAILABLE: "자리를 예약할 수 없습니다. 다른 방에 참가 중이라면 먼저 나가 주세요.",
+		ROOM_MEMBERSHIP_UNAVAILABLE:
+			"자리를 예약할 수 없습니다. 다른 방에 참가 중이라면 먼저 나가 주세요.",
 		ROOM_NOT_FOUND: "이 방은 더 이상 이용할 수 없습니다.",
 		ROOM_FULL: "방이 가득 찼습니다.",
 		GAME_IN_PROGRESS: "이미 게임이 시작되었습니다.",
@@ -139,8 +165,10 @@ const roomEn = {
 	developments: "Development cards",
 	ownedGems: "Your gems",
 	gemLabel: "Gems",
-	bonusCount: (count: number) => `plus ${count} ${count === 1 ? "bonus" : "bonuses"}`,
-	tokenTotal: (count: number, limit: number) => `${count} tokens out of a ${limit}-token limit`,
+	bonusCount: (count: number) =>
+		`plus ${count} ${count === 1 ? "bonus" : "bonuses"}`,
+	tokenTotal: (count: number, limit: number) =>
+		`${count} tokens out of a ${limit}-token limit`,
 	affordable: "Affordable",
 	prestige: "Prestige",
 	hostBadge: "Host",
@@ -150,7 +178,8 @@ const roomEn = {
 	emptyVisitedNobles: "No noble visits yet",
 	legacyArtwork: "This older match did not record the exact card.",
 	developmentCollection: (name: string) => `${name}’s development cards`,
-	openDevelopmentStack: (color: string, count: number) => `View developments. ${color} stack, ${count} cards.`,
+	openDevelopmentStack: (color: string, count: number) =>
+		`View developments. ${color} stack, ${count} cards.`,
 	blindReservation: "Reserved from the deck",
 	privateReservation: "Only you can see this card.",
 	personalArea: (name: string) => `${name}’s area`,
@@ -160,7 +189,8 @@ const roomEn = {
 	round: (number: number) => `Round ${number}`,
 	finalRound: "Final round",
 	targetPrestige: "Target prestige",
-	deckCount: (tierLabel: string, count: number) => `${tierLabel} deck, ${count} remaining`,
+	deckCount: (tierLabel: string, count: number) =>
+		`${tierLabel} deck, ${count} remaining`,
 	gameSyncing: "Syncing the game…",
 	needPlayers: "At least two seated players are needed.",
 	noSpectators: "No spectators",
@@ -180,7 +210,8 @@ const roomEn = {
 	},
 	started: (name: string) => `Game started. ${name} goes first.`,
 	leaveConfirm: "Leave this room?",
-	leaveInProgress: "Leaving will end the current game. Are you sure you want to leave?",
+	leaveInProgress:
+		"Leaving will end the current game. Are you sure you want to leave?",
 };
 
 const roomKo: typeof roomEn = {
@@ -203,7 +234,8 @@ const roomKo: typeof roomEn = {
 	emptyVisitedNobles: "아직 방문한 귀족이 없습니다.",
 	legacyArtwork: "이전 경기 기록에는 정확한 카드 정보가 없습니다.",
 	developmentCollection: (name) => `${name}님의 개발 카드`,
-	openDevelopmentStack: (color, count) => `개발 카드 보기. ${color} 카드 ${count}장.`,
+	openDevelopmentStack: (color, count) =>
+		`개발 카드 보기. ${color} 카드 ${count}장.`,
 	blindReservation: "덱에서 예약한 카드",
 	privateReservation: "이 카드의 앞면은 나만 볼 수 있습니다.",
 	personalArea: (name) => `${name}님의 영역`,
@@ -233,7 +265,8 @@ const roomKo: typeof roomEn = {
 	},
 	started: (name) => `게임이 시작되었습니다. ${name}님이 먼저 시작합니다.`,
 	leaveConfirm: "이 방에서 나가시겠습니까?",
-	leaveInProgress: "방을 나가면 현재 게임이 종료됩니다. 정말 방을 나가시겠습니까?",
+	leaveInProgress:
+		"방을 나가면 현재 게임이 종료됩니다. 정말 방을 나가시겠습니까?",
 };
 
 export const splendorRoomText = { en: roomEn, ko: roomKo };
@@ -244,8 +277,10 @@ const reviewEn = {
 	returned: "Returned gems",
 	reservedMarket: (player: string) => `${player} reserved a market card`,
 	reservedDeck: (player: string) => `${player} reserved from the deck`,
-	boughtMarket: (player: string, paid: boolean) => `${player} bought a market card ${paid ? "with" : "without spending tokens"}`,
-	boughtReserved: (player: string, paid: boolean) => `${player} bought a reserved card ${paid ? "with" : "without spending tokens"}`,
+	boughtMarket: (player: string, paid: boolean) =>
+		`${player} bought a market card ${paid ? "with" : "without spending tokens"}`,
+	boughtReserved: (player: string, paid: boolean) =>
+		`${player} bought a reserved card ${paid ? "with" : "without spending tokens"}`,
 	nobleVisited: (player: string, noble: string) => `${noble} visited ${player}`,
 	prestigeEarned: (points: number) => `+${points} prestige`,
 	passed: "Passed",
@@ -262,8 +297,10 @@ const reviewKo: typeof reviewEn = {
 	returned: "보석 반납함",
 	reservedMarket: (player) => `${player}님이 시장의 카드를 예약함`,
 	reservedDeck: (player) => `${player}님이 덱에서 카드를 예약함`,
-	boughtMarket: (player, paid) => `${player}님이 시장의 카드를 구매함 · ${paid ? "지불한 보석" : "토큰 사용 없음"}`,
-	boughtReserved: (player, paid) => `${player}님이 예약한 카드를 구매함 · ${paid ? "지불한 보석" : "토큰 사용 없음"}`,
+	boughtMarket: (player, paid) =>
+		`${player}님이 시장의 카드를 구매함 · ${paid ? "지불한 보석" : "토큰 사용 없음"}`,
+	boughtReserved: (player, paid) =>
+		`${player}님이 예약한 카드를 구매함 · ${paid ? "지불한 보석" : "토큰 사용 없음"}`,
 	nobleVisited: (player, noble) => `${noble}이(가) ${player}님을 방문함`,
 	prestigeEarned: (points) => `명성 +${points}`,
 	passed: "차례를 넘김",
@@ -278,17 +315,20 @@ export const splendorReviewText = { en: reviewEn, ko: reviewKo };
 
 const turnResolutionEn = {
 	returnTitle: "Return excess gems",
-	returnHint: (limit: number) => `Choose gems from your inventory to return to the supply. You can keep up to ${limit} tokens, including gold.`,
+	returnHint: (limit: number) =>
+		`Choose gems from your inventory to return to the supply. You can keep up to ${limit} tokens, including gold.`,
 	viewMarket: "View market",
 	resumeReturn: "Resume gem return",
-	returnProgress: (selected: number, required: number) => `${selected} of ${required} gems selected to return`,
+	returnProgress: (selected: number, required: number) =>
+		`${selected} of ${required} gems selected to return`,
 	remaining: (count: number) => `${count} left to select`,
 	held: (count: number) => `${count} held`,
 	returnOne: (gem: string) => `Return one ${gem}`,
 	undoReturn: (gem: string) => `Keep one ${gem}`,
 	confirmReturn: "Return gems",
 	nobleTitle: "Choose a noble",
-	nobleHint: "More than one noble can visit you. Choose one to receive their prestige.",
+	nobleHint:
+		"More than one noble can visit you. Choose one to receive their prestige.",
 	confirmNoble: "Confirm noble",
 	passTitle: "Pass your turn",
 	passHint: "You have no legal moves this turn.",
@@ -299,17 +339,20 @@ const turnResolutionEn = {
 
 const turnResolutionKo: typeof turnResolutionEn = {
 	returnTitle: "초과 보석 반납",
-	returnHint: (limit) => `보유한 보석 중 공급처에 반납할 보석을 선택하세요. 황금을 포함해 토큰을 최대 ${limit}개까지 보유할 수 있습니다.`,
+	returnHint: (limit) =>
+		`보유한 보석 중 공급처에 반납할 보석을 선택하세요. 황금을 포함해 토큰을 최대 ${limit}개까지 보유할 수 있습니다.`,
 	viewMarket: "시장 보기",
 	resumeReturn: "보석 반납 계속하기",
-	returnProgress: (selected, required) => `반납할 보석 ${required}개 중 ${selected}개 선택`,
+	returnProgress: (selected, required) =>
+		`반납할 보석 ${required}개 중 ${selected}개 선택`,
 	remaining: (count) => `${count}개 더 선택`,
 	held: (count) => `${count}개 보유`,
 	returnOne: (gem) => `${gem} 1개 반납 선택`,
 	undoReturn: (gem) => `${gem} 1개 반납 선택 취소`,
 	confirmReturn: "보석 반납",
 	nobleTitle: "방문할 귀족 선택",
-	nobleHint: "여러 귀족이 방문할 수 있습니다. 명성 점수를 받을 귀족 한 명을 선택하세요.",
+	nobleHint:
+		"여러 귀족이 방문할 수 있습니다. 명성 점수를 받을 귀족 한 명을 선택하세요.",
 	confirmNoble: "귀족 선택 확인",
 	passTitle: "차례 넘기기",
 	passHint: "이번 차례에는 할 수 있는 행동이 없습니다.",
@@ -318,7 +361,10 @@ const turnResolutionKo: typeof turnResolutionEn = {
 	actionTimeout: "서버에서 선택을 확인하지 못했습니다. 다시 시도하세요.",
 };
 
-export const splendorTurnResolutionText = { en: turnResolutionEn, ko: turnResolutionKo };
+export const splendorTurnResolutionText = {
+	en: turnResolutionEn,
+	ko: turnResolutionKo,
+};
 
 const takeGemsEn = {
 	available: (name: string, count: number) => `${name} · ${count} available`,
@@ -330,7 +376,8 @@ const takeGemsEn = {
 	quantity: "Quantity",
 	gemCount: (count: number) => `${count} ${count === 1 ? "gem" : "gems"}`,
 	pairUnavailable: "You need at least 4 gems in that stack to take two.",
-	useDifferentColor: "Choose a different color, or remove the other selection to take a pair.",
+	useDifferentColor:
+		"Choose a different color, or remove the other selection to take a pair.",
 	takeRejected: "That selection is no longer available.",
 	takeTimeout: "Couldn’t confirm the selection. Try again.",
 };
@@ -339,12 +386,15 @@ const takeGemsKo: typeof takeGemsEn = {
 	available: (name, count) => `${name} · ${count}개 남음`,
 	title: "보석 가져오기",
 	goldHelp: "황금. 카드를 예약할 때 공급처에 남아 있으면 1개를 받습니다.",
-	stack: (name, available, selected) => `${name}. ${available}개 남음. ${selected}개 선택됨.`,
+	stack: (name, available, selected) =>
+		`${name}. ${available}개 남음. ${selected}개 선택됨.`,
 	unselect: (name) => `${name} 선택 취소`,
 	quantity: "수량",
 	gemCount: (count) => `${count}개`,
-	pairUnavailable: "같은 색 보석 2개를 가져오려면 그 색이 4개 이상 남아 있어야 합니다.",
-	useDifferentColor: "다른 색을 선택하거나, 같은 색 2개를 가져오려면 나머지 선택을 취소하세요.",
+	pairUnavailable:
+		"같은 색 보석 2개를 가져오려면 그 색이 4개 이상 남아 있어야 합니다.",
+	useDifferentColor:
+		"다른 색을 선택하거나, 같은 색 2개를 가져오려면 나머지 선택을 취소하세요.",
 	takeRejected: "이 보석 조합은 더 이상 가져갈 수 없습니다.",
 	takeTimeout: "보석 선택을 확인하지 못했습니다. 다시 시도하세요.",
 };
@@ -365,7 +415,8 @@ const cardActionsEn = {
 	noPayment: "No tokens required.",
 	confirmPayment: "Confirm purchase",
 	cannotAfford: "You don’t have enough gems to buy this card.",
-	goldUsed: (used: number, available: number) => `Gold used ${used}/${available}`,
+	goldUsed: (used: number, available: number) =>
+		`Gold used ${used}/${available}`,
 	paymentHint: "+ replaces one gem with gold. − removes that replacement.",
 	addGoldReplacement: (gem: string) => `Use gold instead of one ${gem}`,
 	removeGoldReplacement: (gem: string) => `Pay one ${gem} instead of gold`,
@@ -390,7 +441,8 @@ const cardActionsKo: typeof cardActionsEn = {
 	confirmPayment: "구매 확인",
 	cannotAfford: "이 카드를 구매할 보석이 부족합니다.",
 	goldUsed: (used, available) => `황금 사용 ${used}/${available}`,
-	paymentHint: "+는 보석 1개를 황금으로 바꿉니다. −는 다시 보석으로 지불합니다.",
+	paymentHint:
+		"+는 보석 1개를 황금으로 바꿉니다. −는 다시 보석으로 지불합니다.",
 	addGoldReplacement: (gem) => `황금 사용 (${gem} 1개 대신)`,
 	removeGoldReplacement: (gem) => `황금 대신 ${gem} 1개 사용`,
 	cardUnavailable: "이 카드는 더 이상 사용할 수 없습니다.",
@@ -401,32 +453,33 @@ const cardActionsKo: typeof cardActionsEn = {
 
 export const splendorCardActionsText = { en: cardActionsEn, ko: cardActionsKo };
 
-export function splendorRoomError(language: keyof typeof splendorLobbyText, code: string) {
+export function splendorRoomError(
+	language: keyof typeof splendorLobbyText,
+	code: string,
+) {
 	const { errors } = splendorLobbyText[language];
 	if (code === "NEED_PLAYERS") return splendorRoomText[language].needPlayers;
-	if (code === "PLAYERS_NOT_READY") return splendorRoomText[language].waitingForReady;
-	return Object.hasOwn(errors, code) ? errors[code as keyof typeof errors] : errors.default;
+	if (code === "PLAYERS_NOT_READY")
+		return splendorRoomText[language].waitingForReady;
+	return Object.hasOwn(errors, code)
+		? errors[code as keyof typeof errors]
+		: errors.default;
 }
 
 const enRules = {
 	cardPrestige: (prestige: number) => (
 		<>
-			This card adds <strong>{prestige} prestige</strong> to your
-			score.
+			This card adds <strong>{prestige} prestige</strong> to your score.
 		</>
 	),
 	cardBonus: (bonus: ReactNode) => (
-		<>
-			This bonus is treated as having {bonus} permanently.
-		</>
+		<>This bonus is treated as having {bonus} permanently.</>
 	),
-	bonusRuleNote: "The official rules treat bonuses as discounts. You spend the same number of tokens either way.",
-	cardCost: (cost: ReactNode) => (
-		<>
-			This card costs {cost}.
-		</>
-	),
-	intro: "Collect gems to buy development cards. Your cards provide bonuses for future purchases and attract nobles. Earn the most prestige to win.",
+	bonusRuleNote:
+		"The official rules treat bonuses as discounts. You spend the same number of tokens either way.",
+	cardCost: (cost: ReactNode) => <>This card costs {cost}.</>,
+	intro:
+		"Collect gems to buy development cards. Your cards provide bonuses for future purchases and attract nobles. Earn the most prestige to win.",
 	oneAction: (
 		<>
 			Choose <strong>exactly one action</strong> on your turn.
@@ -435,94 +488,83 @@ const enRules = {
 	takeDifferentTitle: "Take gems of different colors",
 	takeDifferent: (gold: ReactNode) => (
 		<>
-			Take one gem token from each of{" "}
-			<strong>three different colors</strong>. If fewer colors
-			are available, take one of each available color.{" "}
-			{gold} is excluded.
+			Take one gem token from each of <strong>three different colors</strong>.
+			If fewer colors are available, take one of each available color. {gold} is
+			excluded.
 		</>
 	),
 	takeSameTitle: "Take two gems of one color",
 	takeSame: (gold: ReactNode) => (
 		<>
-			Choose a gem color with{" "}
-			<strong>at least four tokens</strong> in the supply
-			before you take two. {gold} is excluded.
+			Choose a gem color with <strong>at least four tokens</strong> in the
+			supply before you take two. {gold} is excluded.
 		</>
 	),
 	reserve: (gold: ReactNode) => (
 		<>
-			Choose a <strong>face-up card</strong> or secretly draw
-			the top card of any tier deck. Take{" "}
-			{gold} if available. You can hold{" "}
-			<strong>up to three reserved cards</strong>, and buying
-			one is the only way to free a slot. Unbought
-			reservations carry no penalty.
+			Choose a <strong>face-up card</strong> or secretly draw the top card of
+			any tier deck. Take {gold} if available. You can hold{" "}
+			<strong>up to three reserved cards</strong>, and buying one is the only
+			way to free a slot. Unbought reservations carry no penalty.
 		</>
 	),
 	buy: (gold: ReactNode) => (
 		<>
 			Buy a face-up card or a card you reserved. Count your{" "}
-			<strong>bonuses</strong> toward its printed cost
-			and cover the rest with tokens. You keep the bonuses,
-			and spent tokens return to the supply. Each{" "}
-			{gold} can stand in for any gem, even if
-			you have that gem.
+			<strong>bonuses</strong> toward its printed cost and cover the rest with
+			tokens. You keep the bonuses, and spent tokens return to the supply. Each{" "}
+			{gold} can stand in for any gem, even if you have that gem.
 		</>
 	),
-	refill: "When someone buys or reserves a face-up card, the market refills from that tier if its deck has cards left.",
+	refill:
+		"When someone buys or reserves a face-up card, the market refills from that tier if its deck has cards left.",
 	tokenLimit: (gold: ReactNode) => (
 		<>
-			Your end-of-turn limit is <strong>10 tokens</strong>,
-			including {gold}. If you exceed it, choose which
-			tokens to return. Bonuses stay with your cards and do
-			not count toward the limit.
+			Your end-of-turn limit is <strong>10 tokens</strong>, including {gold}. If
+			you exceed it, choose which tokens to return. Bonuses stay with your cards
+			and do not count toward the limit.
 		</>
 	),
 	paymentExample: (bonuses: ReactNode, remainder: ReactNode) => (
 		<>
-			Bonuses of the same color <strong>add up</strong>. With{" "}
-			{bonuses} in bonuses, you supply{" "}
-			{remainder} in tokens for this card. If your bonuses cover
-			the full cost, you can buy the card without spending tokens.
+			Bonuses of the same color <strong>add up</strong>. With {bonuses} in
+			bonuses, you supply {remainder} in tokens for this card. If your bonuses
+			cover the full cost, you can buy the card without spending tokens.
 		</>
 	),
 	nobleVisit: (requirements: ReactNode) => (
 		<>
 			A noble visits at the end of your turn if your{" "}
-			<strong>purchased cards</strong> meet its bonus
-			requirements. This noble requires{" "}
-			{requirements}{" "}
-			in bonuses.
+			<strong>purchased cards</strong> meet its bonus requirements. This noble
+			requires {requirements} in bonuses.
 		</>
 	),
 	noblePrestige: (prestige: number) => (
 		<>
-			The visit adds{" "}
-			<strong>{prestige} prestige</strong> and uses
-			neither tokens nor your action.
+			The visit adds <strong>{prestige} prestige</strong> and uses neither
+			tokens nor your action.
 		</>
 	),
 	nobleLimit: (
 		<>
-			You can gain <strong>one noble per turn</strong>. If
-			several qualify, choose which one visits.
+			You can gain <strong>one noble per turn</strong>. If several qualify,
+			choose which one visits.
 		</>
 	),
 	score: "Your score adds up the prestige on your purchased cards and nobles.",
-	houseRuleScore: "House rule. The host can set Max Score to 20 or 25 prestige in the room settings. When a player ends their turn at or above that target, finish the current round as usual.",
+	houseRuleScore:
+		"House rule. The host can set Max Score to 20 or 25 prestige in the room settings. When a player ends their turn at or above that target, finish the current round as usual.",
 	finalRound: (
 		<>
-			When someone ends their turn with{" "}
-			<strong>15 or more prestige</strong>, finish the current
-			round so everyone has taken the same number of turns.
+			When someone ends their turn with <strong>15 or more prestige</strong>,
+			finish the current round so everyone has taken the same number of turns.
 		</>
 	),
 	winner: (
 		<>
-			The highest prestige wins. Among players tied on prestige,
-			the one with the{" "}
-			<strong>fewest purchased development cards</strong> wins. If
-			they still tie, they share the win.
+			The highest prestige wins. Among players tied on prestige, the one with
+			the <strong>fewest purchased development cards</strong> wins. If they
+			still tie, they share the win.
 		</>
 	),
 	reserveTitle: "Reserve a card",
@@ -536,17 +578,13 @@ const koRules: typeof enRules = {
 		</>
 	),
 	cardBonus: (bonus: ReactNode) => (
-		<>
-			이 보너스는 {bonus}를 계속 가진 것으로 계산합니다.
-		</>
+		<>이 보너스는 {bonus}를 계속 가진 것으로 계산합니다.</>
 	),
-	bonusRuleNote: "공식 규칙에서는 보너스만큼 구매 비용을 줄입니다. 어느 방식이든 지불하는 토큰 수는 같습니다.",
-	cardCost: (cost: ReactNode) => (
-		<>
-			이 카드의 비용은 {cost}입니다.
-		</>
-	),
-	intro: "보석을 모아 개발 카드를 구매하세요. 개발 카드는 다음 구매에 쓸 보너스를 제공하고 귀족의 방문을 받을 수 있게 해 줍니다. 명성 점수가 가장 높은 플레이어가 승리합니다.",
+	bonusRuleNote:
+		"공식 규칙에서는 보너스만큼 구매 비용을 줄입니다. 어느 방식이든 지불하는 토큰 수는 같습니다.",
+	cardCost: (cost: ReactNode) => <>이 카드의 비용은 {cost}입니다.</>,
+	intro:
+		"보석을 모아 개발 카드를 구매하세요. 개발 카드는 다음 구매에 쓸 보너스를 제공하고 귀족의 방문을 받을 수 있게 해 줍니다. 명성 점수가 가장 높은 플레이어가 승리합니다.",
 	oneAction: (
 		<>
 			내 차례에는 다음 행동 중 <strong>하나만</strong> 선택합니다.
@@ -555,88 +593,83 @@ const koRules: typeof enRules = {
 	takeDifferentTitle: "서로 다른 색의 보석 가져오기",
 	takeDifferent: (gold: ReactNode) => (
 		<>
-			<strong>서로 다른 색</strong>의 보석 토큰을 하나씩, 총
-			3개 가져옵니다. 남은 색이 3가지보다 적으면 가져올 수
-			있는 색마다 하나씩 가져옵니다. {gold}{" "}
+			<strong>서로 다른 색</strong>의 보석 토큰을 하나씩, 총 3개 가져옵니다.
+			남은 색이 3가지보다 적으면 가져올 수 있는 색마다 하나씩 가져옵니다. {gold}{" "}
 			토큰은 제외합니다.
 		</>
 	),
 	takeSameTitle: "같은 색의 보석 2개 가져오기",
 	takeSame: (gold: ReactNode) => (
 		<>
-			공급처에 토큰이 <strong>4개 이상</strong> 남아 있는 보석
-			색을 골라 2개 가져옵니다. {gold} 토큰은
-			제외합니다.
+			공급처에 토큰이 <strong>4개 이상</strong> 남아 있는 보석 색을 골라 2개
+			가져옵니다. {gold} 토큰은 제외합니다.
 		</>
 	),
 	reserve: (gold: ReactNode) => (
 		<>
-			<strong>공개 카드</strong> 1장을 고르거나 원하는 레벨의
-			더미 맨 위 카드 1장을 비공개로 가져옵니다. 황금이 남아
-			있으면 {gold} 토큰을 받습니다. 카드는{" "}
-			<strong>최대 3장</strong>까지 예약할 수 있으며 구매해야
-			자리가 비워집니다. 게임이 끝날 때 남은 예약 카드에
-			불이익은 없습니다.
+			<strong>공개 카드</strong> 1장을 고르거나 원하는 레벨의 더미 맨 위 카드
+			1장을 비공개로 가져옵니다. 황금이 남아 있으면 {gold} 토큰을 받습니다.
+			카드는 <strong>최대 3장</strong>까지 예약할 수 있으며 구매해야 자리가
+			비워집니다. 게임이 끝날 때 남은 예약 카드에 불이익은 없습니다.
 		</>
 	),
 	buy: (gold: ReactNode) => (
 		<>
 			공개 카드나 내가 예약한 카드 1장을 구매합니다. 카드에 표시된 비용에{" "}
-			<strong>보너스</strong>을 먼저 적용하고 나머지는 토큰으로
-			지불합니다. 보너스는 그대로 유지되고 사용한 토큰은 공급처로 돌아갑니다.{" "}
-			{gold} 토큰 1개는 해당 색 보석을 보유하고
-			있어도 원하는 색의 보석 1개로 사용할 수 있습니다.
+			<strong>보너스</strong>을 먼저 적용하고 나머지는 토큰으로 지불합니다.
+			보너스는 그대로 유지되고 사용한 토큰은 공급처로 돌아갑니다. {gold} 토큰
+			1개는 해당 색 보석을 보유하고 있어도 원하는 색의 보석 1개로 사용할 수
+			있습니다.
 		</>
 	),
-	refill: "공개 카드를 구매하거나 예약하면 같은 레벨의 더미에서 카드가 보충됩니다. 더미가 비면 빈자리가 그대로 남습니다.",
+	refill:
+		"공개 카드를 구매하거나 예약하면 같은 레벨의 더미에서 카드가 보충됩니다. 더미가 비면 빈자리가 그대로 남습니다.",
 	tokenLimit: (gold: ReactNode) => (
 		<>
-			차례가 끝날 때 {gold} 토큰을 포함해{" "}
-			<strong>최대 10개</strong>까지 보유할 수 있습니다. 초과하면
-			돌려줄 토큰을 고릅니다. 개발 카드의 보너스는 이 한도에 포함되지 않습니다.
+			차례가 끝날 때 {gold} 토큰을 포함해 <strong>최대 10개</strong>까지 보유할
+			수 있습니다. 초과하면 돌려줄 토큰을 고릅니다. 개발 카드의 보너스는 이
+			한도에 포함되지 않습니다.
 		</>
 	),
 	paymentExample: (bonuses: ReactNode, remainder: ReactNode) => (
 		<>
-			같은 색의 보너스는 <strong>합산</strong>합니다.{" "}
-			보너스가 {bonuses}만큼 있으면 이 카드를 살 때 토큰은{" "}
-			{remainder}를 지불합니다. 보너스로 비용을 모두 충당하면 토큰 없이 구매할 수 있습니다.
+			같은 색의 보너스는 <strong>합산</strong>합니다. 보너스가 {bonuses}만큼
+			있으면 이 카드를 살 때 토큰은 {remainder}를 지불합니다. 보너스로 비용을
+			모두 충당하면 토큰 없이 구매할 수 있습니다.
 		</>
 	),
 	nobleVisit: (requirements: ReactNode) => (
 		<>
-			내 차례가 끝날 때 <strong>구매한 카드</strong>의 보너스가
-			조건을 충족하면 귀족이 방문합니다. 이 귀족에게는{" "}
-			{requirements}{" "}
-			보너스가 필요합니다.
+			내 차례가 끝날 때 <strong>구매한 카드</strong>의 보너스가 조건을 충족하면
+			귀족이 방문합니다. 이 귀족에게는 {requirements} 보너스가 필요합니다.
 		</>
 	),
 	noblePrestige: (prestige: number) => (
 		<>
-			귀족은 방문하면{" "}
-			<strong>명성 {prestige}점</strong>을 주며
-			토큰과 행동은 소모하지 않습니다.
+			귀족은 방문하면 <strong>명성 {prestige}점</strong>을 주며 토큰과 행동은
+			소모하지 않습니다.
 		</>
 	),
 	nobleLimit: (
 		<>
-			한 차례에 귀족은 <strong>한 명만</strong> 방문합니다.
-			조건을 충족한 귀족이 여러 명이면 한 명을 고릅니다.
+			한 차례에 귀족은 <strong>한 명만</strong> 방문합니다. 조건을 충족한 귀족이
+			여러 명이면 한 명을 고릅니다.
 		</>
 	),
 	score: "구매한 개발 카드와 방문한 귀족의 명성 점수를 합산합니다.",
-	houseRuleScore: "하우스 룰. 방장은 방 설정에서 목표 명성을 20점 또는 25점으로 정할 수 있습니다. 선택한 목표 이상으로 차례를 마치면 기존 규칙대로 현재 라운드를 끝까지 진행합니다.",
+	houseRuleScore:
+		"하우스 룰. 방장은 방 설정에서 목표 명성을 20점 또는 25점으로 정할 수 있습니다. 선택한 목표 이상으로 차례를 마치면 기존 규칙대로 현재 라운드를 끝까지 진행합니다.",
 	finalRound: (
 		<>
-			누군가 차례를 마칠 때 <strong>명성이 15점 이상</strong>이면
-			모두 같은 횟수의 차례를 갖도록 현재 라운드를 마칩니다.
+			누군가 차례를 마칠 때 <strong>명성이 15점 이상</strong>이면 모두 같은
+			횟수의 차례를 갖도록 현재 라운드를 마칩니다.
 		</>
 	),
 	winner: (
 		<>
 			명성이 가장 높은 플레이어가 승리합니다. 동점이라면{" "}
-			<strong>구매한 개발 카드가 가장 적은</strong> 플레이어가
-			승리합니다. 그래도 동점이면 공동 승리합니다.
+			<strong>구매한 개발 카드가 가장 적은</strong> 플레이어가 승리합니다.
+			그래도 동점이면 공동 승리합니다.
 		</>
 	),
 	reserveTitle: "카드 예약하기",

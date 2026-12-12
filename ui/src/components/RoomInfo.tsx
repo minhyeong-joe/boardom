@@ -16,7 +16,7 @@ export type RoomInfoProps = {
   invite?: { lobbyPath: string; roomId: string; token?: string };
   settings?: {
     allowSpectators: boolean;
-    firstPlayerLabel: string;
+    firstPlayerLabel?: string;
     language?: { label: string; name: string; code: string };
     maxScore?: { label: string; value: number };
   };
@@ -44,10 +44,10 @@ function RoomInfoDetails({ name, host, isPrivate, settings, t }: RoomInfoProps) 
       </div>
       {settings && (
         <>
-          <div className="flex items-center gap-2 text-xs text-muted">
+          {settings.firstPlayerLabel && <div className="flex items-center gap-2 text-xs text-muted">
             <ListOrdered size={14} className="shrink-0" aria-hidden="true" />
             <span>{t("firstPlayerMode")} · {settings.firstPlayerLabel}</span>
-          </div>
+          </div>}
           {settings.maxScore && (
             <div className="flex items-center gap-2 text-xs text-muted">
               <Trophy size={14} className="shrink-0" aria-hidden="true" />

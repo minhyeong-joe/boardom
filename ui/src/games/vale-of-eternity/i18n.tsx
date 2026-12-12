@@ -376,7 +376,7 @@ const TEXT = {
 		players: "플레이어",
 		pace: "진행 속도",
 		firstPlayerMode: "선 플레이어",
-		rotating: "순차",
+		rotating: "순서대로",
 		randomized: "무작위",
 		firstPlayerModeHelp: "시작 순서 정하는 방법",
 		rotatingOrderHelp:
