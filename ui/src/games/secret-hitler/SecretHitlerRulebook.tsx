@@ -136,10 +136,10 @@ export function SecretHitlerRulebook({ language }: { language: Language }) {
       </RuleSection>
 
       <RuleSection id={sectionId('legislation')} title={rules.topics.legislation}>
-        <ol className="m-0 grid list-none gap-2 p-0 sm:grid-cols-[minmax(0,3fr)_minmax(0,2fr)_minmax(0,2fr)]">
+        <ol className="m-0 grid list-none gap-2 p-0 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)_minmax(0,2fr)]">
           {rules.legislativeSteps.map(({ title, detail }, index) => (
             <li key={title} className="rounded-lg border border-line bg-surface p-3">
-              <div className="mb-2 flex items-center gap-1.5 [&>div]:shrink">
+              <div className="mb-2 flex flex-wrap items-center gap-1.5">
                 {examplePolicies[index].map((party, slot) => <PolicyTile key={slot} party={party} language={language} wrapperClassName="w-[5.625rem] [&_img]:w-full" />)}
               </div>
               <h4 className="m-0 font-bold">{title}</h4>
