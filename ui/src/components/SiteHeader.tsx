@@ -41,11 +41,12 @@ function AccountMenu({ language, displayName, avatarId, onLogout, loggingOut, lo
   displayName: string
   currentRoom: CurrentRoom | null
 }) {
-  const { pathname, state, key } = useLocation()
+  const { pathname, search, state, key } = useLocation()
   const friends = useFriends()
-  const returningToFriend = friends?.historyOrigin?.locationKey === key ? friends.historyOrigin.friendId : undefined
-  const [open, setOpen] = useState(!!returningToFriend && !friends?.pinned)
-  const [friendsOpen, setFriendsOpen] = useState(!!returningToFriend)
+  const [returningFromFriendHistory] = useState(() => friends?.historyOrigin?.locationKey === key)
+  const setHistoryOrigin = friends?.setHistoryOrigin
+  const [open, setOpen] = useState(returningFromFriendHistory && !friends?.pinned)
+  const [friendsOpen, setFriendsOpen] = useState(returningFromFriendHistory)
   const [addingFriend, setAddingFriend] = useState(false)
   const account = useRef<HTMLDivElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
@@ -59,6 +60,12 @@ function AccountMenu({ language, displayName, avatarId, onLogout, loggingOut, lo
   const messages = translations[language]
   const switchingRoomAccountPages = !!activeRoomPath && pathname !== activeRoomPath
   const returnToRoom = activeRoomPath === pathname || state?.roomPath === activeRoomPath
+
+  useEffect(() => {
+    if (returningFromFriendHistory) {
+      setHistoryOrigin?.((current) => current?.locationKey === key ? undefined : current)
+    }
+  }, [key, returningFromFriendHistory, setHistoryOrigin])
 
   function cancelFriendsClose() {
     window.clearTimeout(closeTimer.current)
@@ -109,16 +116,18 @@ function AccountMenu({ language, displayName, avatarId, onLogout, loggingOut, lo
   }
 
   function accountLink(to: string, label: string, Icon: LucideIcon) {
+    const isCurrentPage = pathname === to
+      && (to !== '/match-history' || !new URLSearchParams(search).has('player'))
     return (
       <li onPointerEnter={hoverOtherOption}>
         <Link
           to={to}
           replace={switchingRoomAccountPages}
           state={{ returnToPrevious: true, roomPath: returnToRoom ? activeRoomPath : undefined }}
-          aria-current={pathname === to ? 'page' : undefined}
+          aria-current={isCurrentPage ? 'page' : undefined}
           onClick={(event) => {
             closeAccount()
-            if (isSameTabClick(event) && pathname === to) {
+            if (isSameTabClick(event) && isCurrentPage) {
               event.preventDefault()
               trigger.current?.focus()
             }
@@ -234,7 +243,7 @@ function AccountMenu({ language, displayName, avatarId, onLogout, loggingOut, lo
           {logoutError && <p className="form-error" role="alert">{messages[logoutError]}</p>}
         </div>
         {showFriends && friends && (
-          <FriendsPanel id={FRIENDS_PANEL_ID} friends={friends} language={language} currentRoom={currentRoom} initialFriendId={returningToFriend}
+          <FriendsPanel id={FRIENDS_PANEL_ID} friends={friends} language={language} currentRoom={currentRoom}
             adding={addingFriend} onAddingChange={changeAddFriend} onTogglePin={togglePin}
             onPointerEnter={cancelFriendsClose} onPointerLeave={leaveFriends} />
         )}

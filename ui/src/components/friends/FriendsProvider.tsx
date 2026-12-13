@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { RoomMemberIdentity } from '../../../../shared/room-member'
 import type { FriendRoomAdmission, FriendRoomNotice, FriendsSnapshot, FriendsUpdate } from '../../../../shared/friends'
 import {
-  getFriends, markFriendRequestsSeen, removeFriend, respondToFriendRequest, respondToRoomRequest, sendFriendRequest,
+  friendLimitError, getFriends, markFriendRequestsSeen, removeFriend, respondToFriendRequest, respondToRoomRequest, sendFriendRequest,
   sendRoomRequest, updateFriendVisibility,
 } from '../../api/friendsApi'
 import receiveSound from '../../assets/audio/message-receive.wav'
@@ -15,6 +15,7 @@ const emptyFriends: FriendsSnapshot = {
 }
 
 type FriendRequest = (FriendsSnapshot['incoming'][number] & { kind: 'friend' }) | FriendRoomNotice
+type FriendsView = { kind: 'friends' | 'requests' } | { kind: 'conversation'; friendId: string }
 
 function playSound(source: string) {
   const audio = new Audio(source)
@@ -34,8 +35,12 @@ function useFriendsState(accountId: string | undefined, displayName: string | nu
   const { socket } = useGameConnection('friends', accountId)
   const loading = useRef<AbortController>(null)
   const [pinned, setPinned] = useState(false)
+  const [view, setView] = useState<FriendsView>({ kind: 'friends' })
   const [historyOrigin, setHistoryOrigin] = useState<{ locationKey: string; friendId: string }>()
   const [sort, setSort] = useState<'status' | 'name' | 'message'>('status')
+  if (view.kind === 'conversation' && snapshot && !snapshot.friends.some(({ userId }) => userId === view.friendId)) {
+    setView({ kind: 'friends' })
+  }
   const requests: FriendRequest[] = [
     ...live.incoming.map((request) => ({ ...request, kind: 'friend' as const })),
     ...live.roomRequests,
@@ -131,7 +136,7 @@ function useFriendsState(accountId: string | undefined, displayName: string | nu
     } catch (error) {
       if (error instanceof Error && error.message === 'friendNameAmbiguous') return 'ambiguous'
       if (error instanceof Error && error.message === 'playerNotFound') return 'missing'
-      return 'failed'
+      return friendLimitError(error) ?? 'failed'
     }
   }
 
@@ -163,7 +168,7 @@ function useFriendsState(accountId: string | undefined, displayName: string | nu
     friends: live.friends, requests, messageUpdates, accountId, requestCount, unreadCount, sort, setSort,
     loadState: snapshot ? 'ready' : loadFailed ? 'failed' : 'loading',
     hidden: live.appearOffline, setHidden, pinned, setPinned, pendingRoomRequests: live.pendingRoomRequests,
-    hasOutgoingRequest, requestFriend, refreshFriends, historyOrigin, setHistoryOrigin,
+    hasOutgoingRequest, requestFriend, refreshFriends, view, setView, historyOrigin, setHistoryOrigin,
     requestByName, finishRequest, markRequestsSeen, requestRoom, removeFriendship,
   }
 }

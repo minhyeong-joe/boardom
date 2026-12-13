@@ -1,4 +1,5 @@
 import mongoose from 'mongoose'
+import { FRIEND_LIMIT } from '../../shared/friend-limit.mjs'
 import Friendship, { friendshipPair } from '../models/Friendship.js'
 import FriendRoomRequest from '../models/FriendRoomRequest.js'
 import User, { displayNameCollation } from '../models/User.js'
@@ -20,6 +21,24 @@ function publicIdentity(account) {
 
 function requestIds(ids) {
   return [{ requestId: { $in: ids } }, { requestId: { $exists: false }, _id: { $in: ids } }]
+}
+
+async function lockFriendAccounts(members, transaction) {
+  // Serialize friendship creation and acceptance for both accounts, including concurrent requests with other peers.
+  const result = await User.updateMany(
+    { _id: { $in: members }, displayName: { $type: 'string' } },
+    { $inc: { friendshipRevision: 1 } },
+    { session: transaction, timestamps: false },
+  )
+  return result.matchedCount === members.length
+}
+
+async function friendCapacityError(userId, peerId, transaction) {
+  for (const [member, error] of [[userId, 'friendLimitReached'], [peerId, 'otherFriendLimitReached']]) {
+    const count = await Friendship.countDocuments({ members: member, accepted: true, removedAt: null })
+      .limit(FRIEND_LIMIT).session(transaction)
+    if (count >= FRIEND_LIMIT) return error
+  }
 }
 
 export async function findAcceptedFriend(viewerId, player) {
@@ -134,17 +153,13 @@ export async function sendFriendRequest(req, res) {
   const result = await mongoose.connection.transaction(async (transaction) => {
     const session = await findActiveSession(req, transaction)
     if (session?.userId.toString() !== active.userId.toString()) return null
-    // Lock both accounts against deletion before creating their relationship.
     const members = [session.userId, requestedId]
-    const accounts = await User.updateMany(
-      { _id: { $in: members }, displayName: { $type: 'string' } },
-      { $inc: { friendshipRevision: 1 } },
-      { session: transaction, timestamps: false },
-    )
-    if (accounts.matchedCount !== members.length) return 'missing'
+    if (!await lockFriendAccounts(members, transaction)) return 'missing'
     const existing = await Friendship.findOne({ pairKey }).session(transaction).lean()
     if (existing?.accepted) return 'accepted'
     if (existing && !existing.removedAt) return 'pending'
+    const error = await friendCapacityError(session.userId, requestedId, transaction)
+    if (error) return { error }
     if (existing) {
       const requestId = new mongoose.Types.ObjectId()
       await Friendship.updateOne({ _id: existing._id }, {
@@ -158,6 +173,7 @@ export async function sendFriendRequest(req, res) {
   })
   if (!result) return sendAuthError(res, 401, 'sessionUnavailable')
   if (result === 'missing') return sendAuthError(res, 404, 'playerNotFound')
+  if (result.error) return sendAuthError(res, 409, result.error)
   if (result.status === 'sent') {
     notifySocial(req, [requestedId], { kind: 'request', id: result.id })
     notifySocial(req, [active.userId])
@@ -172,11 +188,20 @@ export async function respondToFriendRequest(req, res) {
   if (!id || typeof req.body?.accepted !== 'boolean') return sendAuthError(res, 400, 'invalidFriendRequest')
   const recipient = { $or: requestIds([id]), members: session.userId, requesterId: { $ne: session.userId }, removedAt: null }
   if (req.body.accepted) {
-    const pair = await Friendship.findOneAndUpdate({ ...recipient, accepted: false }, { $set: { accepted: true } }).lean()
-    if (!pair && !await Friendship.exists({ ...recipient, accepted: true })) {
-      return sendAuthError(res, 404, 'friendRequestNotFound')
-    }
-    if (pair) notifySocial(req, pair.members)
+    const result = await mongoose.connection.transaction(async (transaction) => {
+      const active = await findActiveSession(req, transaction)
+      if (active?.userId.toString() !== session.userId.toString()) return { status: 401, error: 'sessionUnavailable' }
+      const pair = await Friendship.findOne(recipient).session(transaction).lean()
+      if (!pair) return { status: 404, error: 'friendRequestNotFound' }
+      if (pair.accepted) return {}
+      if (!await lockFriendAccounts(pair.members, transaction)) return { status: 404, error: 'friendRequestNotFound' }
+      const error = await friendCapacityError(active.userId, pair.requesterId, transaction)
+      if (error) return { status: 409, error }
+      await Friendship.updateOne({ _id: pair._id }, { $set: { accepted: true } }, { session: transaction })
+      return { members: pair.members }
+    })
+    if (result.error) return sendAuthError(res, result.status, result.error)
+    if (result.members) notifySocial(req, result.members)
   } else {
     const pair = await Friendship.findOneAndUpdate({ ...recipient, accepted: false }, {
       $currentDate: { removedAt: true },

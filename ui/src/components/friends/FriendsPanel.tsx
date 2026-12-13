@@ -1,7 +1,9 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type FormEvent, type PointerEvent } from 'react'
 import { Bell, Check, ChevronLeft, History, List, Plus, UserRoundX, X } from 'lucide-react'
 import { Link, useLocation, useNavigate } from 'react-router'
+import { FRIEND_LIMIT } from '../../../../shared/friend-limit.mjs'
 import type { FriendIdentity } from '../../../../shared/friends'
+import { friendLimitError } from '../../api/friendsApi'
 import sentSound from '../../assets/audio/message-sent.wav'
 import { games } from '../../data/games'
 import { friendsText } from '../../i18n/friendsText'
@@ -43,12 +45,11 @@ function friendStatus(friend: FriendIdentity, language: Language) {
   return friend.gameId ? `${status} · ${gameTitle(friend.gameId, language)}` : status
 }
 
-export function FriendsPanel({ id, friends, language, currentRoom, initialFriendId, adding, onAddingChange, onTogglePin, onPointerEnter, onPointerLeave }: {
+export function FriendsPanel({ id, friends, language, currentRoom, adding, onAddingChange, onTogglePin, onPointerEnter, onPointerLeave }: {
   id: string
   friends: FriendsState
   language: Language
   currentRoom: CurrentRoom | null
-  initialFriendId?: string
   adding: boolean
   onAddingChange: (opening: boolean) => void
   onTogglePin: () => void
@@ -57,11 +58,9 @@ export function FriendsPanel({ id, friends, language, currentRoom, initialFriend
 }) {
   const text = friendsText[language]
   const common = translations[language]
-  const [view, setView] = useState<'friends' | 'requests'>('friends')
-  const [selected, setSelected] = useState(initialFriendId)
   const [returning, setReturning] = useState(false)
   const [feedback, setFeedback] = useState('')
-  const [requestFailed, setRequestFailed] = useState(false)
+  const [requestError, setRequestError] = useState<ReturnType<typeof friendLimitError> | 'requestFailed'>()
   const [responding, setResponding] = useState(false)
   const [changingVisibility, setChangingVisibility] = useState(false)
   const [visibilityFailed, setVisibilityFailed] = useState(false)
@@ -70,10 +69,11 @@ export function FriendsPanel({ id, friends, language, currentRoom, initialFriend
   const addButton = useRef<HTMLButtonElement>(null)
   const viewButton = useRef<HTMLButtonElement>(null)
   const swipe = useRef<{ x: number; y: number; pointerId: number; friendId?: string }>(undefined)
-  const showingRequests = view === 'requests'
+  const { view, setView } = friends
+  const showingRequests = view.kind === 'requests'
+  const selected = view.kind === 'conversation' ? view.friendId : undefined
   const unseenRequests = friends.requests.filter(({ seen }) => !seen).map(({ id }) => id).join(',')
   const friend = friends.friends.find(({ userId }) => userId === selected)
-  if (selected && !friend && friends.loadState === 'ready') setSelected(undefined)
   const formatDate = new Intl.DateTimeFormat(language, { dateStyle: 'medium', timeStyle: 'short' })
   const sortedFriends = [...friends.friends].sort((a, b) => {
     const byName = a.displayName.localeCompare(b.displayName, language)
@@ -87,7 +87,7 @@ export function FriendsPanel({ id, friends, language, currentRoom, initialFriend
   })
 
   const markVisibleRequests = useEffectEvent(() => {
-    void friends.markRequestsSeen().catch(() => setRequestFailed(true))
+    void friends.markRequestsSeen().catch(() => setRequestError('requestFailed'))
   })
 
   useEffect(() => {
@@ -97,12 +97,12 @@ export function FriendsPanel({ id, friends, language, currentRoom, initialFriend
   function openConversation(friendId: string) {
     if (adding) onAddingChange(false)
     setReturning(false)
-    setSelected(friendId)
+    setView({ kind: 'conversation', friendId })
   }
 
   function backToFriends() {
     setReturning(true)
-    setSelected(undefined)
+    setView((current) => current.kind === 'conversation' && current.friendId === selected ? { kind: 'friends' } : current)
     const selector = `[data-friend-id="${CSS.escape(selected ?? '')}"]`
     requestAnimationFrame(() => {
       const target = panel.current?.querySelector<HTMLElement>(selector) ?? addButton.current
@@ -112,15 +112,15 @@ export function FriendsPanel({ id, friends, language, currentRoom, initialFriend
 
   async function respond(request: FriendsState['requests'][number], accepted: boolean) {
     setResponding(true)
-    setRequestFailed(false)
+    setRequestError(undefined)
     setFeedback('')
     try {
       const admission = await friends.finishRequest(request, accepted)
       if (admission) void navigate(friendRoomPath(admission))
       else if (accepted) setFeedback(text.requestAccepted[request.kind])
       viewButton.current?.focus()
-    } catch {
-      setRequestFailed(true)
+    } catch (error) {
+      setRequestError(friendLimitError(error) ?? 'requestFailed')
     } finally {
       setResponding(false)
     }
@@ -180,7 +180,7 @@ export function FriendsPanel({ id, friends, language, currentRoom, initialFriend
         }
       }}>
       {friend ? (
-        <FriendConversation friend={friend} friends={friends} language={language} currentRoom={currentRoom}
+        <FriendConversation key={friend.userId} friend={friend} friends={friends} language={language} currentRoom={currentRoom}
           titleId={`${id}-title`} onBack={backToFriends} />
       ) : (
         <div className="flex min-h-0 flex-1 flex-col" data-friends-slide={returning ? 'back' : undefined}>
@@ -188,7 +188,12 @@ export function FriendsPanel({ id, friends, language, currentRoom, initialFriend
             <div className="flex items-center justify-between gap-2">
               <div className="flex min-w-0 items-center gap-2">
                 <GameRoomDockPinButton language={language} pin={{ pinned: friends.pinned, togglePin: onTogglePin }} compact />
-                <h2 id={`${id}-title`} className="font-semibold">{showingRequests ? text.requests : text.friends}</h2>
+                <h2 id={`${id}-title`} className="font-semibold">
+                  {showingRequests ? text.requests : text.friends}
+                  {!showingRequests && friends.loadState === 'ready' && (
+                    <span className="text-sm font-normal text-muted">{` ${friends.friends.length}/${FRIEND_LIMIT}`}</span>
+                  )}
+                </h2>
               </div>
               <div className="flex gap-2">
                 {!showingRequests && (
@@ -207,8 +212,8 @@ export function FriendsPanel({ id, friends, language, currentRoom, initialFriend
                     if (adding) onAddingChange(false)
                     setReturning(false)
                     setFeedback('')
-                    setRequestFailed(false)
-                    setView(showingRequests ? 'friends' : 'requests')
+                    setRequestError(undefined)
+                    setView({ kind: showingRequests ? 'friends' : 'requests' })
                   }}
                 >
                   {showingRequests ? <List size={18} aria-hidden="true" /> : <Bell size={18} aria-hidden="true" />}
@@ -234,7 +239,7 @@ export function FriendsPanel({ id, friends, language, currentRoom, initialFriend
           {showingRequests ? (
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-canvas px-3 py-2.5">
               {feedback && <p className="pb-2 text-sm text-positive" role="status">{feedback}</p>}
-              {requestFailed && <p className="pb-2 text-sm text-danger-red" role="alert">{text.requestFailed}</p>}
+              {requestError && <p className="pb-2 text-sm text-danger-red" role="alert">{text[requestError]}</p>}
               {listStatus ?? (!friends.requests.length && <p className="py-2 text-sm text-muted">{text.noRequests}</p>)}
               <ul role="list" className="grid list-none gap-2">
                 {friends.requests.map((request) => (
@@ -321,6 +326,8 @@ function AddFriendForm({ id, friends, language }: { id: string; friends: Friends
   const [status, setStatus] = useState<Awaited<ReturnType<FriendsState['requestByName']>>>()
   const [notice, setNotice] = useState<'sent' | 'missing'>()
   const [sending, setSending] = useState(false)
+  const requestError = status === 'friendLimitReached' || status === 'otherFriendLimitReached' ? status
+    : status === 'failed' ? 'requestFailed' : undefined
   const feedback = status === 'accepted' ? text.alreadyFriends
     : status === 'pending' ? text.requestPending
     : status === 'self' ? text.cannotAddSelf
@@ -360,7 +367,7 @@ function AddFriendForm({ id, friends, language }: { id: string; friends: Friends
       <div className="flex items-stretch gap-2">
         <input ref={input} name="displayName" required maxLength={24} autoComplete="off" readOnly={sending} value={name}
           aria-label={common.displayName} placeholder={common.displayName} aria-invalid={status === 'missing'}
-          aria-describedby={notice === 'missing' ? `${id}-hint ${id}-notice` : `${id}-hint`}
+          aria-describedby={notice === 'missing' ? `${id}-notice` : undefined}
           onChange={(event) => {
             setName(event.target.value)
             setStatus(undefined)
@@ -369,11 +376,10 @@ function AddFriendForm({ id, friends, language }: { id: string; friends: Friends
         <button type="submit" className="primary-button uppercase"
           disabled={sending || !name.trim() || status === 'pending' || status === 'accepted'}>{text.add}</button>
       </div>
-      <p id={`${id}-hint`} className="mt-1 text-xs text-muted">{text.enterDisplayName}</p>
       {notice === 'sent' && <p className="mt-1 inline-block rounded-full bg-positive-surface px-2 py-1 text-xs font-semibold text-positive" role="status">{text.requestSent}</p>}
       {notice === 'missing' && <p id={`${id}-notice`} className="mt-1 inline-block rounded-full bg-danger-fill px-2 py-1 text-xs font-semibold text-white" role="alert">{text.nameNotFound}</p>}
       {feedback && <p className="mt-1 text-xs text-muted" role="status">{feedback}</p>}
-      {status === 'failed' && <p className="mt-1 text-xs text-danger-red" role="alert">{text.requestFailed}</p>}
+      {requestError && <p className="mt-1 text-xs text-danger-red" role="alert">{text[requestError]}</p>}
     </form>
   )
 }
