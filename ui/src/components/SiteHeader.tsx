@@ -41,7 +41,7 @@ function AccountMenu({ language, displayName, avatarId, onLogout, loggingOut, lo
   displayName: string
   currentRoom: CurrentRoom | null
 }) {
-  const { pathname, state, key } = useLocation()
+  const { pathname, search, state, key } = useLocation()
   const friends = useFriends()
   const [returningFromFriendHistory] = useState(() => friends?.historyOrigin?.locationKey === key)
   const setHistoryOrigin = friends?.setHistoryOrigin
@@ -116,16 +116,18 @@ function AccountMenu({ language, displayName, avatarId, onLogout, loggingOut, lo
   }
 
   function accountLink(to: string, label: string, Icon: LucideIcon) {
+    const isCurrentPage = pathname === to
+      && (to !== '/match-history' || !new URLSearchParams(search).has('player'))
     return (
       <li onPointerEnter={hoverOtherOption}>
         <Link
           to={to}
           replace={switchingRoomAccountPages}
           state={{ returnToPrevious: true, roomPath: returnToRoom ? activeRoomPath : undefined }}
-          aria-current={pathname === to ? 'page' : undefined}
+          aria-current={isCurrentPage ? 'page' : undefined}
           onClick={(event) => {
             closeAccount()
-            if (isSameTabClick(event) && pathname === to) {
+            if (isSameTabClick(event) && isCurrentPage) {
               event.preventDefault()
               trigger.current?.focus()
             }
