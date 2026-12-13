@@ -11,6 +11,7 @@ import type { SessionUser } from './api/authApi'
 import { AuthScreen } from './pages/AuthScreen'
 import { GameCatalog } from './pages/GameCatalog'
 import { SiteHeader } from './components/SiteHeader'
+import { FriendsProvider } from './components/friends/FriendsProvider'
 import { DisplayNameSetup } from './pages/DisplayNameSetup'
 import { ProfileScreen } from './pages/ProfileScreen'
 import { translations } from './i18n/translations'
@@ -164,7 +165,7 @@ function AppShell() {
   const inviteLobby = lobbyPaths.find((path) => path === `/${inviteParams?.gameId}/lobby`)
 
   return (
-    <>
+    <FriendsProvider key={user?.id} accountId={accountId} displayName={displayName}>
       <div className="app-shell">
         <SiteHeader
           home={home}
@@ -264,7 +265,7 @@ function AppShell() {
         </footer>
       </div>
       <Toaster position="top-left" richColors duration={1500} theme={darkMode ? 'dark' : 'light'} />
-    </>
+    </FriendsProvider>
   )
 }
 

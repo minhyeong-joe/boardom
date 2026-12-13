@@ -48,6 +48,7 @@ export function createRoomStore({
 		const room = {
 			id,
 			inviteToken: randomUUID(),
+			accessRevision: 0,
 			name,
 			hostSocketId,
 			hostUserId: userId,
@@ -67,6 +68,7 @@ export function createRoomStore({
 			players: [
 				{
 					socketId: hostSocketId,
+					visitId: randomUUID(),
 					userId,
 					username,
 					avatarId,
@@ -93,7 +95,7 @@ export function createRoomStore({
 	function addSpectator(roomId, socketId, userId, username, avatarId) {
 		const room = rooms.get(roomId);
 		if (!room?.allowSpectators || getRoomByUserId(userId)) return null;
-		room.spectators.push({ socketId, userId, username, avatarId, isConnected: true, chatStartIndex: room.chatEntries.length });
+		room.spectators.push({ socketId, visitId: randomUUID(), userId, username, avatarId, isConnected: true, chatStartIndex: room.chatEntries.length });
 		return { room };
 	}
 
@@ -114,6 +116,7 @@ export function createRoomStore({
 
 		room.players.push({
 			socketId,
+			visitId: randomUUID(),
 			userId,
 			username,
 			avatarId,
@@ -172,6 +175,8 @@ export function createRoomStore({
 		const room = rooms.get(roomId);
 		if (!room) return null;
 		const { name, firstPlayerMode, isPrivate, maxPlayers, password, allowSpectators } = settings;
+		if ((isPrivate !== undefined && isPrivate !== room.isPrivate) ||
+			(password !== undefined && (password ?? null) !== room.password)) room.accessRevision++;
 
 		if (typeof allowSpectators === "boolean") room.allowSpectators = allowSpectators;
 		if (name !== undefined) room.name = name;

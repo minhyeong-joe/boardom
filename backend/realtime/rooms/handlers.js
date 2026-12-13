@@ -3,6 +3,7 @@ import { roomMembers } from "./store.js";
 import { cancelDisconnect } from "./sessions.js";
 import { closeRoomVote } from "./votes.js";
 import { publishChatEntry, removeAccountChat } from "./chat.js";
+import { roomHasSeat } from "../room-directory.js";
 
 function reply(socket, acknowledge, event, payload) {
 	if (typeof acknowledge === "function") {
@@ -80,7 +81,8 @@ export function createRoomHandlers(store, {
 		Object.assign(socket.data, { displayName, username: displayName, avatarId });
 		let result;
 		try {
-			enter(io, socket, payload, (response) => { result = response; });
+			const entered = enter(io, socket, payload, (response) => { result = response; });
+			if (entered) await entered;
 		} catch (error) {
 			logSocketEvent("room:entry_failed", { userId, outcome: "failed", reason: error.name });
 			result = { ok: false, code: "ROOM_ENTRY_FAILED", message: "Could not enter the room." };
@@ -153,23 +155,24 @@ export function createRoomHandlers(store, {
 		}
 	}
 
-	function validateRoomJoin(payload) {
-		return roomJoinError(getRoom(payload?.roomId), payload ?? {});
+	function validateRoomJoin(payload, friendAdmission) {
+		const room = getRoom(payload?.roomId);
+		return friendAdmission ? friendAdmission.validate(room) : roomJoinError(room, payload ?? {});
 	}
 
 	/**
 	 * @param {import("socket.io").Server} io
 	 * @param {import("socket.io").Socket} socket
 	 */
-	function handleRoomJoin(io, socket, payload, acknowledge) {
+	function handleRoomJoin(io, socket, payload, acknowledge, friendAdmission) {
 		if (rejectExistingRoom(socket, acknowledge)) return;
 		const { roomId } = payload ?? {};
 		const { userId, username, avatarId } = socket.data;
 		const room = getRoom(roomId);
-		const error = roomJoinError(room, payload ?? {});
+		const error = validateRoomJoin(payload, friendAdmission);
 		if (error) return reply(socket, acknowledge, RoomEvents.ERROR, error);
 
-		const join = room.status === "waiting" && room.players.length < room.maxPlayers ? addPlayer : addSpectator;
+		const join = roomHasSeat(room) ? addPlayer : addSpectator;
 		const result = join(roomId, socket.id, userId, username, avatarId);
 		if (!result) {
 			return reply(socket, acknowledge, RoomEvents.ERROR, {

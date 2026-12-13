@@ -1,13 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
-import type { MouseEvent } from 'react'
-import { ArrowRight, ChevronDown, DoorOpen, History, LogOut, Moon, Sun, UserRound } from 'lucide-react'
+import type { MouseEvent, PointerEvent as ReactPointerEvent } from 'react'
+import { ArrowRight, ChevronDown, DoorOpen, History, LogOut, Moon, Sun, UserRound, UsersRound, type LucideIcon } from 'lucide-react'
 import { Link, matchPath, useLocation } from 'react-router'
 import type { authErrorMessage } from '../api/authApi'
 import { translations } from '../i18n/translations'
+import { friendsText } from '../i18n/friendsText'
 import type { Language } from '../i18n/translations'
 import { getAvatar } from '../data/avatars'
 import { games } from '../data/games'
 import type { CurrentRoom } from '../realtime/useRoomSession'
+import { FriendsBadge, FriendsPanel } from './friends/FriendsPanel'
+import { useFriends } from './friends/friendsContext'
 import logo from '../assets/logo.png'
 
 type AccountProps = {
@@ -31,39 +34,141 @@ function isSameTabClick(event: MouseEvent<HTMLAnchorElement>) {
   return !event.defaultPrevented && event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey
 }
 
-function AccountMenu({ language, displayName, avatarId, onLogout, loggingOut, logoutError, activeRoomPath }: AccountProps & {
+const FRIENDS_PANEL_ID = 'header-friends-panel'
+const FRIENDS_SIDE_PANEL = '(min-width: 40rem)'
+
+function AccountMenu({ language, displayName, avatarId, onLogout, loggingOut, logoutError, activeRoomPath, currentRoom }: AccountProps & {
   displayName: string
+  currentRoom: CurrentRoom | null
 }) {
-  const { pathname, state } = useLocation()
-  const [open, setOpen] = useState(false)
+  const { pathname, state, key } = useLocation()
+  const friends = useFriends()
+  const returningToFriend = friends?.historyOrigin?.locationKey === key ? friends.historyOrigin.friendId : undefined
+  const [open, setOpen] = useState(!!returningToFriend && !friends?.pinned)
+  const [friendsOpen, setFriendsOpen] = useState(!!returningToFriend)
+  const [addingFriend, setAddingFriend] = useState(false)
   const account = useRef<HTMLDivElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
+  const friendsTrigger = useRef<HTMLButtonElement>(null)
+  const closeTimer = useRef<number>(undefined)
+  const openedWithMouse = useRef(false)
+  const pinned = friends?.pinned ?? false
+  const showFriends = pinned || (open && friendsOpen)
+  const friendLabels = friendsText[language]
+  const unreadLabel = friends?.unreadCount ? ` · ${friendLabels.newItems(friends.unreadCount)}` : ''
   const messages = translations[language]
   const switchingRoomAccountPages = !!activeRoomPath && pathname !== activeRoomPath
   const returnToRoom = activeRoomPath === pathname || state?.roomPath === activeRoomPath
+
+  function cancelFriendsClose() {
+    window.clearTimeout(closeTimer.current)
+  }
+
+  function closeAccount() {
+    cancelFriendsClose()
+    setOpen(false)
+    setFriendsOpen(false)
+    if (!pinned) setAddingFriend(false)
+  }
+
+  function openFriendsOnHover(event: ReactPointerEvent) {
+    if (pinned || event.pointerType !== 'mouse' || !window.matchMedia(FRIENDS_SIDE_PANEL).matches) return
+    cancelFriendsClose()
+    openedWithMouse.current = true
+    setFriendsOpen(true)
+  }
+
+  function leaveFriends(event: ReactPointerEvent) {
+    if (pinned || event.pointerType !== 'mouse' || !openedWithMouse.current || addingFriend) return
+    cancelFriendsClose()
+    // Allow the pointer to cross the gap between the two panels.
+    closeTimer.current = window.setTimeout(() => setFriendsOpen(false), 130)
+  }
+
+  function hoverOtherOption(event: ReactPointerEvent) {
+    if (pinned || event.pointerType !== 'mouse' || addingFriend || !window.matchMedia(FRIENDS_SIDE_PANEL).matches) return
+    cancelFriendsClose()
+    setFriendsOpen(false)
+  }
+
+  function changeAddFriend(opening: boolean) {
+    cancelFriendsClose()
+    setAddingFriend(opening)
+  }
+
+  function togglePin() {
+    cancelFriendsClose()
+    friends?.setPinned(!pinned)
+    setFriendsOpen(open)
+    openedWithMouse.current = window.matchMedia(FRIENDS_SIDE_PANEL).matches
+      && !!account.current?.querySelector(`#${FRIENDS_PANEL_ID}:hover`)
+    if (pinned && !open) {
+      setAddingFriend(false)
+      trigger.current?.focus()
+    }
+  }
+
+  function accountLink(to: string, label: string, Icon: LucideIcon) {
+    return (
+      <li onPointerEnter={hoverOtherOption}>
+        <Link
+          to={to}
+          replace={switchingRoomAccountPages}
+          state={{ returnToPrevious: true, roomPath: returnToRoom ? activeRoomPath : undefined }}
+          aria-current={pathname === to ? 'page' : undefined}
+          onClick={(event) => {
+            closeAccount()
+            if (isSameTabClick(event) && pathname === to) {
+              event.preventDefault()
+              trigger.current?.focus()
+            }
+          }}
+        ><Icon size={16} aria-hidden="true" />{label}</Link>
+      </li>
+    )
+  }
 
   useEffect(() => {
     if (!open) return
 
     function closeOnOutsidePress(event: PointerEvent) {
-      if (event.target instanceof Node && !account.current?.contains(event.target)) setOpen(false)
+      if (event.target instanceof Node && !account.current?.contains(event.target)) {
+        window.clearTimeout(closeTimer.current)
+        setOpen(false)
+        setFriendsOpen(false)
+        if (!pinned) setAddingFriend(false)
+      }
     }
 
     document.addEventListener('pointerdown', closeOnOutsidePress)
-    return () => document.removeEventListener('pointerdown', closeOnOutsidePress)
-  }, [open])
+    return () => {
+      document.removeEventListener('pointerdown', closeOnOutsidePress)
+      window.clearTimeout(closeTimer.current)
+    }
+  }, [open, pinned])
 
   return (
     <div
       className="header-account"
       ref={account}
+      onPointerEnter={() => { if (pinned) cancelFriendsClose() }}
+      onPointerLeave={(event) => {
+        if (!pinned || !open || event.pointerType !== 'mouse') return
+        cancelFriendsClose()
+        closeTimer.current = window.setTimeout(closeAccount, 130)
+      }}
       onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false)
+        if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) closeAccount()
       }}
       onKeyDown={(event) => {
-        if (event.key === 'Escape' && open) {
-          event.stopPropagation()
-          setOpen(false)
+        if (event.key !== 'Escape' || !open || !event.currentTarget.contains(event.target as Node)) return
+        event.stopPropagation()
+        if (!pinned && friendsOpen && event.target !== trigger.current) {
+          cancelFriendsClose()
+          setFriendsOpen(false)
+          friendsTrigger.current?.focus()
+        } else {
+          closeAccount()
           trigger.current?.focus()
         }
       }}
@@ -73,51 +178,73 @@ function AccountMenu({ language, displayName, avatarId, onLogout, loggingOut, lo
         type="button"
         ref={trigger}
         aria-expanded={open}
+        onPointerEnter={hoverOtherOption}
         aria-controls="header-account-options"
-        aria-label={`${displayName} · ${messages.accountMenu}`}
-        onClick={() => setOpen((wasOpen) => !wasOpen)}
+        aria-label={`${displayName} · ${messages.accountMenu}${unreadLabel}`}
+        onClick={() => {
+          if (open) closeAccount()
+          else {
+            setOpen(true)
+            void friends?.refreshFriends()
+          }
+        }}
       >
-        <span>{displayName}</span>
-        <img src={getAvatar(avatarId).image} alt="" width="36" height="36" />
+        <span className="account-display-name">{displayName}</span>
+        <span className="relative shrink-0">
+          <img src={getAvatar(avatarId).image} alt="" width="36" height="36" />
+          <FriendsBadge count={friends?.unreadCount ?? 0} className="absolute -top-1 -right-1.5 ring-2 ring-paper" />
+        </span>
         <ChevronDown size={16} aria-hidden="true" />
       </button>
-      <div className="account-options" id="header-account-options" hidden={!open}>
-        <ul>
-          {[
-            { to: '/profile', label: messages.profile, Icon: UserRound },
-            { to: '/match-history', label: messages.matchHistory, Icon: History },
-          ].map(({ to, label, Icon }) => (
-            <li key={to}>
-              <Link
-                to={to}
-                replace={switchingRoomAccountPages}
-                state={{ returnToPrevious: true, roomPath: returnToRoom ? activeRoomPath : undefined }}
-                aria-current={pathname === to ? 'page' : undefined}
-                onClick={(event) => {
-                  setOpen(false)
-                  if (!isSameTabClick(event)) return
-                  if (pathname === to) {
-                    event.preventDefault()
-                    trigger.current?.focus()
-                  }
-                }}
-              ><Icon size={16} aria-hidden="true" />{label}</Link>
+      <div className="account-dropdowns" hidden={!open && !showFriends}>
+        <div className="account-options" id="header-account-options" hidden={!open}>
+          <ul>
+            {accountLink('/profile', messages.profile, UserRound)}
+            {friends && (
+              <li onPointerEnter={openFriendsOnHover} onPointerLeave={leaveFriends}>
+                <button ref={friendsTrigger} type="button"
+                  aria-label={`${friendLabels.friends}${unreadLabel}`}
+                  aria-controls={showFriends ? FRIENDS_PANEL_ID : undefined} aria-expanded={showFriends}
+                  onPointerDown={(event) => {
+                    openedWithMouse.current = event.pointerType === 'mouse' && window.matchMedia(FRIENDS_SIDE_PANEL).matches
+                  }}
+                  onClick={(event) => {
+                    cancelFriendsClose()
+                    setFriendsOpen(true)
+                    if (event.detail === 0) {
+                      openedWithMouse.current = false
+                      requestAnimationFrame(() => {
+                        account.current?.querySelector<HTMLButtonElement>(`#${FRIENDS_PANEL_ID} button`)?.focus()
+                      })
+                    }
+                  }}>
+                  <UsersRound size={16} aria-hidden="true" />
+                  <span className="flex-1">{friendLabels.friends}</span>
+                  <FriendsBadge count={friends.unreadCount} />
+                </button>
+              </li>
+            )}
+            {accountLink('/match-history', messages.matchHistory, History)}
+            <li onPointerEnter={hoverOtherOption}>
+              <button className="account-logout" type="button" aria-disabled={loggingOut} onClick={onLogout}>
+                <LogOut size={16} aria-hidden="true" />{loggingOut ? messages.working : messages.logout}
+              </button>
             </li>
-          ))}
-          <li>
-            <button className="account-logout" type="button" aria-disabled={loggingOut} onClick={onLogout}>
-              <LogOut size={16} aria-hidden="true" />{loggingOut ? messages.working : messages.logout}
-            </button>
-          </li>
-        </ul>
-        {logoutError && <p className="form-error" role="alert">{messages[logoutError]}</p>}
+          </ul>
+          {logoutError && <p className="form-error" role="alert">{messages[logoutError]}</p>}
+        </div>
+        {showFriends && friends && (
+          <FriendsPanel id={FRIENDS_PANEL_ID} friends={friends} language={language} currentRoom={currentRoom} initialFriendId={returningToFriend}
+            adding={addingFriend} onAddingChange={changeAddFriend} onTogglePin={togglePin}
+            onPointerEnter={cancelFriendsClose} onPointerLeave={leaveFriends} />
+        )}
       </div>
     </div>
   )
 }
 
 export function SiteHeader({ home, currentRoom: activeRoom, displayName, darkMode, onToggleTheme, ...accountProps }: HeaderProps) {
-  const { pathname } = useLocation()
+  const { pathname, key } = useLocation()
   const currentRoom = activeRoom && !matchPath({ path: activeRoom.path, caseSensitive: true }, pathname) ? activeRoom : null
   const messages = translations[accountProps.language]
   const ThemeIcon = darkMode ? Sun : Moon
@@ -173,7 +300,7 @@ export function SiteHeader({ home, currentRoom: activeRoom, displayName, darkMod
         </Link>
       )}
       <div className="flex min-w-0 items-center justify-end gap-2">
-        {displayName && <AccountMenu key={pathname} displayName={displayName} {...accountProps} />}
+        {displayName && <AccountMenu key={key} displayName={displayName} currentRoom={activeRoom} {...accountProps} />}
         <button
           className="theme-toggle"
           type="button"

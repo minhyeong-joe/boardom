@@ -268,7 +268,7 @@ button:disabled:not(:where(.vale-game-surface *, .room-ui *)) {
 .account-toggle[aria-expanded="true"] {
 	background: var(--surface);
 }
-.account-toggle span {
+.account-display-name {
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
@@ -286,11 +286,52 @@ button:disabled:not(:where(.vale-game-surface *, .room-ui *)) {
 	transform: rotate(180deg);
 }
 
-.account-options {
+.account-dropdowns {
 	position: absolute;
 	z-index: 1;
 	inset-block-start: calc(100% + 0.5rem);
 	inset-inline-end: 0;
+	align-items: flex-start;
+	flex-direction: row-reverse;
+	gap: 2px;
+}
+
+.account-dropdowns:not([hidden]) {
+	display: flex;
+}
+
+.friends-panel {
+	width: min(19rem, calc(100vw - 1.5rem));
+	block-size: min(26rem, max(14rem, calc(100dvh - 6rem)));
+}
+
+.friends-panel :is(.primary-button, .secondary-button) {
+	min-height: 2.125rem;
+	margin: 0;
+	padding: 0.375rem 0.65rem;
+	font-size: 0.8125rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.friends-panel [data-friends-slide] {
+		animation: friends-slide 160ms ease-out;
+	}
+
+	.friends-panel [data-friends-slide="next"] {
+		--friends-slide-from: 1.5rem;
+	}
+
+	.friends-panel [data-friends-slide="back"] {
+		--friends-slide-from: -1.5rem;
+	}
+}
+
+@keyframes friends-slide {
+	from { transform: translateX(var(--friends-slide-from)); opacity: 0.5; }
+	to { transform: translateX(0); opacity: 1; }
+}
+
+.account-options {
 	width: min(13rem, calc(100vw - 2rem));
 	padding: 0.4rem;
 	border: 1px solid var(--line);
@@ -323,9 +364,10 @@ button:disabled:not(:where(.vale-game-surface *, .room-ui *)) {
 .account-options button:disabled {
 	opacity: 0.75;
 }
-.account-options a:hover {
+.account-options :is(a:hover, button:hover, button[aria-expanded="true"]) {
 	background: var(--surface);
 }
+
 .account-options .account-logout {
 	color: var(--danger-red);
 }
@@ -1058,6 +1100,20 @@ dialog {
 .account-options {
 	max-block-size: max(6rem, calc(100dvh - 6rem));
 	overflow-y: auto;
+}
+
+@media (max-width: 39.99rem) {
+	.account-dropdowns:has(.friends-panel) {
+		inset-inline-end: -3rem;
+		align-items: flex-end;
+		flex-direction: column;
+		max-block-size: max(10rem, calc(100dvh - 6rem));
+		overflow-y: auto;
+	}
+
+	.account-dropdowns:has(.friends-panel) > * {
+		flex-shrink: 0;
+	}
 }
 
 @media (max-width: 39.99rem) {
