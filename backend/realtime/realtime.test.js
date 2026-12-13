@@ -6,6 +6,7 @@ import test from 'node:test'
 import express from 'express'
 import mongoose from 'mongoose'
 import { io as connectSocket } from 'socket.io-client'
+import { respondToFriendRequest, sendFriendRequest } from '../auth/friends.js'
 import { hashPassword } from '../auth/passwords.js'
 import { tokenHash } from '../auth/sessions.js'
 import { getBoard } from '../games/splendor/board.js'
@@ -2102,10 +2103,24 @@ test('room peers and accepted friends can view match history while pending frien
     assert.deepEqual(update, { $inc: { friendshipRevision: 1 } })
     return { matchedCount: 2 }
   })
-  t.mock.method(Friendship, 'findOne', ({ pairKey: key, accepted }) => ({
+  const otherFriendCounts = new Map([[viewer.id, 49], [target.id, 49]])
+  t.mock.method(Friendship, 'countDocuments', ({ members, accepted, removedAt }) => ({
+    limit: (limit) => ({ session: async (session) => {
+      assert.ok(session)
+      assert.equal(limit, 50)
+      assert.equal(accepted, true)
+      assert.equal(removedAt, null)
+      const current = relationship?.accepted && relationship.members.some((id) => id.equals(members)) ? 1 : 0
+      return Math.min(limit, otherFriendCounts.get(String(members)) + current)
+    } }),
+  }))
+  t.mock.method(Friendship, 'findOne', (filter) => ({
     select() { return this },
     session() { return this },
-    lean: async () => key === pairKey && (accepted === undefined || accepted === relationship?.accepted) ? relationship : null,
+    lean: async () => {
+      if (!relationship || (filter.accepted !== undefined && filter.accepted !== relationship.accepted)) return null
+      return filter.pairKey === pairKey || matchesRequest(filter) ? relationship : null
+    },
   }))
   t.mock.method(Friendship, 'create', async ([data], { session }) => {
     assert.ok(session)
@@ -2120,7 +2135,8 @@ test('room peers and accepted friends can view match history while pending frien
     sort: () => ({ lean: async () => !relationship?.removedAt && relationship?.members.some((id) => id.equals(members)) ? [relationship] : [] }),
   }))
   function matchesRequest(filter) {
-    if (!filter.$or || relationship.removedAt || String(filter.members) === String(relationship.requesterId)) return false
+    if (!filter.$or || relationship.removedAt || String(filter.members) !== target.id
+      || String(filter.members) === String(relationship.requesterId)) return false
     if (relationship.requestId) return filter.$or[0].requestId.$in.some((id) => id.equals(relationship.requestId))
     return filter.$or[1]._id.$in.some((id) => id.equals(relationship._id))
   }
@@ -2137,8 +2153,9 @@ test('room peers and accepted friends can view match history while pending frien
   t.mock.method(Friendship, 'updateOne', async ({ _id }, { $set, $unset }, { session }) => {
     assert.ok(session)
     assert.ok(_id.equals(requestId))
-    Object.assign(relationship, $set, { requesterId: new mongoose.Types.ObjectId($set.requesterId) })
-    for (const key of Object.keys($unset)) delete relationship[key]
+    Object.assign(relationship, $set)
+    if ($set.requesterId) relationship.requesterId = new mongoose.Types.ObjectId($set.requesterId)
+    for (const key of Object.keys($unset ?? {})) delete relationship[key]
   })
   t.mock.method(FriendRoomRequest, 'find', () => ({ sort: () => ({ lean: async () => [] }) }))
   const removeGrants = t.mock.method(FriendRoomRequest, 'deleteMany', async ({ friendshipId }, { session }) => {
@@ -2218,6 +2235,22 @@ test('room peers and accepted friends can view match history while pending frien
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
   })
+  async function expectLimit(handler, account, body, error) {
+    await handler({ headers: { cookie: account.cookie }, params: { requestId: String(requestId) }, body }, {
+      locals: {},
+      status(code) {
+        assert.equal(code, 409)
+        return this
+      },
+      json(result) { assert.deepEqual(result, { error }) },
+    })
+  }
+  otherFriendCounts.set(viewer.id, 51)
+  await expectLimit(sendFriendRequest, viewerAccount, { userId: target.id }, 'friendLimitReached')
+  otherFriendCounts.set(viewer.id, 49)
+  otherFriendCounts.set(target.id, 50)
+  await expectLimit(sendFriendRequest, viewerAccount, { displayName: 'tArGeT' }, 'otherFriendLimitReached')
+  otherFriendCounts.set(target.id, 49)
   assert.deepEqual(await (await post('friends/requests', viewerAccount, { userId: target.id })).json(), { status: 'sent' })
   assert.deepEqual(await (await post('friends/requests', viewerAccount, { displayName: 'tArGeT' })).json(), { status: 'pending' })
   assert.deepEqual((await (await get('friends', viewerAccount)).json()).outgoing, [target.id])
@@ -2229,6 +2262,13 @@ test('room peers and accepted friends can view match history while pending frien
   const acceptPath = `friends/requests/${requestId}`
   assert.equal((await post(acceptPath, viewerAccount, { accepted: true })).status, 404)
   assert.equal((await post(acceptPath, outsiderAccount, { accepted: true })).status, 404)
+  otherFriendCounts.set(target.id, 50)
+  await expectLimit(respondToFriendRequest, targetAccount, { accepted: true }, 'friendLimitReached')
+  otherFriendCounts.set(target.id, 49)
+  otherFriendCounts.set(viewer.id, 50)
+  await expectLimit(respondToFriendRequest, targetAccount, { accepted: true }, 'otherFriendLimitReached')
+  otherFriendCounts.set(viewer.id, 49)
+  assert.equal((await post(acceptPath, targetAccount, { accepted: true })).status, 204)
   assert.equal((await post(acceptPath, targetAccount, { accepted: true })).status, 204)
   assert.deepEqual(await (await get('friends', viewerAccount)).json(), {
     friends: [{ ...identity, status: 'offline', unread: 0 }],

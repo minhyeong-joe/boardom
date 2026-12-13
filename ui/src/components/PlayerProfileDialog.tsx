@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { Link } from "react-router";
 import { Crown, History, UserPlus, UserX, X } from "lucide-react";
 import type { Socket } from "socket.io-client";
+import { friendLimitError } from "../api/friendsApi";
 import { roomToast } from "../realtime/roomToast";
 import type { RoomMemberIdentity } from "../../../shared/room-member";
 import { MemberAvatar } from "./MemberAvatar";
@@ -35,7 +36,7 @@ export function PlayerProfileDialog({
 	const friendRequestPending = friends?.hasOutgoingRequest(member);
 	const alreadyFriends = friends?.friends.some(({ userId }) => userId === member.userId);
 	const [sendingFriendRequest, setSendingFriendRequest] = useState(false);
-	const [friendRequestError, setFriendRequestError] = useState(false);
+	const [friendRequestError, setFriendRequestError] = useState<ReturnType<typeof friendLimitError> | "requestFailed">();
 	const labels = messages.hostTransfer;
 	const dialog = useRef<HTMLDialogElement>(null);
 	const transferTitleId = useId();
@@ -49,11 +50,11 @@ export function PlayerProfileDialog({
 	async function addFriend() {
 		if (!friends || sendingFriendRequest) return;
 		setSendingFriendRequest(true);
-		setFriendRequestError(false);
+		setFriendRequestError(undefined);
 		try {
 			await friends.requestFriend(member);
-		} catch {
-			setFriendRequestError(true);
+		} catch (error) {
+			setFriendRequestError(friendLimitError(error) ?? "requestFailed");
 		} finally {
 			setSendingFriendRequest(false);
 		}
@@ -131,7 +132,7 @@ export function PlayerProfileDialog({
 						<UserPlus size={16} aria-hidden="true" />
 						{alreadyFriends ? friendLabels.alreadyFriends : friendRequestPending ? friendLabels.requestPending : friendLabels.addFriend}
 					</button>
-					{friendRequestError && <p role="alert" className="mt-1 text-center text-xs text-danger-red">{friendLabels.requestFailed}</p>}
+					{friendRequestError && <p role="alert" className="mt-1 text-center text-xs text-danger-red">{friendLabels[friendRequestError]}</p>}
 				</>
 			)}
 			{hostTransfer && (

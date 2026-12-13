@@ -1,5 +1,11 @@
 import type { DirectMessage, FriendRoomAdmission, FriendsSnapshot } from '../../../shared/friends'
 
+export function friendLimitError(error: unknown) {
+  if (error instanceof Error && (error.message === 'friendLimitReached' || error.message === 'otherFriendLimitReached')) {
+    return error.message
+  }
+}
+
 async function friendsRequest(path: string, options?: RequestInit) {
   const response = await fetch(`/api/auth/friends${path}`, options)
   if (response.ok) return response

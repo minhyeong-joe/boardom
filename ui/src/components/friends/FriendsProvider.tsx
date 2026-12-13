@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { RoomMemberIdentity } from '../../../../shared/room-member'
 import type { FriendRoomAdmission, FriendRoomNotice, FriendsSnapshot, FriendsUpdate } from '../../../../shared/friends'
 import {
-  getFriends, markFriendRequestsSeen, removeFriend, respondToFriendRequest, respondToRoomRequest, sendFriendRequest,
+  friendLimitError, getFriends, markFriendRequestsSeen, removeFriend, respondToFriendRequest, respondToRoomRequest, sendFriendRequest,
   sendRoomRequest, updateFriendVisibility,
 } from '../../api/friendsApi'
 import receiveSound from '../../assets/audio/message-receive.wav'
@@ -136,7 +136,7 @@ function useFriendsState(accountId: string | undefined, displayName: string | nu
     } catch (error) {
       if (error instanceof Error && error.message === 'friendNameAmbiguous') return 'ambiguous'
       if (error instanceof Error && error.message === 'playerNotFound') return 'missing'
-      return 'failed'
+      return friendLimitError(error) ?? 'failed'
     }
   }
 
