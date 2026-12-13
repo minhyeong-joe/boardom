@@ -7,7 +7,9 @@ import {
 import { logAuthEvent, logAuthRequest, sendAuthError } from '../auth/logging.js'
 import { getMatchHistoryDetail, listMatchHistory } from '../matches/history.js'
 import { getRoomPlayerProfile } from '../realtime/room-profile.js'
-import { listFriends, respondToFriendRequest, sendFriendRequest } from '../auth/friends.js'
+import { listFriends, markFriendRequestsSeen, removeFriend, respondToFriendRequest, sendFriendRequest, updateFriendVisibility } from '../auth/friends.js'
+import { listDirectMessages, markDirectMessagesRead, sendDirectMessage } from '../auth/direct-messages.js'
+import { respondToFriendRoomRequest, sendFriendRoomRequest } from '../auth/friend-room-requests.js'
 
 export const authRouter = express.Router()
 
@@ -24,6 +26,14 @@ const limitAuthAttempts = rateLimit({
 const limitFriendRequests = rateLimit({
   windowMs: 60 * 1000,
   limit: 20,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  validate: { forwardedHeader: false },
+  handler: (_req, res) => sendAuthError(res, 429, 'rateLimited'),
+})
+const limitDirectMessages = rateLimit({
+  windowMs: 60_000,
+  limit: 90,
   standardHeaders: 'draft-8',
   legacyHeaders: false,
   validate: { forwardedHeader: false },
@@ -59,6 +69,14 @@ authRouter.get('/match-history/:matchId', getMatchHistoryDetail)
 authRouter.get('/friends', listFriends)
 authRouter.post('/friends/requests', limitFriendRequests, sendFriendRequest)
 authRouter.post('/friends/requests/:requestId', limitFriendRequests, respondToFriendRequest)
+authRouter.post('/friends/visibility', limitFriendRequests, updateFriendVisibility)
+authRouter.post('/friends/seen', markFriendRequestsSeen)
+authRouter.post('/friends/:friendId/remove', limitFriendRequests, removeFriend)
+authRouter.get('/friends/:friendId/messages', listDirectMessages)
+authRouter.post('/friends/:friendId/messages', limitDirectMessages, sendDirectMessage)
+authRouter.post('/friends/:friendId/messages/read', markDirectMessagesRead)
+authRouter.post('/friends/room-requests', limitFriendRequests, sendFriendRoomRequest)
+authRouter.post('/friends/room-requests/:requestId', limitFriendRequests, respondToFriendRoomRequest)
 authRouter.post('/socket-ticket', createSocketTicket)
 authRouter.post('/setup-display-name', limitAuthAttempts, setUpDisplayName)
 authRouter.post('/profile', limitAuthAttempts, updateProfile)

@@ -5,6 +5,7 @@ import { scheduleDisconnect, cancelDisconnect } from "./sessions.js";
 import { roomMembers } from "./store.js";
 import { createRoomVoteHandlers } from "./vote-handlers.js";
 import { sendRoomVote } from "./votes.js";
+import { authorizeFriendRoomJoin } from "../../auth/friend-room-requests.js";
 
 export function registerRoomSockets(io, {
 	store,
@@ -87,18 +88,34 @@ export function registerRoomSockets(io, {
 				next();
 			});
 		}
-		const enter = (handler, payload, acknowledge) => {
+		const rejectEntry = (acknowledge, error) => {
+			if (typeof acknowledge === "function") acknowledge({ ok: false, ...error });
+			else socket.emit(RoomEvents.ERROR, error);
+		};
+		const enter = (handler, payload, acknowledge, admission, readAdmission) => {
+			const enterRoom = readAdmission ? async (namespace, client, data, reply) => {
+				const current = await readAdmission();
+				if (!socket.connected || current.error) {
+					return rejectEntry(reply, current.error ?? { code: "INVALID_INVITE", message: "This invitation is no longer available." });
+				}
+				handler(namespace, client, data, (response) => {
+					if (response.ok) void current.consume().catch((error) => {
+						logSocketEvent("room:friend_admission_cleanup_failed", { outcome: "failed", reason: error.name });
+					});
+					sendEntryResponse(reply, response);
+				}, current);
+			} : handler;
 			const join = () => acquireMembership
 				? handleRoomEntry(
 						io,
 						socket,
 						payload,
 						acknowledge,
-						handler,
+						enterRoom,
 						acquireMembership,
 						saveMatch,
 					)
-				: handler(io, socket, payload, acknowledge);
+				: enterRoom(io, socket, payload, acknowledge);
 			const membership = findMembership(userId);
 			if (!membership) return join();
 
@@ -107,11 +124,10 @@ export function registerRoomSockets(io, {
 			const confirmedDeparture = confirmation?.gameId === currentGameId && confirmation?.roomId === room.id;
 			const joining = handler === handleRoomJoin;
 			const joiningCurrentRoom = joining && gameId === currentGameId && payload?.roomId === room.id;
-			if (joining && !joiningCurrentRoom && (confirmedDeparture || payload?.inviteToken !== undefined)) {
-				const error = validateRoomJoin(payload);
+			if (joining && !joiningCurrentRoom && (confirmedDeparture || payload?.inviteToken !== undefined || admission)) {
+				const error = validateRoomJoin(payload, admission);
 				if (error) {
-					if (typeof acknowledge === "function") acknowledge({ ok: false, ...error });
-					else socket.emit(RoomEvents.ERROR, error);
+					rejectEntry(acknowledge, error);
 					return;
 				}
 			}
@@ -126,9 +142,12 @@ export function registerRoomSockets(io, {
 				roomId: room.id,
 				currentRoom: { ...namespace.toRoomInfo(room), gameId: currentGameId },
 			};
-			if (typeof acknowledge === "function") acknowledge({ ok: false, ...error });
-			else socket.emit(RoomEvents.ERROR, error);
+			rejectEntry(acknowledge, error);
 		};
+		function sendEntryResponse(acknowledge, response) {
+			if (typeof acknowledge === "function") acknowledge(response);
+			else socket.emit(response.ok ? RoomEvents.JOINED : RoomEvents.ERROR, response);
+		}
 		socket.on(LobbyEvents.GET_ROOMS, () => {
 			socket.join("lobby");
 			socket.emit(LobbyEvents.ROOMS, getAllRooms().map(toRoomInfo));
@@ -154,9 +173,18 @@ export function registerRoomSockets(io, {
 		socket.on(RoomEvents.CREATE, (payload, acknowledge) =>
 			enter(handleRoomCreate, payload, acknowledge),
 		);
-		socket.on(RoomEvents.JOIN, (payload, acknowledge) =>
-			enter(handleRoomJoin, payload, acknowledge),
-		);
+		socket.on(RoomEvents.JOIN, async (payload, acknowledge) => {
+			if (payload?.friendAdmissionId === undefined) return enter(handleRoomJoin, payload, acknowledge);
+			const readAdmission = () => authorizeFriendRoomJoin(gameId, payload.roomId, userId, payload.friendAdmissionId);
+			try {
+				const admission = await readAdmission();
+				if (admission.error) return rejectEntry(acknowledge, admission.error);
+				if (socket.connected) return await enter(handleRoomJoin, payload, acknowledge, admission, readAdmission);
+			} catch (error) {
+				logSocketEvent("room:friend_admission_failed", { outcome: "failed", reason: error.name });
+				return rejectEntry(acknowledge, { code: "INVALID_INVITE", message: "This invitation is no longer available." });
+			}
+		});
 		socket.on(RoomEvents.LEAVE, (payload, acknowledge) =>
 			handleRoomLeave(io, socket, payload, acknowledge, saveMatch),
 		);

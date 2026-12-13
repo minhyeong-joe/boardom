@@ -33,6 +33,7 @@ const userSchema = new mongoose.Schema(
 		},
 		displayNameClaimed: { type: Boolean, select: false },
 		friendshipRevision: { type: Number, select: false },
+		appearOffline: { type: Boolean, default: false, select: false },
 		roomMembership: {
 			type: new mongoose.Schema({ token: String, expiresAt: Date }, { _id: false }),
 			select: false,

@@ -10,7 +10,7 @@ import { ModalDialog } from "./ModalDialog";
 import { translations, type Language } from "../i18n/translations";
 import { friendsText } from "../i18n/friendsText";
 import { RoomEvents } from "../realtime/roomEvents";
-import { useFriendsPreview } from "./friends/friendsPreviewContext";
+import { useFriends } from "./friends/friendsContext";
 
 export function PlayerProfileDialog({
 	member,
@@ -30,7 +30,7 @@ export function PlayerProfileDialog({
 	onKickVote?: () => void;
 }) {
 	const messages = translations[language];
-	const friends = useFriendsPreview();
+	const friends = useFriends();
 	const friendLabels = friendsText[language];
 	const friendRequestPending = friends?.hasOutgoingRequest(member);
 	const alreadyFriends = friends?.friends.some(({ userId }) => userId === member.userId);

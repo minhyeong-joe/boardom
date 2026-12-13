@@ -1,0 +1,181 @@
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import type { RoomMemberIdentity } from '../../../../shared/room-member'
+import type { FriendRoomAdmission, FriendRoomNotice, FriendsSnapshot, FriendsUpdate } from '../../../../shared/friends'
+import {
+  getFriends, markFriendRequestsSeen, removeFriend, respondToFriendRequest, respondToRoomRequest, sendFriendRequest,
+  sendRoomRequest, updateFriendVisibility,
+} from '../../api/friendsApi'
+import receiveSound from '../../assets/audio/message-receive.wav'
+import requestSound from '../../assets/audio/friend-request.wav'
+import { useGameConnection } from '../../realtime/useGameConnection'
+import { FriendsContext } from './friendsContext'
+
+const emptyFriends: FriendsSnapshot = {
+  friends: [], incoming: [], outgoing: [], roomRequests: [], pendingRoomRequests: [], appearOffline: false,
+}
+
+type FriendRequest = (FriendsSnapshot['incoming'][number] & { kind: 'friend' }) | FriendRoomNotice
+
+function playSound(source: string) {
+  const audio = new Audio(source)
+  void audio.play().catch(() => {})
+}
+
+function normalizeName(name: string) {
+  return name.trim().toLowerCase()
+}
+
+function useFriendsState(accountId: string | undefined, displayName: string | null | undefined) {
+  const [snapshot, setSnapshot] = useState<FriendsSnapshot>()
+  const [loadFailed, setLoadFailed] = useState(false)
+  const live = snapshot ?? emptyFriends
+  const [messageUpdates, setMessageUpdates] = useState<Record<string, string>>({})
+  const heard = useRef(new Set<string>())
+  const { socket } = useGameConnection('friends', accountId)
+  const loading = useRef<AbortController>(null)
+  const [pinned, setPinned] = useState(false)
+  const [historyOrigin, setHistoryOrigin] = useState<{ locationKey: string; friendId: string }>()
+  const [sort, setSort] = useState<'status' | 'name' | 'message'>('status')
+  const requests: FriendRequest[] = [
+    ...live.incoming.map((request) => ({ ...request, kind: 'friend' as const })),
+    ...live.roomRequests,
+  ].sort((a, b) => b.sentAt - a.sentAt)
+  const requestCount = requests.filter((request) => !request.seen).length
+  const unreadCount = live.friends.reduce((total, friend) => total + friend.unread, requestCount)
+
+  const refreshFriends = useCallback(() => {
+    if (!accountId) return
+    loading.current?.abort()
+    const controller = new AbortController()
+    loading.current = controller
+    return getFriends(controller.signal).then((result) => {
+      if (!controller.signal.aborted) {
+        setSnapshot(result)
+        setLoadFailed(false)
+      }
+    }).catch(() => {
+      if (!controller.signal.aborted) setLoadFailed(true)
+    })
+  }, [accountId])
+
+  useEffect(() => {
+    if (!accountId) return
+    void refreshFriends()
+    window.addEventListener('focus', refreshFriends)
+    socket.on('connect', refreshFriends)
+    function onChanged(update: FriendsUpdate) {
+      if (update.kind !== 'list' && !heard.current.has(update.id)) {
+        if (heard.current.size >= 256) {
+          const first = heard.current.values().next().value
+          if (first) heard.current.delete(first)
+        }
+        heard.current.add(update.id)
+        if (update.kind === 'message' && !update.own) playSound(receiveSound)
+        if (update.kind === 'request') playSound(requestSound)
+      }
+      if (update.kind === 'message') setMessageUpdates((current) => ({ ...current, [update.friendId]: update.id }))
+      void refreshFriends()
+    }
+    socket.on('friends:changed', onChanged)
+    const timer = window.setInterval(() => { if (document.visibilityState === 'visible') void refreshFriends() }, 30_000)
+    return () => {
+      window.removeEventListener('focus', refreshFriends)
+      socket.off('connect', refreshFriends)
+      socket.off('friends:changed', onChanged)
+      window.clearInterval(timer)
+      loading.current?.abort()
+    }
+  }, [accountId, refreshFriends, socket])
+
+  async function markRequestsSeen() {
+    const pairs = live.incoming.filter(({ seen }) => !seen).map(({ id }) => id)
+    const rooms = live.roomRequests.filter(({ seen }) => !seen).map(({ id }) => id)
+    for (let i = 0; i < Math.max(pairs.length, rooms.length); i += 50) {
+      await markFriendRequestsSeen(pairs.slice(i, i + 50), rooms.slice(i, i + 50))
+    }
+    if (pairs.length || rooms.length) await refreshFriends()
+  }
+
+  async function finishRequest(request: FriendRequest, accepted: boolean): Promise<FriendRoomAdmission | undefined> {
+    if (request.kind === 'friend') {
+      await respondToFriendRequest(request.id, accepted)
+      await refreshFriends()
+      return
+    }
+    if (accepted && request.admission) return request.admission
+    const result = await respondToRoomRequest(request.id, accepted)
+    await refreshFriends()
+    return result.admission
+  }
+
+  function hasOutgoingRequest(member: RoomMemberIdentity) {
+    return live.outgoing.includes(member.userId)
+  }
+
+  async function requestFriend(member: RoomMemberIdentity) {
+    const { status } = await sendFriendRequest({ userId: member.userId })
+    if (status === 'sent') setSnapshot((current) => current && {
+      ...current, outgoing: [...new Set([...current.outgoing, member.userId])],
+    })
+    await refreshFriends()
+    return status
+  }
+
+  async function requestByName(name: string) {
+    const lookup = normalizeName(name)
+    if (lookup === normalizeName(displayName ?? '')) return 'self'
+    try {
+      const { status } = await sendFriendRequest({ displayName: name })
+      void refreshFriends()
+      return status
+    } catch (error) {
+      if (error instanceof Error && error.message === 'friendNameAmbiguous') return 'ambiguous'
+      if (error instanceof Error && error.message === 'playerNotFound') return 'missing'
+      return 'failed'
+    }
+  }
+
+  async function requestRoom(friendId: string, kind: 'invite' | 'join') {
+    await sendRoomRequest(friendId, kind)
+    await refreshFriends()
+  }
+
+  async function removeFriendship(friendId: string) {
+    await removeFriend(friendId)
+    loading.current?.abort()
+    setSnapshot((current) => current && {
+      ...current,
+      friends: current.friends.filter(({ userId }) => userId !== friendId),
+      pendingRoomRequests: current.pendingRoomRequests.filter((request) => request.friendId !== friendId),
+      roomRequests: current.roomRequests.filter(({ sender }) => sender.userId !== friendId),
+    })
+    setHistoryOrigin((current) => current?.friendId === friendId ? undefined : current)
+    void refreshFriends()
+  }
+
+  async function setHidden(appearOffline: boolean) {
+    await updateFriendVisibility(appearOffline)
+    setSnapshot((current) => current && { ...current, appearOffline })
+    await refreshFriends()
+  }
+
+  return {
+    friends: live.friends, requests, messageUpdates, accountId, requestCount, unreadCount, sort, setSort,
+    loadState: snapshot ? 'ready' : loadFailed ? 'failed' : 'loading',
+    hidden: live.appearOffline, setHidden, pinned, setPinned, pendingRoomRequests: live.pendingRoomRequests,
+    hasOutgoingRequest, requestFriend, refreshFriends, historyOrigin, setHistoryOrigin,
+    requestByName, finishRequest, markRequestsSeen, requestRoom, removeFriendship,
+  }
+}
+
+export type FriendsState = ReturnType<typeof useFriendsState>
+
+export function FriendsProvider({ accountId, displayName, children }: {
+  accountId?: string
+  displayName?: string | null
+  children: ReactNode
+}) {
+  const friends = useFriendsState(accountId, displayName)
+  return <FriendsContext value={accountId ? friends : null}>{children}</FriendsContext>
+}
+

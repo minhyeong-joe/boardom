@@ -1,24 +1,29 @@
-import { useEffect, useRef, useState, type FormEvent, type PointerEvent } from 'react'
-import { Bell, ChevronLeft, History, List, Plus } from 'lucide-react'
-import { Link, useLocation } from 'react-router'
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type FormEvent, type PointerEvent } from 'react'
+import { Bell, Check, ChevronLeft, History, List, Plus, UserRoundX, X } from 'lucide-react'
+import { Link, useLocation, useNavigate } from 'react-router'
+import type { FriendIdentity } from '../../../../shared/friends'
+import sentSound from '../../assets/audio/message-sent.wav'
 import { games } from '../../data/games'
 import { friendsText } from '../../i18n/friendsText'
 import { translateRoom } from '../../i18n/roomText'
 import { translations, type Language } from '../../i18n/translations'
 import type { CurrentRoom } from '../../realtime/useRoomSession'
+import { friendRoomPath } from '../../realtime/roomInvite'
+import { GameRoomDockPinButton } from '../GameRoomDock'
 import { MemberAvatar } from '../MemberAvatar'
-import type { FriendsPreview } from './FriendsPreviewProvider'
-import { presenceOrder, type PreviewFriend } from './friendsPreviewData'
+import type { FriendsState } from './FriendsProvider'
+import { useDirectConversation } from './useDirectConversation'
 
 const iconButton = 'grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg border border-line hover:bg-surface'
+const removeIconButton = 'grid size-9 shrink-0 place-items-center rounded-lg bg-danger-fill text-white enabled:hover:bg-danger-fill-hover'
 const selectStyle = 'rounded-lg border border-line bg-field px-2 py-1 text-ink'
 const statuses = {
   inGame: 'bg-info',
   waiting: 'bg-warning',
   online: 'bg-positive',
   offline: 'bg-muted',
-  unknown: 'bg-muted',
 }
+const presenceOrder = ['inGame', 'waiting', 'online', 'offline']
 
 export function FriendsBadge({ count, className = '' }: { count: number; className?: string }) {
   if (!count) return null
@@ -33,73 +38,111 @@ function gameTitle(id: string, language: Language) {
   return games.find((game) => game.id === id)?.title[language] ?? id
 }
 
-function friendStatus(friend: PreviewFriend, language: Language) {
+function friendStatus(friend: FriendIdentity, language: Language) {
   const status = friendsText[language][friend.status]
   return friend.gameId ? `${status} · ${gameTitle(friend.gameId, language)}` : status
 }
 
-export function FriendsPanel({ id, friends, language, currentRoom, initialFriendId, adding, onAddingChange, onPointerEnter, onPointerLeave }: {
+export function FriendsPanel({ id, friends, language, currentRoom, initialFriendId, adding, onAddingChange, onTogglePin, onPointerEnter, onPointerLeave }: {
   id: string
-  friends: FriendsPreview
+  friends: FriendsState
   language: Language
   currentRoom: CurrentRoom | null
   initialFriendId?: string
   adding: boolean
   onAddingChange: (opening: boolean) => void
+  onTogglePin: () => void
   onPointerEnter: () => void
   onPointerLeave: (event: PointerEvent<HTMLElement>) => void
 }) {
   const text = friendsText[language]
+  const common = translations[language]
   const [view, setView] = useState<'friends' | 'requests'>('friends')
   const [selected, setSelected] = useState(initialFriendId)
   const [returning, setReturning] = useState(false)
   const [feedback, setFeedback] = useState('')
   const [requestFailed, setRequestFailed] = useState(false)
   const [responding, setResponding] = useState(false)
+  const [changingVisibility, setChangingVisibility] = useState(false)
+  const [visibilityFailed, setVisibilityFailed] = useState(false)
+  const navigate = useNavigate()
   const panel = useRef<HTMLElement>(null)
   const addButton = useRef<HTMLButtonElement>(null)
   const viewButton = useRef<HTMLButtonElement>(null)
   const swipe = useRef<{ x: number; y: number; pointerId: number; friendId?: string }>(undefined)
   const showingRequests = view === 'requests'
+  const unseenRequests = friends.requests.filter(({ seen }) => !seen).map(({ id }) => id).join(',')
   const friend = friends.friends.find(({ userId }) => userId === selected)
+  if (selected && !friend && friends.loadState === 'ready') setSelected(undefined)
   const formatDate = new Intl.DateTimeFormat(language, { dateStyle: 'medium', timeStyle: 'short' })
   const sortedFriends = [...friends.friends].sort((a, b) => {
     const byName = a.displayName.localeCompare(b.displayName, language)
     if (friends.sort === 'name') return byName
     if (friends.sort === 'message') {
-      return Number(!!friends.unread[b.userId]) - Number(!!friends.unread[a.userId])
-        || (friends.conversations[b.userId]?.at(-1)?.sentAt ?? 0) - (friends.conversations[a.userId]?.at(-1)?.sentAt ?? 0)
+      return Number(!!b.unread) - Number(!!a.unread)
+        || (b.lastMessageAt ?? 0) - (a.lastMessageAt ?? 0)
         || byName
     }
     return presenceOrder.indexOf(a.status) - presenceOrder.indexOf(b.status) || byName
   })
 
+  const markVisibleRequests = useEffectEvent(() => {
+    void friends.markRequestsSeen().catch(() => setRequestFailed(true))
+  })
+
+  useEffect(() => {
+    if (showingRequests && unseenRequests) markVisibleRequests()
+  }, [showingRequests, unseenRequests])
+
   function openConversation(friendId: string) {
     if (adding) onAddingChange(false)
     setReturning(false)
     setSelected(friendId)
-    friends.markConversationRead(friendId)
   }
 
   function backToFriends() {
     setReturning(true)
     setSelected(undefined)
     const selector = `[data-friend-id="${CSS.escape(selected ?? '')}"]`
-    requestAnimationFrame(() => panel.current?.querySelector<HTMLElement>(selector)?.focus())
+    requestAnimationFrame(() => {
+      const target = panel.current?.querySelector<HTMLElement>(selector) ?? addButton.current
+      target?.focus()
+    })
   }
 
-  async function respond(request: FriendsPreview['requests'][number], accepted: boolean) {
+  async function respond(request: FriendsState['requests'][number], accepted: boolean) {
     setResponding(true)
     setRequestFailed(false)
     setFeedback('')
     try {
-      await friends.finishRequest(request, accepted)
-      if (accepted) setFeedback(text.requestAccepted[request.kind])
+      const admission = await friends.finishRequest(request, accepted)
+      if (admission) void navigate(friendRoomPath(admission))
+      else if (accepted) setFeedback(text.requestAccepted[request.kind])
       viewButton.current?.focus()
     } catch {
       setRequestFailed(true)
     } finally {
       setResponding(false)
+    }
+  }
+
+  const listStatus = friends.loadState === 'loading'
+    ? <p className="px-2 py-2 text-sm text-muted" role="status">{common.loading}</p>
+    : friends.loadState === 'failed'
+      ? <div className="px-2 py-2 text-sm text-danger-red" role="status">{text.listFailed}{' '}
+        <button type="button" className="underline" onClick={() => void friends.refreshFriends()}>{common.retry}</button>
+      </div>
+      : null
+
+  async function changeVisibility(hidden: boolean) {
+    setChangingVisibility(true)
+    setVisibilityFailed(false)
+    try {
+      await friends.setHidden(hidden)
+    } catch {
+      setVisibilityFailed(true)
+    } finally {
+      setChangingVisibility(false)
     }
   }
 
@@ -143,9 +186,9 @@ export function FriendsPanel({ id, friends, language, currentRoom, initialFriend
         <div className="flex min-h-0 flex-1 flex-col" data-friends-slide={returning ? 'back' : undefined}>
           <div className="shrink-0 border-b border-line px-3 py-2.5">
             <div className="flex items-center justify-between gap-2">
-              <div>
+              <div className="flex min-w-0 items-center gap-2">
+                <GameRoomDockPinButton language={language} pin={{ pinned: friends.pinned, togglePin: onTogglePin }} compact />
                 <h2 id={`${id}-title`} className="font-semibold">{showingRequests ? text.requests : text.friends}</h2>
-                <p className="text-xs text-muted">{text.includesSamples}</p>
               </div>
               <div className="flex gap-2">
                 {!showingRequests && (
@@ -165,7 +208,6 @@ export function FriendsPanel({ id, friends, language, currentRoom, initialFriend
                     setReturning(false)
                     setFeedback('')
                     setRequestFailed(false)
-                    if (!showingRequests) friends.markRequestsSeen()
                     setView(showingRequests ? 'friends' : 'requests')
                   }}
                 >
@@ -193,7 +235,7 @@ export function FriendsPanel({ id, friends, language, currentRoom, initialFriend
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-canvas px-3 py-2.5">
               {feedback && <p className="pb-2 text-sm text-positive" role="status">{feedback}</p>}
               {requestFailed && <p className="pb-2 text-sm text-danger-red" role="alert">{text.requestFailed}</p>}
-              {!friends.requests.length && <p className="py-2 text-sm text-muted">{text.noRequests}</p>}
+              {listStatus ?? (!friends.requests.length && <p className="py-2 text-sm text-muted">{text.noRequests}</p>)}
               <ul role="list" className="grid list-none gap-2">
                 {friends.requests.map((request) => (
                   <li key={request.id} className="rounded-lg border border-line bg-paper p-3">
@@ -202,13 +244,17 @@ export function FriendsPanel({ id, friends, language, currentRoom, initialFriend
                       <div className="min-w-0">
                         <p className="text-sm font-medium">{request.kind === 'friend'
                           ? text.friendRequestTitle(request.sender.displayName)
-                          : text.roomRequestTitle(request.sender.displayName, gameTitle(request.gameId, language))}</p>
+                          : request.kind === 'join' && request.state === 'pending'
+                            ? text.joinRequestTitle(request.sender.displayName)
+                            : request.kind === 'join' && request.state === 'approved'
+                              ? text.joinApprovedTitle(request.sender.displayName, gameTitle(request.gameId, language))
+                              : text.roomRequestTitle(request.sender.displayName, gameTitle(request.gameId, language))}</p>
                         <time className="mt-0.5 block text-xs text-muted" dateTime={new Date(request.sentAt).toISOString()}>{formatDate.format(request.sentAt)}</time>
                       </div>
                     </div>
                     <div className="mt-2 flex flex-wrap gap-2">
                       <button type="button" className="primary-button" disabled={responding} onClick={() => void respond(request, true)}>
-                        {request.kind === 'room' ? text.joinRoom : text.accept}
+                        {request.kind === 'friend' || (request.kind === 'join' && request.state === 'pending') ? text.accept : text.joinRoom}
                       </button>
                       <button type="button" className="secondary-button" disabled={responding} onClick={() => void respond(request, false)}>
                         {text.decline}
@@ -221,9 +267,12 @@ export function FriendsPanel({ id, friends, language, currentRoom, initialFriend
           ) : (
             <>
               <ul role="list" className="min-h-0 flex-1 list-none overflow-y-auto overscroll-contain p-1.5">
+                {listStatus ? <li>{listStatus}</li> : !sortedFriends.length && (
+                  <li className="px-2 py-2 text-sm text-muted">{text.noFriends}</li>
+                )}
                 {sortedFriends.map((member) => {
                   const status = friendStatus(member, language)
-                  const unread = friends.unread[member.userId] ?? 0
+                  const { unread } = member
                   return (
                     <li key={member.userId}>
                       <button type="button" data-friend-id={member.userId}
@@ -247,19 +296,14 @@ export function FriendsPanel({ id, friends, language, currentRoom, initialFriend
               <div className="border-t border-line px-3 py-2">
                 <label className="flex items-center justify-between gap-2 text-sm text-muted">
                   {text.appearAs}
-                  <select value={friends.hidden ? 'offline' : 'online'} onChange={(event) => friends.setHidden(event.target.value === 'offline')}
+                  <select value={friends.hidden ? 'offline' : 'online'} disabled={changingVisibility}
+                    onChange={(event) => void changeVisibility(event.target.value === 'offline')}
                     className={selectStyle}>
                     <option value="online">{text.online}</option>
                     <option value="offline">{text.offline}</option>
                   </select>
                 </label>
-                <details className="mt-2 text-xs text-muted">
-                  <summary className="cursor-pointer">{text.previewEvents}</summary>
-                  <div className="mt-2 flex flex-wrap gap-2">
-                    <button type="button" className="secondary-button" onClick={() => friends.previewIncomingMessage(text.sampleIncoming)}>{text.receiveMessage}</button>
-                    <button type="button" className="secondary-button" disabled={!friends.canPreviewRequest} onClick={friends.previewIncomingRequest}>{text.receiveRequest}</button>
-                  </div>
-                </details>
+                {visibilityFailed && <p className="pt-1 text-xs text-danger-red" role="alert">{text.visibilityFailed}</p>}
               </div>
             </>
           )}
@@ -269,40 +313,65 @@ export function FriendsPanel({ id, friends, language, currentRoom, initialFriend
   )
 }
 
-function AddFriendForm({ id, friends, language }: { id: string; friends: FriendsPreview; language: Language }) {
+function AddFriendForm({ id, friends, language }: { id: string; friends: FriendsState; language: Language }) {
   const input = useRef<HTMLInputElement>(null)
   const text = friendsText[language]
   const common = translations[language]
-  const [status, setStatus] = useState<Awaited<ReturnType<FriendsPreview['requestByName']>>>()
+  const [name, setName] = useState('')
+  const [status, setStatus] = useState<Awaited<ReturnType<FriendsState['requestByName']>>>()
+  const [notice, setNotice] = useState<'sent' | 'missing'>()
   const [sending, setSending] = useState(false)
-  const feedback = status === 'sent' ? text.requestSent
-    : status === 'accepted' ? text.alreadyFriends
+  const feedback = status === 'accepted' ? text.alreadyFriends
     : status === 'pending' ? text.requestPending
     : status === 'self' ? text.cannotAddSelf
     : status === 'ambiguous' ? text.ambiguousName
-    : status === 'missing' ? text.nameNotFound : undefined
+    : undefined
 
   useEffect(() => { input.current?.focus() }, [])
 
+  useEffect(() => {
+    if (!notice) return
+    const timer = window.setTimeout(() => setNotice(undefined), 3_000)
+    return () => window.clearTimeout(timer)
+  }, [notice])
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const name = String(new FormData(event.currentTarget).get('displayName') ?? '').trim()
-    if (!name || sending) return
+    const requestedName = name.trim()
+    if (!requestedName || sending) return
+    setNotice(undefined)
+    setStatus(undefined)
     setSending(true)
-    setStatus(await friends.requestByName(name))
+    const result = await friends.requestByName(requestedName)
     setSending(false)
+    setStatus(result)
+    if (result === 'sent') {
+      setName('')
+      setNotice('sent')
+      input.current?.focus()
+    } else if (result === 'missing') {
+      setNotice('missing')
+      input.current?.focus()
+    }
   }
 
   return (
     <form id={id} className="mt-2" onSubmit={submit}>
       <div className="flex items-stretch gap-2">
-        <input ref={input} name="displayName" required maxLength={24} autoComplete="off" readOnly={sending}
-          aria-label={common.displayName} placeholder={common.displayName} aria-describedby={`${id}-hint`}
-          onChange={() => setStatus(undefined)} className="min-h-9 min-w-0 flex-1 rounded-lg border border-field-line bg-field px-2.5 text-sm" />
+        <input ref={input} name="displayName" required maxLength={24} autoComplete="off" readOnly={sending} value={name}
+          aria-label={common.displayName} placeholder={common.displayName} aria-invalid={status === 'missing'}
+          aria-describedby={notice === 'missing' ? `${id}-hint ${id}-notice` : `${id}-hint`}
+          onChange={(event) => {
+            setName(event.target.value)
+            setStatus(undefined)
+            if (notice === 'missing') setNotice(undefined)
+          }} className="min-h-9 min-w-0 flex-1 rounded-lg border border-field-line bg-field px-2.5 text-sm aria-invalid:border-danger-red" />
         <button type="submit" className="primary-button uppercase"
-          disabled={sending || status === 'sent' || status === 'pending' || status === 'accepted'}>{text.add}</button>
+          disabled={sending || !name.trim() || status === 'pending' || status === 'accepted'}>{text.add}</button>
       </div>
       <p id={`${id}-hint`} className="mt-1 text-xs text-muted">{text.enterDisplayName}</p>
+      {notice === 'sent' && <p className="mt-1 inline-block rounded-full bg-positive-surface px-2 py-1 text-xs font-semibold text-positive" role="status">{text.requestSent}</p>}
+      {notice === 'missing' && <p id={`${id}-notice`} className="mt-1 inline-block rounded-full bg-danger-fill px-2 py-1 text-xs font-semibold text-white" role="alert">{text.nameNotFound}</p>}
       {feedback && <p className="mt-1 text-xs text-muted" role="status">{feedback}</p>}
       {status === 'failed' && <p className="mt-1 text-xs text-danger-red" role="alert">{text.requestFailed}</p>}
     </form>
@@ -310,8 +379,8 @@ function AddFriendForm({ id, friends, language }: { id: string; friends: Friends
 }
 
 function FriendConversation({ friend, friends, language, currentRoom, titleId, onBack }: {
-  friend: PreviewFriend
-  friends: FriendsPreview
+  friend: FriendIdentity
+  friends: FriendsState
   language: Language
   currentRoom: CurrentRoom | null
   titleId: string
@@ -320,13 +389,25 @@ function FriendConversation({ friend, friends, language, currentRoom, titleId, o
   const text = friendsText[language]
   const common = translations[language]
   const location = useLocation()
+  const direct = useDirectConversation(friend.userId,
+    `${friend.lastMessageAt ?? ''}:${friends.messageUpdates[friend.userId] ?? ''}`, friends.refreshFriends)
   const [draft, setDraft] = useState('')
-  const [roomFull, setRoomFull] = useState(false)
+  const [sending, setSending] = useState(false)
+  const [sendFailed, setSendFailed] = useState(false)
+  const [roomActionError, setRoomActionError] = useState('')
+  const [roomBusy, setRoomBusy] = useState(false)
+  const [confirmingRemoval, setConfirmingRemoval] = useState(false)
+  const [removing, setRemoving] = useState(false)
+  const [removeFailed, setRemoveFailed] = useState(false)
   const log = useRef<HTMLOListElement>(null)
+  const latestMarker = useRef<HTMLLIElement>(null)
   const composer = useRef<HTMLInputElement>(null)
-  const conversation = friends.conversations[friend.userId]
-  const invited = !!currentRoom && friends.invitations.includes(`${currentRoom.path}:${friend.userId}`)
-  const joinPending = friends.joins.includes(friend.userId)
+  const removeButton = useRef<HTMLButtonElement>(null)
+  const cancelRemovalButton = useRef<HTMLButtonElement>(null)
+  const following = useRef(true)
+  const priorHeight = useRef<{ height: number; top: number }>(null)
+  const invited = friends.pendingRoomRequests.some(({ kind, friendId }) => kind === 'invite' && friendId === friend.userId)
+  const joinPending = friends.pendingRoomRequests.some(({ kind, friendId }) => kind === 'join' && friendId === friend.userId)
   const dateFormat = new Intl.DateTimeFormat(language, { month: 'short', day: 'numeric', year: 'numeric' })
   const timeFormat = new Intl.DateTimeFormat(language, { hour: 'numeric', minute: '2-digit', hour12: true })
 
@@ -335,25 +416,113 @@ function FriendConversation({ friend, friends, language, currentRoom, titleId, o
     return `${language === 'en' ? time.replace(/\s/g, '') : time} • ${dateFormat.format(sentAt)}`
   }
 
-  useEffect(() => {
+  const markVisibleRead = useEffectEvent(direct.markRead)
+  const latestSequence = direct.messages.at(-1)?.sequence
+
+  useLayoutEffect(() => {
     const list = log.current
-    if (list) list.scrollTop = list.scrollHeight
-  }, [conversation])
+    if (!list) return
+    if (priorHeight.current) {
+      list.scrollTop = priorHeight.current.top + list.scrollHeight - priorHeight.current.height
+      priorHeight.current = null
+    } else if (following.current) {
+      list.scrollTop = list.scrollHeight
+    }
+  }, [direct.messages])
+
+  useEffect(() => {
+    const marker = latestMarker.current
+    if (!marker || latestSequence === undefined) return
+    let visible = false
+    const onVisible = () => { if (visible) markVisibleRead() }
+    const observer = new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting
+      onVisible()
+    })
+    observer.observe(marker)
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      observer.disconnect()
+      document.removeEventListener('visibilitychange', onVisible)
+    }
+  }, [latestSequence])
 
   useEffect(() => {
     composer.current?.focus({ preventScroll: true })
   }, [])
 
-  function send(event: FormEvent<HTMLFormElement>) {
+  useEffect(() => {
+    if (confirmingRemoval) cancelRemovalButton.current?.focus({ preventScroll: true })
+  }, [confirmingRemoval])
+
+  async function send(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!draft.trim()) return
-    friends.sendMessage(friend.userId, draft.trim())
-    setDraft('')
-    composer.current?.focus()
+    const text = draft.trim()
+    if (!text || sending || removing || !direct.ready) return
+    setSending(true)
+    setSendFailed(false)
+    try {
+      following.current = true
+      await direct.send(text)
+      void new Audio(sentSound).play().catch(() => {})
+      void friends.refreshFriends()
+      setDraft('')
+    } catch {
+      setSendFailed(true)
+    } finally {
+      setSending(false)
+      composer.current?.focus()
+    }
+  }
+
+  async function roomAction(kind: 'invite' | 'join') {
+    setRoomActionError('')
+    setRoomBusy(true)
+    try {
+      await friends.requestRoom(friend.userId, kind)
+    } catch (error) {
+      setRoomActionError(error instanceof Error && error.message === 'ROOM_FULL' ? text.roomFull : text.roomActionFailed)
+    } finally {
+      setRoomBusy(false)
+    }
+  }
+
+  async function remove() {
+    if (!confirmingRemoval || removing || sending || roomBusy) return
+    setRemoving(true)
+    setRemoveFailed(false)
+    try {
+      await friends.removeFriendship(friend.userId)
+      onBack()
+    } catch {
+      setRemoveFailed(true)
+      setRemoving(false)
+    }
+  }
+
+  function cancelRemoval() {
+    if (removing) return
+    setConfirmingRemoval(false)
+    setRemoveFailed(false)
+    requestAnimationFrame(() => removeButton.current?.focus({ preventScroll: true }))
+  }
+
+  async function loadOlder() {
+    if (!log.current || direct.loadingOlder) return
+    following.current = false
+    priorHeight.current = { height: log.current.scrollHeight, top: log.current.scrollTop }
+    await direct.loadOlder()
+    requestAnimationFrame(() => { priorHeight.current = null })
   }
 
   return (
-    <div className="flex min-h-0 flex-1 touch-pan-y touch-pinch-zoom flex-col" data-friends-slide="next">
+    <div className="flex min-h-0 flex-1 touch-pan-y touch-pinch-zoom flex-col" data-friends-slide="next"
+      onKeyDown={(event) => {
+        if (confirmingRemoval && event.key === 'Escape') {
+          event.stopPropagation()
+          cancelRemoval()
+        }
+      }}>
       <header className="flex shrink-0 items-center gap-2 border-b border-line px-3 py-2.5">
         <button type="button" className={iconButton} aria-label={text.backToFriends}
           title={text.backToFriends} onClick={onBack}><ChevronLeft size={18} aria-hidden="true" /></button>
@@ -374,37 +543,74 @@ function FriendConversation({ friend, friends, language, currentRoom, titleId, o
         </Link>
       </header>
       <div className="flex shrink-0 flex-wrap gap-2 px-3 pt-2.5">
-        <button type="button" className="secondary-button" disabled={!currentRoom || invited}
+        <button type="button" className="secondary-button" disabled={!currentRoom || invited || roomBusy || removing}
           title={!currentRoom ? text.inviteNeedsRoom : undefined}
-          onClick={() => { if (currentRoom) friends.invite(friend.userId, currentRoom.path) }}>
+          onClick={() => void roomAction('invite')}>
           {invited ? text.inviteSent : text.invite}
         </button>
         {friend.roomJoin && (
-          <button type="button" className="secondary-button" disabled={joinPending} onClick={() => {
-            setRoomFull(friend.roomJoin === 'full')
-            friends.requestJoin(friend)
-          }}>{joinPending ? text.requestPending : text.join}</button>
+          <button type="button" className="secondary-button" disabled={joinPending || roomBusy || removing} onClick={() => void roomAction('join')}>
+            {joinPending ? text.requestPending : text.join}
+          </button>
         )}
+        <div className="ml-auto flex items-center gap-1">
+          {confirmingRemoval ? (
+            <>
+              <button type="button" className={removeIconButton} aria-label={text.confirmRemoveFriend}
+                title={text.confirmRemoveFriend} aria-disabled={removing || sending || roomBusy} onClick={() => void remove()}>
+                <Check size={18} aria-hidden="true" />
+              </button>
+              <button ref={cancelRemovalButton} type="button" className={iconButton} aria-label={common.cancel}
+                title={common.cancel} disabled={removing} onClick={cancelRemoval}>
+                <X size={18} aria-hidden="true" />
+              </button>
+            </>
+          ) : (
+            <button ref={removeButton} type="button" className={removeIconButton} aria-label={text.removeFriend}
+              title={text.removeFriend} disabled={sending || roomBusy} onClick={() => setConfirmingRemoval(true)}>
+              <UserRoundX size={18} aria-hidden="true" />
+            </button>
+          )}
+        </div>
       </div>
-      {roomFull && <p className="px-3 pt-2 text-sm text-danger-red" role="alert">{text.roomFull}</p>}
+      {removeFailed && <p className="px-3 pt-2 text-sm text-danger-red" role="alert">{text.removeFriendFailed}</p>}
+      {roomActionError && <p className="px-3 pt-2 text-sm text-danger-red" role="alert">{roomActionError}</p>}
       {joinPending && <p className="px-3 pt-2 text-sm text-muted" role="status">{text.joinPending}</p>}
       <ol ref={log} role="log" aria-label={text.directMessage(friend.displayName)} tabIndex={0}
+        onScroll={(event) => {
+          const list = event.currentTarget
+          following.current = list.scrollHeight - list.scrollTop - list.clientHeight < 24
+        }}
         className="mt-2.5 flex min-h-0 flex-1 list-none touch-pan-y touch-pinch-zoom flex-col gap-2 overflow-y-auto overscroll-contain border-y border-line bg-canvas px-3 py-2.5">
-        {!conversation?.length && <li className="text-sm text-muted">{text.emptyConversation}</li>}
-        {conversation?.map((message) => (
-          <li key={message.id} className={`max-w-[90%] rounded-lg border px-2.5 py-1.5 ${message.mine ? 'self-end border-positive-line bg-positive-surface' : 'self-start border-line bg-paper'}`}>
-            <p className="wrap-anywhere text-sm whitespace-pre-wrap">{typeof message.text === 'string' ? message.text : message.text[language]}</p>
+        {direct.hasOlder && (
+          <li className="self-center"><button type="button" className="secondary-button" disabled={direct.loadingOlder}
+            onClick={() => void loadOlder()}>{text.olderMessages}</button></li>
+        )}
+        {direct.loadFailed && (
+          <li className="text-sm text-danger-red" role="status">
+            {text.messagesFailed}{' '}
+            <button type="button" className="underline" onClick={direct.retry}>{common.retry}</button>
+          </li>
+        )}
+        {!direct.ready && !direct.loadFailed && <li className="text-sm text-muted" role="status">{common.loading}</li>}
+        {direct.ready && !direct.messages.length && <li className="text-sm text-muted">{text.emptyConversation}</li>}
+        {direct.messages.map((message) => (
+          <li key={message.id} className={`max-w-[90%] rounded-lg border px-2.5 py-1.5 ${message.senderId === friends.accountId ? 'self-end border-positive-line bg-positive-surface' : 'self-start border-line bg-paper'}`}>
+            <p className="wrap-anywhere text-sm whitespace-pre-wrap">{message.text}</p>
             <time className="mt-0.5 block text-xs text-muted" dateTime={new Date(message.sentAt).toISOString()}>{messageTime(message.sentAt)}</time>
           </li>
         ))}
+        {latestSequence !== undefined && <li ref={latestMarker} aria-hidden="true" className="-mt-2 h-px shrink-0" />}
       </ol>
+      {sendFailed && <p className="px-2.5 pt-1 text-xs text-danger-red" role="alert">{translateRoom(language, 'chatSendFailed')}</p>}
       <form className="flex shrink-0 items-stretch gap-2 p-2.5" onSubmit={send}>
         <input ref={composer} name="friend-message" aria-label={translateRoom(language, 'chatMessage')}
-          placeholder={translateRoom(language, 'chatMessage')} value={draft} maxLength={500}
+          placeholder={translateRoom(language, 'chatMessage')} value={draft} maxLength={500} readOnly={sending}
           onChange={(event) => setDraft(event.target.value)} className="min-h-10 min-w-0 flex-1 rounded-lg border border-field-line bg-field px-2.5" />
-        <button type="submit" className="primary-button" disabled={!draft.trim()}>{translateRoom(language, 'chatSend')}</button>
+        <button type="submit" className="primary-button" disabled={!draft.trim() || sending || removing || !direct.ready}>
+          {translateRoom(language, 'chatSend')}
+        </button>
       </form>
-      {!friend.userId.startsWith('sample:') && <p className="px-2.5 pb-2 text-xs text-muted">{text.localChat}</p>}
     </div>
   )
 }

@@ -2,14 +2,12 @@ import { lazy, Suspense, useEffect, useState } from 'react'
 import { ArrowLeft, ChevronDown, Dices } from 'lucide-react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
 import type { CodenamesStanding, MatchDetail, MatchHistoryResult, MatchRow, ValeStanding } from '../../../shared/match-history'
-import type { RoomMemberIdentity } from '../../../shared/room-member'
 import { CODENAMES_GAME_ID } from '../../../shared/codenames-room.mjs'
 import type { SplendorStanding } from '../../../shared/splendor-match'
 import { SPLENDOR_MAX_SCORES, type SplendorMaxScore } from '../../../shared/splendor-room.mjs'
 import { getMatchDetail, listMatchHistory } from '../api/matchHistoryApi'
 import { MatchHistoryOverview } from '../components/MatchHistoryOverview'
 import { MemberAvatar } from '../components/MemberAvatar'
-import { useFriendsPreview } from '../components/friends/friendsPreviewContext'
 import { games } from '../data/games'
 import { codenamesMatchOutcome } from '../games/codenames/i18n'
 import { splendorRoomText } from '../games/splendor/i18n'
@@ -17,7 +15,6 @@ import { SPLENDOR_GAME_ID } from '../games/splendor/playContext'
 import { ValeLanguageContext } from '../games/vale-of-eternity/i18n'
 import { VALE_GAME_ID } from '../games/vale-of-eternity/playContext'
 import { formatMatchOutcome } from '../i18n/formatMatchOutcome'
-import { friendsText } from '../i18n/friendsText'
 import { translations, type Language } from '../i18n/translations'
 
 const ValeStandings = lazy(() => import('../games/vale-of-eternity/components/ValeStandings')
@@ -134,12 +131,11 @@ function HistoryRow({ match, playerId, language }: { match: MatchRow; playerId?:
   )
 }
 
-function HistoryResults({ game, playerId, language, maxScore, samplePlayer }: {
+function HistoryResults({ game, playerId, language, maxScore }: {
   game: string
   playerId?: string
   language: Language
   maxScore?: SplendorMaxScore
-  samplePlayer?: RoomMemberIdentity
 }) {
   const messages = translations[language]
   const [history, setHistory] = useState<MatchHistoryResult>()
@@ -147,7 +143,6 @@ function HistoryResults({ game, playerId, language, maxScore, samplePlayer }: {
   const [failed, setFailed] = useState(false)
 
   useEffect(() => {
-    if (samplePlayer) return
     const controller = new AbortController()
     void listMatchHistory(game, controller.signal, playerId, maxScore).then((result) => {
       if (!controller.signal.aborted) setHistory(result)
@@ -155,7 +150,7 @@ function HistoryResults({ game, playerId, language, maxScore, samplePlayer }: {
       if (!controller.signal.aborted) setFailed(true)
     })
     return () => controller.abort()
-  }, [game, playerId, maxScore, attempt, samplePlayer])
+  }, [game, playerId, maxScore, attempt])
 
   if (failed) {
     return <HistoryError message={messages.historyLoadError} retryLabel={messages.retry} onRetry={() => {
@@ -163,26 +158,22 @@ function HistoryResults({ game, playerId, language, maxScore, samplePlayer }: {
       setAttempt((current) => current + 1)
     }} />
   }
-  const result = samplePlayer ? { matches: [], player: samplePlayer } : history
-  if (!result) return <p className="m-0 text-sm text-muted" role="status">{messages.historyLoading}</p>
+  if (!history) return <p className="m-0 text-sm text-muted" role="status">{messages.historyLoading}</p>
   const emptyMessage = playerId
     ? game ? messages.playerHistoryFilteredEmpty : messages.playerHistoryEmpty
     : game ? messages.historyFilteredEmpty : messages.historyEmpty
   return (
     <div className="flex flex-col gap-4">
-      {result.player && (
+      {history.player && (
         <div className="flex items-center gap-3">
-          <MemberAvatar avatarId={result.player.avatarId} size={40} />
-          <div>
-            <h2 className="m-0 wrap-anywhere text-lg font-semibold">{result.player.displayName}</h2>
-            {samplePlayer && <p className="m-0 text-xs text-muted">{friendsText[language].preview}</p>}
-          </div>
+          <MemberAvatar avatarId={history.player.avatarId} size={40} />
+          <h2 className="m-0 wrap-anywhere text-lg font-semibold">{history.player.displayName}</h2>
         </div>
       )}
-      {'stats' in result && <MatchHistoryOverview stats={result.stats} game={game} language={language} />}
-      {result.matches.length
+      {history.stats && <MatchHistoryOverview stats={history.stats} game={game} language={language} />}
+      {history.matches.length
         ? <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
-          {result.matches.map((match) => <li key={match.id}><HistoryRow match={match} playerId={playerId} language={language} /></li>)}
+          {history.matches.map((match) => <li key={match.id}><HistoryRow match={match} playerId={playerId} language={language} /></li>)}
         </ul>
         : <p className="m-0 rounded-xl border border-line bg-paper p-6 text-center text-muted">
           {emptyMessage}
@@ -197,10 +188,8 @@ export default function MatchHistory({ language, roomPath }: { language: Languag
   const { state } = useLocation()
   const returnToPrevious = state?.returnToPrevious === true && (!roomPath || state.roomPath === roomPath)
   const messages = translations[language]
-  const friends = useFriendsPreview()
   const game = games.find(({ id }) => id === params.get('game'))?.id ?? ''
   const playerId = params.get('player') ?? undefined
-  const samplePlayer = playerId?.startsWith('sample:') ? friends?.friends.find(({ userId }) => userId === playerId) : undefined
   const maxScore = game === SPLENDOR_GAME_ID
     ? SPLENDOR_MAX_SCORES.find((score) => String(score) === params.get('maxScore')) : undefined
 
@@ -264,8 +253,7 @@ export default function MatchHistory({ language, roomPath }: { language: Languag
           )}
         </div>
       </div>
-      <HistoryResults key={`${playerId ?? ''}/${game}/${maxScore ?? ''}`}
-        game={game} playerId={playerId} language={language} maxScore={maxScore} samplePlayer={samplePlayer} />
+      <HistoryResults key={`${playerId ?? ''}/${game}/${maxScore ?? ''}`} game={game} playerId={playerId} language={language} maxScore={maxScore} />
     </section>
   )
 }

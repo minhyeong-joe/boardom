@@ -9,6 +9,7 @@ import { authRouter } from './routes/authRoutes.js'
 import { roomPreviewRouter } from './routes/roomPreviewRoutes.js'
 import { attachGameSockets, removeGameAccount, updateGameAvatar } from './realtime/index.js'
 import { createSocketAccess } from './realtime/socket-access.js'
+import { registerFriendsSockets } from './realtime/friends.js'
 
 loadEnv({ path: fileURLToPath(new URL('.env', import.meta.url)), quiet: true })
 
@@ -47,6 +48,7 @@ try {
   await initializeUserDatabase()
   const server = createServer(app)
   const io = attachGameSockets(server, { uiOrigin, resolveIdentity: socketAccess.resolveIdentity, saveMatch: saveCompletedMatch })
+  app.locals.friendsRealtime = registerFriendsSockets(io.of('/friends'), socketAccess.resolveIdentity)
   app.locals.removeGameAccount = (userId) => removeGameAccount(io, userId, saveCompletedMatch)
   app.locals.updateGameAvatar = (userId, avatarId) => updateGameAvatar(io, userId, avatarId)
   server.listen(port, () => {

@@ -12,18 +12,12 @@ import { registerSocketHandlers } from '../games/vale-of-eternity/socket/index.j
 import { getGame, updateGamePlayerSocketId } from '../games/vale-of-eternity/socket/store/game.js'
 import { valeRooms } from '../games/vale-of-eternity/socket/store/rooms.js'
 import { acquireRoomMembership } from './room-membership.js'
+import { findRoom } from './room-directory.js'
 import { RoomEvents } from './rooms/events.js'
 import { roomMembers } from './rooms/store.js'
 
-const roomStores = new Map([
-  [VALE_GAME_ID, valeRooms],
-  [SPLENDOR_GAME_ID, splendorRooms],
-  [CODENAMES_GAME_ID, codenamesRooms],
-  [SECRET_HITLER_GAME_ID, secretHitlerRooms],
-])
-
 export function getInviteRoomName(gameId, roomId) {
-  return roomStores.get(gameId)?.getRoom(roomId)?.name
+  return findRoom(gameId, roomId)?.name
 }
 
 export function attachGameSockets(httpServer, { uiOrigin, resolveIdentity, acquireMembership = acquireRoomMembership, saveMatch } = {}) {

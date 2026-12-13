@@ -26,6 +26,8 @@ import { RECONNECT_GRACE_MS } from '../games/vale-of-eternity/socket/store/sessi
 import { beginTransaction, getTransaction } from '../games/vale-of-eternity/socket/store/transactions.js'
 import AuthSession from '../models/AuthSession.js'
 import CompletedMatch from '../models/CompletedMatch.js'
+import DirectMessage from '../models/DirectMessage.js'
+import FriendRoomRequest from '../models/FriendRoomRequest.js'
 import Friendship from '../models/Friendship.js'
 import User from '../models/User.js'
 import { authRouter } from '../routes/authRoutes.js'
@@ -33,9 +35,10 @@ import { roomPreviewRouter } from '../routes/roomPreviewRoutes.js'
 import { attachGameSockets, removeGameAccount, updateGameAvatar } from './index.js'
 import { acquireRoomMembership, outsideRoomFilter } from './room-membership.js'
 import { findRoomPeer } from './room-profile.js'
+import { friendPresence, registerFriendsSockets } from './friends.js'
 import { createSocketAccess } from './socket-access.js'
 
-async function startServer(t, { socketAccess, acquireMembership = null, ...options }) {
+async function startServer(t, { socketAccess, acquireMembership = null, enableFriends = false, friendsRealtime, ...options }) {
   const app = express()
   app.get('/', (_request, response) => response.send('Boardom'))
   app.locals.authOrigin = options.uiOrigin
@@ -49,6 +52,7 @@ async function startServer(t, { socketAccess, acquireMembership = null, ...optio
     ...options,
   })
   app.locals.removeGameAccount = (userId) => removeGameAccount(io, userId)
+  app.locals.friendsRealtime = enableFriends ? registerFriendsSockets(io.of('/friends'), options.resolveIdentity) : friendsRealtime
   app.locals.updateGameAvatar = (userId, avatarId) => updateGameAvatar(io, userId, avatarId)
   const clients = []
   t.after(async () => {
@@ -61,6 +65,7 @@ async function startServer(t, { socketAccess, acquireMembership = null, ...optio
   const origin = `http://127.0.0.1:${httpServer.address().port}`
   return {
     origin,
+    friendsRealtime: app.locals.friendsRealtime,
     newClient(namespace, options) {
       const socket = connectSocket(`${origin}${namespace}`, {
         autoConnect: false, reconnection: false, timeout: 1_500, ...options,
@@ -2088,8 +2093,8 @@ test('room peers and accepted friends can view match history while pending frien
         },
       }
     }
-    assert.deepEqual(projection, { displayName: 1, avatarId: 1 })
-    return { lean: async () => [viewer, target].filter(({ id }) => filter._id.$in.some((peer) => peer.equals(id)))
+    assert.deepEqual(projection, { displayName: 1, avatarId: 1, appearOffline: 1 })
+    return { lean: async () => [viewer, target].filter(({ id }) => filter._id.$in.some((peer) => String(peer) === id))
       .map(({ id, displayName, avatarId }) => ({ _id: new mongoose.Types.ObjectId(id), displayName, avatarId })) }
   })
   t.mock.method(User, 'updateMany', async (_filter, update, { session }) => {
@@ -2097,8 +2102,10 @@ test('room peers and accepted friends can view match history while pending frien
     assert.deepEqual(update, { $inc: { friendshipRevision: 1 } })
     return { matchedCount: 2 }
   })
-  t.mock.method(Friendship, 'findOne', ({ pairKey: key }) => ({
-    session: () => ({ lean: async () => key === pairKey ? relationship : null }),
+  t.mock.method(Friendship, 'findOne', ({ pairKey: key, accepted }) => ({
+    select() { return this },
+    session() { return this },
+    lean: async () => key === pairKey && (accepted === undefined || accepted === relationship?.accepted) ? relationship : null,
   }))
   t.mock.method(Friendship, 'create', async ([data], { session }) => {
     assert.ok(session)
@@ -2107,22 +2114,45 @@ test('room peers and accepted friends can view match history while pending frien
       ...data, _id: requestId, members: data.members.map((id) => new mongoose.Types.ObjectId(id)),
       createdAt: new Date(), requesterId: new mongoose.Types.ObjectId(data.requesterId), accepted: false,
     }
+    return [relationship]
   })
   t.mock.method(Friendship, 'find', ({ members }) => ({
-    sort: () => ({ lean: async () => relationship?.members.some((id) => id.equals(members)) ? [relationship] : [] }),
+    sort: () => ({ lean: async () => !relationship?.removedAt && relationship?.members.some((id) => id.equals(members)) ? [relationship] : [] }),
   }))
-  t.mock.method(Friendship, 'updateOne', async (filter, { $set }) => {
-    assert.equal(filter._id.toString(), requestId.toString())
-    if (!relationship || String(filter.members) !== target.id) return { matchedCount: 0 }
-    assert.equal(filter.requesterId.$ne, target.id)
-    assert.equal(filter.accepted, false)
+  function matchesRequest(filter) {
+    if (!filter.$or || relationship.removedAt || String(filter.members) === String(relationship.requesterId)) return false
+    if (relationship.requestId) return filter.$or[0].requestId.$in.some((id) => id.equals(relationship.requestId))
+    return filter.$or[1]._id.$in.some((id) => id.equals(relationship._id))
+  }
+  t.mock.method(Friendship, 'findOneAndUpdate', (filter, { $set, $currentDate }, options) => ({ lean: async () => {
+    if (!relationship || filter.accepted !== relationship.accepted) return null
+    if (filter.pairKey) {
+      assert.ok(options.session)
+      if (filter.pairKey !== pairKey) return null
+    } else if (!matchesRequest(filter) || String(filter.members) !== target.id) return null
     Object.assign(relationship, $set)
-    return { matchedCount: 1 }
+    if ($currentDate?.removedAt) relationship.removedAt = new Date()
+    return relationship
+  } }))
+  t.mock.method(Friendship, 'updateOne', async ({ _id }, { $set, $unset }, { session }) => {
+    assert.ok(session)
+    assert.ok(_id.equals(requestId))
+    Object.assign(relationship, $set, { requesterId: new mongoose.Types.ObjectId($set.requesterId) })
+    for (const key of Object.keys($unset)) delete relationship[key]
+  })
+  t.mock.method(FriendRoomRequest, 'find', () => ({ sort: () => ({ lean: async () => [] }) }))
+  const removeGrants = t.mock.method(FriendRoomRequest, 'deleteMany', async ({ friendshipId }, { session }) => {
+    assert.ok(session)
+    assert.ok(friendshipId.equals(requestId))
   })
   t.mock.method(Friendship, 'exists', async (filter) => {
     if (!relationship?.accepted || filter.accepted !== true) return null
-    return filter.pairKey === pairKey ? { _id: requestId } : null
+    return filter.pairKey === pairKey || filter._id?.equals(requestId) || matchesRequest(filter) ? { _id: requestId } : null
   })
+  const savedMessage = { _id: new mongoose.Types.ObjectId(), text: 'Earlier message', senderId: target.id, sequence: 1, sentAt: new Date() }
+  t.mock.method(DirectMessage, 'find', ({ friendshipId }) => ({
+    sort: () => ({ limit: () => ({ lean: async () => friendshipId.equals(requestId) ? [savedMessage] : [] }) }),
+  }))
 
   const matchId = randomUUID()
   const gameId = VALE_GAME_ID
@@ -2144,7 +2174,12 @@ test('room peers and accepted friends can view match history while pending frien
       ? { gameId, resultVersion: 1, players: [standing] } : null,
   }))
 
+  const updates = []
   const { origin, newClient } = await startServer(t, {
+    friendsRealtime: {
+      online: () => false,
+      notify: (ids, event = { kind: 'list' }) => updates.push({ ids: ids.map(String), event }),
+    },
     resolveIdentity: (socket) => identities.get(socket.handshake.auth.userId),
   })
   const namespace = `/${gameId}`
@@ -2195,15 +2230,245 @@ test('room peers and accepted friends can view match history while pending frien
   assert.equal((await post(acceptPath, viewerAccount, { accepted: true })).status, 404)
   assert.equal((await post(acceptPath, outsiderAccount, { accepted: true })).status, 404)
   assert.equal((await post(acceptPath, targetAccount, { accepted: true })).status, 204)
-  assert.deepEqual(await (await get('friends', viewerAccount)).json(), { friends: [identity], incoming: [], outgoing: [] })
+  assert.deepEqual(await (await get('friends', viewerAccount)).json(), {
+    friends: [{ ...identity, status: 'offline', unread: 0 }],
+    incoming: [], outgoing: [], roomRequests: [], pendingRoomRequests: [], appearOffline: false,
+  })
   assert.deepEqual((await (await get(listPath, viewerAccount)).json()).player, identity)
   assert.equal((await get(detailPath, viewerAccount)).status, 200)
   assert.equal((await get(detailPath, outsiderAccount)).status, 404)
   assert.equal((await get(profilePath, viewerAccount)).status, 404)
-  relationship = null
+  updates.length = 0
+  assert.equal((await post(`friends/${target.id}/remove`, outsiderAccount, {})).status, 204)
+  assert.equal((await get(listPath, viewerAccount)).status, 200)
+  assert.equal((await post(`friends/${viewer.id}/remove`, targetAccount, {})).status, 204)
+  assert.equal((await post(`friends/${viewer.id}/remove`, targetAccount, {})).status, 204)
+  assert.deepEqual(updates, [{ ids: [viewer.id, target.id], event: { kind: 'list' } }])
+  assert.equal(removeGrants.mock.callCount(), 1)
+  for (const account of [viewerAccount, targetAccount]) {
+    const snapshot = await (await get('friends', account)).json()
+    assert.deepEqual(snapshot.friends, [])
+    assert.deepEqual(snapshot.incoming, [])
+    assert.deepEqual(snapshot.outgoing, [])
+  }
   assert.equal((await get(listPath, viewerAccount)).status, 404)
   assert.equal((await get(detailPath, viewerAccount)).status, 404)
+  const dmPath = `friends/${target.id}/messages`
+  assert.equal((await get(dmPath, viewerAccount)).status, 404)
+  assert.deepEqual(await (await post('friends/requests', viewerAccount, { displayName: 'tArGeT' })).json(), { status: 'sent' })
+  const newId = (await (await get('friends', targetAccount)).json()).incoming[0].id
+  assert.notEqual(newId, requestId.toString())
+  assert.equal((await post(acceptPath, targetAccount, { accepted: true })).status, 404)
+  assert.equal((await post(`friends/requests/${newId}`, targetAccount, { accepted: true })).status, 204)
+  assert.equal((await (await get(dmPath, viewerAccount)).json()).messages[0].text, savedMessage.text)
   assert.ok((await request(viewerSocket, RoomEvents.LEAVE, { roomId: roomDetail.id })).ok)
+})
+
+test('friend DMs persist ordered history, deduplicate retries, and keep unread positions scoped to the reader', async (t) => {
+  const createSession = testAccounts(t)
+  const sender = new mongoose.Types.ObjectId()
+  const recipient = new mongoose.Types.ObjectId()
+  const outsider = new mongoose.Types.ObjectId()
+  const senderSession = createSession({ id: String(sender) })
+  const recipientSession = createSession({ id: String(recipient) })
+  const outsiderSession = createSession({ id: String(outsider) })
+  const pair = { _id: new mongoose.Types.ObjectId(), messageSequence: 0, unread: {}, readThrough: {} }
+  const pairKey = [sender, recipient].map(String).sort().join(':')
+  const messages = []
+  const accepted = (filter) => filter.accepted && filter.pairKey === pairKey
+  t.mock.method(Friendship, 'findOne', (filter) => ({
+    session() { return this },
+    select() { return this },
+    lean: async () => accepted(filter) ? pair : null,
+  }))
+  t.mock.method(Friendship, 'exists', async ({ _id, accepted }) => accepted && pair._id.equals(_id))
+  t.mock.method(Friendship, 'findOneAndUpdate', (filter, update, { session }) => ({
+    lean: async () => {
+      assert.ok(session)
+      assert.deepEqual(filter, { _id: pair._id, accepted: true })
+      const { messageSequence, ...increment } = update.$inc
+      pair.messageSequence += messageSequence
+      const [key] = Object.keys(increment)
+      const id = key.split('.')[1]
+      pair.unread[id] = (pair.unread[id] ?? 0) + increment[key]
+      pair.lastMessageAt = new Date()
+      return pair
+    },
+  }))
+  t.mock.method(Friendship, 'updateOne', async (filter, { $max, $set }, { session }) => {
+    assert.ok(session)
+    assert.ok(pair._id.equals(filter._id))
+    for (const [key, value] of Object.entries({ ...$max, ...$set })) {
+      const [field, id] = key.split('.')
+      pair[field][id] = value
+    }
+  })
+  t.mock.method(DirectMessage, 'findOne', (filter) => ({
+    session: () => ({ lean: async () => messages.find(({ friendshipId, senderId, clientId }) =>
+      friendshipId.equals(filter.friendshipId) && String(senderId) === String(filter.senderId) && clientId === filter.clientId) }),
+  }))
+  t.mock.method(DirectMessage, 'create', async ([data], { session }) => {
+    assert.ok(session)
+    const message = { ...data, _id: new mongoose.Types.ObjectId() }
+    messages.push(message)
+    return [message]
+  })
+  t.mock.method(DirectMessage, 'find', (filter) => ({
+    sort: () => ({ limit: (limit) => ({ lean: async () => messages.filter((message) =>
+      message.friendshipId.equals(filter.friendshipId) && message.sequence < (filter.sequence?.$lt ?? Infinity))
+      .toReversed().slice(0, limit) }) }),
+  }))
+  t.mock.method(DirectMessage, 'countDocuments', (filter) => ({
+    session: async () => messages.filter(({ recipientId, sequence }) =>
+      recipientId.equals(filter.recipientId) && sequence > filter.sequence.$gt).length,
+  }))
+  const { origin } = await startServer(t, {})
+  const get = (account, friendId, query = '') => fetch(`${origin}/api/auth/friends/${friendId}/messages${query}`, {
+    headers: { Cookie: account.cookie },
+  })
+  const post = (account, friendId, data, read = '') => postAuth(origin, `friends/${friendId}/messages${read}`, account.cookie, {
+    headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data),
+  })
+  const input = { text: 'Hello', clientId: 'send-1' }
+  assert.equal((await post(outsiderSession, recipient, input)).status, 404)
+  assert.equal((await get(outsiderSession, recipient)).status, 404)
+  const first = await (await post(senderSession, recipient, input)).json()
+  assert.deepEqual(await (await post(senderSession, recipient, input)).json(), first)
+  assert.equal((await post(senderSession, recipient, { ...input, text: 'Edited' })).status, 409)
+  assert.equal(messages.length, 1)
+  const second = await (await post(senderSession, recipient, { text: 'Again', clientId: 'send-2' })).json()
+  assert.deepEqual((await (await get(recipientSession, sender)).json()).messages, [first, second])
+  assert.deepEqual((await (await get(recipientSession, sender, '?before=2')).json()).messages, [first])
+  assert.equal((await get(recipientSession, sender, '?before=0')).status, 400)
+  assert.equal(pair.unread[String(recipient)], 2)
+  assert.equal((await post(senderSession, recipient, { through: 1 }, '/read')).status, 204)
+  assert.equal(pair.unread[String(recipient)], 2)
+  assert.equal((await post(recipientSession, sender, { through: 1 }, '/read')).status, 204)
+  assert.equal(pair.unread[String(recipient)], 1)
+  assert.equal((await post(recipientSession, sender, { through: 2 }, '/read')).status, 204)
+  assert.equal((await post(recipientSession, sender, { through: 1 }, '/read')).status, 204)
+  assert.equal(pair.unread[String(recipient)], 0)
+  assert.equal(pair.readThrough[String(recipient)], 2)
+})
+
+test('friend room approvals bind private admission to the requested user and recheck room settings', async (t) => {
+  const createSession = testAccounts(t)
+  const [owner, guest, other] = Array.from({ length: 3 }, () => new mongoose.Types.ObjectId().toString())
+  const ownerSession = createSession({ id: owner })
+  const guestSession = createSession({ id: guest })
+  const otherSession = createSession({ id: other })
+  const pair = { _id: new mongoose.Types.ObjectId() }
+  const pairKey = [owner, guest].sort().join(':')
+  let hidden = false
+  let record
+  t.mock.method(User, 'exists', () => ({ session: async () => hidden }))
+  t.mock.method(Friendship, 'findOneAndUpdate', (filter) => ({ lean: async () => filter.pairKey === pairKey ? pair : null }))
+  t.mock.method(Friendship, 'exists', async ({ _id, accepted }) => accepted && pair._id.equals(_id))
+  t.mock.method(FriendRoomRequest, 'findOne', (filter) => ({
+    session() { return this },
+    lean: async () => {
+      if (!record) return null
+      const valid = Object.entries(filter).every(([key, value]) => key === 'expiresAt'
+        ? record.expiresAt > value.$gt : String(record[key]) === String(value))
+      return valid ? { ...record } : null
+    },
+  }))
+  t.mock.method(FriendRoomRequest, 'create', async ([data]) => {
+    record = { ...data, _id: new mongoose.Types.ObjectId(), joinerId: new mongoose.Types.ObjectId(data.joinerId), state: 'pending' }
+    return [record]
+  })
+  t.mock.method(FriendRoomRequest, 'updateOne', async (_filter, { $set }) => {
+    Object.assign(record, $set)
+    return { modifiedCount: 1 }
+  })
+  t.mock.method(FriendRoomRequest, 'deleteOne', async () => { record = null })
+  const { origin, newClient } = await startServer(t, {
+    resolveIdentity: (socket) => ({ userId: socket.handshake.auth.ticket, displayName: 'Player' }),
+  })
+  const open = (ticket) => connect(newClient(`/${VALE_GAME_ID}`, { auth: { ticket } }))
+  const [host, joiner, outsider] = await Promise.all([owner, guest, other].map(open))
+  const settings = { isPrivate: true, password: 'Room password', allowSpectators: true, maxPlayers: 2 }
+  const { roomDetail } = await request(host, RoomEvents.CREATE, { name: 'Private room', ...settings })
+  const roomId = roomDetail.id
+  const joinBody = { kind: 'join', friendId: owner }
+  const post = (account, suffix, data) => postAuth(origin, `friends/room-requests${suffix}`, account.cookie, {
+    headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data),
+  })
+  assert.equal((await request(joiner, RoomEvents.JOIN, { roomId })).code, 'WRONG_PASSWORD')
+  assert.deepEqual(friendPresence({ _id: owner }, null), { status: 'waiting', gameId: VALE_GAME_ID, roomJoin: 'available' })
+  assert.deepEqual(friendPresence({ _id: owner, appearOffline: true }, null), { status: 'offline' })
+  hidden = true
+  assert.equal((await post(guestSession, '', joinBody)).status, 404)
+  hidden = false
+  assert.equal((await post(otherSession, '', joinBody)).status, 404)
+  const pending = await (await post(guestSession, '', joinBody)).json()
+  const payload = { roomId, friendAdmissionId: pending.id }
+  assert.equal(pending.state, 'pending')
+  assert.equal((await request(joiner, RoomEvents.JOIN, payload)).code, 'INVALID_INVITE')
+  assert.equal((await post(guestSession, `/${pending.id}`, { accepted: true })).status, 404)
+  assert.deepEqual(await (await post(ownerSession, `/${pending.id}`, { accepted: true })).json(), {})
+  assert.equal((await request(outsider, RoomEvents.JOIN, payload)).code, 'INVALID_INVITE')
+  const room = getRoom(roomId)
+  room.status = 'in-progress'
+  room.allowSpectators = false
+  assert.equal((await request(joiner, RoomEvents.JOIN, payload)).code, 'ROOM_FULL')
+  room.allowSpectators = true
+  const joined = await request(joiner, RoomEvents.JOIN, payload)
+  assert.ok(joined.ok)
+  assert.equal(joined.roomDetail.spectators[0].userId, guest)
+  await request(joiner, RoomEvents.LEAVE, { roomId })
+  room.status = 'waiting'
+  const invitation = await (await post(ownerSession, '', { kind: 'invite', friendId: guest })).json()
+  const { admission } = await (await post(guestSession, `/${invitation.id}`, { accepted: true })).json()
+  assert.deepEqual(admission, { id: invitation.id, gameId: VALE_GAME_ID, roomId })
+  const updated = receive(host, RoomEvents.UPDATED)
+  host.emit(RoomEvents.UPDATE, { roomId, ...settings, password: 'Changed password' })
+  await updated
+  assert.equal((await request(joiner, RoomEvents.JOIN, { roomId, friendAdmissionId: admission.id })).code, 'INVALID_INVITE')
+  await request(host, RoomEvents.LEAVE, { roomId })
+})
+
+test('friends socket presence is authenticated, shared across tabs, and only sent to accepted friends', async (t) => {
+  const [viewer, friend, outsider] = Array.from({ length: 3 }, () => new mongoose.Types.ObjectId())
+  const known = [viewer, friend, outsider].map(String)
+  const accounts = testAccounts(t)
+  const friendSession = accounts({ id: String(friend) })
+  let hidden = false
+  t.mock.method(User, 'findById', (id) => ({ lean: async () => ({ appearOffline: String(id) === String(friend) && hidden }) }))
+  t.mock.method(User, 'updateOne', async (filter, { $set }) => {
+    assert.equal(String(filter._id), String(friend))
+    hidden = $set.appearOffline
+    return { modifiedCount: 1 }
+  })
+  t.mock.method(Friendship, 'find', ({ members, accepted }) => ({
+    lean: async () => accepted && [viewer, friend].some((id) => id.equals(members))
+      ? [{ members: [viewer, friend] }] : [],
+  }))
+  const { origin, newClient, friendsRealtime } = await startServer(t, {
+    enableFriends: true,
+    resolveIdentity: ({ handshake }) => known.includes(handshake.auth.ticket)
+      ? { userId: handshake.auth.ticket, displayName: 'Account' } : null,
+  })
+  const open = (id) => connect(newClient('/friends', { auth: { ticket: String(id) } }))
+  await assert.rejects(open('unauthenticated'), { message: 'UNAUTHORIZED' })
+  const [observer, stranger] = await Promise.all([open(viewer), open(outsider)])
+  const strangerUpdates = []
+  stranger.on('friends:changed', (event) => strangerUpdates.push(event))
+  const connected = receive(observer, 'friends:changed')
+  const firstTab = await open(friend)
+  const secondTab = await open(friend)
+  assert.deepEqual(await connected, { kind: 'list' })
+  firstTab.disconnect()
+  assert.equal(friendsRealtime.online(friend), true)
+  const visibilityChanged = receive(observer, 'friends:changed')
+  const result = await postAuth(origin, 'friends/visibility', friendSession.cookie, {
+    headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ appearOffline: true }),
+  })
+  assert.equal(result.status, 204)
+  assert.deepEqual(await visibilityChanged, { kind: 'list' })
+  assert.deepEqual(friendPresence({ _id: friend, appearOffline: hidden }, friendsRealtime), { status: 'offline' })
+  assert.deepEqual(strangerUpdates, [])
+  secondTab.disconnect()
 })
 
 test('match history limits the latest results by game and applies the signed-in player’s outcomes', async (t) => {
@@ -2412,6 +2677,14 @@ test('account deletion clears Vale connections, room membership and chat while o
     assert.ok(session)
     assert.equal(filter.members, 'host')
   })
+  const deleteMessages = t.mock.method(DirectMessage, 'deleteMany', async (filter, { session }) => {
+    assert.ok(session)
+    assert.deepEqual(filter.$or, [{ senderId: 'host' }, { recipientId: 'host' }])
+  })
+  const deleteRoomRequests = t.mock.method(FriendRoomRequest, 'deleteMany', async (filter, { session }) => {
+    assert.ok(session)
+    assert.deepEqual(filter.$or, [{ requesterId: 'host' }, { targetId: 'host' }])
+  })
   const sharedMatch = { players: [{ userId: 'host', displayName: 'Host', avatarId: 'avatar_1', rank: 1 }, { userId: 'guest', rank: 2 }] }
   const singleAccountMatch = { players: [{ userId: 'host', displayName: 'Host', rank: 1 }, { rank: 2 }] }
   const otherMatch = { players: [{ userId: 'guest', rank: 1 }] }
@@ -2453,6 +2726,8 @@ test('account deletion clears Vale connections, room membership and chat while o
   })
   assert.equal(deleted.status, 204)
   assert.equal(deleteFriendships.mock.callCount(), 1)
+  assert.equal(deleteMessages.mock.callCount(), 1)
+  assert.equal(deleteRoomRequests.mock.callCount(), 1)
   assert.equal(deleteMatches.mock.callCount(), 1)
   assert.equal(anonymizeMatches.mock.callCount(), 1)
   assert.deepEqual([...matches], [sharedMatch, otherMatch])

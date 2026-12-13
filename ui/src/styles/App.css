@@ -368,28 +368,6 @@ button:disabled:not(:where(.vale-game-surface *, .room-ui *)) {
 	background: var(--surface);
 }
 
-.account-friends-item {
-	display: flex;
-	gap: 0.125rem;
-}
-
-.account-friends-item > button:first-child {
-	flex: 1;
-	min-width: 0;
-}
-
-.account-friends-item > button[aria-pressed] {
-	justify-content: center;
-	width: 2.25rem;
-	height: auto;
-	padding: 0;
-}
-
-.account-friends-item > button[aria-pressed="true"] {
-	color: var(--positive);
-	background: var(--positive-surface);
-}
-
 .account-options .account-logout {
 	color: var(--danger-red);
 }

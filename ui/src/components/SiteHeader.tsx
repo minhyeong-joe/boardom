@@ -9,9 +9,8 @@ import type { Language } from '../i18n/translations'
 import { getAvatar } from '../data/avatars'
 import { games } from '../data/games'
 import type { CurrentRoom } from '../realtime/useRoomSession'
-import { GameRoomDockPinButton } from './GameRoomDock'
 import { FriendsBadge, FriendsPanel } from './friends/FriendsPanel'
-import { useFriendsPreview } from './friends/friendsPreviewContext'
+import { useFriends } from './friends/friendsContext'
 import logo from '../assets/logo.png'
 
 type AccountProps = {
@@ -43,7 +42,7 @@ function AccountMenu({ language, displayName, avatarId, onLogout, loggingOut, lo
   currentRoom: CurrentRoom | null
 }) {
   const { pathname, state, key } = useLocation()
-  const friends = useFriendsPreview()
+  const friends = useFriends()
   const returningToFriend = friends?.historyOrigin?.locationKey === key ? friends.historyOrigin.friendId : undefined
   const [open, setOpen] = useState(!!returningToFriend && !friends?.pinned)
   const [friendsOpen, setFriendsOpen] = useState(!!returningToFriend)
@@ -100,9 +99,13 @@ function AccountMenu({ language, displayName, avatarId, onLogout, loggingOut, lo
   function togglePin() {
     cancelFriendsClose()
     friends?.setPinned(!pinned)
-    setFriendsOpen(true)
+    setFriendsOpen(open)
     openedWithMouse.current = window.matchMedia(FRIENDS_SIDE_PANEL).matches
-      && !!account.current?.querySelector('.account-friends-item:hover')
+      && !!account.current?.querySelector(`#${FRIENDS_PANEL_ID}:hover`)
+    if (pinned && !open) {
+      setAddingFriend(false)
+      trigger.current?.focus()
+    }
   }
 
   function accountLink(to: string, label: string, Icon: LucideIcon) {
@@ -198,7 +201,7 @@ function AccountMenu({ language, displayName, avatarId, onLogout, loggingOut, lo
           <ul>
             {accountLink('/profile', messages.profile, UserRound)}
             {friends && (
-              <li className="account-friends-item" onPointerEnter={openFriendsOnHover} onPointerLeave={leaveFriends}>
+              <li onPointerEnter={openFriendsOnHover} onPointerLeave={leaveFriends}>
                 <button ref={friendsTrigger} type="button"
                   aria-label={`${friendLabels.friends}${unreadLabel}`}
                   aria-controls={showFriends ? FRIENDS_PANEL_ID : undefined} aria-expanded={showFriends}
@@ -219,7 +222,6 @@ function AccountMenu({ language, displayName, avatarId, onLogout, loggingOut, lo
                   <span className="flex-1">{friendLabels.friends}</span>
                   <FriendsBadge count={friends.unreadCount} />
                 </button>
-                <GameRoomDockPinButton language={language} pin={{ pinned, togglePin }} compact />
               </li>
             )}
             {accountLink('/match-history', messages.matchHistory, History)}
@@ -233,7 +235,7 @@ function AccountMenu({ language, displayName, avatarId, onLogout, loggingOut, lo
         </div>
         {showFriends && friends && (
           <FriendsPanel id={FRIENDS_PANEL_ID} friends={friends} language={language} currentRoom={currentRoom} initialFriendId={returningToFriend}
-            adding={addingFriend} onAddingChange={changeAddFriend}
+            adding={addingFriend} onAddingChange={changeAddFriend} onTogglePin={togglePin}
             onPointerEnter={cancelFriendsClose} onPointerLeave={leaveFriends} />
         )}
       </div>

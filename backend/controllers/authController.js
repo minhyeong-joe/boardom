@@ -349,18 +349,19 @@ export async function deleteAccount(req, res) {
 		const session = await findActiveSession(req, transaction);
 		if (!session) return false;
 		await User.deleteOne({ _id: session.userId }, { session: transaction });
-		await removeFriendships(session.userId, transaction);
+		const peers = await removeFriendships(session.userId, transaction, !!req.app.locals.friendsRealtime);
 		await removeMatchAccount(session.userId, transaction);
 		await AuthSession.deleteMany(
 			{ userId: session.userId },
 			{ session: transaction },
 		);
-		return session.userId.toString();
+		return { userId: session.userId.toString(), peers };
 	});
 
 	if (!deleted) return sendAuthError(res, 401, "sessionUnavailable");
-	req.app.locals.socketAccess.revokeUser(deleted);
-	req.app.locals.removeGameAccount(deleted);
+	req.app.locals.socketAccess.revokeUser(deleted.userId);
+	req.app.locals.removeGameAccount(deleted.userId);
+	req.app.locals.friendsRealtime?.notify(deleted.peers);
 	return res.clearCookie(cookieName, cookieOptions(req)).status(204).end();
 }
 
