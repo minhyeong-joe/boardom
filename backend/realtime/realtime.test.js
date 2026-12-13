@@ -2428,7 +2428,7 @@ test('friend room approvals bind private admission to the requested user and rec
   await request(host, RoomEvents.LEAVE, { roomId })
 })
 
-test('friends socket presence is authenticated, shared across tabs, and only sent to accepted friends', async (t) => {
+test('friends socket presence is authenticated, shared across tabs, and only sent to accepted friends', { timeout: 8_000 }, async (t) => {
   const [viewer, friend, outsider] = Array.from({ length: 3 }, () => new mongoose.Types.ObjectId())
   const known = [viewer, friend, outsider].map(String)
   const accounts = testAccounts(t)
@@ -2460,6 +2460,14 @@ test('friends socket presence is authenticated, shared across tabs, and only sen
   assert.deepEqual(await connected, { kind: 'list' })
   firstTab.disconnect()
   assert.equal(friendsRealtime.online(friend), true)
+  const disconnected = receive(observer, 'friends:changed')
+  secondTab.disconnect()
+  assert.deepEqual(await disconnected, { kind: 'list' })
+  assert.deepEqual(friendPresence({ _id: friend }, friendsRealtime), { status: 'offline' })
+  const reconnected = receive(observer, 'friends:changed')
+  await open(friend)
+  assert.deepEqual(await reconnected, { kind: 'list' })
+  assert.deepEqual(friendPresence({ _id: friend }, friendsRealtime), { status: 'online' })
   const visibilityChanged = receive(observer, 'friends:changed')
   const result = await postAuth(origin, 'friends/visibility', friendSession.cookie, {
     headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ appearOffline: true }),
@@ -2468,7 +2476,6 @@ test('friends socket presence is authenticated, shared across tabs, and only sen
   assert.deepEqual(await visibilityChanged, { kind: 'list' })
   assert.deepEqual(friendPresence({ _id: friend, appearOffline: hidden }, friendsRealtime), { status: 'offline' })
   assert.deepEqual(strangerUpdates, [])
-  secondTab.disconnect()
 })
 
 test('match history limits the latest results by game and applies the signed-in player’s outcomes', async (t) => {
