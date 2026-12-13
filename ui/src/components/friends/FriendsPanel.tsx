@@ -43,12 +43,11 @@ function friendStatus(friend: FriendIdentity, language: Language) {
   return friend.gameId ? `${status} · ${gameTitle(friend.gameId, language)}` : status
 }
 
-export function FriendsPanel({ id, friends, language, currentRoom, initialFriendId, adding, onAddingChange, onTogglePin, onPointerEnter, onPointerLeave }: {
+export function FriendsPanel({ id, friends, language, currentRoom, adding, onAddingChange, onTogglePin, onPointerEnter, onPointerLeave }: {
   id: string
   friends: FriendsState
   language: Language
   currentRoom: CurrentRoom | null
-  initialFriendId?: string
   adding: boolean
   onAddingChange: (opening: boolean) => void
   onTogglePin: () => void
@@ -57,8 +56,6 @@ export function FriendsPanel({ id, friends, language, currentRoom, initialFriend
 }) {
   const text = friendsText[language]
   const common = translations[language]
-  const [view, setView] = useState<'friends' | 'requests'>('friends')
-  const [selected, setSelected] = useState(initialFriendId)
   const [returning, setReturning] = useState(false)
   const [feedback, setFeedback] = useState('')
   const [requestFailed, setRequestFailed] = useState(false)
@@ -70,10 +67,11 @@ export function FriendsPanel({ id, friends, language, currentRoom, initialFriend
   const addButton = useRef<HTMLButtonElement>(null)
   const viewButton = useRef<HTMLButtonElement>(null)
   const swipe = useRef<{ x: number; y: number; pointerId: number; friendId?: string }>(undefined)
-  const showingRequests = view === 'requests'
+  const { view, setView } = friends
+  const showingRequests = view.kind === 'requests'
+  const selected = view.kind === 'conversation' ? view.friendId : undefined
   const unseenRequests = friends.requests.filter(({ seen }) => !seen).map(({ id }) => id).join(',')
   const friend = friends.friends.find(({ userId }) => userId === selected)
-  if (selected && !friend && friends.loadState === 'ready') setSelected(undefined)
   const formatDate = new Intl.DateTimeFormat(language, { dateStyle: 'medium', timeStyle: 'short' })
   const sortedFriends = [...friends.friends].sort((a, b) => {
     const byName = a.displayName.localeCompare(b.displayName, language)
@@ -97,12 +95,12 @@ export function FriendsPanel({ id, friends, language, currentRoom, initialFriend
   function openConversation(friendId: string) {
     if (adding) onAddingChange(false)
     setReturning(false)
-    setSelected(friendId)
+    setView({ kind: 'conversation', friendId })
   }
 
   function backToFriends() {
     setReturning(true)
-    setSelected(undefined)
+    setView((current) => current.kind === 'conversation' && current.friendId === selected ? { kind: 'friends' } : current)
     const selector = `[data-friend-id="${CSS.escape(selected ?? '')}"]`
     requestAnimationFrame(() => {
       const target = panel.current?.querySelector<HTMLElement>(selector) ?? addButton.current
@@ -180,7 +178,7 @@ export function FriendsPanel({ id, friends, language, currentRoom, initialFriend
         }
       }}>
       {friend ? (
-        <FriendConversation friend={friend} friends={friends} language={language} currentRoom={currentRoom}
+        <FriendConversation key={friend.userId} friend={friend} friends={friends} language={language} currentRoom={currentRoom}
           titleId={`${id}-title`} onBack={backToFriends} />
       ) : (
         <div className="flex min-h-0 flex-1 flex-col" data-friends-slide={returning ? 'back' : undefined}>
@@ -208,7 +206,7 @@ export function FriendsPanel({ id, friends, language, currentRoom, initialFriend
                     setReturning(false)
                     setFeedback('')
                     setRequestFailed(false)
-                    setView(showingRequests ? 'friends' : 'requests')
+                    setView({ kind: showingRequests ? 'friends' : 'requests' })
                   }}
                 >
                   {showingRequests ? <List size={18} aria-hidden="true" /> : <Bell size={18} aria-hidden="true" />}

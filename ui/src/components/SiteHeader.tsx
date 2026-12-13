@@ -43,9 +43,10 @@ function AccountMenu({ language, displayName, avatarId, onLogout, loggingOut, lo
 }) {
   const { pathname, state, key } = useLocation()
   const friends = useFriends()
-  const returningToFriend = friends?.historyOrigin?.locationKey === key ? friends.historyOrigin.friendId : undefined
-  const [open, setOpen] = useState(!!returningToFriend && !friends?.pinned)
-  const [friendsOpen, setFriendsOpen] = useState(!!returningToFriend)
+  const [returningFromFriendHistory] = useState(() => friends?.historyOrigin?.locationKey === key)
+  const setHistoryOrigin = friends?.setHistoryOrigin
+  const [open, setOpen] = useState(returningFromFriendHistory && !friends?.pinned)
+  const [friendsOpen, setFriendsOpen] = useState(returningFromFriendHistory)
   const [addingFriend, setAddingFriend] = useState(false)
   const account = useRef<HTMLDivElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
@@ -59,6 +60,12 @@ function AccountMenu({ language, displayName, avatarId, onLogout, loggingOut, lo
   const messages = translations[language]
   const switchingRoomAccountPages = !!activeRoomPath && pathname !== activeRoomPath
   const returnToRoom = activeRoomPath === pathname || state?.roomPath === activeRoomPath
+
+  useEffect(() => {
+    if (returningFromFriendHistory) {
+      setHistoryOrigin?.((current) => current?.locationKey === key ? undefined : current)
+    }
+  }, [key, returningFromFriendHistory, setHistoryOrigin])
 
   function cancelFriendsClose() {
     window.clearTimeout(closeTimer.current)
@@ -234,7 +241,7 @@ function AccountMenu({ language, displayName, avatarId, onLogout, loggingOut, lo
           {logoutError && <p className="form-error" role="alert">{messages[logoutError]}</p>}
         </div>
         {showFriends && friends && (
-          <FriendsPanel id={FRIENDS_PANEL_ID} friends={friends} language={language} currentRoom={currentRoom} initialFriendId={returningToFriend}
+          <FriendsPanel id={FRIENDS_PANEL_ID} friends={friends} language={language} currentRoom={currentRoom}
             adding={addingFriend} onAddingChange={changeAddFriend} onTogglePin={togglePin}
             onPointerEnter={cancelFriendsClose} onPointerLeave={leaveFriends} />
         )}
