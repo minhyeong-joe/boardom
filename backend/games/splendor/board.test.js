@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
+import crypto from 'node:crypto'
 import { readdirSync } from 'node:fs'
 import test from 'node:test'
 import { SPLENDOR_GEMS, SPLENDOR_NOBLES, SPLENDOR_TIERS } from '../../../shared/splendor-room.mjs'
-import { roomBoard, startBoard } from './board.js'
+import { getBoard, roomBoard, startBoard } from './board.js'
 import { developmentCards, nobles } from './catalog.js'
 
 test('Splendor catalog matches the development assets and in-app rule examples', () => {
@@ -50,4 +51,36 @@ test('Splendor deals the correct public setup for each supported player count', 
     }
     assert.equal('decks' in board, false)
   }
+})
+
+test('Splendor advances the starting seat through independently shuffled tables', (t) => {
+  const roster = ['A', 'B', 'C', 'D']
+  const room = {
+    players: roster.map((userId, index) => ({ userId, username: userId, lastSplendorRank: index + 1 })),
+    seatOrder: 'random', firstPlayerMode: 'rotating',
+  }
+  const pickSeat = t.mock.method(crypto, 'randomInt')
+
+  function checkSeats(picks, expectedSeats, expectedTurns) {
+    pickSeat.mock.mockImplementation(() => picks.shift())
+    startBoard(room)
+    const game = getBoard(room)
+    assert.deepEqual(game.seatUserIds, expectedSeats)
+    assert.deepEqual(game.players.map(({ userId }) => userId), expectedTurns)
+    assert.equal(game.firstPlayerId, expectedTurns[0])
+    assert.deepEqual(room.players.map(({ userId }) => userId), roster)
+  }
+
+  checkSeats([0, 2, 0], ['B', 'D', 'C', 'A'], ['B', 'D', 'C', 'A'])
+  checkSeats([1, 2, 0], ['D', 'A', 'C', 'B'], ['A', 'C', 'B', 'D'])
+  room.firstPlayerMode = 'loser-first'
+  checkSeats([0, 2, 0], ['B', 'D', 'C', 'A'], ['D', 'C', 'A', 'B'])
+
+  room.firstPlayerMode = 'randomized'
+  room.seatOrder = 'in-order'
+  checkSeats([2], roster, ['C', 'D', 'A', 'B'])
+  room.seatOrder = 'random'
+  checkSeats([2, 0, 2, 0], ['B', 'D', 'C', 'A'], ['C', 'A', 'B', 'D'])
+  room.firstPlayerMode = 'rotating'
+  checkSeats([0, 2, 0], ['B', 'D', 'C', 'A'], ['C', 'A', 'B', 'D'])
 })

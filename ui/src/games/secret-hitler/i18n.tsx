@@ -190,7 +190,11 @@ export function eventText(
 	}
 }
 
-export function tableFeedbackText(entry: SecretHitlerHistoryEntry, language: Language, name: (id: string) => string) {
+export function tableFeedbackText(
+	entry: SecretHitlerHistoryEntry,
+	language: Language,
+	name: (id: string) => string,
+) {
 	const text = secretHitlerPlayText[language];
 	switch (entry.type) {
 		case "ballot-cast":
@@ -206,8 +210,11 @@ export function tableFeedbackText(entry: SecretHitlerHistoryEntry, language: Lan
 			return text.policyEnacted(secretHitlerText[language].role[entry.party]);
 		case "power-used": {
 			const president = name(entry.presidentId);
-			if (entry.power === "policy-peek") return text.powerFeedback[entry.power](president);
-			return entry.targetUserId ? text.powerFeedback[entry.power](president, name(entry.targetUserId)) : null;
+			if (entry.power === "policy-peek")
+				return text.powerFeedback[entry.power](president);
+			return entry.targetUserId
+				? text.powerFeedback[entry.power](president, name(entry.targetUserId))
+				: null;
 		}
 		default:
 			return eventText(entry, language, name);
@@ -220,7 +227,8 @@ export const secretHitlerRoomText = {
 		botSeats: (count: number) =>
 			`${count} empty ${count === 1 ? "seat" : "seats"} will be filled by bots.`,
 		botMinimum: "Seat at least two human players to start with bots.",
-		activeChatReadOnly: "Only players still alive can send messages during the match.",
+		activeChatReadOnly:
+			"Only players still alive can send messages during the match.",
 		startIssues: {
 			ROOM_UNAVAILABLE: "The room is unavailable.",
 			HOST_NOT_SEATED: "The host needs to take a seat.",
@@ -233,12 +241,12 @@ export const secretHitlerRoomText = {
 		firstPresident: {
 			randomized: {
 				label: "Random",
-				description: "A random seated player opens each match.",
+				description: "A random seated player becomes the first President.",
 			},
 			rotating: {
 				label: "Rotating",
 				description:
-					"The host opens the first match. The opening seat then moves clockwise between matches.",
+					"Seat one starts as President in the first match. The starting seat advances clockwise each match.",
 			},
 		},
 		errors: {
@@ -256,7 +264,8 @@ export const secretHitlerRoomText = {
 		startWithBots: "봇과 함께 시작",
 		botSeats: (count: number) => `빈자리 ${count}개를 봇으로 채웁니다.`,
 		botMinimum: "봇과 함께 시작하려면 실제 플레이어가 최소 2명 필요합니다.",
-		activeChatReadOnly: "게임 중에는 살아 있는 플레이어만 메시지를 보낼 수 있습니다.",
+		activeChatReadOnly:
+			"게임 중에는 살아 있는 플레이어만 메시지를 보낼 수 있습니다.",
 		startIssues: {
 			ROOM_UNAVAILABLE: "현재 이 방을 이용할 수 없습니다.",
 			HOST_NOT_SEATED: "방장이 플레이어로 참가해야 합니다.",
@@ -274,7 +283,7 @@ export const secretHitlerRoomText = {
 			rotating: {
 				label: "순서대로",
 				description:
-					"첫 게임은 방장이 대통령으로 시작합니다. 이후 게임에서는 시계 방향으로 첫 대통령이 바뀝니다.",
+					"첫 게임은 첫 번째 자리에 앉은 플레이어가 대통령으로 시작합니다. 이후 게임마다 시작 자리가 시계 방향으로 한 칸씩 이동합니다.",
 			},
 		},
 		errors: {
@@ -373,7 +382,7 @@ export const secretHitlerPlayText = {
 			"Leave the room? The match will end because your seat is still in play.",
 		sound: "Game sounds",
 		history: "Game History",
-		returnToRoom: "Back to table",
+		returnToRoom: "Back to waiting",
 		closedMatch: "Match ended",
 		forfeit: "A living player left the match.",
 		aborted: "The players agreed to end the match early.",
@@ -395,9 +404,12 @@ export const secretHitlerPlayText = {
 		powerUsed: (power: string, name: string) => `${power} · ${name}`,
 		powerFeedback: {
 			"policy-peek": (player: string) => `${player} used Policy Peek`,
-			"investigate-loyalty": (player: string, target: string) => `${player} investigated ${target}`,
-			"special-election": (player: string, target: string) => `${player} appointed ${target} for a Special Election`,
-			execution: (player: string, target: string) => `${player} executed ${target}`,
+			"investigate-loyalty": (player: string, target: string) =>
+				`${player} investigated ${target}`,
+			"special-election": (player: string, target: string) =>
+				`${player} appointed ${target} for a Special Election`,
+			execution: (player: string, target: string) =>
+				`${player} executed ${target}`,
 		},
 		vetoRequested: "Veto requested",
 		frozen: "Reconnecting to the match…",
@@ -476,7 +488,7 @@ export const secretHitlerPlayText = {
 			"방을 나갈까요? 아직 생존 중이므로 방을 나가면 게임이 종료됩니다.",
 		sound: "게임 효과음",
 		history: "게임 기록",
-		returnToRoom: "테이블로 돌아가기",
+		returnToRoom: "대기실로 돌아가기",
 		closedMatch: "게임 종료",
 		forfeit: "생존 플레이어가 게임을 떠났습니다.",
 		aborted: "플레이어들이 게임 조기 종료에 동의했습니다.",
@@ -498,9 +510,12 @@ export const secretHitlerPlayText = {
 		powerUsed: (power: string, name: string) => `${power} · ${name}`,
 		powerFeedback: {
 			"policy-peek": (player: string) => `${player} 님이 정책을 엿봤습니다`,
-			"investigate-loyalty": (player: string, target: string) => `${player} 님이 ${target} 님의 당적을 조사했습니다`,
-			"special-election": (player: string, target: string) => `${player} 님이 특별 선거에 ${target} 님을 지명했습니다`,
-			execution: (player: string, target: string) => `${player} 님이 ${target} 님을 처형했습니다`,
+			"investigate-loyalty": (player: string, target: string) =>
+				`${player} 님이 ${target} 님의 당적을 조사했습니다`,
+			"special-election": (player: string, target: string) =>
+				`${player} 님이 특별 선거에 ${target} 님을 지명했습니다`,
+			execution: (player: string, target: string) =>
+				`${player} 님이 ${target} 님을 처형했습니다`,
 		},
 		vetoRequested: "거부권 요청",
 		frozen: "게임에 다시 연결하는 중…",
@@ -514,8 +529,15 @@ export const secretHitlerText = {
 		membership: "Party Membership",
 		hidden: "Face down",
 		role: { liberal: "Liberal", fascist: "Fascist", hitler: "Hitler" },
-		roleSetup: (players: number, { liberal, fascist, hitler }: { liberal: number; fascist: number; hitler: number }) =>
-			`${players}-player setup · ${liberal} Liberals · ${fascist} ${fascist === 1 ? 'Fascist' : 'Fascists'} · ${hitler} Hitler`,
+		roleSetup: (
+			players: number,
+			{
+				liberal,
+				fascist,
+				hitler,
+			}: { liberal: number; fascist: number; hitler: number },
+		) =>
+			`${players}-player setup · ${liberal} Liberals · ${fascist} ${fascist === 1 ? "Fascist" : "Fascists"} · ${hitler} Hitler`,
 		policy: { liberal: "Liberal policy", fascist: "Fascist policy" },
 		office: { president: "President", chancellor: "Chancellor" },
 		vote: { yes: "Ja!", no: "Nein" },
@@ -565,7 +587,14 @@ export const secretHitlerText = {
 		membership: "당원증",
 		hidden: "뒷면",
 		role: { liberal: "자유주의자", fascist: "파시스트", hitler: "히틀러" },
-		roleSetup: (players: number, { liberal, fascist, hitler }: { liberal: number; fascist: number; hitler: number }) =>
+		roleSetup: (
+			players: number,
+			{
+				liberal,
+				fascist,
+				hitler,
+			}: { liberal: number; fascist: number; hitler: number },
+		) =>
 			`${players}인 구성 · 자유주의자 ${liberal}명 · 파시스트 ${fascist}명 · 히틀러 ${hitler}명`,
 		policy: { liberal: "자유주의 정책", fascist: "파시스트 정책" },
 		office: { president: "대통령", chancellor: "총리" },

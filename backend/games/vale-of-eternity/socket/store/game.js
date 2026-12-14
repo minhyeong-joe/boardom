@@ -4,7 +4,8 @@
  * The engine in effects/index.js calls these helpers.
  */
 
-import { randomUUID } from "node:crypto";
+import crypto, { randomUUID } from "node:crypto";
+import { matchSeats } from "../../../../realtime/rooms/seats.js";
 import { CardData } from "../effects/cardData.js";
 import { summonInstantFeasible } from "../effects/feasibility.js";
 import { toValeMember } from "./rooms.js";
@@ -64,14 +65,14 @@ function shuffle(arr) {
  * Create a fresh game state for a room.
  * @param {string} roomId
  * @param {Array<{ userId: string, socketId: string, username: string, avatarId?: string }>} players
- * @param {{ startIndex?: number, randomized?: boolean }} [order]
+ * @param {{ startIndex?: number, randomized?: boolean, seatOrder?: import('../../../../../shared/room-seats.mjs').RoomSeatOrder }} [order]
  * @returns {object} GameState
  */
-export function createGame(roomId, players, { startIndex = 0, randomized = false } = {}) {
+export function createGame(roomId, players, { startIndex = 0, randomized = false, seatOrder } = {}) {
 	const deck = shuffle(FULL_DECK);
-	const orderedPlayers = randomized
-		? shuffle(players)
-		: [...players.slice(startIndex), ...players.slice(0, startIndex)];
+	const randomStarter = randomized ? players[crypto.randomInt(players.length)] : undefined;
+	const orderedPlayers = matchSeats(players, seatOrder);
+	const firstPlayerIndex = randomStarter ? orderedPlayers.indexOf(randomStarter) : startIndex;
 
 	const gamePlayers = orderedPlayers.map((p, i) => ({
 		userId: p.userId,
@@ -82,7 +83,8 @@ export function createGame(roomId, players, { startIndex = 0, randomized = false
 		hand: [],
 		area: [],
 		discard: [],
-		score: i, // first player starts at 0, etc. (actually all start at 0; scoring track offset)
+		// Players start with 1 to 4 points in first-round turn order.
+		score: ((i - firstPlayerIndex + players.length) % players.length) + 1,
 		stones: { red: 0, blue: 0, purple: 0 },
 		activeEffectsUsed: [],
 		// eagerly-maintained permanent modifier caches — recomputed when area changes
@@ -95,22 +97,13 @@ export function createGame(roomId, players, { startIndex = 0, randomized = false
 		onTameTriggers: [], // [{ cardId, condition?, steps }]
 	}));
 
-	// first player starts at 1 pt, second at 2 pts, etc.
-	gamePlayers.forEach((p, i) => {
-		p.score = i + 1;
-	});
-	gamePlayers[0].score = 1;
-	if (gamePlayers[1]) gamePlayers[1].score = 2;
-	if (gamePlayers[2]) gamePlayers[2].score = 3;
-	if (gamePlayers[3]) gamePlayers[3].score = 4;
-
 	const gs = {
 		roomId,
 		matchId: randomUUID(),
 		round: 0, // will be incremented to 1 on startRound
 		phase: "hunting",
-		firstPlayerIndex: 0,
-		activePlayerIndex: 0,
+		firstPlayerIndex,
+		activePlayerIndex: firstPlayerIndex,
 
 		huntPickOrder: [], // set at round start
 		huntPicksDone: 0,

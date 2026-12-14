@@ -1,4 +1,6 @@
 import { LobbyEvents, RoomEvents } from "./events.js";
+import { ROOM_SEAT_ORDERS } from "../../../shared/room-seats.mjs";
+import { matchSeats } from "./seats.js";
 import { roomMembers } from "./store.js";
 import { cancelDisconnect } from "./sessions.js";
 import { closeRoomVote } from "./votes.js";
@@ -29,6 +31,13 @@ export function createRoomHandlers(store, {
 		createRoom, getRoom, getAllRooms, addPlayer, addSpectator, removePlayer, updateRoom,
 		toRoomInfo, toRoomDetail, togglePlayerReady, getRoomBySocketId, getRoomByUserId, assignHost,
 	} = store;
+
+	function parseRoomSettings(payload, room) {
+		const settings = parseSettings(payload, room);
+		if (!settings || !store.supportsSeatOrder || payload.seatOrder === undefined) return settings;
+		if (!ROOM_SEAT_ORDERS.includes(payload.seatOrder)) return null;
+		return { ...settings, seatOrder: payload.seatOrder };
+	}
 
 	function getActiveUserCount() {
 		return getAllRooms().reduce((total, room) => total + room.players.length + room.spectators.length, 0);
@@ -105,7 +114,7 @@ export function createRoomHandlers(store, {
 	 */
 	function handleRoomCreate(io, socket, payload, acknowledge) {
 		if (rejectExistingRoom(socket, acknowledge)) return;
-		const settings = parseSettings(payload ?? {});
+		const settings = parseRoomSettings(payload ?? {});
 		if (!settings) {
 			return reply(socket, acknowledge, RoomEvents.ERROR, { code: "INVALID_PAYLOAD", message: "Invalid room settings" });
 		}
@@ -284,7 +293,7 @@ export function createRoomHandlers(store, {
 				message: "Cannot change settings while a game is in progress",
 			});
 		}
-		const settings = parseSettings(payload ?? {}, room);
+		const settings = parseRoomSettings(payload ?? {}, room);
 		if (!settings || (settings.name !== undefined && typeof settings.name !== "string")) {
 			return reply(socket, acknowledge, RoomEvents.ERROR, { code: "INVALID_PAYLOAD", message: "Invalid room settings" });
 		}
@@ -342,6 +351,36 @@ export function createRoomHandlers(store, {
 		io.to("lobby").emit(LobbyEvents.ROOM_UPDATED, toRoomInfo(room));
 
 		logSocketEvent(RoomEvents.UPDATE, { roomId, userId });
+		if (typeof acknowledge === "function") acknowledge({ ok: true });
+	}
+
+	function handleRoomShuffleSeats(io, socket, payload, acknowledge) {
+		const { roomId } = payload ?? {};
+		const { userId } = socket.data;
+		if (typeof roomId !== "string") {
+			return reply(socket, acknowledge, RoomEvents.ERROR, { code: "INVALID_PAYLOAD", message: "A room ID is required." });
+		}
+		const room = getRoomBySocketId(socket.id);
+		if (!room || room.id !== roomId) {
+			return reply(socket, acknowledge, RoomEvents.ERROR, { code: "NOT_IN_ROOM", message: "Room membership changed." });
+		}
+		if (room.hostUserId !== userId || room.hostSocketId !== socket.id) {
+			return reply(socket, acknowledge, RoomEvents.ERROR, { code: "NOT_HOST", message: "Only the host can shuffle seats." });
+		}
+		if (!store.supportsSeatOrder || room.status !== "waiting" || room.players.length < 2) {
+			return reply(socket, acknowledge, RoomEvents.ERROR, {
+				code: "SHUFFLE_SEATS_UNAVAILABLE", message: "Seat shuffling is available in waiting rooms with at least two seated players.",
+			});
+		}
+
+		const previousSeats = room.players;
+		let seats;
+		do {
+			seats = matchSeats(previousSeats, "random");
+		} while (seats.every((player, index) => player === previousSeats[index]));
+		room.players = seats;
+		io.to(roomId).emit(RoomEvents.UPDATED, { roomDetail: toRoomDetail(room), seatsShuffled: true });
+		logSocketEvent(RoomEvents.SHUFFLE_SEATS, { roomId, userId });
 		if (typeof acknowledge === "function") acknowledge({ ok: true });
 	}
 
@@ -442,6 +481,6 @@ export function createRoomHandlers(store, {
 
 	return {
 		handleRoomEntry, handleRoomCreate, handleRoomJoin, handleRoomLeave, validateRoomJoin, getActiveUserCount,
-		handleRoomUpdate, handleTransferHost, handleRoomReady, handleRoomRole, removeRoomMember, removeAccountFromRooms,
+		handleRoomUpdate, handleRoomShuffleSeats, handleTransferHost, handleRoomReady, handleRoomRole, removeRoomMember, removeAccountFromRooms,
 	};
 }

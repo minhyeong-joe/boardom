@@ -1,13 +1,19 @@
 import { ArrowDown, ArrowUp, ChevronsUpDown, Eye, Lock, LockOpen, Plus, Search, SearchX } from "lucide-react";
 import { useState } from "react";
+import { RoomInfo, type RoomInfoPreview, type RoomInfoProps } from "./RoomInfo";
+import { translateRoom } from "../i18n/roomText";
 import type { Language } from "../i18n/translations";
 import type { GameConnection } from "../realtime/useGameConnection";
 import type { LobbyRoom } from "../realtime/useRoomLobby";
 
 type LobbyLabel = "searchRooms" | "createRoom" | "rooms" | "roomName" | "host" | "players" | "firstPlayerMode" | "status" | "access" | "spectators" | "waiting" | "private" | "public" | "noRooms" | "join" | "joinAsSpectator" | "inProgress" | "gameOver";
 
+function isJoinTarget(target: EventTarget) {
+	return target instanceof Element && target.closest("[data-lobby-join]") !== null;
+}
+
 export function RoomLobbyList<Room extends LobbyRoom>({
-	rooms, language, connection, busy = false, className = "p-3 sm:p-6", t, roomsAvailable, firstPlayerLabel, maxScore, onCreate, onJoin,
+	rooms, language, connection, busy = false, className = "p-3 sm:p-6", t, roomsAvailable, settingsForRoom, onCreate, onJoin,
 }: {
 	rooms: Room[];
 	language: Language;
@@ -16,17 +22,19 @@ export function RoomLobbyList<Room extends LobbyRoom>({
 	className?: string;
 	t: (key: LobbyLabel) => string;
 	roomsAvailable: (count: number) => string;
-	firstPlayerLabel?: (mode: Room["firstPlayerMode"]) => string;
-	maxScore?: { label: string; defaultValue: number };
+	settingsForRoom: (room: Room) => Omit<NonNullable<RoomInfoProps["settings"]>, "allowSpectators">;
 	onCreate: () => void;
 	onJoin: (room: Room) => void;
 }) {
 	const [searchQuery, setSearchQuery] = useState("");
+	const [preview, setPreview] = useState<(RoomInfoPreview & { roomId: string }) | null>(null);
 	const [roomSort, setRoomSort] = useState<{
 		key: "name" | "host" | "players" | "status" | "access";
 		direction: "asc" | "desc";
 	}>({ key: "name", direction: "asc" });
 	const query = searchQuery.trim().toLowerCase();
+	const dismissPreview = (roomId: string, kind?: RoomInfoPreview["kind"]) => setPreview((current) =>
+		current?.roomId === roomId && (!kind || current.kind === kind) ? null : current);
 
 	const filteredRooms = rooms
 		.filter(
@@ -137,8 +145,6 @@ export function RoomLobbyList<Room extends LobbyRoom>({
 								<th scope="col" aria-sort={sortDirection("name")} className={`${column} text-left!`}>{sortHeader(t("roomName"), "name")}</th>
 								<th scope="col" aria-sort={sortDirection("host")} className={`${column} ${desktopColumn} text-left!`}>{sortHeader(t("host"), "host")}</th>
 								<th scope="col" aria-sort={sortDirection("players")} className={column}>{sortHeader(t("players"), "players", "center")}</th>
-								{firstPlayerLabel && <th scope="col" className={`${column} ${desktopColumn}`}>{t("firstPlayerMode")}</th>}
-								{maxScore && <th scope="col" className={`${column} ${desktopColumn}`}>{maxScore.label}</th>}
 								<th scope="col" aria-sort={sortDirection("status")} className={`${column} ${desktopColumn}`}>{sortHeader(t("status"), "status", "center")}</th>
 								<th scope="col" aria-sort={sortDirection("access")} className={`${column} ${desktopColumn}`}>{sortHeader(t("access"), "access", "center")}</th>
 								<th scope="col"><span className="sr-only">{t("join")}</span></th>
@@ -147,7 +153,7 @@ export function RoomLobbyList<Room extends LobbyRoom>({
 						<tbody className="divide-y divide-line">
 							{connection === "connected" && filteredRooms.length === 0 && (
 								<tr>
-									<td colSpan={6 + Number(Boolean(firstPlayerLabel)) + Number(Boolean(maxScore))} className="py-9 text-center text-sm text-muted">
+									<td colSpan={6} className="py-9 text-center text-sm text-muted">
 										<div className="flex flex-col items-center gap-2">
 											<SearchX size={26} aria-hidden="true" />
 											<span>{t("noRooms")}</span>
@@ -163,20 +169,54 @@ export function RoomLobbyList<Room extends LobbyRoom>({
 								const status = t(waiting ? "waiting" : room.status === "finished" ? "gameOver" : "inProgress");
 								const access = t(room.isPrivate ? "private" : "public");
 								const AccessIcon = room.isPrivate ? Lock : LockOpen;
-								const mode = firstPlayerLabel?.(room.firstPlayerMode);
-								const score = room.maxScore ?? maxScore?.defaultValue;
 
 								return (
-									<tr key={room.id} className="hover:bg-surface">
+									<tr
+										key={room.id}
+										className="hover:bg-surface"
+										onPointerOver={(event) => {
+											if (event.pointerType === "touch") return;
+											const { target, clientX: x, clientY: y } = event;
+											setPreview((current) => {
+												if (current?.kind === "touch") return current;
+												if (isJoinTarget(target)) return null;
+												if (current?.kind === "hover" && current.roomId === room.id) return current;
+												return { kind: "hover", roomId: room.id, x, y };
+											});
+										}}
+										onPointerLeave={() => dismissPreview(room.id, "hover")}
+										onPointerUp={(event) => {
+											if (event.pointerType !== "touch") return;
+											if (isJoinTarget(event.target)) dismissPreview(room.id);
+											else setPreview((current) => current?.kind === "touch" && current.roomId === room.id
+												? null : { kind: "touch", roomId: room.id });
+										}}
+										onPointerCancel={() => dismissPreview(room.id, "hover")}
+										onFocus={(event) => {
+											if (!isJoinTarget(event.target) && event.target.matches(":focus-visible")) {
+												setPreview((current) => current?.kind === "touch" ? current : { kind: "focus", roomId: room.id });
+											}
+										}}
+										onBlur={() => dismissPreview(room.id, "focus")}
+									>
 										<td className="py-3 pr-2 wrap-anywhere sm:pr-3">
-											<span className="font-semibold text-ink">{room.name}</span>
+											<RoomInfo
+												rowPreview={{ preview: preview?.roomId === room.id ? preview : undefined, dismiss: () => dismissPreview(room.id) }}
+												name={room.name}
+												host={room.hostUsername}
+												isPrivate={room.isPrivate}
+												language={language}
+												status={room.status}
+												currentPlayers={room.currentPlayers}
+												settings={{ ...settingsForRoom(room), allowSpectators: !!room.allowSpectators }}
+												t={(key) => key === "spectatorsAllowed" || key === "spectatorsNotAllowed" ? translateRoom(language, key) : t(key)}
+											/>
 											<div className="mt-1 grid gap-1 text-xs text-muted sm:hidden">
 												<span>{room.hostUsername}</span>
 												<span className="flex flex-wrap items-center gap-x-1.5">
 													<AccessIcon size={12} aria-label={access} role="img" />
-												{status}{mode && ` · ${mode}`}
+													{status}
 												</span>
-												{maxScore && <span>{maxScore.label} · {score}</span>}
 											</div>
 										</td>
 										<td className={`${desktopColumn} py-3 pr-3 text-sm wrap-anywhere text-muted`}>{room.hostUsername}</td>
@@ -188,8 +228,6 @@ export function RoomLobbyList<Room extends LobbyRoom>({
 												</span>
 											)}
 										</td>
-										{firstPlayerLabel && <td className={`${desktopColumn} py-3 pr-3 text-center text-sm text-muted`}>{mode}</td>}
-										{maxScore && <td className={`${desktopColumn} py-3 pr-3 text-center text-sm tabular-nums text-muted`}>{score}</td>}
 										<td className={`${desktopColumn} py-3 pr-3 text-center`}>
 											<span className={`inline-block rounded-full border px-2.5 py-1 text-xs font-medium ${waiting
 												? "border-positive-line bg-positive-surface text-positive"
@@ -199,10 +237,12 @@ export function RoomLobbyList<Room extends LobbyRoom>({
 											<AccessIcon size={16} className={room.isPrivate ? "text-warning" : "text-muted"} aria-label={access} role="img" />
 										</td>
 										<td className="py-3 text-center">
-											<button type="button" onClick={() => onJoin(room)} disabled={!canJoin || connection !== "connected" || busy}
-												className="min-h-9 rounded-lg border-0 bg-action-blue px-3 py-1.5 text-sm font-semibold whitespace-nowrap text-white hover:enabled:bg-action-blue-hover">
-												{joinLabel}
-											</button>
+											<span data-lobby-join className="inline-flex">
+												<button type="button" onClick={() => onJoin(room)} disabled={!canJoin || connection !== "connected" || busy}
+													className="min-h-9 rounded-lg border-0 bg-action-blue px-3 py-1.5 text-sm font-semibold whitespace-nowrap text-white hover:enabled:bg-action-blue-hover disabled:pointer-events-none">
+													{joinLabel}
+												</button>
+											</span>
 										</td>
 									</tr>
 								);

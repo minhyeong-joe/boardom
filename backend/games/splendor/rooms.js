@@ -15,6 +15,7 @@ const firstPlayerModes = ['rotating', 'randomized', 'loser-first']
 
 export const splendorRooms = createRoomStore({
   firstPlayerModes,
+  supportsSeatOrder: true,
   gameSettings: ({ maxScore }, room) => ({ maxScore: maxScore ?? room?.maxScore ?? SPLENDOR_DEFAULT_MAX_SCORE }),
   describeSettings: ({ isPrivate, maxScore = SPLENDOR_DEFAULT_MAX_SCORE }) => ({ isPublic: !isPrivate, maxScore }),
   detailSettings: (room) => ({ board: roomBoard(room) }),

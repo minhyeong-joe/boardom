@@ -1,19 +1,19 @@
 import type { ReactNode } from "react";
 import type { RoomMemberIdentity } from "../../../shared/room-member";
 import type { Language } from "../i18n/translations";
-import { GameRoomHeader } from "./GameRoomHeader";
+import { GameRoomHeader, type RoomSeatShuffle } from "./GameRoomHeader";
 import { RoomSpectators } from "./RoomSpectators";
 import { RoomInfo, type RoomInfoProps } from "./RoomInfo";
 import type { RoomActions } from "./RoomActionsMenu";
 import { RoomWaitingControls } from "./RoomWaitingControls";
 
-export type RoomHeaderLabel = "cancelReady" | "close" | "endEarly" | "firstPlayerMode" | "host" | "leave" | "more" | "newGame" | "private" | "public" | "ready" | "settings" | "spectate" | "spectating" | "spectators" | "spectatorsAllowed" | "spectatorsNotAllowed" | "startGame" | "takeSeat";
+export type RoomHeaderLabel = "cancelReady" | "close" | "endEarly" | "firstPlayerMode" | "host" | "leave" | "more" | "newGame" | "private" | "public" | "ready" | "settings" | "shuffleSeats" | "spectate" | "spectating" | "spectators" | "spectatorsAllowed" | "spectatorsNotAllowed" | "startGame" | "takeSeat";
 
 export function StandardRoomHeader({
   status, roomName, roomHost, invite, isPrivate, isHost, isSpectator, spectators, myPlayerId, language, currentPlayers, maxPlayers,
   settings, canPlay, canStartGame, startDisabledHint, amIReady, disabled, resources, gameProgress,
   idleIndicator, additionalProgress, onOpenProfile, onSwitchRole, onStartGame,
-  onReady, onLeave, onEndEarly, onSettings, t,
+  onReady, onLeave, onEndEarly, onSettings, seatShuffle, t,
 }: {
   status: "waiting" | "finished" | "in-progress";
   roomName?: string;
@@ -44,10 +44,12 @@ export function StandardRoomHeader({
   onLeave: () => void;
   onEndEarly?: () => void;
   onSettings?: () => void;
+  seatShuffle?: RoomSeatShuffle;
   t: (key: RoomHeaderLabel) => string;
 }) {
 	return (
 		<GameRoomHeader
+			seatShuffle={isHost && status === "waiting" && seatShuffle ? { ...seatShuffle, language, playerCount: currentPlayers } : undefined}
 			identity={
 				roomName && <RoomInfo name={roomName} host={roomHost} isPrivate={isPrivate} invite={invite} settings={settings}
 					language={language} status={status} currentPlayers={currentPlayers} maxPlayers={maxPlayers} t={t} />

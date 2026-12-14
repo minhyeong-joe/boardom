@@ -38,10 +38,15 @@ export function SplendorPlayers({ players, hostId, game, waiting, onOpenProfile 
   const { language, user } = useSplendorPlay()
   const labels = splendorLobbyText[language]
   const roomLabels = splendorRoomText[language]
+  const membersById = new Map(players.map((player) => [player.userId, player]))
+  const seatedPlayers = game?.seatUserIds?.flatMap((userId) => {
+    const member = membersById.get(userId)
+    return member ? [member] : []
+  }) ?? players
 
   return (
     <ul className="splendor-players" aria-label={labels.players}>
-      {players.map((player) => {
+      {seatedPlayers.map((player) => {
         const state = game?.players.find(({ userId }) => userId === player.userId)
         const isSelf = player.userId === user.id
         const isTurn = !waiting && game?.activePlayerId === player.userId

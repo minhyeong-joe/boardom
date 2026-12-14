@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { randomBytes, randomUUID } from 'node:crypto'
+import crypto, { randomBytes, randomUUID } from 'node:crypto'
 import { once } from 'node:events'
 import { createServer } from 'node:http'
 import test from 'node:test'
@@ -118,6 +118,7 @@ function request(socket, event, payload) {
 }
 
 test('Secret Hitler sockets start, resume and finish a match with seat-specific views', { timeout: 8_000 }, async (t) => {
+  t.mock.method(crypto, 'randomInt', (count) => count === 5 ? 2 : count - 1)
   const { newClient } = await startServer(t, {
     resolveIdentity(socket) {
       const userId = socket.handshake.auth.ticket
@@ -128,8 +129,9 @@ test('Secret Hitler sockets start, resume and finish a match with seat-specific 
   const [host, chancellor, ...guests] = await Promise.all(['match-host', 'match-chancellor', 'match-a', 'match-b', 'match-c'].map(open))
   const spectator = await open('match-spectator')
   const { roomDetail } = await request(host, RoomEvents.CREATE, {
-    name: 'Match test', maxPlayers: 5, allowSpectators: true, firstPlayerMode: 'rotating',
+    name: 'Match test', maxPlayers: 5, allowSpectators: true, firstPlayerMode: 'rotating', seatOrder: 'random',
   })
+  assert.equal(roomDetail.seatOrder, 'random')
   const roomId = roomDetail.id
   const send = (socket, event, payload = {}) => request(socket, event, { roomId, ...payload })
   const read = async (socket) => (await send(socket, SecretHitlerGameEvents.REQUEST_STATE)).state
@@ -138,15 +140,21 @@ test('Secret Hitler sockets start, resume and finish a match with seat-specific 
   assert.equal((await send(chancellor, SecretHitlerGameEvents.START)).code, 'NOT_HOST')
   assert.equal((await send(host, SecretHitlerGameEvents.START)).code, 'PLAYERS_NOT_READY')
   for (const guest of [chancellor, ...guests]) assert.equal((await send(guest, RoomEvents.READY, { isReady: true })).ok, true)
+  const roster = ['match-host', 'match-chancellor', 'match-a', 'match-b', 'match-c']
+  assert.deepEqual((await send(host, RoomEvents.RESUME)).roomDetail.players.map(({ userId }) => userId), roster)
   const firstState = receive(host, SecretHitlerGameEvents.STATE)
   const { matchId } = await send(host, SecretHitlerGameEvents.START)
   const { state: initial } = await firstState
   assert.equal(initial.matchId, matchId)
   assert.equal(initial.presidentId, 'match-host')
   assert.equal(initial.private.decision.type, 'nominate')
+  const seats = initial.seats.map(({ userId }) => userId)
+  assert.deepEqual(seats, ['match-host', 'match-chancellor', 'match-c', 'match-b', 'match-a'])
   const spectatorJoined = receive(spectator, SecretHitlerGameEvents.STATE)
   assert.equal((await send(spectator, RoomEvents.JOIN)).ok, true)
-  assert.equal((await spectatorJoined).state.private, null)
+  const { state: spectatorInitial } = await spectatorJoined
+  assert.equal(spectatorInitial.private, null)
+  assert.deepEqual(spectatorInitial.seats.map(({ userId }) => userId), seats)
   const action = (socket, decisionId, type, details) => send(socket, SecretHitlerGameEvents.ACTION, {
     matchId, decisionId, action: { type, ...details },
   })
@@ -212,6 +220,7 @@ test('Secret Hitler sockets start, resume and finish a match with seat-specific 
   assert.equal((await read(host)), null)
   const { roomDetail: waiting } = await send(host, RoomEvents.RESUME)
   assert.equal(waiting.status, 'waiting')
+  assert.deepEqual(waiting.players.map(({ userId }) => userId), roster.filter((id) => id !== 'match-chancellor'))
   assert.deepEqual(waiting.reviewingUserIds, [])
   assert.equal(waiting.players.filter(({ isReady }) => isReady).length, 1)
   assert.equal((await post(spectator)).ok, true)
@@ -225,7 +234,8 @@ test('Secret Hitler sockets start, resume and finish a match with seat-specific 
   assert.equal(rematch.ok, true)
   const observing = await read(spectator)
   assert.equal(observing.matchId, rematch.matchId)
-  assert.equal(observing.presidentId, 'match-a')
+  assert.deepEqual(observing.seats.map(({ userId }) => userId), ['match-a', 'match-b', 'match-e', 'match-d', 'match-c'])
+  assert.equal(observing.presidentId, 'match-b')
   assert.equal(observing.private, null)
   assert.equal(observing.canRequestEndEarly, false)
   assert.equal((await read(guests[0])).canRequestEndEarly, true)
@@ -1194,6 +1204,82 @@ test('Splendor validates room score settings and publishes the selected target t
   assert.equal((await state(guest)).maxScore, 25)
   await request(guest, RoomEvents.LEAVE, { roomId })
   await request(host, RoomEvents.LEAVE, { roomId })
+})
+
+test('Splendor publishes random seats at match start and preserves the waiting roster', { timeout: 8_000 }, async (t) => {
+  const { host, guest, roomId, start, state } = await splendorSocketRoom(t)
+  const roster = ['socket-host', 'socket-guest']
+  const roomDetail = async () => (await request(guest, RoomEvents.RESUME, { roomId })).roomDetail
+  assert.equal((await roomDetail()).seatOrder, 'in-order')
+
+  const invalid = receive(host, RoomEvents.ERROR)
+  host.emit(RoomEvents.UPDATE, { roomId, seatOrder: 'unknown' })
+  assert.equal((await invalid).code, 'INVALID_PAYLOAD')
+
+  const updated = receive(guest, RoomEvents.UPDATED)
+  host.emit(RoomEvents.UPDATE, { roomId, seatOrder: 'random' })
+  const waiting = (await updated).roomDetail
+  assert.equal(waiting.seatOrder, 'random')
+  assert.deepEqual(waiting.players.map(({ userId }) => userId), roster)
+  assert.equal(await state(guest), null)
+
+  const initial = await start()
+  assert.equal(initial.firstPlayerId, initial.seatUserIds[0])
+  assert.deepEqual(initial.seatUserIds.toSorted(), roster.toSorted())
+  assert.deepEqual((await state(guest)).seatUserIds, initial.seatUserIds)
+  assert.deepEqual((await roomDetail()).players.map(({ userId }) => userId), roster)
+  await request(guest, RoomEvents.LEAVE, { roomId })
+  await request(host, RoomEvents.LEAVE, { roomId })
+})
+
+test('the host can shuffle waiting seats in either mode and every room member receives the same order', { timeout: 8_000 }, async (t) => {
+  const { open, host, guest, roomId, join, state } = await splendorSocketRoom(t, { settings: { seatOrder: 'random' } })
+  const watcher = await open('shuffle-watcher')
+  assert.equal((await join(watcher)).ok, true)
+
+  const shuffle = (socket, id = roomId) => request(socket, RoomEvents.SHUFFLE_SEATS, { roomId: id })
+  assert.equal((await shuffle(guest)).code, 'NOT_HOST')
+  assert.equal((await shuffle(watcher)).code, 'NOT_HOST')
+  assert.equal((await shuffle(host, 'another-room')).code, 'NOT_IN_ROOM')
+
+  const roomUpdates = () => Promise.all([host, guest, watcher].map((member) => receive(member, RoomEvents.UPDATED)))
+  const ready = roomUpdates()
+  guest.emit(RoomEvents.READY)
+  const [{ roomDetail: before }] = await ready
+  assert.deepEqual(before.players.map(({ userId }) => userId), ['socket-host', 'socket-guest'])
+  assert.ok(before.players.every(({ isReady }) => isReady))
+
+  async function shuffleAndCheck(players, seatOrder) {
+    const updates = roomUpdates()
+    assert.deepEqual(await shuffle(host), { ok: true })
+    for (const { roomDetail, settingsChanged, seatsShuffled } of await updates) {
+      assert.deepEqual(roomDetail.players, players)
+      assert.deepEqual(roomDetail.spectators, before.spectators)
+      assert.equal(roomDetail.hostUserId, before.hostUserId)
+      assert.equal(roomDetail.seatOrder, seatOrder)
+      assert.equal(settingsChanged, undefined)
+      assert.equal(seatsShuffled, true)
+    }
+    const resumed = await request(watcher, RoomEvents.RESUME, { roomId })
+    assert.deepEqual(resumed.roomDetail.players, players)
+  }
+
+  await shuffleAndCheck(before.players.toReversed(), 'random')
+  const updated = roomUpdates()
+  host.emit(RoomEvents.UPDATE, { roomId, seatOrder: 'in-order' })
+  const [{ roomDetail: inOrder }] = await updated
+  assert.equal(inOrder.seatOrder, 'in-order')
+  await shuffleAndCheck(before.players, 'in-order')
+  const shuffledSeats = before.players.toReversed()
+  await shuffleAndCheck(shuffledSeats, 'in-order')
+
+  assert.equal((await request(host, SPLENDOR_START_EVENT, { roomId })).ok, true)
+  assert.equal((await state(guest)).firstPlayerId, 'socket-guest')
+  assert.equal((await shuffle(host)).code, 'SHUFFLE_SEATS_UNAVAILABLE')
+  const inProgress = await request(host, RoomEvents.RESUME, { roomId })
+  assert.deepEqual(inProgress.roomDetail.players, shuffledSeats)
+
+  for (const member of [watcher, guest, host]) await request(member, RoomEvents.LEAVE, { roomId })
 })
 
 test('Splendor gameplay sockets protect private cards, reject stale actions, and restore a pending choice', { timeout: 8_000 }, async (t) => {

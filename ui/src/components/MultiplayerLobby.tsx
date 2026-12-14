@@ -1,4 +1,5 @@
 import { useId, useState } from 'react'
+import { DEFAULT_ROOM_SEAT_ORDER } from '../../../shared/room-seats.mjs'
 import { RoomLobbyList } from './RoomLobbyList'
 import { ModalDialog } from './ModalDialog'
 import { RoomSettingsDialog, type RoomSettingsDialogProps } from './RoomSettingsDialog'
@@ -7,7 +8,7 @@ import { ReturnToRoomButton } from './ReturnToRoomButton'
 import type { ReactNode } from 'react'
 import type { Socket } from 'socket.io-client'
 import type { GameConnection } from '../realtime/useGameConnection'
-import type { roomLobbyText } from '../i18n/roomLobbyText'
+import { roomSeatText, type roomLobbyText } from '../i18n/roomLobbyText'
 import { translations, type Language } from '../i18n/translations'
 import { RoomEvents } from '../realtime/roomEvents'
 import { useLobbyRoomCommand } from '../realtime/useLobbyRoomCommand'
@@ -18,6 +19,7 @@ type RoomDialog<Room> = { kind: 'create' } | { kind: 'join'; room: Room }
 export function MultiplayerLobby<Mode extends string>({
   socket, language, connection, displayName, roomPath, labels, roomError,
   defaultFirstPlayerMode, firstPlayerOptions, playerCounts, playerCountDropdown, wordList, maxScoreOptions, resources, showReturnToRoom,
+  supportsSeatOrder,
 }: {
   socket: Socket
   language: Language
@@ -34,6 +36,7 @@ export function MultiplayerLobby<Mode extends string>({
   maxScoreOptions?: RoomSettingsDialogProps<Mode>['maxScoreOptions']
   resources: ReactNode
   showReturnToRoom?: boolean
+  supportsSeatOrder?: boolean
 }) {
   type Room = LobbyRoom<Mode>
   const { rooms, membership } = useRoomLobby<Room>(socket)
@@ -64,10 +67,18 @@ export function MultiplayerLobby<Mode extends string>({
         busy={busy}
         t={(key) => labels[key] ?? ''}
         roomsAvailable={labels.roomsAvailable}
-        firstPlayerLabel={firstPlayerOptions.length > 1
-          ? (mode) => firstPlayerOptions.find(({ value }) => value === (mode ?? defaultFirstPlayerMode))?.label ?? ''
-          : undefined}
-        maxScore={maxScoreOptions && { label: maxScoreOptions.label, defaultValue: maxScoreOptions.values[0] }}
+        settingsForRoom={(room) => {
+          const firstPlayer = firstPlayerOptions.find(({ value }) => value === (room.firstPlayerMode ?? defaultFirstPlayerMode))
+          const wordLanguage = wordList?.options.find(({ value }) => value === room.wordLanguage) ?? wordList?.options[0]
+          return {
+            firstPlayerLabel: firstPlayerOptions.length > 1 ? firstPlayer?.label : undefined,
+            seatOrder: supportsSeatOrder ? room.seatOrder ?? DEFAULT_ROOM_SEAT_ORDER : undefined,
+            maxScore: maxScoreOptions && { label: maxScoreOptions.label, value: room.maxScore ?? maxScoreOptions.values[0] },
+            language: wordLanguage && {
+              label: translations[language].language, code: wordLanguage.value, name: wordLanguage.label,
+            },
+          }
+        }}
         onCreate={() => openDialog({ kind: 'create' })}
         onJoin={(room) => !room.isPrivate
           ? void send(RoomEvents.JOIN, { roomId: room.id })
@@ -78,6 +89,7 @@ export function MultiplayerLobby<Mode extends string>({
         minimumPlayersLabel={labels.minimumRoomPlayers}
         defaultFirstPlayerMode={defaultFirstPlayerMode}
         firstPlayerOptions={firstPlayerOptions}
+        seatOrderText={supportsSeatOrder ? roomSeatText[language] : undefined}
         playerCounts={playerCounts}
         playerCountDropdown={playerCountDropdown}
         wordList={wordList}

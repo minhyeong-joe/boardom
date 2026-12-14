@@ -2,6 +2,7 @@ import type { LobbyRoom } from '../../../realtime/useRoomLobby';
 export { LobbyEvents, RoomEvents } from '../../../realtime/roomEvents';
 import type { RoomMemberIdentity } from '../../../../../shared/room-member';
 import type { ValeStanding } from '../../../../../shared/match-history';
+import type { RoomSeatOrder } from '../../../../../shared/room-seats.mjs';
 
 // ********** Room Payload Types **********
 
@@ -13,6 +14,7 @@ export interface RoomCreatePayload {
     name: string;
     pace?: 'chill' | 'slow' | 'fast';
     firstPlayerMode?: FirstPlayerMode;
+    seatOrder?: RoomSeatOrder;
     isPrivate?: boolean;
     maxPlayers?: number;
     allowSpectators?: boolean;
@@ -33,6 +35,7 @@ export interface RoomUpdatePayload {
     name?: string;
     pace?: 'chill' | 'slow' | 'fast';
     firstPlayerMode?: FirstPlayerMode;
+    seatOrder?: RoomSeatOrder;
     isPrivate?: boolean;
     maxPlayers?: number;
     allowSpectators?: boolean;

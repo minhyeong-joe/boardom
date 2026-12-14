@@ -1,6 +1,7 @@
 import { CircleDot, Crosshair, Hourglass, Zap } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useState } from "react";
+import { DEFAULT_ROOM_SEAT_ORDER } from "../../../../../shared/room-seats.mjs";
 import { IdleIndicator } from "../../../components/IdleIndicator";
 import type { Phase, Player, GameStatus } from "../types/game";
 import { RoomSettingsModal } from "./RoomSettingsModal";
@@ -9,6 +10,7 @@ import { useI18n } from "../i18n";
 import { GameReference } from "./GameReference";
 import { StandardRoomHeader } from "../../../components/StandardRoomHeader";
 import type { RoomInfoProps } from "../../../components/RoomInfo";
+import type { RoomSeatShuffle } from "../../../components/GameRoomHeader";
 import { translateRoom } from "../../../i18n/roomText";
 import type { RoomDetail } from "../sockets/contract";
 
@@ -63,6 +65,7 @@ interface GameHeaderProps {
 		data: RoomSettingsFormData,
 		confirmRemoveSpectators?: boolean,
 	) => void;
+	seatShuffle?: RoomSeatShuffle;
 	onReady?: () => void;
 	roomPlayers?: RoomDetail["players"];
 }
@@ -92,6 +95,7 @@ export function GameHeader({
 	roomSettings,
 	currentPlayerCount = 2,
 	onSaveSettings,
+	seatShuffle,
 	onReady,
 	roomPlayers,
 }: GameHeaderProps) {
@@ -129,6 +133,7 @@ export function GameHeader({
         settings={roomSettings && {
           allowSpectators: roomSettings.allowSpectators,
           firstPlayerLabel: t(roomSettings.firstPlayerMode),
+          seatOrder: roomSettings.seatOrder ?? DEFAULT_ROOM_SEAT_ORDER,
         }}
         canPlay={canPlay}
         canStartGame={canStartGame}
@@ -142,6 +147,7 @@ export function GameHeader({
         onLeave={onLeave}
         onEndEarly={onEndEarly}
         onSettings={roomSettings && onSaveSettings ? () => setShowSettings(true) : undefined}
+        seatShuffle={seatShuffle}
         t={(key) => translateRoom(lang, key)}
         gameProgress={
 							/* ── In-progress: round / phase / turn / dots ── */

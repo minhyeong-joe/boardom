@@ -5,6 +5,7 @@ import { getTransaction } from "../store/transactions.js";
 import { closeRoomVote } from "../store/votes.js";
 import { completedValeMatch, persistValeMatch } from "../../results.js";
 import { publicStandings } from "../../../../matches/standings.js";
+import { nextStartingSeat } from "../../../../realtime/rooms/seats.js";
 /**
  * Socket event handlers for all in-game actions.
  * Every handler validates state before mutating.
@@ -97,8 +98,8 @@ export function handleGameStart(io, socket) {
 		}
 	});
 	const randomized = room.firstPlayerMode === "randomized";
-	const startIndex = ((room.lastRotatingStartIndex ?? -1) + 1) % room.players.length;
-	const gs = createGame(room.id, room.players, { startIndex, randomized });
+	const startIndex = nextStartingSeat(room.lastRotatingStartIndex, room.players.length);
+	const gs = createGame(room.id, room.players, { startIndex, randomized, seatOrder: room.seatOrder });
 	if (!randomized) room.lastRotatingStartIndex = startIndex;
 	for (const spectator of room.spectators) spectator.viewedPlayerId = gs.players[gs.firstPlayerIndex]?.userId;
 

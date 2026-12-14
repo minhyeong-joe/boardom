@@ -13,6 +13,7 @@ import {
 	type SplendorGameState,
 } from "../../../../shared/splendor-game.mjs";
 import { SPLENDOR_DEFAULT_MAX_SCORE, SPLENDOR_START_EVENT } from "../../../../shared/splendor-room.mjs";
+import { DEFAULT_ROOM_SEAT_ORDER } from "../../../../shared/room-seats.mjs";
 import { useEffect, useId, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { roomToast } from "../../realtime/roomToast";
@@ -467,6 +468,7 @@ export default function SplendorRoom({
 		settings: {
 			allowSpectators: !!room.allowSpectators,
 			firstPlayerLabel: labels.firstPlayerModes[room.firstPlayerMode ?? "rotating"],
+			seatOrder: room.seatOrder ?? DEFAULT_ROOM_SEAT_ORDER,
 			maxScore: { label: labels.maxScore, value: maxScore },
 		},
 		t: (key: Parameters<typeof translateRoom>[1]) => translateRoom(language, key),
@@ -497,6 +499,7 @@ export default function SplendorRoom({
 					/>
 				}
 				resources={(actions) => <SplendorGameResources roomActions={actions} />}
+				seatShuffle={isHost && waiting ? { socket, roomId: room.id, language, playerCount: room.currentPlayers } : undefined}
 				actions={{
 					t,
 					disabled: !connected,
@@ -641,6 +644,7 @@ export default function SplendorRoom({
 						maxPlayers: room.maxPlayers,
 						maxScore,
 						firstPlayerMode: room.firstPlayerMode ?? "rotating",
+						seatOrder: room.seatOrder,
 						allowSpectators: room.allowSpectators ?? false,
 					}}
 					isPrivate={!room.isPublic}

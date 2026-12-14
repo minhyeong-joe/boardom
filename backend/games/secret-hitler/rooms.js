@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto'
+import { randomInt, randomUUID } from 'node:crypto'
 import {
   SECRET_HITLER_DEFAULT_FIRST_PRESIDENT, SECRET_HITLER_FIRST_PRESIDENT_MODES,
   SECRET_HITLER_GAME_ID, SECRET_HITLER_PLAYER_COUNTS,
@@ -6,6 +6,7 @@ import {
 import { SECRET_HITLER_EXECUTIVE_FEEDBACK_MS, SECRET_HITLER_ROUND_FEEDBACK_MS, SecretHitlerGameEvents } from '../../../shared/secret-hitler-game.mjs'
 import { LobbyEvents, RoomEvents } from '../../realtime/rooms/events.js'
 import { createRoomHandlers } from '../../realtime/rooms/handlers.js'
+import { matchSeats, nextStartingSeat } from '../../realtime/rooms/seats.js'
 import { registerRoomSockets } from '../../realtime/rooms/sockets.js'
 import { createRoomStore, roomMembers } from '../../realtime/rooms/store.js'
 import { closeRoomVote } from '../../realtime/rooms/votes.js'
@@ -38,6 +39,7 @@ export const secretHitlerRooms = createRoomStore({
   defaultMaxPlayers: limits.maxPlayers,
   firstPlayerModes: SECRET_HITLER_FIRST_PRESIDENT_MODES,
   defaultFirstPlayerMode: SECRET_HITLER_DEFAULT_FIRST_PRESIDENT,
+  supportsSeatOrder: true,
   detailSettings: (room) => ({
     startIssue: startIssue(room),
     reviewingUserIds: room.status === 'finished' ? reviewingPlayerIds(room) : [],
@@ -136,14 +138,17 @@ function startMatch(io, socket, room, fillBots = false) {
   const issue = startIssue(room, fillBots)
   if (issue) return { ok: false, code: issue }
   const { players } = secretHitlerRooms.toRoomDetail(room)
-  const seats = players.map(({ userId }) => userId)
-  const firstPresidentId = room.firstPlayerMode === 'rotating' ? rotatingPresident(room, seats) : undefined
   const bots = fillBots ? Array.from({ length: room.maxPlayers - players.length }, (_, index) => ({
     userId: `bot:${randomUUID()}`, displayName: `Bot ${index + 1}`, isBot: true,
   })) : []
-  const game = createSecretHitlerGame({ roomId: room.id, players: [...players, ...bots], firstPresidentId })
-  const index = seats.indexOf(game.firstPresidentId)
-  if (index !== -1) room.previousStartingOrder = [...seats.slice(index), ...seats.slice(0, index)]
+  const roster = [...players, ...bots]
+  const rotating = room.firstPlayerMode === 'rotating'
+  const randomStarter = rotating ? undefined : roster[randomInt(roster.length)]
+  const seats = matchSeats(roster, room.seatOrder)
+  const startIndex = nextStartingSeat(room.lastRotatingStartIndex, seats.length)
+  const firstPresidentId = (randomStarter ?? seats[startIndex]).userId
+  const game = createSecretHitlerGame({ roomId: room.id, players: seats, firstPresidentId })
+  if (rotating) room.lastRotatingStartIndex = startIndex
   reviews.delete(room)
   games.set(room, game)
   closeRoomVote(io, room)
@@ -151,13 +156,6 @@ function startMatch(io, socket, room, fillBots = false) {
   publishRoom(io, room)
   publishTransition(io, room, game)
   return { ok: true, matchId: game.matchId }
-}
-
-function rotatingPresident(room, seats) {
-  const [previousPresident, ...previousSuccessors] = room.previousStartingOrder ?? []
-  const index = seats.indexOf(previousPresident)
-  if (index !== -1) return seats[(index + 1) % seats.length]
-  return previousSuccessors.find((userId) => seats.includes(userId)) ?? room.hostUserId
 }
 
 function isLivingPlayer(room, userId) {

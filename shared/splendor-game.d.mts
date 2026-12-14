@@ -76,6 +76,7 @@ export type SplendorHistoryEntry = {
 )
 
 export type SplendorGameState = {
+  seatUserIds?: string[]
   roomId: string
   matchId: string
   revision: number
