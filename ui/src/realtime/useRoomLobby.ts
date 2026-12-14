@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { Socket } from "socket.io-client";
+import type { RoomSeatOrder } from "../../../shared/room-seats.mjs";
 import { LobbyEvents, RoomEvents } from "./roomEvents";
 
 export interface LobbyRoom<Mode extends string = string> {
@@ -8,6 +9,7 @@ export interface LobbyRoom<Mode extends string = string> {
 	hostUserId: string;
 	hostUsername: string;
 	firstPlayerMode?: Mode;
+	seatOrder?: RoomSeatOrder;
 	isPrivate: boolean;
 	maxPlayers: number;
 	maxScore?: number;

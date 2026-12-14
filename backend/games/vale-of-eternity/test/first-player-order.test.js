@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import crypto from "node:crypto";
 import { GameEvents, LobbyEvents, RoomEvents } from "../socket/contracts.js";
 import { handleEndTurn, handleGameStart } from "../socket/handlers/game.js";
 import { handleRoomUpdate } from "../socket/handlers/room.js";
@@ -70,5 +71,26 @@ test("new games rotate by seat or shuffle the full order using the room setting"
 	handleRoomUpdate(io, host, { roomId: room.id, firstPlayerMode: "rotating" });
 	finish(start(["A", "C", "D"]));
 	finish(start(["C", "D", "A"]));
+
+	const roster = ["A", "C", "D"];
+	handleRoomUpdate(io, host, { roomId: room.id, seatOrder: "random" });
+	const seatPicker = t.mock.method(crypto, "randomInt");
+	for (const { pickIndex, expectedSeats, expectedFirst } of [
+		{ pickIndex: () => 0, expectedSeats: ["C", "D", "A"], expectedFirst: "D" },
+		{ pickIndex: () => 1, expectedSeats: ["A", "D", "C"], expectedFirst: "A" },
+	]) {
+		seatPicker.mock.mockImplementation(pickIndex);
+		for (const player of room.players) player.isReady = true;
+		events.length = 0;
+		handleGameStart(io, host);
+		const game = getGame(room.id);
+		const seats = game.players.map(({ userId }) => userId);
+		assert.deepEqual(seats, expectedSeats);
+		assert.equal(huntingOrder(game)[0], expectedFirst);
+		assert.equal(game.players[game.firstPlayerIndex].score, 1);
+		assert.deepEqual(events.find(({ event }) => event === GameEvents.STATE).payload.players.map(({ userId }) => userId), seats);
+		finish(game);
+		assert.deepEqual(room.players.map(({ userId }) => userId), roster);
+	}
 	assert.ok(!events.some(({ event }) => event === GameEvents.ERROR));
 });

@@ -3,6 +3,8 @@ import { useEffect, useId, useRef, useState } from "react";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
+import { DEFAULT_ROOM_SEAT_ORDER, ROOM_SEAT_ORDERS } from "../../../shared/room-seats.mjs";
+import type { roomSeatText } from "../i18n/roomLobbyText";
 import { MemberAvatar } from "./MemberAvatar";
 import { ModalDialog } from "./ModalDialog";
 
@@ -15,6 +17,7 @@ const roomSettingsSchema = z.object({
 	maxScore: z.number().optional(),
 	allowSpectators: z.boolean(),
 	firstPlayerMode: z.enum(["rotating", "randomized", "loser-first"]),
+	seatOrder: z.enum(ROOM_SEAT_ORDERS).optional(),
 	wordLanguage: z.string().optional(),
 });
 
@@ -48,6 +51,7 @@ export interface RoomSettingsDialogProps<FirstTurn extends string = Mode> {
 	t: (key: SettingsLabel) => string;
 	firstPlayerOptions: { value: FirstTurn; label: string; description: string }[];
 	defaultFirstPlayerMode?: FirstTurn;
+	seatOrderText?: typeof roomSeatText.en;
 	playerCounts?: readonly number[];
 	playerCountDropdown?: boolean;
 	wordList?: { label: string; options: readonly { value: string; label: string }[] };
@@ -72,6 +76,7 @@ export function RoomSettingsDialog<FirstTurn extends string = Mode>({
 	t,
 	firstPlayerOptions,
 	defaultFirstPlayerMode,
+	seatOrderText,
 	playerCounts = [2, 3, 4],
 	playerCountDropdown = false,
 	wordList,
@@ -95,6 +100,7 @@ export function RoomSettingsDialog<FirstTurn extends string = Mode>({
 	const passwordId = useId();
 	const maxPlayersLabelId = useId();
 	const firstPlayerHelpId = useId();
+	const seatOrderLabelId = useId();
 	const confirmationTitleId = useId();
 	const confirmationDialog = useRef<HTMLDialogElement>(null);
 	const cancelRemovalButton = useRef<HTMLButtonElement>(null);
@@ -132,6 +138,7 @@ export function RoomSettingsDialog<FirstTurn extends string = Mode>({
 			allowSpectators: currentSettings?.allowSpectators ?? true,
 			firstPlayerMode: currentSettings?.firstPlayerMode ?? defaultFirstPlayerMode
 				?? firstPlayerOptions.find(({ value }) => value === "rotating")?.value ?? firstPlayerOptions[0]?.value,
+			seatOrder: seatOrderText ? currentSettings?.seatOrder ?? DEFAULT_ROOM_SEAT_ORDER : undefined,
 			wordLanguage: currentSettings?.wordLanguage ?? wordList?.options[0]?.value,
 		},
 	});
@@ -431,6 +438,22 @@ export function RoomSettingsDialog<FirstTurn extends string = Mode>({
 					</div>
 				</fieldset>}
 
+				{seatOrderText && (
+					<fieldset aria-labelledby={seatOrderLabelId} className="m-0 min-w-0 border-0 p-0">
+						<legend className="mb-2 p-0 text-sm font-medium text-muted">
+							<SeatOrderHelp labelId={seatOrderLabelId} text={seatOrderText} />
+						</legend>
+						<div className="flex flex-wrap gap-2">
+							{ROOM_SEAT_ORDERS.map((value) => (
+								<label key={value} className={radioOptionClass}>
+									<input type="radio" value={value} {...register("seatOrder")} className="size-4 shrink-0 accent-action-green" />
+									{seatOrderText[value].label}
+								</label>
+							))}
+						</div>
+					</fieldset>
+				)}
+
 				<div>
 					<div className="flex items-center justify-between gap-3 mt-5">
 						<span id={switchLabelId} className="text-sm font-medium text-muted">
@@ -542,5 +565,53 @@ export function RoomSettingsDialog<FirstTurn extends string = Mode>({
 				</div>
 			</form>
 		</ModalDialog>
+	);
+}
+
+function SeatOrderHelp({ labelId, text }: { labelId: string; text: typeof roomSeatText.en }) {
+	const helpId = useId();
+	const [hovered, setHovered] = useState(false);
+	const [focused, setFocused] = useState(false);
+	const [expanded, setExpanded] = useState(false);
+	const open = hovered || focused || expanded;
+
+	function closeHelp() {
+		setHovered(false);
+		setFocused(false);
+		setExpanded(false);
+	}
+
+	return (
+		<span className="relative inline-flex items-center gap-2" onPointerLeave={() => setHovered(false)}>
+			<span id={labelId}>{text.label}</span>
+			<button
+				type="button"
+				aria-label={text.help}
+				aria-expanded={open}
+				aria-controls={helpId}
+				aria-describedby={open ? helpId : undefined}
+				onPointerEnter={(event) => { if (event.pointerType === "mouse") setHovered(true); }}
+				onFocus={(event) => setFocused(event.currentTarget.matches(":focus-visible"))}
+				onBlur={closeHelp}
+				onClick={() => {
+					if (open) closeHelp();
+					else setExpanded(true);
+				}}
+				onKeyDown={(event) => {
+					if (event.key !== "Escape" || !open) return;
+					event.preventDefault();
+					event.stopPropagation();
+					closeHelp();
+				}}
+				className="grid size-9 cursor-pointer place-items-center rounded-full border-0 bg-raised text-muted hover:text-ink"
+			>
+				<Info size={16} aria-hidden="true" />
+			</button>
+			<span id={helpId} hidden={!open} className="absolute top-full left-0 z-10 w-[min(18rem,calc(100vw-5rem))] space-y-2 rounded-lg border border-line bg-paper p-3 text-xs font-normal text-ink shadow-lg">
+				{ROOM_SEAT_ORDERS.map((value) => (
+					<span key={value} className="block"><strong>{text[value].label}</strong> · {text[value].description}</span>
+				))}
+			</span>
+		</span>
 	);
 }

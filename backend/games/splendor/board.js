@@ -1,5 +1,6 @@
 import { randomInt, randomUUID } from 'node:crypto'
 import { SPLENDOR_DEFAULT_MAX_SCORE, SPLENDOR_GEMS, SPLENDOR_MARKET_SIZE, SPLENDOR_TIERS } from '../../../shared/splendor-room.mjs'
+import { matchSeats } from '../../realtime/rooms/seats.js'
 import { developmentCards, nobles } from './catalog.js'
 import { createTurnPlayer } from './turns.js'
 
@@ -28,6 +29,8 @@ export function startBoard(room) {
   }
   if (firstPlayerMode !== 'randomized') room.lastStartingSeat = firstSeat
   const firstPlayer = players[firstSeat]
+  const seats = matchSeats(players, room.seatOrder)
+  const turnStart = seats.indexOf(firstPlayer)
   const decks = {}
   const market = {}
   for (const tier of SPLENDOR_TIERS) {
@@ -44,7 +47,8 @@ export function startBoard(room) {
     maxScore: room.maxScore ?? SPLENDOR_DEFAULT_MAX_SCORE,
     firstPlayerId: firstPlayer.userId,
     firstPlayerName: firstPlayer.username,
-    players: [...players.slice(firstSeat), ...players.slice(0, firstSeat)].map(createTurnPlayer),
+    players: [...seats.slice(turnStart), ...seats.slice(0, turnStart)].map(createTurnPlayer),
+    ...(room.seatOrder === 'random' && { seatUserIds: seats.map(({ userId }) => userId) }),
     turnNumber: 1,
     revision: 0,
     history: [],

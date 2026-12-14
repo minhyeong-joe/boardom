@@ -17,6 +17,7 @@ export default function SplendorLobby() {
       labels={labels}
       roomError={(code) => splendorRoomError(language, code)}
       defaultFirstPlayerMode="rotating"
+      supportsSeatOrder
       maxScoreOptions={{ label: labels.maxScore, values: SPLENDOR_MAX_SCORES }}
       firstPlayerOptions={(['rotating', 'randomized', 'loser-first'] as const).map((value) => ({
         value, label: labels.firstPlayerModes[value], description: labels.firstPlayerDescriptions[value],

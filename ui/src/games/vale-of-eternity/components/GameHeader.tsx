@@ -1,6 +1,7 @@
 import { CircleDot, Crosshair, Hourglass, Zap } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useState } from "react";
+import { DEFAULT_ROOM_SEAT_ORDER } from "../../../../../shared/room-seats.mjs";
 import { IdleIndicator } from "../../../components/IdleIndicator";
 import type { Phase, Player, GameStatus } from "../types/game";
 import { RoomSettingsModal } from "./RoomSettingsModal";
@@ -129,6 +130,7 @@ export function GameHeader({
         settings={roomSettings && {
           allowSpectators: roomSettings.allowSpectators,
           firstPlayerLabel: t(roomSettings.firstPlayerMode),
+          seatOrder: roomSettings.seatOrder ?? DEFAULT_ROOM_SEAT_ORDER,
         }}
         canPlay={canPlay}
         canStartGame={canStartGame}

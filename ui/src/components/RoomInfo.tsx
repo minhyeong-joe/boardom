@@ -1,7 +1,9 @@
-import { DoorOpen, Eye, EyeOff, Info, Languages, Link2, ListOrdered, Lock, LockOpen, Trophy, UserRound } from "lucide-react";
+import { Armchair, DoorOpen, Eye, EyeOff, Info, Languages, Link2, ListOrdered, Lock, LockOpen, Trophy, UserRound } from "lucide-react";
 import { useId, useState } from "react";
 import { createPortal } from "react-dom";
+import type { RoomSeatOrder } from "../../../shared/room-seats.mjs";
 import { roomToast } from "../realtime/roomToast";
+import { roomSeatText } from "../i18n/roomLobbyText";
 import { translations, type Language } from "../i18n/translations";
 import { roomInviteUrl } from "../realtime/roomInvite";
 
@@ -17,15 +19,17 @@ export type RoomInfoProps = {
   settings?: {
     allowSpectators: boolean;
     firstPlayerLabel?: string;
+    seatOrder?: RoomSeatOrder;
     language?: { label: string; name: string; code: string };
     maxScore?: { label: string; value: number };
   };
   t: (key: "host" | "private" | "public" | "firstPlayerMode" | "spectatorsAllowed" | "spectatorsNotAllowed") => string;
 };
 
-function RoomInfoDetails({ name, host, isPrivate, settings, t }: RoomInfoProps) {
+function RoomInfoDetails({ name, host, isPrivate, language, settings, t }: RoomInfoProps) {
   const AccessIcon = isPrivate ? Lock : LockOpen;
   const SpectatorIcon = settings?.allowSpectators ? Eye : EyeOff;
+  const seatText = roomSeatText[language];
   return (
     <>
       <div className="flex items-center gap-2 text-sm text-ink/90">
@@ -48,6 +52,12 @@ function RoomInfoDetails({ name, host, isPrivate, settings, t }: RoomInfoProps) 
             <ListOrdered size={14} className="shrink-0" aria-hidden="true" />
             <span>{t("firstPlayerMode")} · {settings.firstPlayerLabel}</span>
           </div>}
+          {settings.seatOrder && (
+            <div className="flex items-center gap-2 text-xs text-muted">
+              <Armchair size={14} className="shrink-0" aria-hidden="true" />
+              <span>{seatText.label} · {seatText[settings.seatOrder].label}</span>
+            </div>
+          )}
           {settings.maxScore && (
             <div className="flex items-center gap-2 text-xs text-muted">
               <Trophy size={14} className="shrink-0" aria-hidden="true" />

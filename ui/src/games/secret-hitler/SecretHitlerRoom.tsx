@@ -7,6 +7,7 @@ import { SECRET_HITLER_STARTING_POLICIES, SecretHitlerGameEvents, secretHitlerBo
   type SecretHitlerAction, type SecretHitlerActionRequest, type SecretHitlerActionResult,
   type SecretHitlerStartResult, type SecretHitlerStatePayload, type SecretHitlerStateResult } from '../../../../shared/secret-hitler-game.mjs'
 import { SECRET_HITLER_DEFAULT_FIRST_PRESIDENT, SECRET_HITLER_PLAYER_COUNTS, type SecretHitlerStartIssue } from '../../../../shared/secret-hitler-room.mjs'
+import { DEFAULT_ROOM_SEAT_ORDER } from '../../../../shared/room-seats.mjs'
 import { GameRoomDock, GameRoomDockButton, GameRoomDockCloseButton, GameRoomDockPinButton } from '../../components/GameRoomDock'
 import { LeaveRoomDialog } from '../../components/LeaveRoomDialog'
 import { MemberAvatar } from '../../components/MemberAvatar'
@@ -16,7 +17,7 @@ import { RoomSettingsDialog } from '../../components/RoomSettingsDialog'
 import { StandardRoomHeader } from '../../components/StandardRoomHeader'
 import { useGameRoomDock } from '../../components/useGameRoomDock'
 import { useRoomEndEarly } from '../../components/useRoomEndEarly'
-import { roomLobbyText } from '../../i18n/roomLobbyText'
+import { roomLobbyText, roomSeatText } from '../../i18n/roomLobbyText'
 import { translateRoom } from '../../i18n/roomText'
 import { translations } from '../../i18n/translations'
 import { RoomEvents } from '../../realtime/roomEvents'
@@ -241,7 +242,11 @@ export default function SecretHitlerRoom({ accountPageOpen, chatActivity }: {
         invite={{ lobbyPath: SECRET_HITLER_LOBBY_PATH, roomId: room.id, token: room.inviteToken }}
         isPrivate={room.isPrivate} isHost={isHost} isSpectator={isSpectator} myPlayerId={user.id}
         spectators={room.allowSpectators ? room.spectators : undefined}
-        settings={{ allowSpectators: !!room.allowSpectators, firstPlayerLabel: text.firstPresident[firstPresident].label }}
+        settings={{
+          allowSpectators: !!room.allowSpectators,
+          firstPlayerLabel: text.firstPresident[firstPresident].label,
+          seatOrder: room.seatOrder ?? DEFAULT_ROOM_SEAT_ORDER,
+        }}
         canPlay={room.currentPlayers < room.maxPlayers} amIReady={player?.isReady} disabled={!ready || busy}
         canStartGame={matchReady && room.startIssue === null && !game}
         startDisabledHint={room.startIssue && room.status === 'waiting' ? text.startIssues[room.startIssue] : undefined}
@@ -310,7 +315,9 @@ export default function SecretHitlerRoom({ accountPageOpen, chatActivity }: {
         t={(key) => key === 'cancel' ? messages.cancel : key === 'firstPlayerMode' || key === 'firstPlayerModeHelp' ? text[key] : labels[key]}
         minimumPlayersLabel={labels.minimumRoomPlayers} playerCounts={SECRET_HITLER_PLAYER_COUNTS} playerCountDropdown
         firstPlayerOptions={secretHitlerFirstPresidentOptions(language)} isPrivate={room.isPrivate} minPlayers={room.currentPlayers}
-        currentSettings={{ name: room.name, maxPlayers: room.maxPlayers, firstPlayerMode: firstPresident, allowSpectators: !!room.allowSpectators }}
+        seatOrderText={roomSeatText[language]}
+        currentSettings={{ name: room.name, maxPlayers: room.maxPlayers, firstPlayerMode: firstPresident,
+          seatOrder: room.seatOrder, allowSpectators: !!room.allowSpectators }}
         spectators={room.spectators} isSpectator={isSpectator} pending={busy} disableSubmit={!ready} error={error}
         onClose={() => setDialog(undefined)} onSave={({ password, ...settings }, confirmRemoveSpectators) => void submit(RoomEvents.UPDATE, {
           ...settings, password, isPrivate: password === undefined ? undefined : !!password.trim(), confirmRemoveSpectators,

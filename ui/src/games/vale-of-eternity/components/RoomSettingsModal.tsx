@@ -1,4 +1,5 @@
 import { RoomSettingsDialog, type RoomSettings, type RoomSettingsDialogProps } from "../../../components/RoomSettingsDialog";
+import { roomSeatText } from "../../../i18n/roomLobbyText";
 import { useI18n } from "../i18n";
 import type { FirstPlayerMode } from "../sockets/contract";
 
@@ -8,18 +9,19 @@ export type RoomSettingsFormData = Omit<RoomSettings, "firstPlayerMode"> & {
 	pace: GamePace;
 };
 
-type RoomSettingsModalProps = Omit<RoomSettingsDialogProps, "t" | "firstPlayerOptions" | "minimumPlayersLabel" | "currentSettings" | "onSave"> & {
+type RoomSettingsModalProps = Omit<RoomSettingsDialogProps, "t" | "firstPlayerOptions" | "minimumPlayersLabel" | "seatOrderText" | "currentSettings" | "onSave"> & {
 	currentSettings?: RoomSettingsFormData;
 	onSave: (data: RoomSettingsFormData, confirmRemoveSpectators?: boolean) => void;
 };
 
 export function RoomSettingsModal({ currentSettings, onSave, ...props }: RoomSettingsModalProps) {
-	const { t } = useI18n();
+	const { lang, t } = useI18n();
 	return (
 		<RoomSettingsDialog
 			{...props}
 			currentSettings={currentSettings}
 			t={t}
+			seatOrderText={roomSeatText[lang]}
 			minimumPlayersLabel={(count) => t("minimumRoomPlayers", { count })}
 			firstPlayerOptions={[
 				{ value: "rotating", label: t("rotating"), description: t("rotatingOrderHelp") },

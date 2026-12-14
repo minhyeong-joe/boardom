@@ -61,6 +61,7 @@ export default function Lobby() {
 			name: data.name,
 			pace: data.pace,
 			firstPlayerMode: data.firstPlayerMode,
+			seatOrder: data.seatOrder,
 			isPrivate: !!data.password,
 			maxPlayers: data.maxPlayers,
 			allowSpectators: data.allowSpectators,

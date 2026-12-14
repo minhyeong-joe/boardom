@@ -6,6 +6,7 @@ import {
 import { SECRET_HITLER_EXECUTIVE_FEEDBACK_MS, SECRET_HITLER_ROUND_FEEDBACK_MS, SecretHitlerGameEvents } from '../../../shared/secret-hitler-game.mjs'
 import { LobbyEvents, RoomEvents } from '../../realtime/rooms/events.js'
 import { createRoomHandlers } from '../../realtime/rooms/handlers.js'
+import { matchSeats } from '../../realtime/rooms/seats.js'
 import { registerRoomSockets } from '../../realtime/rooms/sockets.js'
 import { createRoomStore, roomMembers } from '../../realtime/rooms/store.js'
 import { closeRoomVote } from '../../realtime/rooms/votes.js'
@@ -38,6 +39,7 @@ export const secretHitlerRooms = createRoomStore({
   defaultMaxPlayers: limits.maxPlayers,
   firstPlayerModes: SECRET_HITLER_FIRST_PRESIDENT_MODES,
   defaultFirstPlayerMode: SECRET_HITLER_DEFAULT_FIRST_PRESIDENT,
+  supportsSeatOrder: true,
   detailSettings: (room) => ({
     startIssue: startIssue(room),
     reviewingUserIds: room.status === 'finished' ? reviewingPlayerIds(room) : [],
@@ -141,7 +143,9 @@ function startMatch(io, socket, room, fillBots = false) {
   const bots = fillBots ? Array.from({ length: room.maxPlayers - players.length }, (_, index) => ({
     userId: `bot:${randomUUID()}`, displayName: `Bot ${index + 1}`, isBot: true,
   })) : []
-  const game = createSecretHitlerGame({ roomId: room.id, players: [...players, ...bots], firstPresidentId })
+  const game = createSecretHitlerGame({
+    roomId: room.id, players: matchSeats([...players, ...bots], room.seatOrder), firstPresidentId,
+  })
   const index = seats.indexOf(game.firstPresidentId)
   if (index !== -1) room.previousStartingOrder = [...seats.slice(index), ...seats.slice(0, index)]
   reviews.delete(room)

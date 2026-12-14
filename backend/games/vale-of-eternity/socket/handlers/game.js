@@ -98,7 +98,7 @@ export function handleGameStart(io, socket) {
 	});
 	const randomized = room.firstPlayerMode === "randomized";
 	const startIndex = ((room.lastRotatingStartIndex ?? -1) + 1) % room.players.length;
-	const gs = createGame(room.id, room.players, { startIndex, randomized });
+	const gs = createGame(room.id, room.players, { startIndex, randomized, seatOrder: room.seatOrder });
 	if (!randomized) room.lastRotatingStartIndex = startIndex;
 	for (const spectator of room.spectators) spectator.viewedPlayerId = gs.players[gs.firstPlayerIndex]?.userId;
 

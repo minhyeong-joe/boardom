@@ -1,4 +1,5 @@
 import { LobbyEvents, RoomEvents } from "./events.js";
+import { ROOM_SEAT_ORDERS } from "../../../shared/room-seats.mjs";
 import { roomMembers } from "./store.js";
 import { cancelDisconnect } from "./sessions.js";
 import { closeRoomVote } from "./votes.js";
@@ -29,6 +30,13 @@ export function createRoomHandlers(store, {
 		createRoom, getRoom, getAllRooms, addPlayer, addSpectator, removePlayer, updateRoom,
 		toRoomInfo, toRoomDetail, togglePlayerReady, getRoomBySocketId, getRoomByUserId, assignHost,
 	} = store;
+
+	function parseRoomSettings(payload, room) {
+		const settings = parseSettings(payload, room);
+		if (!settings || !store.supportsSeatOrder || payload.seatOrder === undefined) return settings;
+		if (!ROOM_SEAT_ORDERS.includes(payload.seatOrder)) return null;
+		return { ...settings, seatOrder: payload.seatOrder };
+	}
 
 	function getActiveUserCount() {
 		return getAllRooms().reduce((total, room) => total + room.players.length + room.spectators.length, 0);
@@ -105,7 +113,7 @@ export function createRoomHandlers(store, {
 	 */
 	function handleRoomCreate(io, socket, payload, acknowledge) {
 		if (rejectExistingRoom(socket, acknowledge)) return;
-		const settings = parseSettings(payload ?? {});
+		const settings = parseRoomSettings(payload ?? {});
 		if (!settings) {
 			return reply(socket, acknowledge, RoomEvents.ERROR, { code: "INVALID_PAYLOAD", message: "Invalid room settings" });
 		}
@@ -284,7 +292,7 @@ export function createRoomHandlers(store, {
 				message: "Cannot change settings while a game is in progress",
 			});
 		}
-		const settings = parseSettings(payload ?? {}, room);
+		const settings = parseRoomSettings(payload ?? {}, room);
 		if (!settings || (settings.name !== undefined && typeof settings.name !== "string")) {
 			return reply(socket, acknowledge, RoomEvents.ERROR, { code: "INVALID_PAYLOAD", message: "Invalid room settings" });
 		}

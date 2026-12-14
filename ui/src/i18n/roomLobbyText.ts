@@ -103,3 +103,20 @@ const ko: typeof en = {
 };
 
 export const roomLobbyText = { en, ko };
+
+const roomSeatTextEn = {
+	label: "Player seats",
+	help: "How player seats are assigned",
+	"in-order": { label: "In order", description: "Uses the game’s usual seating order." },
+	random: { label: "Random", description: "Shuffles seats when each new game starts." },
+};
+
+export const roomSeatText: Record<"en" | "ko", typeof roomSeatTextEn> = {
+	en: roomSeatTextEn,
+	ko: {
+		label: "자리배치",
+		help: "플레이어 자리배치 방식",
+		"in-order": { label: "순서대로", description: "게임의 기존 자리배치 방식을 따릅니다." },
+		random: { label: "무작위", description: "새 게임이 시작될 때마다 자리를 섞습니다." },
+	},
+};

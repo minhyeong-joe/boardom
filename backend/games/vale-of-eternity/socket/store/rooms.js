@@ -3,6 +3,7 @@ import { createRoomStore } from "../../../../realtime/rooms/store.js";
 export { roomMembers, toRoomMember as toValeMember } from "../../../../realtime/rooms/store.js";
 
 export const valeRooms = createRoomStore({
+	supportsSeatOrder: true,
 	gameSettings({ pace }, room) {
 		if (!room) return { pace: pace ?? "chill", lastRotatingStartIndex: -1 };
 		return pace === undefined ? {} : { pace };

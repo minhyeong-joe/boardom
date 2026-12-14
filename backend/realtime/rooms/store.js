@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { DEFAULT_ROOM_SEAT_ORDER, ROOM_SEAT_ORDERS } from "../../../shared/room-seats.mjs";
 import { roomMemberIdentity } from "../room-member.js";
 import { RECONNECT_GRACE_MS } from "./sessions.js";
 
@@ -17,6 +18,7 @@ export function toRoomMember({ userId, username, avatarId, isIdle }) {
 export function createRoomStore({
 	firstPlayerModes = ["rotating", "randomized"],
 	defaultFirstPlayerMode = "rotating",
+	supportsSeatOrder = false,
 	minPlayers = 2,
 	maxPlayers: playerLimit = 4,
 	defaultMaxPlayers = 4,
@@ -43,7 +45,7 @@ export function createRoomStore({
 		avatarId,
 	) {
 		if (getRoomByUserId(userId)) return null;
-		const { name, firstPlayerMode, isPrivate, password, maxPlayers, allowSpectators } = settings;
+		const { name, firstPlayerMode, seatOrder, isPrivate, password, maxPlayers, allowSpectators } = settings;
 		const id = randomUUID();
 		const room = {
 			id,
@@ -55,6 +57,7 @@ export function createRoomStore({
 			hostUsername: username,
 			...gameSettings(settings),
 			firstPlayerMode: firstPlayerModes.includes(firstPlayerMode) ? firstPlayerMode : defaultFirstPlayerMode,
+			...(supportsSeatOrder && { seatOrder: ROOM_SEAT_ORDERS.includes(seatOrder) ? seatOrder : DEFAULT_ROOM_SEAT_ORDER }),
 			isPrivate: isPrivate ?? false,
 			password: password ?? null,
 			maxPlayers: Math.min(Math.max(Number(maxPlayers) || defaultMaxPlayers, minPlayers), playerLimit),
@@ -174,7 +177,7 @@ export function createRoomStore({
 	) {
 		const room = rooms.get(roomId);
 		if (!room) return null;
-		const { name, firstPlayerMode, isPrivate, maxPlayers, password, allowSpectators } = settings;
+		const { name, firstPlayerMode, seatOrder, isPrivate, maxPlayers, password, allowSpectators } = settings;
 		if ((isPrivate !== undefined && isPrivate !== room.isPrivate) ||
 			(password !== undefined && (password ?? null) !== room.password)) room.accessRevision++;
 
@@ -184,6 +187,7 @@ export function createRoomStore({
 		if (firstPlayerModes.includes(firstPlayerMode)) {
 			room.firstPlayerMode = firstPlayerMode;
 		}
+		if (supportsSeatOrder && ROOM_SEAT_ORDERS.includes(seatOrder)) room.seatOrder = seatOrder;
 		if (isPrivate !== undefined) room.isPrivate = isPrivate;
 		if (maxPlayers !== undefined) room.maxPlayers = maxPlayers;
 		if (password !== undefined) room.password = password ?? null;
@@ -212,6 +216,7 @@ export function createRoomStore({
 			hostUsername: room.hostUsername,
 			...describeSettings(room),
 			firstPlayerMode: room.firstPlayerMode ?? defaultFirstPlayerMode,
+			...(supportsSeatOrder && { seatOrder: room.seatOrder ?? DEFAULT_ROOM_SEAT_ORDER }),
 			isPrivate: room.isPrivate,
 			maxPlayers: room.maxPlayers,
 			currentPlayers: room.players.length,
@@ -319,6 +324,6 @@ export function createRoomStore({
 	return {
 		createRoom, getRoom, getAllRooms, addSpectator, addPlayer, removePlayer,
 		updateRoom, getRoomBySocketId, toRoomInfo, toRoomDetail, getRoomByUserId,
-		updatePlayerSocketId, setPlayerConnected, togglePlayerReady, assignHost, hostReadyByDefault,
+		updatePlayerSocketId, setPlayerConnected, togglePlayerReady, assignHost, hostReadyByDefault, supportsSeatOrder,
 	};
 }

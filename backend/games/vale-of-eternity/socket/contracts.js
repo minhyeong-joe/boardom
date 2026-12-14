@@ -59,6 +59,7 @@ export const GameEvents = Object.freeze({
  * @property {string}     hostUsername
  * @property {RoomPace}   pace
  * @property {FirstPlayerMode} firstPlayerMode
+ * @property {import('../../../../shared/room-seats.mjs').RoomSeatOrder} seatOrder
  * @property {boolean}    isPrivate
  * @property {number}     maxPlayers
  * @property {number}     currentPlayers
@@ -80,6 +81,7 @@ export const GameEvents = Object.freeze({
  * @property {string}    name
  * @property {RoomPace}  [pace]
  * @property {FirstPlayerMode} [firstPlayerMode]
+ * @property {import('../../../../shared/room-seats.mjs').RoomSeatOrder} [seatOrder]
  * @property {boolean}   [isPrivate]
  * @property {number}    [maxPlayers]
  * @property {boolean}   [allowSpectators]
@@ -103,6 +105,7 @@ export const GameEvents = Object.freeze({
  * @property {string}         [name]
  * @property {RoomPace}       [pace]
  * @property {FirstPlayerMode} [firstPlayerMode]
+ * @property {import('../../../../shared/room-seats.mjs').RoomSeatOrder} [seatOrder]
  * @property {boolean}        [isPrivate]
  * @property {number}         [maxPlayers]
  * @property {boolean}        [allowSpectators]
