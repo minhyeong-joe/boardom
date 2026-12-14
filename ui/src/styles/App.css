@@ -509,7 +509,13 @@ button:disabled:not(:where(.vale-game-surface *, .room-ui *)) {
 }
 
 .game-grid {
-	grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+}
+
+@media (min-width: 64rem) {
+	.game-grid {
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+	}
 }
 
 .game-card {
