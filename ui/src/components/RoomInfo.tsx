@@ -1,11 +1,13 @@
 import { Armchair, DoorOpen, Eye, EyeOff, Info, Languages, Link2, ListOrdered, Lock, LockOpen, Trophy, UserRound } from "lucide-react";
-import { useId, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { RoomSeatOrder } from "../../../shared/room-seats.mjs";
 import { roomToast } from "../realtime/roomToast";
-import { roomSeatText } from "../i18n/roomLobbyText";
+import { roomLobbyText, roomSeatText } from "../i18n/roomLobbyText";
 import { translations, type Language } from "../i18n/translations";
 import { roomInviteUrl } from "../realtime/roomInvite";
+
+export type RoomInfoPreview = { kind: "hover"; x: number; y: number } | { kind: "focus" | "touch" };
 
 export type RoomInfoProps = {
   name: string;
@@ -15,6 +17,7 @@ export type RoomInfoProps = {
   status: "waiting" | "in-progress" | "finished";
   currentPlayers: number;
   maxPlayers?: number;
+  rowPreview?: { preview?: RoomInfoPreview; dismiss: () => void };
   invite?: { lobbyPath: string; roomId: string; token?: string };
   settings?: {
     allowSpectators: boolean;
@@ -82,15 +85,89 @@ function RoomInfoDetails({ name, host, isPrivate, language, settings, t }: RoomI
 
 export function RoomInfo(props: RoomInfoProps) {
   const id = useId();
-  const [position, setPosition] = useState<{ left: number; top: number } | null>(null);
-  const show = (element: HTMLElement) => {
-    const bounds = element.getBoundingClientRect();
-    setPosition({ left: Math.max(8, Math.min(bounds.left, window.innerWidth - 216)), top: bounds.bottom + 6 });
-  };
-  const { invite, language, status, currentPlayers, maxPlayers } = props;
+  const trigger = useRef<HTMLButtonElement>(null);
+  const overlay = useRef<HTMLDivElement>(null);
+  const [visibility, setVisibility] = useState<"preview" | "pinned" | null>(null);
+  const { invite, language, status, currentPlayers, maxPlayers, rowPreview } = props;
+  const preview = rowPreview?.preview;
+  const inLobby = rowPreview !== undefined;
+  const touchPinned = preview?.kind === "touch";
+  const open = visibility !== null || preview !== undefined;
   const { roomInvite: inviteLabels, currentRoom: roomLabels } = translations[language];
   const playerCount = maxPlayers === undefined ? undefined
     : roomLabels.players.replace("{current}", String(currentPlayers)).replace("{max}", String(maxPlayers));
+
+  useLayoutEffect(() => {
+    const triggerElement = trigger.current;
+    const panel = overlay.current;
+    if (!triggerElement || !panel) return;
+    const anchor = inLobby ? triggerElement.closest("tr") ?? triggerElement : triggerElement;
+    const margin = 8;
+
+    const placeAt = (left: number, below: number, above: number, width: number, height: number) => {
+      const top = below + height <= window.innerHeight - margin ? below : above - height;
+      panel.style.left = `${Math.max(margin, Math.min(left, window.innerWidth - width - margin))}px`;
+      panel.style.top = `${Math.max(margin, Math.min(top, window.innerHeight - height - margin))}px`;
+    };
+
+    if (preview?.kind === "hover") {
+      const { offsetWidth: width, offsetHeight: height } = panel;
+      function followPointer(x: number, y: number) {
+        const gap = 14;
+        const right = x + gap;
+        const left = right + width <= window.innerWidth - margin ? right : x - gap - width;
+        placeAt(left, y + gap, y - gap, width, height);
+      }
+      function move(event: PointerEvent) {
+        if (event.pointerType !== "touch") followPointer(event.clientX, event.clientY);
+      }
+      followPointer(preview.x, preview.y);
+      window.addEventListener("pointermove", move);
+      return () => window.removeEventListener("pointermove", move);
+    }
+
+    const placeAtRow = () => {
+      const bounds = anchor.getBoundingClientRect();
+      placeAt(bounds.left, bounds.bottom + 6, bounds.top - 6, panel.offsetWidth, panel.offsetHeight);
+    };
+    placeAtRow();
+    if (!touchPinned) return;
+    window.addEventListener("scroll", placeAtRow, true);
+    window.addEventListener("resize", placeAtRow);
+    return () => {
+      window.removeEventListener("scroll", placeAtRow, true);
+      window.removeEventListener("resize", placeAtRow);
+    };
+  }, [inLobby, open, preview, touchPinned]);
+
+  useEffect(() => {
+    if (!open) return;
+    const closeInfo = () => {
+      setVisibility(null);
+      rowPreview?.dismiss();
+    };
+    function dismissOutside(event: PointerEvent) {
+      const target = event.target;
+      if (!(target instanceof Node)) return;
+      const anchor = touchPinned ? trigger.current?.closest("tr") : trigger.current;
+      if (!anchor?.contains(target) && !overlay.current?.contains(target)) closeInfo();
+    }
+    function dismissOnEscape(event: KeyboardEvent) {
+      if (event.key === "Escape") closeInfo();
+    }
+    if (!rowPreview || touchPinned) document.addEventListener("pointerdown", dismissOutside);
+    document.addEventListener("keydown", dismissOnEscape);
+    if (!touchPinned) {
+      window.addEventListener("scroll", closeInfo, true);
+      window.addEventListener("resize", closeInfo);
+    }
+    return () => {
+      document.removeEventListener("pointerdown", dismissOutside);
+      document.removeEventListener("keydown", dismissOnEscape);
+      window.removeEventListener("scroll", closeInfo, true);
+      window.removeEventListener("resize", closeInfo);
+    };
+  }, [open, rowPreview, touchPinned]);
 
   async function copyInvite() {
     if (!invite?.token) return;
@@ -112,27 +189,49 @@ export function RoomInfo(props: RoomInfoProps) {
             {inviteLabels.label}
           </button>
         )}
-        <div
-          className="grid min-w-0 cursor-default gap-0.5"
-          tabIndex={0}
-          aria-describedby={position ? id : undefined}
-          onMouseEnter={(event) => show(event.currentTarget)}
-          onMouseLeave={(event) => { if (document.activeElement !== event.currentTarget) setPosition(null); }}
-          onFocus={(event) => show(event.currentTarget)}
-          onBlur={() => setPosition(null)}
-          onKeyDown={(event) => { if (event.key === "Escape") setPosition(null); }}
+        <button
+          type="button"
+          ref={trigger}
+          className={`grid min-w-0 gap-0.5 rounded border-0 bg-transparent p-0 text-left ${rowPreview ? "min-h-8 cursor-help" : "cursor-pointer"}`}
+          aria-describedby={open ? id : undefined}
+          aria-expanded={open}
+          aria-controls={open ? id : undefined}
+          onPointerEnter={(event) => {
+            if (!rowPreview && event.pointerType === "mouse") setVisibility((current) => current ?? "preview");
+          }}
+          onPointerLeave={(event) => {
+            if (!rowPreview && event.pointerType === "mouse" && !event.currentTarget.matches(":focus-visible")) {
+              setVisibility((current) => current === "preview" ? null : current);
+            }
+          }}
+          onFocus={(event) => {
+            if (!rowPreview && event.currentTarget.matches(":focus-visible")) setVisibility((current) => current ?? "preview");
+          }}
+          onBlur={rowPreview ? undefined : () => setVisibility(null)}
+          onClick={rowPreview ? undefined : () => setVisibility((current) => current === "pinned" ? null : "pinned")}
         >
-          <span className="flex min-w-0 items-center gap-1.5 text-sm font-semibold text-ink sm:text-base">
-            <span className="truncate">{props.name}</span>
+          <span className={`flex min-w-0 items-center gap-1.5 text-sm font-semibold text-ink ${rowPreview ? "" : "sm:text-base"}`}>
+            <span className={rowPreview ? "min-w-0 wrap-anywhere" : "truncate"}>{props.name}</span>
             <Info size={14} className="shrink-0 text-muted" aria-hidden="true" />
+            <span className="sr-only"> · {roomLobbyText[language].roomInfo}</span>
           </span>
-          <span className="text-xs text-muted">
+          {!rowPreview && <span className="text-xs text-muted">
             {roomLabels.status[status]}{playerCount && <> <span aria-hidden="true">·</span> {playerCount}</>}
-          </span>
-        </div>
+          </span>}
+        </button>
       </div>
-      {position && createPortal(
-        <div id={id} role="tooltip" className="pointer-events-none fixed z-[9999] w-52 space-y-2 rounded-lg border border-line/70 bg-paper p-3 shadow-xl" style={position}>
+      {open && createPortal(
+        <div
+          ref={overlay}
+          id={id}
+          role="tooltip"
+          className={`fixed z-[9999] w-52 max-w-[calc(100vw-1rem)] space-y-2 rounded-lg border border-line/70 bg-paper p-3 shadow-xl ${touchPinned ? "pointer-events-auto" : "pointer-events-none"}`}
+          onPointerUp={touchPinned ? (event) => event.stopPropagation() : undefined}
+          onClick={touchPinned ? (event) => {
+            event.stopPropagation();
+            rowPreview?.dismiss();
+          } : undefined}
+        >
           <RoomInfoDetails {...props} />
         </div>,
         document.body,

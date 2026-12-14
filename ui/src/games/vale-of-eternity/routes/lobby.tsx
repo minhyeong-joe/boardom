@@ -1,3 +1,4 @@
+import { DEFAULT_ROOM_SEAT_ORDER } from "../../../../../shared/room-seats.mjs";
 import { RoomLobbyList } from "../../../components/RoomLobbyList";
 import { RoomSwitchDialog } from "../../../components/RoomSwitchDialog";
 import { useLobbyRoomCommand } from "../../../realtime/useLobbyRoomCommand";
@@ -85,7 +86,10 @@ export default function Lobby() {
 					busy={busy}
 					t={(key) => t(key === "rooms" ? "roomName" : key)}
 					roomsAvailable={(count) => t("roomsAvailable", { count, plural: count === 1 ? "" : "s" })}
-					firstPlayerLabel={(mode) => t(mode ?? "rotating")}
+					settingsForRoom={(room) => ({
+						firstPlayerLabel: t(room.firstPlayerMode ?? "rotating"),
+						seatOrder: room.seatOrder ?? DEFAULT_ROOM_SEAT_ORDER,
+					})}
 					onCreate={handleCreateRoom}
 					onJoin={handleJoin}
 				/>

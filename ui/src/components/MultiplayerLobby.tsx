@@ -1,4 +1,5 @@
 import { useId, useState } from 'react'
+import { DEFAULT_ROOM_SEAT_ORDER } from '../../../shared/room-seats.mjs'
 import { RoomLobbyList } from './RoomLobbyList'
 import { ModalDialog } from './ModalDialog'
 import { RoomSettingsDialog, type RoomSettingsDialogProps } from './RoomSettingsDialog'
@@ -66,10 +67,18 @@ export function MultiplayerLobby<Mode extends string>({
         busy={busy}
         t={(key) => labels[key] ?? ''}
         roomsAvailable={labels.roomsAvailable}
-        firstPlayerLabel={firstPlayerOptions.length > 1
-          ? (mode) => firstPlayerOptions.find(({ value }) => value === (mode ?? defaultFirstPlayerMode))?.label ?? ''
-          : undefined}
-        maxScore={maxScoreOptions && { label: maxScoreOptions.label, defaultValue: maxScoreOptions.values[0] }}
+        settingsForRoom={(room) => {
+          const firstPlayer = firstPlayerOptions.find(({ value }) => value === (room.firstPlayerMode ?? defaultFirstPlayerMode))
+          const wordLanguage = wordList?.options.find(({ value }) => value === room.wordLanguage) ?? wordList?.options[0]
+          return {
+            firstPlayerLabel: firstPlayerOptions.length > 1 ? firstPlayer?.label : undefined,
+            seatOrder: supportsSeatOrder ? room.seatOrder ?? DEFAULT_ROOM_SEAT_ORDER : undefined,
+            maxScore: maxScoreOptions && { label: maxScoreOptions.label, value: room.maxScore ?? maxScoreOptions.values[0] },
+            language: wordLanguage && {
+              label: translations[language].language, code: wordLanguage.value, name: wordLanguage.label,
+            },
+          }
+        }}
         onCreate={() => openDialog({ kind: 'create' })}
         onJoin={(room) => !room.isPrivate
           ? void send(RoomEvents.JOIN, { roomId: room.id })

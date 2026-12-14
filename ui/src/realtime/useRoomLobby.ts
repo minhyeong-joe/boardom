@@ -13,6 +13,7 @@ export interface LobbyRoom<Mode extends string = string> {
 	isPrivate: boolean;
 	maxPlayers: number;
 	maxScore?: number;
+	wordLanguage?: string;
 	currentPlayers: number;
 	allowSpectators?: boolean;
 	currentSpectators?: number;
