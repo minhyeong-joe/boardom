@@ -316,7 +316,7 @@ export function GameCatalog({ language, activeUsersByGame }: {
 				<ul className="game-grid m-0 grid list-none gap-4 p-0">
 					{matchingGames.map((game) => (
 						<CatalogGameCard key={game.id} game={game} language={language} activeUsers={activeUsersByGame[game.id]}
-						onInspect={touchInspection && game.id !== SECRET_HITLER_GAME_ID ? () => setInspectedGame(game) : undefined} />
+						onInspect={touchInspection ? () => setInspectedGame(game) : undefined} />
 					))}
 				</ul>
 			) : (
