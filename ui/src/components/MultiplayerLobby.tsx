@@ -19,7 +19,7 @@ type RoomDialog<Room> = { kind: 'create' } | { kind: 'join'; room: Room }
 export function MultiplayerLobby<Mode extends string>({
   socket, language, connection, displayName, roomPath, labels, roomError,
   defaultFirstPlayerMode, firstPlayerOptions, playerCounts, playerCountDropdown, wordList, maxScoreOptions, resources, showReturnToRoom,
-  supportsSeatOrder,
+  supportsSeatOrder, spectatorRolesLabel,
 }: {
   socket: Socket
   language: Language
@@ -37,6 +37,7 @@ export function MultiplayerLobby<Mode extends string>({
   resources: ReactNode
   showReturnToRoom?: boolean
   supportsSeatOrder?: boolean
+  spectatorRolesLabel?: string
 }) {
   type Room = LobbyRoom<Mode>
   const { rooms, membership } = useRoomLobby<Room>(socket)
@@ -92,6 +93,7 @@ export function MultiplayerLobby<Mode extends string>({
         seatOrderText={supportsSeatOrder ? roomSeatText[language] : undefined}
         playerCounts={playerCounts}
         playerCountDropdown={playerCountDropdown}
+        spectatorRolesLabel={spectatorRolesLabel}
         wordList={wordList}
         maxScoreOptions={maxScoreOptions}
         defaultRoomName={labels.defaultRoomName(displayName)}

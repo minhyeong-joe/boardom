@@ -224,9 +224,10 @@ export function tableFeedbackText(
 export const secretHitlerRoomText = {
 	en: {
 		startWithBots: "Start with bots",
+		spectatorRoles: "Allow spectators to see all player roles",
 		botSeats: (count: number) =>
 			`${count} empty ${count === 1 ? "seat" : "seats"} will be filled by bots.`,
-		botMinimum: "Seat at least two human players to start with bots.",
+		botNeedsEmptySeat: "Leave at least one seat open to start with bots.",
 		activeChatReadOnly:
 			"Only players still alive can send messages during the match.",
 		startIssues: {
@@ -262,8 +263,9 @@ export const secretHitlerRoomText = {
 	},
 	ko: {
 		startWithBots: "봇과 함께 시작",
+		spectatorRoles: "관전자가 모든 플레이어의 역할을 볼 수 있도록 허용",
 		botSeats: (count: number) => `빈자리 ${count}개를 봇으로 채웁니다.`,
-		botMinimum: "봇과 함께 시작하려면 실제 플레이어가 최소 2명 필요합니다.",
+		botNeedsEmptySeat: "봇과 함께 시작하려면 빈자리가 최소 1개 필요합니다.",
 		activeChatReadOnly:
 			"게임 중에는 살아 있는 플레이어만 메시지를 보낼 수 있습니다.",
 		startIssues: {
@@ -338,6 +340,7 @@ export const secretHitlerPlayText = {
 		termLimited: "Term-limited",
 		showIdentity: "Show roles",
 		hideIdentity: "Hide roles",
+		spectatorRolesDisabled: "Host has disabled spectators from seeing roles",
 		lastGovernment: (president: string, chancellor: string) =>
 			`Last elected · ${president} and ${chancellor}`,
 		nominate: "Nominate Chancellor",
@@ -444,6 +447,7 @@ export const secretHitlerPlayText = {
 		termLimited: "연임 제한",
 		showIdentity: "역할 보기",
 		hideIdentity: "역할 숨기기",
+		spectatorRolesDisabled: "방장이 관전자의 역할 보기를 비활성화했습니다",
 		lastGovernment: (president: string, chancellor: string) =>
 			`직전 선출 정부 · ${president}, ${chancellor}`,
 		nominate: "총리 지명",

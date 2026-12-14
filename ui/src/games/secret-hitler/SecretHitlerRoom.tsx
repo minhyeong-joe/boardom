@@ -155,7 +155,7 @@ export default function SecretHitlerRoom({ accountPageOpen, chatActivity }: {
         result = await socket.timeout(5_000).emitWithAck(SecretHitlerGameEvents.ACTION, payload)
       } else return
       if (socket.id !== socketId || result.ok) return
-      const startIssue = command === 'start-with-bots' && result.code === 'INVALID_PLAYER_COUNT' ? text.botMinimum
+      const startIssue = command === 'start-with-bots' && result.code === 'INVALID_PLAYER_COUNT' ? text.botNeedsEmptySeat
         : text.startIssues[result.code as SecretHitlerStartIssue]
       const message = starting ? startIssue ?? secretHitlerRoomError(language, result.code)
         : result.code === 'INVALID_TARGET' || result.code === 'INVALID_POLICY' ? playText.invalidChoice : playText.rejectedAction
@@ -219,7 +219,7 @@ export default function SecretHitlerRoom({ accountPageOpen, chatActivity }: {
   const seatName = (id: string) => game?.seats.find(({ userId }) => userId === id)?.displayName ?? ''
   const emptySeats = room.maxPlayers - room.currentPlayers
   const canShowBotStart = room.testBotsEnabled && isHost && room.status === 'waiting' && emptySeats > 0
-  const botStartHint = room.botStartIssue === 'INVALID_PLAYER_COUNT' ? text.botMinimum
+  const botStartHint = room.botStartIssue === 'INVALID_PLAYER_COUNT' ? text.botNeedsEmptySeat
     : room.botStartIssue ? text.startIssues[room.botStartIssue] : text.botSeats(emptySeats)
   const lastGovernment = game?.phase === 'nomination' && game.lastGovernment
   const progressDetail = endEarly.waiting ? playText.endEarlyWaiting
@@ -262,6 +262,7 @@ export default function SecretHitlerRoom({ accountPageOpen, chatActivity }: {
         t={(key) => key === 'firstPlayerMode' ? text.firstPlayerMode : translateRoom(language, key)}
       />
       {game ? <SecretHitlerMatch key={game.matchId} game={game} userId={user.id} language={language} members={room.players}
+        isSpectator={isSpectator}
         disabled={!matchReady || busy || accountPageOpen} connected={matchReady} feedback={feedback}
         fresh={!!match?.fresh} onProfile={setProfileId}
         onAction={(action) => void submitGame(action)} onReturn={() => void submitGame({ type: 'return-to-waiting' })} /> : room.status === 'in-progress' ? (
@@ -317,8 +318,9 @@ export default function SecretHitlerRoom({ accountPageOpen, chatActivity }: {
         minimumPlayersLabel={labels.minimumRoomPlayers} playerCounts={SECRET_HITLER_PLAYER_COUNTS} playerCountDropdown
         firstPlayerOptions={secretHitlerFirstPresidentOptions(language)} isPrivate={room.isPrivate} minPlayers={room.currentPlayers}
         seatOrderText={roomSeatText[language]}
+        spectatorRolesLabel={text.spectatorRoles}
         currentSettings={{ name: room.name, maxPlayers: room.maxPlayers, firstPlayerMode: firstPresident,
-          seatOrder: room.seatOrder, allowSpectators: !!room.allowSpectators }}
+          seatOrder: room.seatOrder, allowSpectators: !!room.allowSpectators, spectatorCanSeeRoles: room.spectatorCanSeeRoles }}
         spectators={room.spectators} isSpectator={isSpectator} pending={busy} disableSubmit={!ready} error={error}
         onClose={() => setDialog(undefined)} onSave={({ password, ...settings }, confirmRemoveSpectators) => void submit(RoomEvents.UPDATE, {
           ...settings, password, isPrivate: password === undefined ? undefined : !!password.trim(), confirmRemoveSpectators,
