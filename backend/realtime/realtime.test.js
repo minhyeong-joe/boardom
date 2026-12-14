@@ -1705,6 +1705,44 @@ function postAuth(origin, endpoint, cookie, options = {}) {
   })
 }
 
+test('first-time setup saves the selected avatar with the display name', async (t) => {
+  const createAccountSession = testAccounts(t)
+  const user = { id: 'new-player', displayName: null, avatarId: 'avatar_1' }
+  const legacyUser = { id: 'legacy-client', displayName: null, avatarId: 'avatar_3' }
+  const account = createAccountSession(user)
+  const legacyAccount = createAccountSession(legacyUser)
+  const users = new Map([[user.id, user], [legacyUser.id, legacyUser]])
+  t.mock.method(User, 'exists', () => ({ collation: async () => null }))
+  t.mock.method(User, 'findOneAndUpdate', async ({ _id, displayName }, { $set }) => {
+    const current = users.get(_id)
+    return current?.displayName === displayName ? Object.assign(current, $set) : null
+  })
+  const { origin } = await startServer(t, {})
+
+  function setUp(account, details) {
+    return postAuth(origin, 'setup-display-name', account.cookie, {
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(details),
+    })
+  }
+
+  const invalid = await setUp(account, { displayName: 'New Player', avatarId: 'unknown' })
+  assert.equal(invalid.status, 400)
+  assert.deepEqual(await invalid.json(), { error: 'invalidAvatar' })
+  assert.equal(user.displayName, null)
+  assert.equal(user.avatarId, 'avatar_1')
+
+  const completed = await setUp(account, { displayName: 'New Player', avatarId: 'avatar_5' })
+  assert.equal(completed.status, 200)
+  assert.equal(user.displayName, 'New Player')
+  assert.equal(user.avatarId, 'avatar_5')
+  assert.equal((await completed.json()).user.avatarId, 'avatar_5')
+
+  const legacy = await setUp(legacyAccount, { displayName: 'Existing Avatar' })
+  assert.equal(legacy.status, 200)
+  assert.equal((await legacy.json()).user.avatarId, 'avatar_3')
+})
+
 async function getTicket(origin, account) {
   const response = await postAuth(origin, 'socket-ticket', account.cookie)
   assert.equal(response.status, 200)

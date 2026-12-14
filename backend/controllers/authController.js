@@ -27,6 +27,7 @@ import {
 
 const cookieName = "boardom_session";
 const sessionLifetime = 7 * 24 * 60 * 60 * 1000;
+const availableAvatars = User.schema.path("avatarId").enumValues;
 
 function cookieOptions(req) {
 	return {
@@ -227,13 +228,17 @@ export async function setUpDisplayName(req, res) {
 		typeof req.body?.displayName === "string" ? req.body.displayName : "";
 	if (!isValidDisplayName(displayName))
 		return sendAuthError(res, 400, "invalidDisplayName");
+	const avatarId = req.body?.avatarId;
+	if (avatarId !== undefined && !availableAvatars.includes(avatarId))
+		return sendAuthError(res, 400, "invalidAvatar");
 
 	if (user.displayName === displayName) return res.json({ user: userResponse(user) });
 	if (user.displayName) return sendAuthError(res, 409, "displayNameAlreadySet");
 
 	let updated;
 	try {
-		updated = await claimDisplayName({ _id: user.id, displayName: null }, { displayName });
+		const changes = avatarId === undefined ? { displayName } : { displayName, avatarId };
+		updated = await claimDisplayName({ _id: user.id, displayName: null }, changes);
 	} catch (error) {
 		if (error instanceof DisplayNameTakenError) return sendAuthError(res, 409, "displayNameTaken");
 		throw error;
@@ -264,7 +269,6 @@ export async function updateProfile(req, res) {
 		changes.displayName = displayName;
 	}
 	if (avatarId !== undefined) {
-		const availableAvatars = User.schema.path("avatarId").enumValues;
 		if (!availableAvatars.includes(avatarId))
 			return sendAuthError(res, 400, "invalidAvatar");
 		changes.avatarId = avatarId;

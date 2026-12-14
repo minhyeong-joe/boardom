@@ -757,6 +757,18 @@ button:disabled:not(:where(.vale-game-surface *, .room-ui *)) {
 	box-shadow: 0 2px 0 var(--shadow);
 }
 
+.display-name-setup {
+	width: min(100%, 32rem);
+}
+.display-name-setup h1 {
+	margin: 0.75rem 0;
+}
+.display-name-setup legend {
+	margin: 0 auto 0.6rem;
+	font-size: 1.25rem;
+	font-weight: 700;
+}
+
 h1:not(:where(.vale-game-surface *)) {
 	margin: 0 0 1.5rem;
 	text-align: center;
@@ -1032,6 +1044,17 @@ form .primary-button {
 	padding: 0.3rem;
 	overflow-y: auto;
 	overscroll-behavior: contain;
+}
+.display-name-setup .profile-avatar-grid {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: 0.375rem;
+	max-height: none;
+}
+.display-name-setup .profile-avatar {
+	width: 2.75rem;
+	height: 2.75rem;
 }
 .profile-dialog form .primary-button {
 	margin-top: 0;

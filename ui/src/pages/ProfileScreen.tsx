@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import type { FormEvent } from "react";
-import { ArrowLeft, Check, Pencil } from "lucide-react";
+import { ArrowLeft, Pencil } from "lucide-react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { toast } from "sonner";
 import {
@@ -10,9 +10,10 @@ import {
 	updateProfile,
 } from "../api/authApi";
 import type { SessionUser } from "../api/authApi";
+import { AvatarPicker } from "../components/AvatarPicker";
 import { DisplayNameField } from "../components/DisplayNameField";
 import { PasswordField } from "../components/PasswordField";
-import { avatars, getAvatar } from "../data/avatars";
+import { getAvatar } from "../data/avatars";
 import { translations } from "../i18n/translations";
 import type { Language } from "../i18n/translations";
 import {
@@ -428,41 +429,7 @@ export function ProfileScreen({
 			>
 				<h2 id="avatar-dialog-title">{messages.chooseAvatar}</h2>
 				<form onSubmit={saveAvatar} aria-busy={pending === "avatar"}>
-					<fieldset className="profile-avatar-fieldset" disabled={busy}>
-						<legend className="sr-only">{messages.avatar}</legend>
-						<div className="profile-avatar-grid">
-							{avatars.map((avatar, index) => (
-								<label className="profile-avatar-option" key={avatar.id}>
-									<input
-										className="sr-only"
-										type="radio"
-										name="avatar"
-										value={avatar.id}
-										checked={avatar.id === avatarId}
-										onChange={() => setAvatarId(avatar.id)}
-									/>
-									<span className="sr-only">
-										{messages.avatar} {index + 1}
-									</span>
-									<img
-										className="profile-avatar"
-										src={avatar.image}
-										alt=""
-										width="64"
-										height="64"
-										loading="lazy"
-									/>
-									{avatar.id === avatarId && (
-										<Check
-											className="profile-avatar-check"
-											size={16}
-											aria-hidden="true"
-										/>
-									)}
-								</label>
-							))}
-						</div>
-					</fieldset>
+					<AvatarPicker language={language} value={avatarId} disabled={busy} onChange={setAvatarId} />
 					{messageFor("avatar")}
 					<div className="flex flex-wrap justify-end gap-2 pt-2">
 						<button

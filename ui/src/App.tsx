@@ -153,7 +153,7 @@ function AppShell() {
   const signInScreen = <AuthScreen language={language} darkMode={darkMode} onSignedIn={onSignedIn} />
   const displayNameScreen = user && !displayName ? (
     <DisplayNameSetup
-      language={language} onComplete={setUser} onLogout={onLogout}
+      language={language} initialAvatarId={user.avatarId} onComplete={setUser} onLogout={onLogout}
       loggingOut={loggingOut} logoutError={logoutError}
     />
   ) : catalogRedirect

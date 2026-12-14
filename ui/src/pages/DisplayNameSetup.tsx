@@ -6,24 +6,29 @@ import {
 	setUpDisplayName,
 } from "../api/authApi";
 import type { SessionUser } from "../api/authApi";
+import { AvatarPicker } from "../components/AvatarPicker";
 import { DisplayNameField } from "../components/DisplayNameField";
+import { getAvatar } from "../data/avatars";
 import { getDisplayNameChecks } from "../validation/authValidation";
 import { translations } from "../i18n/translations";
 import type { Language } from "../i18n/translations";
 
 export function DisplayNameSetup({
 	language,
+	initialAvatarId,
 	onComplete,
 	onLogout,
 	loggingOut,
 	logoutError,
 }: {
 	language: Language;
+	initialAvatarId?: string;
 	onComplete: (user: SessionUser) => void;
 	onLogout: () => void;
 	loggingOut: boolean;
 	logoutError: ReturnType<typeof authErrorMessage> | null;
 }) {
+	const [avatarId, setAvatarId] = useState<string>(() => getAvatar(initialAvatarId).id);
 	const [displayName, setDisplayName] = useState("");
 	const [saving, setSaving] = useState(false);
 	const [error, setError] = useState<
@@ -42,7 +47,7 @@ export function DisplayNameSetup({
 		setSaving(true);
 		setError(null);
 		try {
-			onComplete(await setUpDisplayName(displayName));
+			onComplete(await setUpDisplayName(displayName, avatarId));
 		} catch (failure) {
 			const code = authErrorMessage(failure);
 			if (code === "displayNameAlreadySet") {
@@ -59,15 +64,28 @@ export function DisplayNameSetup({
 	}
 
 	return (
-		<section className="panel" aria-labelledby="setup-title">
-			<h1 id="setup-title">{messages.chooseDisplayName}</h1>
+		<section className="panel display-name-setup" aria-labelledby="setup-title">
 			<form onSubmit={submit} aria-busy={saving} noValidate>
+				<AvatarPicker
+					language={language}
+					label={messages.chooseYourAvatar}
+					value={avatarId}
+					disabled={saving || loggingOut}
+					onChange={(value) => {
+						setAvatarId(value);
+						if (error === "invalidAvatar") setError(null);
+					}}
+				/>
+				{error === "invalidAvatar" && (
+					<p className="form-error" role="alert">{messages.invalidAvatar}</p>
+				)}
+				<h1 id="setup-title">{messages.chooseDisplayName}</h1>
 				<DisplayNameField
 					id="display-name"
 					language={language}
 					value={displayName}
 					disabled={saving || loggingOut}
-					error={error}
+					error={error === "invalidAvatar" ? null : error}
 					onChange={(value) => {
 						setDisplayName(value);
 						setError(null);

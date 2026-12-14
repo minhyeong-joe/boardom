@@ -102,8 +102,8 @@ export async function getSocketTicket(): Promise<string> {
   return ticket
 }
 
-export async function setUpDisplayName(displayName: string): Promise<SessionUser> {
-  const response = await post('setup-display-name', { displayName })
+export async function setUpDisplayName(displayName: string, avatarId: string): Promise<SessionUser> {
+  const response = await post('setup-display-name', { displayName, avatarId })
   const { user } = await response.json()
   return user
 }
