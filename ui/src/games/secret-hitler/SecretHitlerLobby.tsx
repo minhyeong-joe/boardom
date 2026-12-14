@@ -78,6 +78,7 @@ export default function SecretHitlerLobby() {
 			firstPlayerOptions={secretHitlerFirstPresidentOptions(language)}
 			playerCounts={SECRET_HITLER_PLAYER_COUNTS}
 			playerCountDropdown
+			spectatorRolesLabel={secretHitlerRoomText[language].spectatorRoles}
 			supportsSeatOrder
 			showReturnToRoom
 			resources={<SecretHitlerResources lobby />}

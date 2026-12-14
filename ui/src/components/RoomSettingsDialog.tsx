@@ -1,6 +1,6 @@
 import { ChevronDown, Settings, X, Lock, Info } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
-import { useForm, Controller } from "react-hook-form";
+import { useForm, useWatch, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { DEFAULT_ROOM_SEAT_ORDER, ROOM_SEAT_ORDERS } from "../../../shared/room-seats.mjs";
@@ -16,6 +16,7 @@ const roomSettingsSchema = z.object({
 	maxPlayers: z.number().min(2).max(4),
 	maxScore: z.number().optional(),
 	allowSpectators: z.boolean(),
+	spectatorCanSeeRoles: z.boolean().optional(),
 	firstPlayerMode: z.enum(["rotating", "randomized", "loser-first"]),
 	seatOrder: z.enum(ROOM_SEAT_ORDERS).optional(),
 	wordLanguage: z.string().optional(),
@@ -54,6 +55,7 @@ export interface RoomSettingsDialogProps<FirstTurn extends string = Mode> {
 	seatOrderText?: typeof roomSeatText.en;
 	playerCounts?: readonly number[];
 	playerCountDropdown?: boolean;
+	spectatorRolesLabel?: string;
 	wordList?: { label: string; options: readonly { value: string; label: string }[] };
 	maxScoreOptions?: { label: string; values: readonly [number, ...number[]] };
 	minimumPlayersLabel: (count: number) => string;
@@ -79,6 +81,7 @@ export function RoomSettingsDialog<FirstTurn extends string = Mode>({
 	seatOrderText,
 	playerCounts = [2, 3, 4],
 	playerCountDropdown = false,
+	spectatorRolesLabel,
 	wordList,
 	maxScoreOptions,
 	minimumPlayersLabel,
@@ -135,12 +138,14 @@ export function RoomSettingsDialog<FirstTurn extends string = Mode>({
 			maxPlayers: currentSettings?.maxPlayers ?? playerCounts[playerCounts.length - 1],
 			maxScore: currentSettings?.maxScore ?? maxScoreOptions?.values[0],
 			allowSpectators: currentSettings?.allowSpectators ?? true,
+			spectatorCanSeeRoles: spectatorRolesLabel ? currentSettings?.spectatorCanSeeRoles ?? true : undefined,
 			firstPlayerMode: currentSettings?.firstPlayerMode ?? defaultFirstPlayerMode
 				?? firstPlayerOptions.find(({ value }) => value === "rotating")?.value ?? firstPlayerOptions[0]?.value,
 			seatOrder: seatOrderText ? currentSettings?.seatOrder ?? DEFAULT_ROOM_SEAT_ORDER : undefined,
 			wordLanguage: currentSettings?.wordLanguage ?? wordList?.options[0]?.value,
 		},
 	});
+	const allowSpectators = useWatch({ control, name: "allowSpectators" });
 
 	useEffect(() => {
 		if (!confirmation) return;
@@ -484,6 +489,12 @@ export function RoomSettingsDialog<FirstTurn extends string = Mode>({
 					</div>
 					{isSpectator && (
 						<p className="mt-1 text-xs text-muted">{t("hostMustPlay")}</p>
+					)}
+					{spectatorRolesLabel && allowSpectators && (
+						<label className="mt-3 flex cursor-pointer items-center gap-2 text-sm font-medium text-muted">
+							<input type="checkbox" {...register("spectatorCanSeeRoles")} className="size-4 shrink-0 accent-action-green" />
+							{spectatorRolesLabel}
+						</label>
 					)}
 				</div>
 

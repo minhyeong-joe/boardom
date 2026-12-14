@@ -11,6 +11,7 @@ type Member = RoomMemberIdentity & { isIdle?: boolean }
 
 export type SecretHitlerRoomDetail = LobbyRoom<SecretHitlerFirstPresident> & {
   inviteToken?: string
+  spectatorCanSeeRoles?: boolean
   startIssue: SecretHitlerStartIssue | null
   reviewingUserIds: string[]
   testBotsEnabled?: boolean

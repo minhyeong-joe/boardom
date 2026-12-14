@@ -27,7 +27,7 @@ const testBotsEnabled = () => process.env.NODE_ENV !== 'production' && process.e
 function startIssue({ status, players, maxPlayers, hostUserId }, fillBots = false) {
   if (status !== 'waiting') return 'ROOM_UNAVAILABLE'
   if (!players.some(({ userId }) => userId === hostUserId)) return 'HOST_NOT_SEATED'
-  if (fillBots ? players.length < 2 || players.length >= maxPlayers
+  if (fillBots ? players.length >= maxPlayers
     : players.length < limits.minPlayers || players.length > maxPlayers) return 'INVALID_PLAYER_COUNT'
   if (players.some(({ isConnected }) => !isConnected)) return 'PLAYERS_DISCONNECTED'
   if (players.some(({ userId, isReady }) => userId !== hostUserId && !isReady)) return 'PLAYERS_NOT_READY'
@@ -40,7 +40,11 @@ export const secretHitlerRooms = createRoomStore({
   firstPlayerModes: SECRET_HITLER_FIRST_PRESIDENT_MODES,
   defaultFirstPlayerMode: SECRET_HITLER_DEFAULT_FIRST_PRESIDENT,
   supportsSeatOrder: true,
+  gameSettings: ({ spectatorCanSeeRoles }, room) => ({
+    spectatorCanSeeRoles: spectatorCanSeeRoles ?? room?.spectatorCanSeeRoles ?? true,
+  }),
   detailSettings: (room) => ({
+    spectatorCanSeeRoles: room.spectatorCanSeeRoles ?? true,
     startIssue: startIssue(room),
     reviewingUserIds: room.status === 'finished' ? reviewingPlayerIds(room) : [],
     testBotsEnabled: testBotsEnabled(),
@@ -69,18 +73,18 @@ const handlers = createRoomHandlers(secretHitlerRooms, {
   },
   parseSettings(payload, room) {
     if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return null
-    const { name, maxPlayers, firstPlayerMode, allowSpectators, isPublic, isPrivate, password, confirmRemoveSpectators } = payload
+    const { name, maxPlayers, firstPlayerMode, allowSpectators, spectatorCanSeeRoles, isPublic, isPrivate, password, confirmRemoveSpectators } = payload
     if (name !== undefined && (typeof name !== 'string' || !name.trim())) return null
     if (maxPlayers !== undefined && !SECRET_HITLER_PLAYER_COUNTS.includes(maxPlayers)) return null
     if (firstPlayerMode !== undefined && !SECRET_HITLER_FIRST_PRESIDENT_MODES.includes(firstPlayerMode)) return null
-    if ([allowSpectators, isPublic, isPrivate].some((value) => value !== undefined && typeof value !== 'boolean')) return null
+    if ([allowSpectators, spectatorCanSeeRoles, isPublic, isPrivate].some((value) => value !== undefined && typeof value !== 'boolean')) return null
     if (isPublic !== undefined && isPublic === isPrivate) return null
     if (password !== undefined && typeof password !== 'string') return null
 
     const privacy = isPublic === undefined ? isPrivate : !isPublic
     const privateRoom = privacy ?? room?.isPrivate ?? false
     if (privateRoom && !(password ?? room?.password)?.trim()) return null
-    return { name, maxPlayers, firstPlayerMode, allowSpectators, isPrivate: privacy, password: privateRoom ? password : null, confirmRemoveSpectators }
+    return { name, maxPlayers, firstPlayerMode, allowSpectators, spectatorCanSeeRoles, isPrivate: privacy, password: privateRoom ? password : null, confirmRemoveSpectators }
   },
 })
 
@@ -205,7 +209,9 @@ function returnToWaiting(io, room, userId, matchId) {
 function viewForMember(room, userId) {
   const game = reviews.get(room)?.get(userId) ?? (room.status === 'in-progress' ? games.get(room) : null)
   const seated = room.players.some((player) => player.userId === userId)
-  return secretHitlerGameView(game, seated ? userId : undefined)
+  const revealRoles = room.allowSpectators && room.spectatorCanSeeRoles !== false &&
+    room.spectators.some((spectator) => spectator.userId === userId)
+  return secretHitlerGameView(game, seated ? userId : undefined, { revealRoles })
 }
 
 function sendGameState(socket, room) {

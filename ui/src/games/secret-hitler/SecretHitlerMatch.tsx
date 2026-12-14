@@ -79,8 +79,9 @@ function DecisionPanel({ decision, language, selected, chosenName, disabled, onC
   }
 }
 
-export function SecretHitlerMatch({ game, language, userId, disabled, connected, feedback, fresh, members, onAction, onReturn, onProfile }: {
+export function SecretHitlerMatch({ game, language, userId, isSpectator, disabled, connected, feedback, fresh, members, onAction, onReturn, onProfile }: {
   game: SecretHitlerGameView; language: Language; userId: string; disabled: boolean; connected: boolean
+  isSpectator: boolean
   feedback: ReturnType<typeof useTablePresentation>; fresh: boolean; members: readonly { userId: string; isConnected: boolean }[]
   onAction: (action: SecretHitlerAction) => void; onReturn: () => void; onProfile: (id: string) => void
 }) {
@@ -219,14 +220,16 @@ export function SecretHitlerMatch({ game, language, userId, disabled, connected,
       : game.phase === 'election' ? game.private?.vote ? text.sealed : text.waitingBallots
         : actor ? text.waitingFor(name(actor)) : ''
   const roleToggleLabel = showRoles ? text.hideIdentity : text.showIdentity
+  const roleToggleDisabled = isSpectator && !game.revealedRoles
   const toolbar = (
     <div className="sh-table-tools">
       <p className="sh-table-narration" role="status">{narration}</p>
       <button type="button" className="sh-table-tool" title={text.sound} aria-label={text.sound} aria-pressed={feedback.soundEnabled} onClick={feedback.toggleSound}>
         {feedback.soundEnabled ? <Volume2 size={18} /> : <VolumeX size={18} />}
       </button>
-      {(game.private || game.revealedRoles) && <button type="button" className="sh-table-tool" title={roleToggleLabel} aria-label={roleToggleLabel}
-        aria-pressed={showRoles} onClick={() => {
+      {(game.private || game.revealedRoles || isSpectator) && <button type="button" className="sh-table-tool"
+        title={roleToggleDisabled ? text.spectatorRolesDisabled : roleToggleLabel} aria-label={roleToggleLabel}
+        aria-pressed={showRoles} aria-disabled={roleToggleDisabled || undefined} onClick={roleToggleDisabled ? undefined : () => {
           feedback.selectSound()
           if (game.result) setHideResultRoles(showRoles)
           else {

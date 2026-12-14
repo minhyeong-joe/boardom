@@ -132,6 +132,7 @@ test('Secret Hitler sockets start, resume and finish a match with seat-specific 
     name: 'Match test', maxPlayers: 5, allowSpectators: true, firstPlayerMode: 'rotating', seatOrder: 'random',
   })
   assert.equal(roomDetail.seatOrder, 'random')
+  assert.equal(roomDetail.spectatorCanSeeRoles, true)
   const roomId = roomDetail.id
   const send = (socket, event, payload = {}) => request(socket, event, { roomId, ...payload })
   const read = async (socket) => (await send(socket, SecretHitlerGameEvents.REQUEST_STATE)).state
@@ -148,6 +149,7 @@ test('Secret Hitler sockets start, resume and finish a match with seat-specific 
   assert.equal(initial.matchId, matchId)
   assert.equal(initial.presidentId, 'match-host')
   assert.equal(initial.private.decision.type, 'nominate')
+  assert.equal(initial.revealedRoles, undefined)
   const seats = initial.seats.map(({ userId }) => userId)
   assert.deepEqual(seats, ['match-host', 'match-chancellor', 'match-c', 'match-b', 'match-a'])
   const spectatorJoined = receive(spectator, SecretHitlerGameEvents.STATE)
@@ -155,6 +157,9 @@ test('Secret Hitler sockets start, resume and finish a match with seat-specific 
   const { state: spectatorInitial } = await spectatorJoined
   assert.equal(spectatorInitial.private, null)
   assert.deepEqual(spectatorInitial.seats.map(({ userId }) => userId), seats)
+  assert.deepEqual(spectatorInitial.revealedRoles.map(({ userId }) => userId), seats)
+  assert.equal(spectatorInitial.revealedRoles.filter(({ role }) => role === 'hitler').length, 1)
+  assert.deepEqual((await read(spectator)).revealedRoles, spectatorInitial.revealedRoles)
   const action = (socket, decisionId, type, details) => send(socket, SecretHitlerGameEvents.ACTION, {
     matchId, decisionId, action: { type, ...details },
   })
@@ -227,6 +232,9 @@ test('Secret Hitler sockets start, resume and finish a match with seat-specific 
   assert.equal((await action(host, decisionId, 'vote', { vote: 'ja' })).code, 'STALE_MATCH')
   assert.equal((await read(spectator)).matchId, matchId)
   assert.equal((await send(host, RoomEvents.LEAVE)).ok, true)
+  assert.equal((await send(guests[0], RoomEvents.UPDATE, { spectatorCanSeeRoles: 'false' })).code, 'INVALID_PAYLOAD')
+  assert.equal((await send(guests[0], RoomEvents.UPDATE, { spectatorCanSeeRoles: false })).ok, true)
+  assert.equal((await send(guests[0], RoomEvents.RESUME)).roomDetail.spectatorCanSeeRoles, false)
   const newSeats = await Promise.all(['match-d', 'match-e'].map(open))
   for (const guest of newSeats) assert.equal((await send(guest, RoomEvents.JOIN)).ok, true)
   for (const guest of [...guests.slice(1), ...newSeats]) assert.equal((await send(guest, RoomEvents.READY, { isReady: true })).ok, true)
@@ -237,11 +245,12 @@ test('Secret Hitler sockets start, resume and finish a match with seat-specific 
   assert.deepEqual(observing.seats.map(({ userId }) => userId), ['match-a', 'match-b', 'match-e', 'match-d', 'match-c'])
   assert.equal(observing.presidentId, 'match-b')
   assert.equal(observing.private, null)
+  assert.equal(observing.revealedRoles, undefined)
   assert.equal(observing.canRequestEndEarly, false)
   assert.equal((await read(guests[0])).canRequestEndEarly, true)
 })
 
-test('Secret Hitler test bots fill a two-player room and take turns through normal game actions', { timeout: 10_000 }, async (t) => {
+test('Secret Hitler test bots fill empty seats for two players or a solo host', { timeout: 10_000 }, async (t) => {
   const oldSetting = process.env.SECRET_HITLER_TEST_BOTS
   delete process.env.SECRET_HITLER_TEST_BOTS
   t.after(() => {
@@ -266,7 +275,6 @@ test('Secret Hitler test bots fill a two-player room and take turns through norm
   assert.equal(roomDetail.testBotsEnabled, false)
   assert.equal((await start(host, true)).code, 'TEST_BOTS_DISABLED')
   process.env.SECRET_HITLER_TEST_BOTS = '1'
-  assert.equal((await start(host, true)).code, 'INVALID_PLAYER_COUNT')
   assert.equal((await send(guest, RoomEvents.JOIN)).ok, true)
   assert.equal((await start(guest, true)).code, 'NOT_HOST')
   assert.equal((await start(host, true)).code, 'PLAYERS_NOT_READY')
@@ -302,6 +310,21 @@ test('Secret Hitler test bots fill a two-player room and take turns through norm
   const waiting = (await send(host, RoomEvents.RESUME)).roomDetail
   assert.equal(waiting.status, 'waiting')
   assert.equal(waiting.players.length, 2)
+
+  assert.equal((await send(guest, RoomEvents.LEAVE)).ok, true)
+  const soloLobby = (await send(host, RoomEvents.RESUME)).roomDetail
+  assert.equal(soloLobby.players.length, 1)
+  assert.equal(soloLobby.botStartIssue, null)
+  assert.equal((await start(host, false)).code, 'INVALID_PLAYER_COUNT')
+  const soloElection = receiveSecretHitlerPhase(host, 'election')
+  const solo = await start(host, true)
+  assert.equal(solo.ok, true)
+  const soloMatch = await soloElection
+  assert.equal(soloMatch.matchId, solo.matchId)
+  assert.deepEqual(soloMatch.seats.filter(({ isBot }) => !isBot).map(({ userId }) => userId), ['bots-host'])
+  assert.equal(soloMatch.seats.filter(({ isBot }) => isBot).length, 4)
+  assert.equal((await send(host, RoomEvents.VOTE_START, { kind: 'end-early' })).ok, true)
+  assert.equal((await read(host)).result.reason, 'aborted')
 })
 
 test('Secret Hitler pauses for policy enactment and presidential actions and makes executed seats read-only', { timeout: 30_000 }, async (t) => {
