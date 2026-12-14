@@ -1,10 +1,12 @@
-import { Ellipsis, Flag, LogOut, Settings2, type LucideIcon } from "lucide-react";
+import { Ellipsis, Flag, LogOut, Settings2, Shuffle, type LucideIcon } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 
 export type RoomActions = {
-  t: (key: "more" | "settings" | "leave" | "endEarly") => string;
+  t: (key: "more" | "settings" | "shuffleSeats" | "leave" | "endEarly") => string;
   disabled?: boolean;
   onSettings?: () => void;
+  onShuffleSeats?: () => void;
+  shuffleSeatsDisabled?: boolean;
   onEndEarly?: () => void;
   endEarlyDisabled?: boolean;
   onLeave: () => void;
@@ -18,7 +20,7 @@ type ResourceAction = {
   onSelect: () => void;
 };
 
-export function RoomActionsMenu({ t, disabled, onSettings, onEndEarly, endEarlyDisabled, onLeave, resource }: RoomActions & {
+export function RoomActionsMenu({ t, disabled, onSettings, onShuffleSeats, shuffleSeatsDisabled, onEndEarly, endEarlyDisabled, onLeave, resource }: RoomActions & {
   resource: ResourceAction;
 }) {
   const menu = useRef<HTMLDivElement>(null);
@@ -72,6 +74,11 @@ export function RoomActionsMenu({ t, disabled, onSettings, onEndEarly, endEarlyD
         {onSettings && (
           <button type="button" className={actionClass} aria-haspopup="dialog" disabled={disabled} onClick={() => runAction(onSettings)}>
             <Settings2 size={16} aria-hidden="true" />{t("settings")}
+          </button>
+        )}
+        {onShuffleSeats && (
+          <button type="button" className={actionClass} disabled={disabled || shuffleSeatsDisabled} onClick={() => runAction(onShuffleSeats)}>
+            <Shuffle size={16} aria-hidden="true" />{t("shuffleSeats")}
           </button>
         )}
         {onEndEarly && (

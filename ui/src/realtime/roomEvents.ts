@@ -33,6 +33,8 @@ export const RoomEvents = {
     LEAVE:   'room:leave',
     /** client -> server | payload: RoomUpdatePayload  | Update room settings (host only, waiting status only) */
     UPDATE:  'room:update',
+    /** Client sends { roomId } to shuffle seated players in a waiting room (host only). */
+    SHUFFLE_SEATS: 'room:shuffle-seats',
     TRANSFER_HOST: 'room:transfer-host',
     SET_ROLE: 'room:set-role',
     SET_IDLE: 'room:set-idle',
@@ -41,7 +43,7 @@ export const RoomEvents = {
     JOINED:  'room:joined',
     /** server -> client | payload: RoomLeftPayload    | Sent to leaving socket and remaining sockets */
     LEFT:    'room:left',
-    /** server -> client | payload: { roomDetail, settingsChanged? } | Broadcast when room details change */
+    /** server -> client | payload: { roomDetail, settingsChanged?, seatsShuffled? } | Broadcast when room details change */
     UPDATED: 'room:updated',
     /** server -> client | payload: RoomErrorPayload   | Sent to the requesting socket only on error */
     ERROR:   'room:error',

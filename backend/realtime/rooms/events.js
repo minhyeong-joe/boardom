@@ -39,6 +39,8 @@ export const RoomEvents = Object.freeze({
 	LEAVE: "room:leave",
 	/** client -> server | payload: RoomUpdatePayload  | Update room settings (host only, waiting status only) */
 	UPDATE: "room:update",
+	/** Client sends { roomId } to shuffle seated players in a waiting room (host only). */
+	SHUFFLE_SEATS: "room:shuffle-seats",
 	/** Client sends { roomId, targetUserId } to transfer host privileges to another room member. */
 	TRANSFER_HOST: "room:transfer-host",
 	SET_ROLE: "room:set-role",
@@ -51,7 +53,7 @@ export const RoomEvents = Object.freeze({
 	JOINED: "room:joined",
 	/** server -> client | payload: RoomLeftPayload    | Sent to leaving socket (no roomDetail) and remaining sockets (with roomDetail) */
 	LEFT: "room:left",
-	/** server -> client | payload: RoomUpdatedPayload | Broadcast to all room sockets when settings change */
+	/** server -> client | payload: RoomUpdatedPayload | Broadcast to all room sockets when room details change */
 	UPDATED: "room:updated",
 	/** server -> client | payload: RoomErrorPayload   | Sent to the requesting socket only on error */
 	ERROR: "room:error",

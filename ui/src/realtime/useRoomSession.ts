@@ -98,9 +98,14 @@ export function useRoomSession(
       })
     }
 
-    const onRoomChanged = ({ roomDetail, settingsChanged }: { roomDetail?: RoomSummary; settingsChanged?: boolean }) => {
+    const onRoomChanged = ({ roomDetail, settingsChanged, seatsShuffled }: {
+      roomDetail?: RoomSummary
+      settingsChanged?: boolean
+      seatsShuffled?: boolean
+    }) => {
       if (!roomDetail) return
       if (settingsChanged) notifyRoom(roomDetail.id, 'toastSettingsChanged')
+      if (seatsShuffled) notifyRoom(roomDetail.id, 'toastSeatsShuffled')
       setMembership((current) => current?.storageKey === storageKey && current.room.id === roomDetail.id
         ? { ...current, room: roomDetail }
         : current)

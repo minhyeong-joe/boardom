@@ -499,6 +499,7 @@ export default function SplendorRoom({
 					/>
 				}
 				resources={(actions) => <SplendorGameResources roomActions={actions} />}
+				seatShuffle={isHost && waiting ? { socket, roomId: room.id, language, playerCount: room.currentPlayers } : undefined}
 				actions={{
 					t,
 					disabled: !connected,

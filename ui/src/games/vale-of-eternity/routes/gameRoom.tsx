@@ -89,7 +89,7 @@ function reconnectSeconds(
 
 /**
  * Empty state for the waiting lobby.
- * Players are listed in join order (host first), but no cards, no stones, no active turn.
+ * Players follow the room's seating order. Cards, stones, and turns begin with the match.
  */
 function buildWaitingState(roomDetail: RoomDetail | null): GameState {
 	const players: Player[] = (roomDetail?.players ?? []).map((p, i) => ({
@@ -1192,6 +1192,7 @@ function GameRoom({
 				}}
 				currentPlayerCount={roomInfo?.currentPlayers ?? 0}
 				onSaveSettings={handleUpdateRoom}
+				seatShuffle={{ socket, roomId: roomInfo.id }}
 				onReady={handleReady}
 				roomPlayers={roomInfo?.players ?? []}
 			/>

@@ -251,6 +251,7 @@ export default function SecretHitlerRoom({ accountPageOpen, chatActivity }: {
         canStartGame={matchReady && room.startIssue === null && !game}
         startDisabledHint={room.startIssue && room.status === 'waiting' ? text.startIssues[room.startIssue] : undefined}
         resources={(actions) => <SecretHitlerResources roomActions={actions} />}
+        seatShuffle={{ socket, roomId: room.id }}
         gameProgress={matchProgress}
         additionalProgress={room.status !== 'in-progress' ? matchProgress ?? seatingProgress : undefined}
         onOpenProfile={setProfileId} onLeave={() => openDialog(RoomEvents.LEAVE)} onSettings={() => openDialog(RoomEvents.UPDATE)}
