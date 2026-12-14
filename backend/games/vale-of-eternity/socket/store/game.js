@@ -4,7 +4,7 @@
  * The engine in effects/index.js calls these helpers.
  */
 
-import { randomUUID } from "node:crypto";
+import crypto, { randomUUID } from "node:crypto";
 import { matchSeats } from "../../../../realtime/rooms/seats.js";
 import { CardData } from "../effects/cardData.js";
 import { summonInstantFeasible } from "../effects/feasibility.js";
@@ -70,17 +70,9 @@ function shuffle(arr) {
  */
 export function createGame(roomId, players, { startIndex = 0, randomized = false, seatOrder } = {}) {
 	const deck = shuffle(FULL_DECK);
-	let orderedPlayers;
-	let firstPlayerIndex = 0;
-	if (seatOrder === "random") {
-		orderedPlayers = matchSeats(players, seatOrder);
-		if (!randomized) firstPlayerIndex = orderedPlayers.indexOf(players[startIndex]);
-	} else if (randomized) {
-		// Vale's existing randomized first-player mode also shuffles the whole table.
-		orderedPlayers = shuffle(players);
-	} else {
-		orderedPlayers = [...players.slice(startIndex), ...players.slice(0, startIndex)];
-	}
+	const randomStarter = randomized ? players[crypto.randomInt(players.length)] : undefined;
+	const orderedPlayers = matchSeats(players, seatOrder);
+	const firstPlayerIndex = randomStarter ? orderedPlayers.indexOf(randomStarter) : startIndex;
 
 	const gamePlayers = orderedPlayers.map((p, i) => ({
 		userId: p.userId,

@@ -150,9 +150,9 @@ const TEXT = {
 		randomized: "Randomized",
 		firstPlayerModeHelp: "How starting order works",
 		rotatingOrderHelp:
-			"Starts in seating order. Each later game advances the starting seat by one, even if the players change.",
+			"The first game starts at seat one. Each later game starts one seat further along, with whoever is sitting there.",
 		randomizedOrderHelp:
-			"Shuffles the full player order at the start of each game.",
+			"The first player is chosen randomly each game. Play then follows the seating order.",
 		status: "Status",
 		access: "Access",
 		noRooms: "No rooms found",
@@ -374,9 +374,9 @@ const TEXT = {
 		randomized: "무작위",
 		firstPlayerModeHelp: "시작 순서 정하는 방법",
 		rotatingOrderHelp:
-			"첫 게임은 자리에 앉은 순서대로 진행합니다. 이후에는 멤버가 바뀌어도 게임마다 시작 자리가 한 칸씩 이동합니다.",
+			"첫 게임은 첫 번째 자리에 앉은 플레이어가 시작합니다. 이후 게임마다 시작 자리가 한 칸씩 이동합니다.",
 		randomizedOrderHelp:
-			"게임을 시작할 때마다 전체 플레이어 순서를 무작위로 섞습니다.",
+			"게임마다 선 플레이어를 무작위로 정합니다. 이후에는 자리 순서대로 진행합니다.",
 		status: "상태",
 		access: "공개 여부",
 		noRooms: "방이 없습니다",

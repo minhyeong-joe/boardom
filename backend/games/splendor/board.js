@@ -1,6 +1,6 @@
-import { randomInt, randomUUID } from 'node:crypto'
+import crypto, { randomInt, randomUUID } from 'node:crypto'
 import { SPLENDOR_DEFAULT_MAX_SCORE, SPLENDOR_GEMS, SPLENDOR_MARKET_SIZE, SPLENDOR_TIERS } from '../../../shared/splendor-room.mjs'
-import { matchSeats } from '../../realtime/rooms/seats.js'
+import { matchSeats, nextStartingSeat } from '../../realtime/rooms/seats.js'
 import { developmentCards, nobles } from './catalog.js'
 import { createTurnPlayer } from './turns.js'
 
@@ -16,21 +16,21 @@ function shuffle(values) {
 }
 
 export function startBoard(room) {
-  const { players, firstPlayerMode } = room
-  const rotatingSeat = ((room.lastStartingSeat ?? -1) + 1) % players.length
-  let firstSeat = firstPlayerMode === 'randomized'
-    ? randomInt(players.length)
-    : rotatingSeat
-  if (firstPlayerMode === 'loser-first') {
+  const { players, firstPlayerMode = 'rotating' } = room
+  const rotating = firstPlayerMode === 'rotating'
+  const loserFirst = firstPlayerMode === 'loser-first'
+  const previousIndex = loserFirst ? room.lastLoserFirstIndex : room.lastStartingSeat
+  const nextIndex = nextStartingSeat(previousIndex, players.length)
+  let starterIndex = firstPlayerMode === 'randomized' ? crypto.randomInt(players.length) : nextIndex
+  if (loserFirst) {
     for (let offset = 1; offset < players.length; offset++) {
-      const seat = (rotatingSeat + offset) % players.length
-      if ((players[seat].lastSplendorRank ?? 0) > (players[firstSeat].lastSplendorRank ?? 0)) firstSeat = seat
+      const index = (nextIndex + offset) % players.length
+      if ((players[index].lastSplendorRank ?? 0) > (players[starterIndex].lastSplendorRank ?? 0)) starterIndex = index
     }
   }
-  if (firstPlayerMode !== 'randomized') room.lastStartingSeat = firstSeat
-  const firstPlayer = players[firstSeat]
   const seats = matchSeats(players, room.seatOrder)
-  const turnStart = seats.indexOf(firstPlayer)
+  const firstSeat = rotating ? starterIndex : seats.indexOf(players[starterIndex])
+  const firstPlayer = seats[firstSeat]
   const decks = {}
   const market = {}
   for (const tier of SPLENDOR_TIERS) {
@@ -38,7 +38,7 @@ export function startBoard(room) {
     market[tier] = decks[tier].splice(0, SPLENDOR_MARKET_SIZE)
   }
 
-  const tokensPerGem = { 2: 4, 3: 5, 4: 7 }[players.length]
+  const tokensPerGem = { 2: 4, 3: 5, 4: 7 }[seats.length]
   games.set(room, {
     matchId: randomUUID(),
     decks,
@@ -47,16 +47,18 @@ export function startBoard(room) {
     maxScore: room.maxScore ?? SPLENDOR_DEFAULT_MAX_SCORE,
     firstPlayerId: firstPlayer.userId,
     firstPlayerName: firstPlayer.username,
-    players: [...seats.slice(turnStart), ...seats.slice(0, turnStart)].map(createTurnPlayer),
-    ...(room.seatOrder === 'random' && { seatUserIds: seats.map(({ userId }) => userId) }),
+    players: [...seats.slice(firstSeat), ...seats.slice(0, firstSeat)].map(createTurnPlayer),
+    seatUserIds: seats.map(({ userId }) => userId),
     turnNumber: 1,
     revision: 0,
     history: [],
     phase: 'action',
     finalRound: null,
-    nobles: shuffle(nobles).slice(0, players.length + 1),
+    nobles: shuffle(nobles).slice(0, seats.length + 1),
     supply: Object.fromEntries(SPLENDOR_GEMS.map((gem) => [gem, gem === 'gold' ? 5 : tokensPerGem])),
   })
+  if (rotating) room.lastStartingSeat = firstSeat
+  if (loserFirst) room.lastLoserFirstIndex = starterIndex
 }
 
 export function getBoard(room) {

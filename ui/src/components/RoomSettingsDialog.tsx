@@ -99,7 +99,7 @@ export function RoomSettingsDialog<FirstTurn extends string = Mode>({
 	const roomNameId = useId();
 	const passwordId = useId();
 	const maxPlayersLabelId = useId();
-	const firstPlayerHelpId = useId();
+	const firstPlayerLabelId = useId();
 	const seatOrderLabelId = useId();
 	const confirmationTitleId = useId();
 	const confirmationDialog = useRef<HTMLDialogElement>(null);
@@ -109,7 +109,6 @@ export function RoomSettingsDialog<FirstTurn extends string = Mode>({
 	);
 	const [removalConfirmed, setRemovalConfirmed] = useState(false);
 	const [editPassword, setEditPassword] = useState(false);
-	const [showFirstPlayerHelp, setShowFirstPlayerHelp] = useState(false);
 	const showPasswordInput = !currentSettings || editPassword;
 	const {
 		register,
@@ -399,27 +398,15 @@ export function RoomSettingsDialog<FirstTurn extends string = Mode>({
 					</fieldset>
 				)}
 
-				{firstPlayerOptions.length > 1 && <fieldset className="m-0 min-w-0 border-0 p-0">
+				{firstPlayerOptions.length > 1 && <fieldset aria-labelledby={firstPlayerLabelId} className="m-0 min-w-0 border-0 p-0">
 					<legend className="mb-2 p-0 text-sm font-medium text-muted">
-						<span className="inline-flex items-center gap-2">
-							{t("firstPlayerMode")}
-							<button
-								type="button"
-								aria-label={t("firstPlayerModeHelp")}
-								aria-expanded={showFirstPlayerHelp}
-								aria-controls={firstPlayerHelpId}
-								onClick={() => setShowFirstPlayerHelp((open) => !open)}
-								className="grid size-9 place-items-center rounded-full border-0 bg-raised text-muted hover:text-ink"
-							>
-								<Info size={16} aria-hidden="true" />
-							</button>
-						</span>
+						<SettingOptionsHelp
+							labelId={firstPlayerLabelId}
+							label={t("firstPlayerMode")}
+							helpLabel={t("firstPlayerModeHelp")}
+							options={firstPlayerOptions}
+						/>
 					</legend>
-					<div id={firstPlayerHelpId} hidden={!showFirstPlayerHelp} className="mb-2 space-y-2 rounded-lg border border-line bg-paper p-3 text-xs text-ink">
-						{firstPlayerOptions.map(({ value, label, description }) => (
-							<p key={value} className="m-0"><strong>{label}</strong> · {description}</p>
-						))}
-					</div>
 					<div className="flex flex-wrap gap-2">
 						{firstPlayerOptions.map(({ value: mode, label }) => (
 							<label
@@ -441,7 +428,12 @@ export function RoomSettingsDialog<FirstTurn extends string = Mode>({
 				{seatOrderText && (
 					<fieldset aria-labelledby={seatOrderLabelId} className="m-0 min-w-0 border-0 p-0">
 						<legend className="mb-2 p-0 text-sm font-medium text-muted">
-							<SeatOrderHelp labelId={seatOrderLabelId} text={seatOrderText} />
+							<SettingOptionsHelp
+								labelId={seatOrderLabelId}
+								label={seatOrderText.label}
+								helpLabel={seatOrderText.help}
+								options={ROOM_SEAT_ORDERS.map((value) => ({ value, ...seatOrderText[value] }))}
+							/>
 						</legend>
 						<div className="flex flex-wrap gap-2">
 							{ROOM_SEAT_ORDERS.map((value) => (
@@ -568,7 +560,12 @@ export function RoomSettingsDialog<FirstTurn extends string = Mode>({
 	);
 }
 
-function SeatOrderHelp({ labelId, text }: { labelId: string; text: typeof roomSeatText.en }) {
+function SettingOptionsHelp({ labelId, label, helpLabel, options }: {
+	labelId: string;
+	label: string;
+	helpLabel: string;
+	options: readonly { value: string; label: string; description: string }[];
+}) {
 	const helpId = useId();
 	const [hovered, setHovered] = useState(false);
 	const [focused, setFocused] = useState(false);
@@ -583,10 +580,10 @@ function SeatOrderHelp({ labelId, text }: { labelId: string; text: typeof roomSe
 
 	return (
 		<span className="relative inline-flex items-center gap-2" onPointerLeave={() => setHovered(false)}>
-			<span id={labelId}>{text.label}</span>
+			<span id={labelId}>{label}</span>
 			<button
 				type="button"
-				aria-label={text.help}
+				aria-label={helpLabel}
 				aria-expanded={open}
 				aria-controls={helpId}
 				aria-describedby={open ? helpId : undefined}
@@ -607,9 +604,9 @@ function SeatOrderHelp({ labelId, text }: { labelId: string; text: typeof roomSe
 			>
 				<Info size={16} aria-hidden="true" />
 			</button>
-			<span id={helpId} hidden={!open} className="absolute top-full left-0 z-10 w-[min(18rem,calc(100vw-5rem))] space-y-2 rounded-lg border border-line bg-paper p-3 text-xs font-normal text-ink shadow-lg">
-				{ROOM_SEAT_ORDERS.map((value) => (
-					<span key={value} className="block"><strong>{text[value].label}</strong> · {text[value].description}</span>
+			<span id={helpId} role="tooltip" hidden={!open} className="absolute top-full left-0 z-10 w-[min(18rem,calc(100vw-5rem))] space-y-2 rounded-lg border border-line bg-paper p-3 text-xs font-normal text-ink shadow-lg">
+				{options.map(({ value, label, description }) => (
+					<span key={value} className="block"><strong>{label}</strong> · {description}</span>
 				))}
 			</span>
 		</span>

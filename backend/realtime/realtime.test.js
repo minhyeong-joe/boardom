@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { randomBytes, randomUUID } from 'node:crypto'
+import crypto, { randomBytes, randomUUID } from 'node:crypto'
 import { once } from 'node:events'
 import { createServer } from 'node:http'
 import test from 'node:test'
@@ -118,6 +118,7 @@ function request(socket, event, payload) {
 }
 
 test('Secret Hitler sockets start, resume and finish a match with seat-specific views', { timeout: 8_000 }, async (t) => {
+  t.mock.method(crypto, 'randomInt', (count) => count === 5 ? 2 : count - 1)
   const { newClient } = await startServer(t, {
     resolveIdentity(socket) {
       const userId = socket.handshake.auth.ticket
@@ -148,7 +149,7 @@ test('Secret Hitler sockets start, resume and finish a match with seat-specific 
   assert.equal(initial.presidentId, 'match-host')
   assert.equal(initial.private.decision.type, 'nominate')
   const seats = initial.seats.map(({ userId }) => userId)
-  assert.deepEqual(seats.toSorted(), roster.toSorted())
+  assert.deepEqual(seats, ['match-host', 'match-chancellor', 'match-c', 'match-b', 'match-a'])
   const spectatorJoined = receive(spectator, SecretHitlerGameEvents.STATE)
   assert.equal((await send(spectator, RoomEvents.JOIN)).ok, true)
   const { state: spectatorInitial } = await spectatorJoined
@@ -233,7 +234,8 @@ test('Secret Hitler sockets start, resume and finish a match with seat-specific 
   assert.equal(rematch.ok, true)
   const observing = await read(spectator)
   assert.equal(observing.matchId, rematch.matchId)
-  assert.equal(observing.presidentId, 'match-a')
+  assert.deepEqual(observing.seats.map(({ userId }) => userId), ['match-a', 'match-b', 'match-e', 'match-d', 'match-c'])
+  assert.equal(observing.presidentId, 'match-b')
   assert.equal(observing.private, null)
   assert.equal(observing.canRequestEndEarly, false)
   assert.equal((await read(guests[0])).canRequestEndEarly, true)
@@ -1222,7 +1224,7 @@ test('Splendor publishes random seats at match start and preserves the waiting r
   assert.equal(await state(guest), null)
 
   const initial = await start()
-  assert.equal(initial.firstPlayerId, roster[0])
+  assert.equal(initial.firstPlayerId, initial.seatUserIds[0])
   assert.deepEqual(initial.seatUserIds.toSorted(), roster.toSorted())
   assert.deepEqual((await state(guest)).seatUserIds, initial.seatUserIds)
   assert.deepEqual((await roomDetail()).players.map(({ userId }) => userId), roster)

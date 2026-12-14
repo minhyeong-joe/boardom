@@ -1,5 +1,9 @@
 import crypto from 'node:crypto'
 
+export function nextStartingSeat(previousIndex, playerCount) {
+  return ((previousIndex ?? -1) + 1) % playerCount
+}
+
 export function matchSeats(players, seatOrder) {
   const seats = [...players]
   if (seatOrder === 'random') {

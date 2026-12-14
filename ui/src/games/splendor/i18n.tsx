@@ -99,7 +99,7 @@ const lobbyEn = {
 		"loser-first": "Loser first",
 	},
 	firstPlayerDescriptions: {
-		rotating: "The starting seat advances by one each game.",
+		rotating: "The starting seat advances by one each game. Whoever sits there goes first.",
 		randomized: "The first player is chosen randomly each game.",
 		"loser-first":
 			"The lowest-placed player from the previous game goes first.",
@@ -132,7 +132,7 @@ const lobbyKo: typeof lobbyEn = {
 		"loser-first": "패자 우선",
 	},
 	firstPlayerDescriptions: {
-		rotating: "게임마다 시작 자리가 한 칸씩 이동합니다.",
+		rotating: "게임마다 시작 자리가 한 칸씩 이동하고, 그 자리에 앉은 플레이어가 먼저 시작합니다.",
 		randomized: "게임마다 선 플레이어를 무작위로 정합니다.",
 		"loser-first":
 			"지난 게임에서 순위가 가장 낮았던 플레이어가 먼저 시작합니다.",

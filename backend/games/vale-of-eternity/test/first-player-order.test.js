@@ -7,7 +7,7 @@ import { handleRoomUpdate } from "../socket/handlers/room.js";
 import { deleteGame, getGame } from "../socket/store/game.js";
 import { addPlayer, createRoom, removePlayer } from "../socket/store/rooms.js";
 
-test("new games rotate by seat or shuffle the full order using the room setting", (t) => {
+test("Vale chooses the first player independently of the room's seating mode", (t) => {
 	const events = [];
 	const emit = (event, payload) => events.push({ event, payload });
 	const io = { to: () => ({ emit }) };
@@ -23,13 +23,13 @@ test("new games rotate by seat or shuffle the full order using the room setting"
 	}
 
 	const huntingOrder = (game) => game.huntPickOrder.map((index) => game.players[index].userId);
-	function start(expectedOrder) {
+	function start(expectedSeats, expectedTurns = expectedSeats) {
 		for (const player of room.players) player.isReady = true;
 		handleGameStart(io, host);
 		const game = getGame(room.id);
 		assert.equal(game.round, 1);
-		assert.deepEqual(game.players.map(({ userId }) => userId), expectedOrder);
-		assert.deepEqual(huntingOrder(game), [...expectedOrder, ...expectedOrder.toReversed()]);
+		assert.deepEqual(game.players.map(({ userId }) => userId), expectedSeats);
+		assert.deepEqual(huntingOrder(game), [...expectedTurns, ...expectedTurns.toReversed()]);
 		return game;
 	}
 
@@ -52,34 +52,33 @@ test("new games rotate by seat or shuffle the full order using the room setting"
 	assert.equal(firstGame.round, 2);
 	assert.deepEqual(huntingOrder(firstGame), ["B", "C", "D", "A", "A", "D", "C", "B"]);
 	finish(firstGame);
-	finish(start(["B", "C", "D", "A"]));
+	finish(start(["A", "B", "C", "D"], ["B", "C", "D", "A"]));
 
 	removePlayer(room.id, "B");
-	finish(start(["D", "A", "C"]));
+	finish(start(["A", "C", "D"], ["D", "A", "C"]));
 
 	events.length = 0;
 	handleRoomUpdate(io, host, { roomId: room.id, firstPlayerMode: "randomized" });
 	assert.equal(events.find(({ event }) => event === LobbyEvents.ROOM_UPDATED).payload.firstPlayerMode, "randomized");
 	assert.equal(events.find(({ event }) => event === RoomEvents.UPDATED).payload.roomDetail.firstPlayerMode, "randomized");
 
-	const random = t.mock.method(Math, "random", () => 0);
-	finish(start(["C", "D", "A"]));
-	random.mock.mockImplementation(() => 0.999);
-	finish(start(["A", "C", "D"]));
-	assert.deepEqual(room.players.map(({ userId }) => userId), ["A", "C", "D"]);
+	const roster = ["A", "C", "D"];
+	const seatPicker = t.mock.method(crypto, "randomInt", () => 2);
+	finish(start(roster, ["D", "A", "C"]));
+	seatPicker.mock.mockImplementation(() => 1);
+	finish(start(roster, ["C", "D", "A"]));
+	assert.deepEqual(room.players.map(({ userId }) => userId), roster);
 
 	handleRoomUpdate(io, host, { roomId: room.id, firstPlayerMode: "rotating" });
 	finish(start(["A", "C", "D"]));
-	finish(start(["C", "D", "A"]));
+	finish(start(roster, ["C", "D", "A"]));
 
-	const roster = ["A", "C", "D"];
 	handleRoomUpdate(io, host, { roomId: room.id, seatOrder: "random" });
-	const seatPicker = t.mock.method(crypto, "randomInt");
-	for (const { pickIndex, expectedSeats, expectedFirst } of [
-		{ pickIndex: () => 0, expectedSeats: ["C", "D", "A"], expectedFirst: "D" },
-		{ pickIndex: () => 1, expectedSeats: ["A", "D", "C"], expectedFirst: "A" },
+	for (const { picks, expectedSeats, expectedFirst } of [
+		{ picks: [0, 0], expectedSeats: ["C", "D", "A"], expectedFirst: "A" },
+		{ picks: [1, 0], expectedSeats: ["D", "A", "C"], expectedFirst: "D" },
 	]) {
-		seatPicker.mock.mockImplementation(pickIndex);
+		seatPicker.mock.mockImplementation(() => picks.shift());
 		for (const player of room.players) player.isReady = true;
 		events.length = 0;
 		handleGameStart(io, host);
@@ -92,5 +91,11 @@ test("new games rotate by seat or shuffle the full order using the room setting"
 		finish(game);
 		assert.deepEqual(room.players.map(({ userId }) => userId), roster);
 	}
+
+	handleRoomUpdate(io, host, { roomId: room.id, firstPlayerMode: "randomized" });
+	const picks = [2, 0, 0];
+	seatPicker.mock.mockImplementation(() => picks.shift());
+	finish(start(["C", "D", "A"], ["D", "A", "C"]));
+	assert.deepEqual(room.players.map(({ userId }) => userId), roster);
 	assert.ok(!events.some(({ event }) => event === GameEvents.ERROR));
 });

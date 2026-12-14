@@ -24,7 +24,7 @@ function publicState(room, game) {
     remaining: Object.fromEntries(SPLENDOR_TIERS.map((tier) => [tier, game.decks[tier].length])),
     supply,
     nobles,
-    ...(game.seatUserIds && { seatUserIds: game.seatUserIds }),
+    seatUserIds: game.seatUserIds,
     players: game.players.map((player) => ({
       userId: player.userId,
       tokens: player.tokens,

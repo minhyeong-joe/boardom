@@ -246,7 +246,7 @@ export const secretHitlerRoomText = {
 			rotating: {
 				label: "Rotating",
 				description:
-					"The host becomes the first President in the first match. In subsequent matches, the first President rotates clockwise.",
+					"Seat one starts as President in the first match. The starting seat advances clockwise each match.",
 			},
 		},
 		errors: {
@@ -283,7 +283,7 @@ export const secretHitlerRoomText = {
 			rotating: {
 				label: "순서대로",
 				description:
-					"첫 게임은 방장이 대통령으로 시작합니다. 이후 게임에서는 시계 방향으로 첫 대통령이 바뀝니다.",
+					"첫 게임은 첫 번째 자리에 앉은 플레이어가 대통령으로 시작합니다. 이후 게임마다 시작 자리가 시계 방향으로 한 칸씩 이동합니다.",
 			},
 		},
 		errors: {
