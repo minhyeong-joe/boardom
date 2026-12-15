@@ -1,6 +1,8 @@
 import { ArrowDown, ArrowUp, ChevronsUpDown, Eye, Lock, LockOpen, Plus, Search, SearchX } from "lucide-react";
 import { useState } from "react";
 import { RoomInfo, type RoomInfoPreview, type RoomInfoProps } from "./RoomInfo";
+import { RoomPaceLabel } from "./RoomPaceLabel";
+import { DEFAULT_ROOM_PACE, roomPaceText } from "../i18n/roomPaceText";
 import { translateRoom } from "../i18n/roomText";
 import type { Language } from "../i18n/translations";
 import type { GameConnection } from "../realtime/useGameConnection";
@@ -13,7 +15,7 @@ function isJoinTarget(target: EventTarget) {
 }
 
 export function RoomLobbyList<Room extends LobbyRoom>({
-	rooms, language, connection, busy = false, className = "p-3 sm:p-6", t, roomsAvailable, settingsForRoom, onCreate, onJoin,
+	rooms, language, connection, busy = false, className = "p-3 sm:p-6", t, roomsAvailable, settingsForRoom, showPace = false, onCreate, onJoin,
 }: {
 	rooms: Room[];
 	language: Language;
@@ -23,6 +25,7 @@ export function RoomLobbyList<Room extends LobbyRoom>({
 	t: (key: LobbyLabel) => string;
 	roomsAvailable: (count: number) => string;
 	settingsForRoom: (room: Room) => Omit<NonNullable<RoomInfoProps["settings"]>, "allowSpectators">;
+	showPace?: boolean;
 	onCreate: () => void;
 	onJoin: (room: Room) => void;
 }) {
@@ -145,6 +148,7 @@ export function RoomLobbyList<Room extends LobbyRoom>({
 								<th scope="col" aria-sort={sortDirection("name")} className={`${column} text-left!`}>{sortHeader(t("roomName"), "name")}</th>
 								<th scope="col" aria-sort={sortDirection("host")} className={`${column} ${desktopColumn} text-left!`}>{sortHeader(t("host"), "host")}</th>
 								<th scope="col" aria-sort={sortDirection("players")} className={column}>{sortHeader(t("players"), "players", "center")}</th>
+								{showPace && <th scope="col" className={`${column} ${desktopColumn}`}>{roomPaceText[language].label}</th>}
 								<th scope="col" aria-sort={sortDirection("status")} className={`${column} ${desktopColumn}`}>{sortHeader(t("status"), "status", "center")}</th>
 								<th scope="col" aria-sort={sortDirection("access")} className={`${column} ${desktopColumn}`}>{sortHeader(t("access"), "access", "center")}</th>
 								<th scope="col"><span className="sr-only">{t("join")}</span></th>
@@ -153,7 +157,7 @@ export function RoomLobbyList<Room extends LobbyRoom>({
 						<tbody className="divide-y divide-line">
 							{connection === "connected" && filteredRooms.length === 0 && (
 								<tr>
-									<td colSpan={6} className="py-9 text-center text-sm text-muted">
+									<td colSpan={showPace ? 7 : 6} className="py-9 text-center text-sm text-muted">
 										<div className="flex flex-col items-center gap-2">
 											<SearchX size={26} aria-hidden="true" />
 											<span>{t("noRooms")}</span>
@@ -169,6 +173,7 @@ export function RoomLobbyList<Room extends LobbyRoom>({
 								const status = t(waiting ? "waiting" : room.status === "finished" ? "gameOver" : "inProgress");
 								const access = t(room.isPrivate ? "private" : "public");
 								const AccessIcon = room.isPrivate ? Lock : LockOpen;
+								const pace = showPace ? room.pace ?? DEFAULT_ROOM_PACE : undefined;
 
 								return (
 									<tr
@@ -208,7 +213,7 @@ export function RoomLobbyList<Room extends LobbyRoom>({
 												language={language}
 												status={room.status}
 												currentPlayers={room.currentPlayers}
-												settings={{ ...settingsForRoom(room), allowSpectators: !!room.allowSpectators }}
+												settings={{ pace, ...settingsForRoom(room), allowSpectators: !!room.allowSpectators }}
 												t={(key) => key === "spectatorsAllowed" || key === "spectatorsNotAllowed" ? translateRoom(language, key) : t(key)}
 											/>
 											<div className="mt-1 grid gap-1 text-xs text-muted sm:hidden">
@@ -217,6 +222,7 @@ export function RoomLobbyList<Room extends LobbyRoom>({
 													<AccessIcon size={12} aria-label={access} role="img" />
 													{status}
 												</span>
+												{pace && <RoomPaceLabel pace={pace} language={language} />}
 											</div>
 										</td>
 										<td className={`${desktopColumn} py-3 pr-3 text-sm wrap-anywhere text-muted`}>{room.hostUsername}</td>
@@ -228,6 +234,9 @@ export function RoomLobbyList<Room extends LobbyRoom>({
 												</span>
 											)}
 										</td>
+										{pace && <td className={`${desktopColumn} py-3 pr-3 text-center text-sm text-muted`}>
+											<RoomPaceLabel pace={pace} language={language} />
+										</td>}
 										<td className={`${desktopColumn} py-3 pr-3 text-center`}>
 											<span className={`inline-block rounded-full border px-2.5 py-1 text-xs font-medium ${waiting
 												? "border-positive-line bg-positive-surface text-positive"

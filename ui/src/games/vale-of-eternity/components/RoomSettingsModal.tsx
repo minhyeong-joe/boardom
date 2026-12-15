@@ -1,12 +1,12 @@
 import { RoomSettingsDialog, type RoomSettings, type RoomSettingsDialogProps } from "../../../components/RoomSettingsDialog";
 import { roomSeatText } from "../../../i18n/roomLobbyText";
+import { DEFAULT_ROOM_PACE, type RoomPace } from "../../../i18n/roomPaceText";
 import { useI18n } from "../i18n";
 import type { FirstPlayerMode } from "../sockets/contract";
 
-type GamePace = "chill" | "slow" | "fast";
 export type RoomSettingsFormData = Omit<RoomSettings, "firstPlayerMode"> & {
 	firstPlayerMode: FirstPlayerMode;
-	pace: GamePace;
+	pace: RoomPace;
 };
 
 type RoomSettingsModalProps = Omit<RoomSettingsDialogProps, "t" | "firstPlayerOptions" | "minimumPlayersLabel" | "seatOrderText" | "currentSettings" | "onSave"> & {
@@ -30,7 +30,7 @@ export function RoomSettingsModal({ currentSettings, onSave, ...props }: RoomSet
 			onSave={(data, confirmRemoveSpectators) => {
 				const { firstPlayerMode } = data;
 				if (firstPlayerMode !== "loser-first") {
-					onSave({ ...data, firstPlayerMode, pace: currentSettings?.pace ?? "chill" }, confirmRemoveSpectators);
+					onSave({ ...data, firstPlayerMode, pace: data.pace ?? currentSettings?.pace ?? DEFAULT_ROOM_PACE }, confirmRemoveSpectators);
 				}
 			}}
 		/>

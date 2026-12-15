@@ -6,15 +6,17 @@ import { translateRoom } from '../i18n/roomText'
 import type { Language } from '../i18n/translations'
 import { RoomEvents } from '../realtime/roomEvents'
 import { roomToast } from '../realtime/roomToast'
+import { GameTimer, type GameTimerTiming } from './GameTimer'
 
 export type RoomSeatShuffle = { socket: Socket; roomId: string }
 
-export function GameRoomHeader({ identity, spectators, resources, actions, progress, seatShuffle }: {
+export function GameRoomHeader({ identity, spectators, resources, actions, progress, seatShuffle, timer }: {
   identity: ReactNode
   spectators?: ReactNode
   resources: (actions: RoomActions) => ReactNode
   actions: RoomActions
   progress: ReactNode
+  timer?: GameTimerTiming & { language: Language }
   seatShuffle?: RoomSeatShuffle & { language: Language; playerCount: number }
 }) {
   const [shuffling, setShuffling] = useState(false)
@@ -60,6 +62,11 @@ export function GameRoomHeader({ identity, spectators, resources, actions, progr
       }`}>
         <div className="flex w-full min-w-0 flex-wrap items-center justify-center gap-x-3 gap-y-2 sm:col-start-2">
           {progress}
+          {timer && (
+            <div className="flex basis-full justify-center">
+              <div className="w-full max-w-md"><GameTimer language={timer.language} timing={timer} /></div>
+            </div>
+          )}
         </div>
         {actions.onEndEarly && (
           <button type="button" aria-haspopup="dialog" className={`${desktopRoomActionClass} justify-self-end`}

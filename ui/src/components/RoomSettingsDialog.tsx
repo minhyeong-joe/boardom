@@ -5,8 +5,11 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { DEFAULT_ROOM_SEAT_ORDER, ROOM_SEAT_ORDERS } from "../../../shared/room-seats.mjs";
 import type { roomSeatText } from "../i18n/roomLobbyText";
+import { DEFAULT_ROOM_PACE, ROOM_PACES, roomPaceText, type RoomPaceOptions } from "../i18n/roomPaceText";
+import type { Language } from "../i18n/translations";
 import { MemberAvatar } from "./MemberAvatar";
 import { ModalDialog } from "./ModalDialog";
+import { RoomPaceLabel } from "./RoomPaceLabel";
 
 const radioOptionClass = "flex min-w-24 flex-[1_0_auto] cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-line bg-surface px-2 py-2 text-center text-sm font-semibold text-muted has-checked:border-positive-line has-checked:bg-positive-surface has-checked:text-positive";
 
@@ -20,6 +23,7 @@ const roomSettingsSchema = z.object({
 	firstPlayerMode: z.enum(["rotating", "randomized", "loser-first"]),
 	seatOrder: z.enum(ROOM_SEAT_ORDERS).optional(),
 	wordLanguage: z.string().optional(),
+	pace: z.enum(ROOM_PACES).optional(),
 });
 
 export type RoomSettings = z.infer<typeof roomSettingsSchema>;
@@ -58,6 +62,7 @@ export interface RoomSettingsDialogProps<FirstTurn extends string = Mode> {
 	spectatorRolesLabel?: string;
 	wordList?: { label: string; options: readonly { value: string; label: string }[] };
 	maxScoreOptions?: { label: string; values: readonly [number, ...number[]] };
+	paceSettings?: { language: Language; options: RoomPaceOptions };
 	minimumPlayersLabel: (count: number) => string;
 	pending?: boolean;
 	disableSubmit?: boolean;
@@ -84,6 +89,7 @@ export function RoomSettingsDialog<FirstTurn extends string = Mode>({
 	spectatorRolesLabel,
 	wordList,
 	maxScoreOptions,
+	paceSettings,
 	minimumPlayersLabel,
 	pending = false,
 	disableSubmit = false,
@@ -131,6 +137,9 @@ export function RoomSettingsDialog<FirstTurn extends string = Mode>({
 			wordLanguage: z.string().optional().refine((value) =>
 				wordList ? wordList.options.some((option) => option.value === value) : value === undefined,
 			),
+			pace: roomSettingsSchema.shape.pace.refine((value) =>
+				paceSettings ? value !== undefined && paceSettings.options.includes(value) : value === undefined,
+			),
 		})),
 		defaultValues: {
 			name: currentSettings?.name || defaultRoomName || "",
@@ -143,6 +152,10 @@ export function RoomSettingsDialog<FirstTurn extends string = Mode>({
 				?? firstPlayerOptions.find(({ value }) => value === "rotating")?.value ?? firstPlayerOptions[0]?.value,
 			seatOrder: seatOrderText ? currentSettings?.seatOrder ?? DEFAULT_ROOM_SEAT_ORDER : undefined,
 			wordLanguage: currentSettings?.wordLanguage ?? wordList?.options[0]?.value,
+			...(paceSettings && {
+				pace: currentSettings?.pace && paceSettings.options.includes(currentSettings.pace)
+					? currentSettings.pace : DEFAULT_ROOM_PACE,
+			}),
 		},
 	});
 	const allowSpectators = useWatch({ control, name: "allowSpectators" });
@@ -385,6 +398,21 @@ export function RoomSettingsDialog<FirstTurn extends string = Mode>({
 								</div>
 							)}
 						/>
+					</fieldset>
+				)}
+
+				{paceSettings && (
+					<fieldset disabled={pending} className="m-0 min-w-0 border-0 p-0">
+						<legend className="mb-2 p-0 text-sm font-medium text-muted">{roomPaceText[paceSettings.language].label}</legend>
+						<div className="flex flex-wrap gap-2">
+							{paceSettings.options.map((pace) => (
+								<label key={pace} className={radioOptionClass}>
+									<input type="radio" value={pace} {...register("pace")}
+										className="size-4 shrink-0 accent-action-green" />
+									<RoomPaceLabel pace={pace} language={paceSettings.language} />
+								</label>
+							))}
+						</div>
 					</fieldset>
 				)}
 

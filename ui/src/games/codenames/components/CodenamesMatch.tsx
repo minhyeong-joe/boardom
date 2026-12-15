@@ -1,4 +1,4 @@
-import { Check, Circle, HatGlasses, Hourglass, Info, Infinity as InfinityIcon, Trophy, Volume2, VolumeX } from 'lucide-react'
+import { Check, Circle, HatGlasses, Info, Trophy, Volume2, VolumeX } from 'lucide-react'
 import { useId, useState } from 'react'
 import {
   isValidClue, type CodenamesAction, type CodenamesChoice, type CodenamesGameView,
@@ -295,23 +295,12 @@ export function CodenamesMatch({ game, language, userId, disabled, sound, onActi
             </ul>
           </>}
         </section>}
-        {!ended && <div className="flex w-full items-center gap-3 rounded-xl border border-line bg-paper px-3 py-2 sm:px-4">
-          <span className="grid size-10 shrink-0 place-items-center rounded-lg border border-warning-line/40 bg-warning-surface text-warning" aria-hidden="true">
-            <Hourglass size={23} />
-          </span>
-          <span className="grid min-w-0 flex-1 gap-1" aria-label={labels.chill} role="img">
-            <span className="flex items-center justify-start gap-2 text-ink">
-              <InfinityIcon size={22} strokeWidth={2.5} />
-            </span>
-            <span className="block h-2 w-full overflow-hidden rounded-full bg-line p-px">
-              <span className="block h-full w-full rounded-full bg-info" />
-            </span>
-          </span>
-          <button type="button" className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-lg text-muted hover:bg-raised hover:text-ink"
+        {!ended && (
+          <button type="button" className="grid size-11 cursor-pointer place-items-center justify-self-end rounded-lg text-muted hover:bg-raised hover:text-ink"
             aria-label={labels.gameSound} title={labels.gameSound} aria-pressed={sound.enabled} onClick={sound.toggle}>
             {sound.enabled ? <Volume2 size={18} aria-hidden="true" /> : <VolumeX size={18} aria-hidden="true" />}
           </button>
-        </div>}
+        )}
       </div>
       <TeamRosters game={game} language={language} profileMemberIds={profileMemberIds} onOpenProfile={onOpenProfile} />
       {inspectedTile && (
