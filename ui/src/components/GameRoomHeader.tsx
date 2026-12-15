@@ -6,7 +6,7 @@ import { translateRoom } from '../i18n/roomText'
 import type { Language } from '../i18n/translations'
 import { RoomEvents } from '../realtime/roomEvents'
 import { roomToast } from '../realtime/roomToast'
-import { GameTimer, type GameTimerTiming } from './GameTimer'
+import { GameTimer, type GameTimerSound, type GameTimerTiming } from './GameTimer'
 
 export type RoomSeatShuffle = { socket: Socket; roomId: string }
 
@@ -16,7 +16,7 @@ export function GameRoomHeader({ identity, spectators, resources, actions, progr
   resources: (actions: RoomActions) => ReactNode
   actions: RoomActions
   progress: ReactNode
-  timer?: GameTimerTiming & { language: Language }
+  timer?: GameTimerTiming & { language: Language; sound?: GameTimerSound }
   seatShuffle?: RoomSeatShuffle & { language: Language; playerCount: number }
 }) {
   const [shuffling, setShuffling] = useState(false)
@@ -64,7 +64,7 @@ export function GameRoomHeader({ identity, spectators, resources, actions, progr
           {progress}
           {timer && (
             <div className="flex basis-full justify-center">
-              <div className="w-full max-w-md"><GameTimer language={timer.language} timing={timer} /></div>
+              <div className="w-full max-w-md"><GameTimer language={timer.language} timing={timer} sound={timer.sound} /></div>
             </div>
           )}
         </div>

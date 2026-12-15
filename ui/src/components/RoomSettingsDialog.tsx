@@ -5,7 +5,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { DEFAULT_ROOM_SEAT_ORDER, ROOM_SEAT_ORDERS } from "../../../shared/room-seats.mjs";
 import type { roomSeatText } from "../i18n/roomLobbyText";
-import { DEFAULT_ROOM_PACE, ROOM_PACES, roomPaceText, type RoomPaceOptions } from "../i18n/roomPaceText";
+import { DEFAULT_ROOM_PACE, ROOM_PACES, roomPaceText, type RoomPace, type RoomPaceOptions } from "../i18n/roomPaceText";
 import type { Language } from "../i18n/translations";
 import { MemberAvatar } from "./MemberAvatar";
 import { ModalDialog } from "./ModalDialog";
@@ -62,7 +62,11 @@ export interface RoomSettingsDialogProps<FirstTurn extends string = Mode> {
 	spectatorRolesLabel?: string;
 	wordList?: { label: string; options: readonly { value: string; label: string }[] };
 	maxScoreOptions?: { label: string; values: readonly [number, ...number[]] };
-	paceSettings?: { language: Language; options: RoomPaceOptions };
+	paceSettings?: {
+		language: Language;
+		options: RoomPaceOptions;
+		help?: { label: string; descriptions: Record<RoomPace, string> };
+	};
 	minimumPlayersLabel: (count: number) => string;
 	pending?: boolean;
 	disableSubmit?: boolean;
@@ -109,6 +113,7 @@ export function RoomSettingsDialog<FirstTurn extends string = Mode>({
 	const passwordId = useId();
 	const maxPlayersLabelId = useId();
 	const firstPlayerLabelId = useId();
+	const paceLabelId = useId();
 	const seatOrderLabelId = useId();
 	const confirmationTitleId = useId();
 	const confirmationDialog = useRef<HTMLDialogElement>(null);
@@ -119,6 +124,7 @@ export function RoomSettingsDialog<FirstTurn extends string = Mode>({
 	const [removalConfirmed, setRemovalConfirmed] = useState(false);
 	const [editPassword, setEditPassword] = useState(false);
 	const showPasswordInput = !currentSettings || editPassword;
+	const paceHelp = paceSettings?.help;
 	const {
 		register,
 		handleSubmit,
@@ -403,7 +409,20 @@ export function RoomSettingsDialog<FirstTurn extends string = Mode>({
 
 				{paceSettings && (
 					<fieldset disabled={pending} className="m-0 min-w-0 border-0 p-0">
-						<legend className="mb-2 p-0 text-sm font-medium text-muted">{roomPaceText[paceSettings.language].label}</legend>
+						<legend className="mb-2 p-0 text-sm font-medium text-muted">
+							{paceHelp ? (
+								<SettingOptionsHelp
+									labelId={paceLabelId}
+									label={roomPaceText[paceSettings.language].label}
+									helpLabel={paceHelp.label}
+									options={paceSettings.options.map((value) => ({
+										value,
+										label: roomPaceText[paceSettings.language][value],
+										description: paceHelp.descriptions[value],
+									}))}
+								/>
+							) : roomPaceText[paceSettings.language].label}
+						</legend>
 						<div className="flex flex-wrap gap-2">
 							{paceSettings.options.map((pace) => (
 								<label key={pace} className={radioOptionClass}>

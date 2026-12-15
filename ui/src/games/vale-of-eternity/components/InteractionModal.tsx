@@ -5,6 +5,7 @@ import { Trash2 } from "lucide-react";
  */
 import { useState } from "react";
 import { createPortal } from "react-dom";
+import { GameTimer, type GameTimerTiming } from "../../../components/GameTimer";
 import type {
 	InteractionPayload,
 	Player,
@@ -70,6 +71,7 @@ function RichLabel({ tokens }: { tokens: LabelToken[] }) {
 }
 
 interface InteractionModalProps {
+	timer?: GameTimerTiming;
 	onCancel?: () => void;
 	interaction: InteractionPayload;
 	myUserId: string;
@@ -122,12 +124,14 @@ function CardBtn({
 
 export function InteractionModal({
 	interaction,
+	timer,
 	myUserId,
 	players,
 	onRespond,
 	onCancel,
 }: InteractionModalProps) {
-	const { t, cardName } = useI18n();
+	const { t, cardName, lang } = useI18n();
+	const countdown = timer && <GameTimer language={lang} timing={timer} />;
 	const [selectedCards, setSelectedCards] = useState<number[]>([]);
 	const [selectedOptions, setSelectedOptions] = useState<string[]>([]);
 	const [stoneAdj, setStoneAdj] = useState<Partial<StoneCount>>({});
@@ -216,6 +220,7 @@ export function InteractionModal({
 					<h3 className="text-warning font-bold text-sm text-center">
 						{t("stoneLimitReached", { cap })}
 					</h3>
+					{countdown}
 					<p className="text-danger-red font-bold text-sm text-center">
 						{t("discardStonesKeep", {
 							count: excess,
@@ -285,6 +290,7 @@ export function InteractionModal({
 						{isDiscard && discardIcon}
 						{t("chooseTarget")}
 					</h3>
+					{countdown}
 					{targets.map((p) => (
 						<PlayerBtn key={p.id} player={p} onClick={() => onRespond(p.id)} />
 					))}
@@ -332,6 +338,7 @@ export function InteractionModal({
 						{isDiscard && discardIcon}
 						{isMulti ? t("chooseOptions", { count: pickCount }) : t("chooseOption")}
 					</h3>
+					{countdown}
 					{isMulti && (
 						<p className="text-muted text-[10px] text-center">
 							{selectedOptions.length} / {pickCount} {t("selected")}
@@ -486,6 +493,7 @@ export function InteractionModal({
 						{isDiscard && discardIcon}
 						{String(ctx.prompt ?? t("chooseCard"))}
 					</h3>
+					{countdown}
 					<div className="flex flex-wrap gap-2 justify-center">
 						{cards.map((c) => (
 							<CardBtn
@@ -528,6 +536,7 @@ export function InteractionModal({
 						{isDiscard && discardIcon}
 						{String(ctx.prompt ?? t("chooseCard"))}
 					</h3>
+					{countdown}
 					<p className="text-muted text-[10px]">
 						{selectedCards.length} / {maxCount} {t("selected")}
 					</p>

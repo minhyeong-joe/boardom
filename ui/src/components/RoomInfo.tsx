@@ -56,7 +56,7 @@ function RoomInfoDetails({ name, host, isPrivate, language, settings, t }: RoomI
         <>
           {settings.pace && (
             <div className="flex text-xs text-muted">
-              <RoomPaceLabel pace={settings.pace} language={language} showLabel />
+              <RoomPaceLabel pace={settings.pace} language={language} />
             </div>
           )}
           {settings.firstPlayerLabel && <div className="flex items-center gap-2 text-xs text-muted">

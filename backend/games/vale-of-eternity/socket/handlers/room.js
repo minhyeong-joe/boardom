@@ -8,6 +8,9 @@ import { valeRooms } from "../store/rooms.js";
 
 export const valeRoomHandlers = createRoomHandlers(valeRooms, {
 	logSocketEvent,
+	parseSettings(payload) {
+		return payload.pace === undefined || ["chill", "slow", "fast"].includes(payload.pace) ? payload : null;
+	},
 	handleGameDeparture(room, { deleted, wasPlayer, kicked, userId, username, member, saveMatch }) {
 		const activeGame = wasPlayer ? getGame(room.id) : null;
 		const game = activeGame?.phase !== "finished" ? activeGame : null;

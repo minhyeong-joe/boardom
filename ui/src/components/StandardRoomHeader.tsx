@@ -1,8 +1,7 @@
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import type { RoomMemberIdentity } from "../../../shared/room-member";
 import type { Language } from "../i18n/translations";
 import { GameRoomHeader, type RoomSeatShuffle } from "./GameRoomHeader";
-import type { GameTimerTiming } from "./GameTimer";
 import { RoomSpectators } from "./RoomSpectators";
 import { RoomInfo, type RoomInfoProps } from "./RoomInfo";
 import type { RoomActions } from "./RoomActionsMenu";
@@ -36,7 +35,7 @@ export function StandardRoomHeader({
   disabled?: boolean;
   resources: (actions: RoomActions) => ReactNode;
   gameProgress: ReactNode;
-  timer?: GameTimerTiming;
+  timer?: Omit<NonNullable<ComponentProps<typeof GameRoomHeader>["timer"]>, "language">;
   additionalProgress?: ReactNode;
   idleIndicator?: ReactNode;
   onOpenProfile: (userId: string) => void;

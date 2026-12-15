@@ -2,7 +2,7 @@ import { ArrowDown, ArrowUp, ChevronsUpDown, Eye, Lock, LockOpen, Plus, Search, 
 import { useState } from "react";
 import { RoomInfo, type RoomInfoPreview, type RoomInfoProps } from "./RoomInfo";
 import { RoomPaceLabel } from "./RoomPaceLabel";
-import { DEFAULT_ROOM_PACE, roomPaceText } from "../i18n/roomPaceText";
+import { DEFAULT_ROOM_PACE, ROOM_PACES, roomPaceText } from "../i18n/roomPaceText";
 import { translateRoom } from "../i18n/roomText";
 import type { Language } from "../i18n/translations";
 import type { GameConnection } from "../realtime/useGameConnection";
@@ -32,7 +32,7 @@ export function RoomLobbyList<Room extends LobbyRoom>({
 	const [searchQuery, setSearchQuery] = useState("");
 	const [preview, setPreview] = useState<(RoomInfoPreview & { roomId: string }) | null>(null);
 	const [roomSort, setRoomSort] = useState<{
-		key: "name" | "host" | "players" | "status" | "access";
+		key: "name" | "host" | "players" | "pace" | "status" | "access";
 		direction: "asc" | "desc";
 	}>({ key: "name", direction: "asc" });
 	const query = searchQuery.trim().toLowerCase();
@@ -68,6 +68,9 @@ export function RoomLobbyList<Room extends LobbyRoom>({
 					result = statusOrder[a.status] - statusOrder[b.status];
 					break;
 				}
+				case "pace":
+					result = ROOM_PACES.indexOf(a.pace ?? DEFAULT_ROOM_PACE) - ROOM_PACES.indexOf(b.pace ?? DEFAULT_ROOM_PACE);
+					break;
 				case "access":
 					result = Number(a.isPrivate) - Number(b.isPrivate);
 					break;
@@ -148,7 +151,7 @@ export function RoomLobbyList<Room extends LobbyRoom>({
 								<th scope="col" aria-sort={sortDirection("name")} className={`${column} text-left!`}>{sortHeader(t("roomName"), "name")}</th>
 								<th scope="col" aria-sort={sortDirection("host")} className={`${column} ${desktopColumn} text-left!`}>{sortHeader(t("host"), "host")}</th>
 								<th scope="col" aria-sort={sortDirection("players")} className={column}>{sortHeader(t("players"), "players", "center")}</th>
-								{showPace && <th scope="col" className={`${column} ${desktopColumn}`}>{roomPaceText[language].label}</th>}
+								{showPace && <th scope="col" aria-sort={sortDirection("pace")} className={column}>{sortHeader(roomPaceText[language].label, "pace", "center")}</th>}
 								<th scope="col" aria-sort={sortDirection("status")} className={`${column} ${desktopColumn}`}>{sortHeader(t("status"), "status", "center")}</th>
 								<th scope="col" aria-sort={sortDirection("access")} className={`${column} ${desktopColumn}`}>{sortHeader(t("access"), "access", "center")}</th>
 								<th scope="col"><span className="sr-only">{t("join")}</span></th>
@@ -222,7 +225,6 @@ export function RoomLobbyList<Room extends LobbyRoom>({
 													<AccessIcon size={12} aria-label={access} role="img" />
 													{status}
 												</span>
-												{pace && <RoomPaceLabel pace={pace} language={language} />}
 											</div>
 										</td>
 										<td className={`${desktopColumn} py-3 pr-3 text-sm wrap-anywhere text-muted`}>{room.hostUsername}</td>
@@ -234,7 +236,7 @@ export function RoomLobbyList<Room extends LobbyRoom>({
 												</span>
 											)}
 										</td>
-										{pace && <td className={`${desktopColumn} py-3 pr-3 text-center text-sm text-muted`}>
+										{pace && <td className="py-3 pr-2 text-center text-xs text-muted sm:pr-3 sm:text-sm">
 											<RoomPaceLabel pace={pace} language={language} />
 										</td>}
 										<td className={`${desktopColumn} py-3 pr-3 text-center`}>

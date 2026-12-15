@@ -1,6 +1,7 @@
 import { GameEvents } from "./contracts.js";
 import { toClientState } from "./store/game.js";
 import { getRoom } from "./store/rooms.js";
+import { updateGameClock } from "./store/timing.js";
 
 export function emitGameAction(io, roomId, action, details) {
 	if (io.emitGameAction) return io.emitGameAction(roomId, action, details);
@@ -16,6 +17,7 @@ export function spectatorState(game, member) {
 }
 
 export function broadcastGameState(io, game, finalStandings) {
+	updateGameClock(game);
 	const room = getRoom(game.roomId);
 	const standings = finalStandings ? { finalStandings } : {};
 	for (const player of game.players) {

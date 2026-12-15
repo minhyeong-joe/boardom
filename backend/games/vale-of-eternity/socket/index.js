@@ -11,6 +11,7 @@ import {
 } from "./handlers/game.js";
 import { valeRooms, getRoom, getRoomBySocketId, toRoomDetail, toRoomInfo } from "./store/rooms.js";
 import { deleteGame, getGame, toClientState, updateGamePlayerSocketId } from "./store/game.js";
+import { expireGameClock } from "./store/timing.js";
 
 function discardGame(io, room) {
 	deleteGame(room.id);
@@ -47,10 +48,11 @@ export function registerSocketHandlers(io, resolveIdentity, acquireMembership, s
 								message: "Spectators cannot take game actions.",
 							});
 						}
+						if (!spectatorAllowed && room && expireGameClock(getGame(room.id))) return;
 						return handler(requestIo, requestSocket, payload);
 					}),
 				);
-			onGame(GameEvents.START, handleGameStart, true);
+			onGame(GameEvents.START, (io, socket) => handleGameStart(io, socket, saveMatch), true);
 			onGame(GameEvents.HUNT_PICK, handleHuntPick);
 			onGame(GameEvents.SELL, handleSell);
 			onGame(GameEvents.TAME, handleTame);
