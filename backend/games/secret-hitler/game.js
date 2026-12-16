@@ -43,7 +43,7 @@ export function createSecretHitlerGame({ roomId, players, firstPresidentId, pick
 }
 
 const livingSeats = (game) => game.seats.filter(({ alive }) => alive)
-const partyOf = ({ role }) => role === 'liberal' ? 'liberal' : 'fascist'
+export const partyOf = ({ role }) => role === 'liberal' ? 'liberal' : 'fascist'
 
 function nominationOptions(game) {
   const living = livingSeats(game)

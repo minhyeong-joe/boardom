@@ -2,8 +2,10 @@ import { findActiveSession } from '../auth/sessions.js'
 import { sendAuthError } from '../auth/logging.js'
 import { findAcceptedFriend } from '../auth/friends.js'
 import { CODENAMES_GAME_ID } from '../../shared/codenames-room.mjs'
+import { SECRET_HITLER_GAME_ID } from '../../shared/secret-hitler-room.mjs'
 import { SPLENDOR_DEFAULT_MAX_SCORE, SPLENDOR_MAX_SCORES } from '../../shared/splendor-room.mjs'
 import { codenamesHistoryStats } from '../games/codenames/results.js'
+import { secretHitlerHistoryStats } from '../games/secret-hitler/results.js'
 import { VALE_GAME_ID } from '../games/vale-of-eternity/socket/game-id.js'
 import { valeHistoryStats } from '../games/vale-of-eternity/results.js'
 import { restoreLegacySplendorArtwork, SPLENDOR_GAME_ID, splendorHistoryStats } from '../games/splendor/results.js'
@@ -17,6 +19,7 @@ const gameStats = new Map([
   [VALE_GAME_ID, valeHistoryStats],
   [SPLENDOR_GAME_ID, splendorHistoryStats],
   [CODENAMES_GAME_ID, codenamesHistoryStats],
+  [SECRET_HITLER_GAME_ID, secretHitlerHistoryStats],
 ])
 const averageRank = { $avg: { $cond: [{ $eq: ['$players.status', 'forfeited'] }, '$playerCount', '$players.rank'] } }
 
@@ -71,6 +74,7 @@ async function summarizeHistory(filter, userId, game) {
   return stats ?? {
     gamesPlayed: 0,
     ...(game === CODENAMES_GAME_ID && { winsAsSpymaster: 0, winsAsOperative: 0 }),
+    ...(game === SECRET_HITLER_GAME_ID && { winsAsLiberal: 0, winsAsFascist: 0 }),
   }
 }
 
@@ -120,10 +124,11 @@ export async function getMatchHistoryDetail(req, res) {
   const { player } = req.query
   const peer = player === undefined ? null : await findHistoryPlayer(session.userId, player)
   if (player !== undefined && !peer) return sendAuthError(res, 404, 'matchNotFound')
-  const match = await CompletedMatch.findOne({ _id: matchId, 'players.userId': peer?.userId ?? session.userId }).lean()
+  const historyUserId = peer?.userId ?? session.userId
+  const match = await CompletedMatch.findOne({ _id: matchId, 'players.userId': historyUserId }).lean()
   if (!match || (peer && !await findHistoryPlayer(session.userId, player))) return sendAuthError(res, 404, 'matchNotFound')
   const players = match.gameId === SPLENDOR_GAME_ID && match.resultVersion === 1
     ? restoreLegacySplendorArtwork(match.players)
     : match.players
-  res.json({ gameId: match.gameId, resultVersion: match.resultVersion, players: publicStandings(players) })
+  res.json({ gameId: match.gameId, resultVersion: match.resultVersion, players: publicStandings(players, historyUserId) })
 }

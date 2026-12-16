@@ -1,4 +1,5 @@
 import type { ValeStanding } from '../../../../../shared/match-history'
+import { MatchPlayerName } from '../../../components/MatchPlayerName'
 import { MatchStandingsList } from '../../../components/MatchStandingsList'
 import { CardRepo } from '../data/CardRepo'
 import { useI18n } from '../i18n'
@@ -16,7 +17,7 @@ export function ValeStandings({ players }: { players: ValeStanding[] }) {
       language={lang}
       className="vale-game-surface"
       itemClassName="border-line/50 bg-surface/60"
-      renderPlayer={({ rank, status, avatarId, details }, { outcome, displayName }) => (
+      renderPlayer={({ rank, status, avatarId, details, displayName, isHistoryPlayer }, outcome) => (
         <>
           <div className="mb-3 flex items-center gap-2 sm:gap-3">
             {rank !== undefined && <span aria-hidden="true" className="shrink-0 text-xl">{medals[rank]}</span>}
@@ -24,9 +25,7 @@ export function ValeStandings({ players }: { players: ValeStanding[] }) {
               {outcome}
             </span>
             <ValePlayerAvatar player={{ avatarId, color: details.color }} size={28} />
-            <span className="min-w-0 flex-1 wrap-anywhere text-sm font-semibold text-ink">
-              {displayName}
-            </span>
+            <MatchPlayerName player={{ displayName, isHistoryPlayer }} language={lang} className="min-w-0 flex-1 text-sm font-semibold text-ink" />
             <span className="shrink-0 text-right">
               <span className="text-lg font-bold text-warning">{details.score}</span>
               <span className="ml-1 text-xs text-muted">{t('pts')}</span>

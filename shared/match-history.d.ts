@@ -1,6 +1,7 @@
 import type { RoomMemberIdentity } from './room-member.js'
 import type { CodenamesEndReason, CodenamesRole } from './codenames-game.mjs'
 import type { CodenamesTeam } from './codenames-room.mjs'
+import type { SecretHitlerRole } from './secret-hitler-game.mjs'
 import type { SplendorMaxScore } from './splendor-room.mjs'
 
 export type MatchOutcome =
@@ -26,6 +27,8 @@ export interface MatchHistoryStats {
   maxPrestige?: number | null
   winsAsSpymaster?: number
   winsAsOperative?: number
+  winsAsLiberal?: number
+  winsAsFascist?: number
 }
 
 export interface MatchHistoryResult {
@@ -37,6 +40,7 @@ export interface MatchHistoryResult {
 export type MatchStanding<Details = unknown> = MatchOutcome & {
   displayName?: string
   avatarId?: string
+  isHistoryPlayer?: true
   details: Details
 }
 
@@ -59,3 +63,5 @@ export type CodenamesStanding = MatchStanding<{
   endReason: CodenamesEndReason
   remainingAgents?: Record<CodenamesTeam, number>
 }>
+
+export type SecretHitlerStanding = MatchStanding<{ role: SecretHitlerRole }>

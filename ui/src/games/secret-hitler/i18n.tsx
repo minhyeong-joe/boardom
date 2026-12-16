@@ -8,6 +8,17 @@ import { SECRET_HITLER_FIRST_PRESIDENT_MODES, SECRET_HITLER_TIME_SECONDS } from 
 
 export const secretHitlerTitle = { en: "Secret Hitler", ko: "시크릿 히틀러" };
 
+export const secretHitlerMatchText = {
+	en: {
+		winsAsLiberal: "Wins as Liberal", winsAsFascist: "Wins as Fascist", win: "Victory", loss: "Defeat",
+		parties: { liberal: "Liberal Party", fascist: "Fascist Party" },
+	},
+	ko: {
+		winsAsLiberal: "자유주의자로 승리", winsAsFascist: "파시스트로 승리", win: "승리", loss: "패배",
+		parties: { liberal: "자유주의당", fascist: "파시스트당" },
+	},
+};
+
 export const secretHitlerPaceHelp = {
 	en: {
 		label: "Time limits by pace",
