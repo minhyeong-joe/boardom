@@ -4,6 +4,7 @@ import { publicStandings } from '../../matches/standings.js'
 import { roomMembers } from '../../realtime/rooms/store.js'
 import { getBoard } from './board.js'
 import { getPrestige } from './results.js'
+import { splendorClockView } from './timing.js'
 import { getActivePlayer, getAffordableCardIds, getBonuses, getRound, getTurnOptions } from './turns.js'
 
 function publicState(room, game) {
@@ -20,6 +21,7 @@ function publicState(room, game) {
     maxScore: game.maxScore ?? SPLENDOR_DEFAULT_MAX_SCORE,
     phase,
     finalRound,
+    timer: splendorClockView(game),
     market,
     remaining: Object.fromEntries(SPLENDOR_TIERS.map((tier) => [tier, game.decks[tier].length])),
     supply,

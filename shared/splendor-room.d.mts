@@ -11,6 +11,9 @@ export const SPLENDOR_MAX_NOBLES: 5
 export const SPLENDOR_TOKEN_LIMIT: 10
 export const SPLENDOR_MAX_SCORES: readonly [15, 20, 25]
 export const SPLENDOR_DEFAULT_MAX_SCORE: typeof SPLENDOR_MAX_SCORES[0]
+export const SPLENDOR_PACES: readonly ['chill', 'slow', 'fast']
+export const SPLENDOR_TURN_SECONDS: Readonly<{ slow: 90; fast: 45 }>
+export const SPLENDOR_NOBLE_SECONDS: 15
 
 export type SplendorMaxScore = typeof SPLENDOR_MAX_SCORES[number]
 export type SplendorTier = typeof SPLENDOR_TIERS[number]

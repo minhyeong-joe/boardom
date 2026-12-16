@@ -1197,10 +1197,11 @@ async function splendorSocketRoom(t, options) {
   return { open, host, guest, roomId, join, state, start, act }
 }
 
-test('Splendor validates room score settings and publishes the selected target throughout a match', { timeout: 8_000 }, async (t) => {
+test('Splendor validates room score and pace settings and publishes them through match start', { timeout: 8_000 }, async (t) => {
   const { open, host, guest, roomId, start, state } = await splendorSocketRoom(t, { settings: { maxScore: 20 } })
   const newcomer = await open('invalid-score')
   assert.equal((await request(newcomer, RoomEvents.CREATE, { name: 'Invalid score', maxScore: 30 })).code, 'INVALID_PAYLOAD')
+  assert.equal((await request(newcomer, RoomEvents.CREATE, { name: 'Invalid pace', pace: 'unknown' })).code, 'INVALID_PAYLOAD')
   assert.equal((await request(guest, RoomEvents.RESUME, { roomId })).roomDetail.maxScore, 20)
   const lobby = receive(newcomer, LobbyEvents.ROOMS)
   newcomer.emit(LobbyEvents.GET_ROOMS)
@@ -1213,18 +1214,27 @@ test('Splendor validates room score settings and publishes the selected target t
 
   const updated = receive(guest, RoomEvents.UPDATED)
   const lobbyUpdated = receive(newcomer, LobbyEvents.ROOM_UPDATED)
-  host.emit(RoomEvents.UPDATE, { roomId, maxScore: 25 })
-  assert.equal((await updated).roomDetail.maxScore, 25)
-  assert.equal((await lobbyUpdated).maxScore, 25)
+  host.emit(RoomEvents.UPDATE, { roomId, maxScore: 25, pace: 'fast' })
+  const { roomDetail } = await updated
+  assert.equal(roomDetail.maxScore, 25)
+  assert.equal(roomDetail.pace, 'fast')
+  const lobbyRoom = await lobbyUpdated
+  assert.equal(lobbyRoom.maxScore, 25)
+  assert.equal(lobbyRoom.pace, 'fast')
   const renamed = receive(guest, RoomEvents.UPDATED)
   host.emit(RoomEvents.UPDATE, { roomId, name: 'Renamed' })
   assert.equal((await renamed).roomDetail.maxScore, 25)
 
-  assert.equal((await start()).maxScore, 25)
+  const initial = await start()
+  assert.equal(initial.maxScore, 25)
+  assert.equal(initial.timer.kind, 'turn')
+  assert.equal(initial.timer.durationMs, 45_000)
   const locked = receive(host, RoomEvents.ERROR)
   host.emit(RoomEvents.UPDATE, { roomId, maxScore: 15 })
   assert.equal((await locked).code, 'GAME_IN_PROGRESS')
-  assert.equal((await state(guest)).maxScore, 25)
+  const guestState = await state(guest)
+  assert.equal(guestState.maxScore, 25)
+  assert.equal(guestState.timer.endsAt, initial.timer.endsAt)
   await request(guest, RoomEvents.LEAVE, { roomId })
   await request(host, RoomEvents.LEAVE, { roomId })
 })
@@ -1791,7 +1801,7 @@ test('Splendor shares account sessions and room behavior while keeping rooms and
   assert.equal(created.roomDetail.isPublic, false)
   assert.equal(created.roomDetail.firstPlayerMode, 'loser-first')
   assert.equal('password' in created.roomDetail, false)
-  assert.equal('pace' in created.roomDetail, false)
+  assert.equal(created.roomDetail.pace, 'chill')
 
   const valeRoom = await request(valeHost, RoomEvents.CREATE, { name: 'Vale room', isPrivate: true, password: 'vale password' })
   assert.equal(valeRoom.ok, true)

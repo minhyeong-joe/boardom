@@ -1,5 +1,6 @@
 import { SplendorGameEvents } from '../../../shared/splendor-game.mjs'
-import { SPLENDOR_DEFAULT_MAX_SCORE, SPLENDOR_MAX_SCORES, SPLENDOR_START_EVENT } from '../../../shared/splendor-room.mjs'
+import { GAME_TIMER_EXPIRED } from '../../../shared/game-timer.mjs'
+import { SPLENDOR_DEFAULT_MAX_SCORE, SPLENDOR_MAX_SCORES, SPLENDOR_PACES, SPLENDOR_START_EVENT } from '../../../shared/splendor-room.mjs'
 import { publicStandings } from '../../matches/standings.js'
 import { LobbyEvents, RoomEvents } from '../../realtime/rooms/events.js'
 import { createRoomHandlers } from '../../realtime/rooms/handlers.js'
@@ -8,7 +9,8 @@ import { createRoomStore } from '../../realtime/rooms/store.js'
 import { closeRoomVote } from '../../realtime/rooms/votes.js'
 import { clearBoard, getBoard, roomBoard, startBoard } from './board.js'
 import { interruptedSplendorMatch, persistSplendorMatch, SPLENDOR_GAME_ID } from './results.js'
-import { applyTurnAction, getActivePlayer } from './turns.js'
+import { applyTurnAction, applyTurnTimeout, getActivePlayer } from './turns.js'
+import { expireSplendorClock, syncSplendorClock } from './timing.js'
 import { broadcastGameState, gameView, sendGameState } from './views.js'
 
 const firstPlayerModes = ['rotating', 'randomized', 'loser-first']
@@ -16,20 +18,24 @@ const firstPlayerModes = ['rotating', 'randomized', 'loser-first']
 export const splendorRooms = createRoomStore({
   firstPlayerModes,
   supportsSeatOrder: true,
-  gameSettings: ({ maxScore }, room) => ({ maxScore: maxScore ?? room?.maxScore ?? SPLENDOR_DEFAULT_MAX_SCORE }),
-  describeSettings: ({ isPrivate, maxScore = SPLENDOR_DEFAULT_MAX_SCORE }) => ({ isPublic: !isPrivate, maxScore }),
+  gameSettings: ({ maxScore, pace }, room) => ({
+    maxScore: maxScore ?? room?.maxScore ?? SPLENDOR_DEFAULT_MAX_SCORE,
+    pace: pace ?? room?.pace ?? SPLENDOR_PACES[0],
+  }),
+  describeSettings: ({ isPrivate, maxScore = SPLENDOR_DEFAULT_MAX_SCORE, pace = SPLENDOR_PACES[0] }) => ({ isPublic: !isPrivate, maxScore, pace }),
   detailSettings: (room) => ({ board: roomBoard(room) }),
 })
 
 function parseSettings(payload, room) {
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return null
   const {
-    name, firstPlayerMode, isPublic, isPrivate, password, maxPlayers, maxScore,
+    name, firstPlayerMode, isPublic, isPrivate, password, maxPlayers, maxScore, pace,
     allowSpectators, confirmRemoveSpectators,
   } = payload
   if (name !== undefined && (typeof name !== 'string' || !name.trim())) return null
   if (firstPlayerMode !== undefined && !firstPlayerModes.includes(firstPlayerMode)) return null
   if (maxScore !== undefined && !SPLENDOR_MAX_SCORES.includes(maxScore)) return null
+  if (pace !== undefined && !SPLENDOR_PACES.includes(pace)) return null
   if (maxPlayers !== undefined && (!Number.isInteger(maxPlayers) || maxPlayers < 2 || maxPlayers > 4)) return null
   if ([isPublic, isPrivate, allowSpectators].some((value) => value !== undefined && typeof value !== 'boolean')) {
     return null
@@ -43,7 +49,7 @@ function parseSettings(payload, room) {
   if (privateRoom && !nextPassword?.trim()) return null
 
   return {
-    name, firstPlayerMode, isPrivate: privacy, maxPlayers, maxScore, allowSpectators, confirmRemoveSpectators,
+    name, firstPlayerMode, isPrivate: privacy, maxPlayers, maxScore, pace, allowSpectators, confirmRemoveSpectators,
     password: privateRoom ? password : null,
   }
 }
@@ -134,6 +140,28 @@ export function updateSplendorPlayerAvatar(room, userId, avatarId) {
 }
 
 export function registerSplendorRoomSockets(io, resolveIdentity, acquireMembership, saveMatch, roomNamespaces) {
+  function publishGame(room, game) {
+    const activeUserId = getActivePlayer(game)?.userId
+    syncSplendorClock(game, room.pace, {
+      onTimeout() {
+        const player = room.players.find(({ userId }) => userId === activeUserId)
+        if (player?.isConnected) io.sockets.get(player.socketId)?.emit(GAME_TIMER_EXPIRED, { roomId: room.id })
+      },
+      onExpire() {
+        if (getBoard(room) !== game) return
+        applyTurnTimeout(game)
+        publishGame(room, game)
+      },
+    })
+    broadcastGameState(io, room, game)
+    if (game.result) {
+      void persistSplendorMatch(saveMatch, game.result)
+      closeRoomVote(io, room)
+      clearBoard(room)
+      publishRoom(io, room)
+    }
+  }
+
   registerRoomSockets(io, {
     roomNamespaces,
     store: splendorRooms, handlers, resolveIdentity, acquireMembership, saveMatch, logSocketEvent,
@@ -157,7 +185,7 @@ export function registerSplendorRoomSockets(io, resolveIdentity, acquireMembersh
         closeRoomVote(io, room)
         room.status = 'in-progress'
         const roomDetail = publishRoom(io, room)
-        broadcastGameState(io, room, getBoard(room))
+        publishGame(room, getBoard(room))
         return { ok: true, roomDetail }
       })
 
@@ -176,17 +204,12 @@ export function registerSplendorRoomSockets(io, resolveIdentity, acquireMembersh
         if (!game) return { ok: false, code: 'NO_ACTIVE_GAME' }
         if (!room.players.some(({ socketId }) => socketId === socket.id)) return { ok: false, code: 'NOT_PLAYER' }
         if (game.matchId !== matchId || game.revision !== revision) return { ok: false, code: 'STALE_STATE' }
+        if (expireSplendorClock(game)) return { ok: false, code: 'TURN_EXPIRED' }
 
         const result = applyTurnAction(game, socket.data.userId, action)
         if (!result.ok) return result
 
-        broadcastGameState(io, room, game)
-        if (game.result) {
-          void persistSplendorMatch(saveMatch, game.result)
-          closeRoomVote(io, room)
-          clearBoard(room)
-          publishRoom(io, room)
-        }
+        publishGame(room, game)
         return { ok: true, matchId, revision: game.revision }
       })
     },

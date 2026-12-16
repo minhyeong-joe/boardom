@@ -12,7 +12,7 @@ import {
 	type SplendorGameStanding,
 	type SplendorGameState,
 } from "../../../../shared/splendor-game.mjs";
-import { SPLENDOR_DEFAULT_MAX_SCORE, SPLENDOR_START_EVENT } from "../../../../shared/splendor-room.mjs";
+import { SPLENDOR_DEFAULT_MAX_SCORE, SPLENDOR_PACES, SPLENDOR_START_EVENT } from "../../../../shared/splendor-room.mjs";
 import { DEFAULT_ROOM_SEAT_ORDER } from "../../../../shared/room-seats.mjs";
 import { useEffect, useId, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
@@ -196,6 +196,7 @@ export default function SplendorRoom({
 		const receiveGame = (incoming: SplendorGameState, live = true) => {
 			const socketId = socket.id;
 			if (!socketId || incoming.roomId !== roomId) return;
+			const timer = incoming.timer && { ...incoming.timer, endsAt: Date.now() + incoming.timer.remainingMs };
 			if (live) capture(incoming, socketId);
 			gameVersion++;
 			const knownNames = playerNames;
@@ -217,7 +218,7 @@ export default function SplendorRoom({
 				if (current?.socketId === socketId && prior?.matchId === incoming.matchId && prior.revision >= incoming.revision) {
 					return current;
 				}
-				return { roomId: incoming.roomId, socketId, state: incoming };
+				return { roomId: incoming.roomId, socketId, state: { ...incoming, timer } };
 			});
 		};
 		const gameEnded = (event: SplendorGameEnded) => {
@@ -401,6 +402,10 @@ export default function SplendorRoom({
 	const turnResolution = turnOptions?.type === "action"
 		? (turnOptions.canPass ? { type: "pass" as const } : null)
 		: turnOptions;
+	const turnDialogSuspended = !!(leaveDestination || profileMember);
+	const nobleTimerInDialog = turnResolution?.type === "choose-noble" && !turnDialogSuspended;
+	const timerSound = soundEnabled && connected && !spectator && game?.activePlayerId === user.id
+		? { socket, roomId: room.id } : undefined;
 	const openChoice = canChooseAction && cardChoice?.roomId === game?.roomId && cardChoice?.matchId === game?.matchId &&
 		cardChoice?.revision === game?.revision && cardChoice?.socketId === socket.id
 		? cardChoice : undefined;
@@ -457,6 +462,7 @@ export default function SplendorRoom({
 	const isHost = room.hostUserId === user.id;
 	const activePlayer = room.players.find((member) => member.userId === game?.activePlayerId);
 	const maxScore = room.maxScore ?? SPLENDOR_DEFAULT_MAX_SCORE;
+	const pace = room.pace ?? SPLENDOR_PACES[0];
 	const roomInfo = {
 		name: room.name,
 		language,
@@ -470,6 +476,7 @@ export default function SplendorRoom({
 			firstPlayerLabel: labels.firstPlayerModes[room.firstPlayerMode ?? "rotating"],
 			seatOrder: room.seatOrder ?? DEFAULT_ROOM_SEAT_ORDER,
 			maxScore: { label: labels.maxScore, value: maxScore },
+			pace,
 		},
 		t: (key: Parameters<typeof translateRoom>[1]) => translateRoom(language, key),
 	};
@@ -485,6 +492,7 @@ export default function SplendorRoom({
 		<>
 			{syncError}
 			{!accountPageOpen && <GameRoomHeader
+				timer={game?.timer && !nobleTimerInDialog ? { ...game.timer, language, sound: timerSound } : undefined}
 				identity={
 					<RoomInfo {...roomInfo} invite={{ lobbyPath: SPLENDOR_LOBBY_PATH, roomId: room.id, token: room.inviteToken }} />
 				}
@@ -569,7 +577,8 @@ export default function SplendorRoom({
 						game={game}
 						choice={turnResolution}
 						language={language}
-						suspended={!!(leaveDestination || profileMember)}
+						suspended={turnDialogSuspended}
+						timerSound={timerSound}
 						onSubmit={submitAction}
 					/>
 				)}
@@ -643,6 +652,7 @@ export default function SplendorRoom({
 						name: room.name,
 						maxPlayers: room.maxPlayers,
 						maxScore,
+						pace,
 						firstPlayerMode: room.firstPlayerMode ?? "rotating",
 						seatOrder: room.seatOrder,
 						allowSpectators: room.allowSpectators ?? false,
