@@ -683,6 +683,7 @@ test('Codenames lists, joins, and updates live rooms with its own settings', { t
   const settings = { name: 'Codenames room', maxPlayers: 7, firstPlayerMode: 'blue-first' }
   assert.equal((await request(host, RoomEvents.CREATE, { ...settings, maxPlayers: 3 })).code, 'INVALID_PAYLOAD')
   assert.equal((await request(host, RoomEvents.CREATE, { ...settings, firstPlayerMode: 'rotating' })).code, 'INVALID_PAYLOAD')
+  assert.equal((await request(host, RoomEvents.CREATE, { ...settings, pace: 'fast' })).code, 'INVALID_PAYLOAD')
 
   const listed = receive(guest, LobbyEvents.ROOM_ADDED)
   const created = await request(host, RoomEvents.CREATE, { ...settings, isPublic: false, password: 'private room' })
@@ -693,7 +694,7 @@ test('Codenames lists, joins, and updates live rooms with its own settings', { t
   assert.equal(info.firstPlayerMode, 'blue-first')
   assert.equal(info.wordLanguage, 'en')
   assert.equal('password' in info, false)
-  assert.equal('pace' in info, false)
+  assert.equal(info.pace, 'chill')
 
   assert.equal((await request(guest, RoomEvents.JOIN, { roomId, password: 'wrong' })).code, 'WRONG_PASSWORD')
   const joined = await request(guest, RoomEvents.JOIN, { roomId, password: 'private room' })
@@ -702,11 +703,12 @@ test('Codenames lists, joins, and updates live rooms with its own settings', { t
 
   const updated = receive(guest, RoomEvents.UPDATED)
   assert.equal((await request(host, RoomEvents.UPDATE, { roomId, wordLanguage: 'fr' })).code, 'INVALID_PAYLOAD')
-  assert.equal((await request(host, RoomEvents.UPDATE, { roomId, maxPlayers: 8, firstPlayerMode: 'red-first', wordLanguage: 'ko' })).ok, true)
+  assert.equal((await request(host, RoomEvents.UPDATE, { roomId, maxPlayers: 8, firstPlayerMode: 'red-first', wordLanguage: 'ko', pace: 'timed' })).ok, true)
   const { roomDetail } = await updated
   assert.equal(roomDetail.maxPlayers, 8)
   assert.equal(roomDetail.firstPlayerMode, 'red-first')
   assert.equal(roomDetail.wordLanguage, 'ko')
+  assert.equal(roomDetail.pace, 'timed')
   assert.equal((await request(host, RoomEvents.UPDATE, { roomId, name: 'Renamed room' })).ok, true)
   assert.equal((await request(guest, RoomEvents.RESUME, { roomId })).roomDetail.wordLanguage, 'ko')
   await request(guest, RoomEvents.LEAVE, { roomId })

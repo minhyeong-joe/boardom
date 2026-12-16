@@ -6,7 +6,7 @@ import type { FirstPlayerMode } from "../sockets/contract";
 
 export type RoomSettingsFormData = Omit<RoomSettings, "firstPlayerMode"> & {
 	firstPlayerMode: FirstPlayerMode;
-	pace: RoomPace;
+	pace: Exclude<RoomPace, "timed">;
 };
 
 type RoomSettingsModalProps = Omit<RoomSettingsDialogProps, "t" | "firstPlayerOptions" | "minimumPlayersLabel" | "seatOrderText" | "paceSettings" | "currentSettings" | "onSave"> & {
@@ -39,7 +39,8 @@ export function RoomSettingsModal({ currentSettings, paceOptions, onSave, ...pro
 			onSave={(data, confirmRemoveSpectators) => {
 				const { firstPlayerMode } = data;
 				if (firstPlayerMode !== "loser-first") {
-					onSave({ ...data, firstPlayerMode, pace: data.pace ?? currentSettings?.pace ?? DEFAULT_ROOM_PACE }, confirmRemoveSpectators);
+					const pace = data.pace === "timed" ? undefined : data.pace;
+					onSave({ ...data, firstPlayerMode, pace: pace ?? currentSettings?.pace ?? DEFAULT_ROOM_PACE }, confirmRemoveSpectators);
 				}
 			}}
 		/>

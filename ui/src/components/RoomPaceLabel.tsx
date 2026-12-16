@@ -1,8 +1,8 @@
-import { Coffee, Rabbit, Turtle } from 'lucide-react'
+import { AlarmClock, Coffee, Rabbit, Turtle } from 'lucide-react'
 import { roomPaceText, type RoomPace } from '../i18n/roomPaceText'
 import type { Language } from '../i18n/translations'
 
-const paceIcons = { chill: Coffee, slow: Turtle, fast: Rabbit }
+const paceIcons = { chill: Coffee, slow: Turtle, fast: Rabbit, timed: AlarmClock }
 
 export function RoomPaceLabel({ pace, language }: {
   pace: RoomPace

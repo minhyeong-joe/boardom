@@ -24,3 +24,5 @@ export function codenamesStartIssue(
   hostUserId: string,
   duetTestEnabled?: boolean,
 ): 'TEAMS_UNASSIGNED' | 'TEAMS_INVALID' | 'PLAYERS_NOT_READY' | null
+export const CODENAMES_PACES: readonly ['chill', 'timed']
+export const CODENAMES_TIME_SECONDS: Readonly<{ preparation: 60; 'clue-giving': 120; voting: 45 }>

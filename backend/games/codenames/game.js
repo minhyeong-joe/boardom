@@ -18,7 +18,7 @@ function shuffle(items, random) {
   return shuffled
 }
 
-export function createCodenamesGame({ roomId, players, firstPlayerMode, automatedTeam, wordLanguage = 'en' }, random = Math.random) {
+export function createCodenamesGame({ roomId, players, firstPlayerMode, automatedTeam, wordLanguage = 'en', pace = 'chill' }, random = Math.random) {
   const startingTeam = firstPlayerMode === 'red-first' ? 'red'
     : firstPlayerMode === 'blue-first' ? 'blue' : pick(CODENAMES_TEAMS, random)
   const assignments = CODENAMES_TEAMS.flatMap((team) => {
@@ -42,9 +42,9 @@ export function createCodenamesGame({ roomId, players, firstPlayerMode, automate
     id: String(index + 1), word, identity: identities[index], revealed: false,
   }))
   const game = {
-    roomId, matchId: randomUUID(), revision: 0, players: assignments, tiles, wordLanguage,
+    roomId, matchId: randomUUID(), revision: 0, players: assignments, tiles, wordLanguage, pace,
     startingTeam, currentTeam: startingTeam, automatedTeam, turnNumber: 1, remainingAgents,
-    phase: startingTeam === automatedTeam ? 'automated-turn' : 'clue-giving',
+    phase: pace === 'timed' ? 'preparation' : startingTeam === automatedTeam ? 'automated-turn' : 'clue-giving',
     clue: null, guessesRemaining: 0, guessesMadeThisTurn: 0, roundId: null, votes: [], pendingTileId: null,
     winner: null, endReason: null, pendingResult: null, history: [],
   }
@@ -60,6 +60,18 @@ function beginVoting(game) {
   game.votes = game.players
     .filter((player) => player.team === game.currentTeam && player.role === 'operative')
     .map(({ userId }) => ({ userId, choice: null, confirmed: false }))
+}
+
+function giveClue(game, userId, word, number) {
+  delete game.clueDraft
+  game.clue = { word: word.normalize('NFC'), number, userId }
+  game.guessesRemaining = number + 1
+  record(game, { type: 'clue', clue: game.clue })
+  beginVoting(game)
+}
+
+function validClueNumber(game, number) {
+  return Number.isInteger(number) && number >= 1 && number <= game.remainingAgents[game.currentTeam]
 }
 
 function switchTeam(game) {
@@ -83,6 +95,8 @@ export function finishCodenamesGame(game, winner, reason) {
   game.roundId = null
   game.votes = []
   game.pendingTileId = null
+  delete game.clueDraft
+  delete game.timer
   record(game, { type: 'end', winner, reason })
 }
 
@@ -126,16 +140,17 @@ export function applyCodenamesAction(game, userId, action, random = Math.random)
   if (!player || player.team !== game.currentTeam) return 'NOT_ACTIVE_PLAYER'
   if (game.phase === 'game-over') return 'GAME_OVER'
 
-  if (action.type === 'clue') {
+  if (action.type === 'clue' || action.type === 'clue-draft') {
     if (game.phase !== 'clue-giving' || player.role !== 'spymaster') return 'CLUE_UNAVAILABLE'
     if (action.turnNumber !== game.turnNumber) return 'STALE_TURN'
     const { word, number } = action
-    if (!isValidClue(word) ||
-        !Number.isInteger(number) || number < 1 || number > game.remainingAgents[game.currentTeam]) return 'INVALID_CLUE'
-    game.clue = { word: word.normalize('NFC'), number, userId }
-    game.guessesRemaining = number + 1
-    record(game, { type: 'clue', clue: game.clue })
-    beginVoting(game)
+    if (action.type === 'clue-draft') {
+      if (game.pace !== 'timed' || typeof word !== 'string' || !validClueNumber(game, number)) return 'INVALID_CLUE'
+      game.clueDraft = { word: word.slice(0, 128), number }
+      return
+    }
+    if (!isValidClue(word) || !validClueNumber(game, number)) return 'INVALID_CLUE'
+    giveClue(game, userId, word, number)
     return
   }
   if (action.type !== 'select' && action.type !== 'confirm') return 'INVALID_PAYLOAD'
@@ -158,8 +173,13 @@ export function applyCodenamesAction(game, userId, action, random = Math.random)
   if (!vote.choice) return 'CHOOSE_BEFORE_CONFIRMING'
   vote.confirmed = true
   if (game.votes.some((entry) => !entry.confirmed)) return
+  resolveVotes(game, random)
+}
+
+function resolveVotes(game, random) {
   const counts = new Map()
   for (const { choice } of game.votes) {
+    if (!choice) continue
     const key = choice.type === 'tile' ? `tile:${choice.tileId}` : choice.type
     const tally = counts.get(key)
     if (tally) tally.count++
@@ -167,7 +187,9 @@ export function applyCodenamesAction(game, userId, action, random = Math.random)
   }
   const options = [...counts.values()]
   const mostVotes = Math.max(...options.map(({ count }) => count))
-  const { choice } = pick(options.filter(({ count }) => count === mostVotes), random)
+  const fallbackTile = game.guessesMadeThisTurn === 0 && game.tiles.find(({ revealed }) => !revealed)
+  const choice = options.length ? pick(options.filter(({ count }) => count === mostVotes), random).choice
+    : fallbackTile ? { type: 'tile', tileId: fallbackTile.id } : { type: 'end-turn' }
   record(game, { type: 'vote', roundId: game.roundId, votes: game.votes, choice })
   if (choice.type === 'end-turn') switchTeam(game)
   else {
@@ -177,13 +199,34 @@ export function applyCodenamesAction(game, userId, action, random = Math.random)
   }
 }
 
+export function codenamesClockOwners(game) {
+  if (game.phase === 'voting') return game.votes.filter(({ confirmed }) => !confirmed).map(({ userId }) => userId)
+  return game.players.filter(({ role, team }) => role === 'spymaster' &&
+    (game.phase === 'preparation' || (game.phase === 'clue-giving' && team === game.currentTeam))).map(({ userId }) => userId)
+}
+
+export function resolveCodenamesTimeout(game, random = Math.random) {
+  if (game.phase === 'preparation') {
+    game.phase = game.currentTeam === game.automatedTeam ? 'automated-turn' : 'clue-giving'
+  } else if (game.phase === 'clue-giving') {
+    const [userId] = codenamesClockOwners(game)
+    const { word, number } = game.clueDraft ?? {}
+    giveClue(game, userId, isValidClue(word) ? word : '', validClueNumber(game, number) ? number : 1)
+  } else if (game.phase === 'voting') {
+    for (const vote of game.votes) vote.confirmed = vote.choice !== null
+    resolveVotes(game, random)
+  }
+}
+
 export function codenamesGameView(game, userId) {
   if (!game) return null
-  const { canGuessAgain, pendingResult, tiles, ...view } = game
-  const seeKey = game.phase === 'game-over' || game.players.some((player) =>
-    player.userId === userId && player.role === 'spymaster')
+  const { canGuessAgain, pendingResult, tiles, timer, clueDraft, ...view } = game
+  const spymaster = game.players.find((player) => player.userId === userId && player.role === 'spymaster')
+  const seeKey = game.phase === 'game-over' || !!spymaster
   return {
     ...view,
+    ...(timer && { timer: { endsAt: timer.endsAt, durationMs: timer.durationMs, remainingMs: Math.max(0, timer.endsAt - Date.now()) } }),
+    ...(clueDraft && game.phase === 'clue-giving' && spymaster?.team === game.currentTeam && { clueDraft }),
     terminalReveal: pendingResult !== null,
     tiles: tiles.map(({ identity, ...tile }) => seeKey || tile.revealed ? { ...tile, identity } : tile),
   }

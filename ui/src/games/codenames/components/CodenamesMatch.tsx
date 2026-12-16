@@ -1,10 +1,11 @@
-import { Check, Circle, HatGlasses, Info, Trophy, Volume2, VolumeX } from 'lucide-react'
+import { Check, Circle, HatGlasses, Info, Trophy } from 'lucide-react'
 import { useId, useState } from 'react'
 import {
   isValidClue, type CodenamesAction, type CodenamesChoice, type CodenamesGameView,
 } from '../../../../../shared/codenames-game.mjs'
 import { CODENAMES_TEAMS, type CodenamesTeam } from '../../../../../shared/codenames-room.mjs'
 import { GamePieceDetailsDialog } from '../../../components/GamePieceDetailsDialog'
+import { GameTimer, type GameTimerSound } from '../../../components/GameTimer'
 import { MemberAvatar } from '../../../components/MemberAvatar'
 import { useTouchInspection } from '../../../components/useTouchInspection'
 import { translateRoom } from '../../../i18n/roomText'
@@ -45,23 +46,25 @@ export function CodenamesGameStatus({ game, language }: { game: CodenamesGameVie
       {score('red')}
       <span key={game.turnNumber} className={`codenames-status-in flex min-w-0 items-center justify-center gap-1.5 self-center rounded-full border px-1.5 py-1.5 text-center text-xs leading-tight font-bold sm:px-2.5 sm:text-sm ${teamStyle[game.currentTeam]}`} role="status">
         <HatGlasses size={16} className="hidden shrink-0 sm:block" aria-hidden="true" />
-        <span>{labels.turn(teams[game.currentTeam])}</span>
+        <span>{game.phase === 'preparation' ? labels.preparation : labels.turn(teams[game.currentTeam])}</span>
       </span>
       {score('blue')}
     </div>
   )
 }
 
-function ClueForm({ language, maximum, disabled, onGive }: {
+function ClueForm({ language, maximum, disabled, draft, onDraft, onGive }: {
   language: Language
   maximum: number
   disabled: boolean
+  draft?: CodenamesGameView['clueDraft']
+  onDraft?: (word: string, number: number) => void
   onGive: (word: string, number: number) => void
 }) {
   const labels = codenamesPlayText[language]
   const hintId = useId()
-  const [word, setWord] = useState('')
-  const [number, setNumber] = useState(1)
+  const [word, setWord] = useState(draft?.word ?? '')
+  const [number, setNumber] = useState(draft?.number ?? 1)
   const valid = isValidClue(word)
   return (
     <form className="grid gap-2" onSubmit={(event) => {
@@ -71,12 +74,20 @@ function ClueForm({ language, maximum, disabled, onGive }: {
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
         <label className="grid gap-1 text-sm font-semibold">
           {labels.clueWord}
-          <input className={fieldClass} value={word} onChange={(event) => setWord(event.target.value)}
+          <input className={fieldClass} value={word} onChange={(event) => {
+            const value = event.target.value
+            setWord(value)
+            onDraft?.(value, number)
+          }}
             autoComplete="off" autoCapitalize="none" spellCheck={false} enterKeyHint="send" aria-describedby={hintId} aria-invalid={!!word && !valid} />
         </label>
         <label className="grid gap-1 text-sm font-semibold">
           {labels.clueNumber}
-          <select className={fieldClass} value={number} onChange={(event) => setNumber(Number(event.target.value))}>
+          <select className={fieldClass} value={number} onChange={(event) => {
+            const value = Number(event.target.value)
+            setNumber(value)
+            onDraft?.(word, value)
+          }}>
             {Array.from({ length: maximum }, (_, index) => index + 1).map((value) => <option key={value}>{value}</option>)}
           </select>
         </label>
@@ -137,12 +148,12 @@ function TeamRosters({ game, language, profileMemberIds, onOpenProfile }: {
   )
 }
 
-export function CodenamesMatch({ game, language, userId, disabled, sound, onAction, onReturn, profileMemberIds, onOpenProfile }: {
+export function CodenamesMatch({ game, language, userId, disabled, timerSound, onAction, onReturn, profileMemberIds, onOpenProfile }: {
   game: CodenamesGameView
   language: Language
   userId: string
   disabled: boolean
-  sound: { enabled: boolean; toggle: () => void }
+  timerSound?: GameTimerSound
   onAction: (action: CodenamesAction) => void
   onReturn?: () => void
   profileMemberIds: ReadonlySet<string>
@@ -176,6 +187,8 @@ export function CodenamesMatch({ game, language, userId, disabled, sound, onActi
   const ended = game.phase === 'game-over'
   const showBoardKey = ended && showWords
   const canClue = player?.team === game.currentTeam && player.role === 'spymaster'
+  const ownsClock = (game.phase === 'preparation' && player?.role === 'spymaster') ||
+    (game.phase === 'clue-giving' && canClue) || (isVoting && vote && !vote.confirmed)
   const lastReveal = game.history.findLast((entry) => entry.type === 'reveal')
   const revealedWord = game.tiles.find((tile) => tile.id === lastReveal?.tileId)?.word
   const pendingWord = game.tiles.find((tile) => tile.id === game.pendingTileId)?.word
@@ -206,7 +219,10 @@ export function CodenamesMatch({ game, language, userId, disabled, sound, onActi
         )}
         {!ended && game.clue && (
           <div className="flex flex-wrap items-center justify-center gap-2 rounded-lg border border-line bg-paper px-3 py-2 text-sm">
-            <strong className="wrap-anywhere text-base sm:text-lg">{game.clue.word} <span className={`rounded-md px-2 py-0.5 text-sm tabular-nums ${teamBadge[game.currentTeam]}`}>{game.clue.number}</span></strong>
+            <strong className="wrap-anywhere text-base sm:text-lg">
+              {game.clue.word || labels.noClue}{' '}
+              <span className={`rounded-md px-2 py-0.5 text-sm tabular-nums ${teamBadge[game.currentTeam]}`}>{game.clue.number}</span>
+            </strong>
             <span className="text-muted">{labels.guesses(game.guessesRemaining)}</span>
           </div>
         )}
@@ -247,8 +263,13 @@ export function CodenamesMatch({ game, language, userId, disabled, sound, onActi
           </button>
         )}
         {!ended && <section className="grid gap-3 rounded-xl border border-line bg-paper p-3 sm:p-4">
+          {game.phase === 'preparation' && <p role="status" className="m-0 text-sm text-muted">
+            {player?.role === 'spymaster' && <>{labels.prepareClues} </>}{labels.goesFirst(teams[game.startingTeam])}
+          </p>}
           {game.phase === 'clue-giving' && (canClue
             ? <ClueForm key={game.turnNumber} language={language} maximum={game.remainingAgents[game.currentTeam]} disabled={disabled}
+              draft={game.clueDraft}
+              onDraft={game.pace === 'timed' ? (word, number) => onAction({ type: 'clue-draft', turnNumber: game.turnNumber, word, number }) : undefined}
               onGive={(word, number) => onAction({ type: 'clue', turnNumber: game.turnNumber, word, number })} />
             : <p role="status" className="m-0 text-sm text-muted">{labels.waitClue}</p>)}
           {game.phase === 'automated-turn' && <p role="status" className="m-0 text-sm text-muted">{labels.automated}</p>}
@@ -295,11 +316,8 @@ export function CodenamesMatch({ game, language, userId, disabled, sound, onActi
             </ul>
           </>}
         </section>}
-        {!ended && (
-          <button type="button" className="grid size-11 cursor-pointer place-items-center justify-self-end rounded-lg text-muted hover:bg-raised hover:text-ink"
-            aria-label={labels.gameSound} title={labels.gameSound} aria-pressed={sound.enabled} onClick={sound.toggle}>
-            {sound.enabled ? <Volume2 size={18} aria-hidden="true" /> : <VolumeX size={18} aria-hidden="true" />}
-          </button>
+        {!ended && game.timer && (
+          <GameTimer language={language} timing={game.timer} sound={ownsClock ? timerSound : undefined} />
         )}
       </div>
       <TeamRosters game={game} language={language} profileMemberIds={profileMemberIds} onOpenProfile={onOpenProfile} />

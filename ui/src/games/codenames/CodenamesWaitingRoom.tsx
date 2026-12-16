@@ -1,11 +1,11 @@
-import { CircleCheck, Clock3, HatGlasses, Languages } from 'lucide-react'
+import { CircleCheck, Clock3, HatGlasses, Languages, Volume2, VolumeX } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { toast } from 'sonner'
 import { roomToast } from '../../realtime/roomToast'
 import { CodenamesGameEvents, CodenamesSpymasterChatEvents, type CodenamesAction, type CodenamesGameView } from '../../../../shared/codenames-game.mjs'
 import {
-  CODENAMES_FIRST_TURNS, CODENAMES_PLAYER_COUNTS, CODENAMES_STARTED_EVENT,
+  CODENAMES_FIRST_TURNS, CODENAMES_PACES, CODENAMES_PLAYER_COUNTS, CODENAMES_STARTED_EVENT,
   CODENAMES_WAITING_EVENT, codenamesAutomatedTeam, codenamesStartIssue, type CodenamesWaitingAction,
 } from '../../../../shared/codenames-room.mjs'
 import { GameRoomDock, GameRoomDockButton, GameRoomDockCloseButton, GameRoomDockPinButton } from '../../components/GameRoomDock'
@@ -24,7 +24,7 @@ import { CodenamesResources } from './CodenamesLobby'
 import { CodenamesGameStatus, CodenamesMatch } from './components/CodenamesMatch'
 import { CodenamesHistory } from './components/CodenamesHistory'
 import { CodenamesTeams } from './components/CodenamesTeams'
-import { codenamesLobbyText, codenamesMatchText, codenamesRoomError, codenamesWaitingText, codenamesWordLanguageNames, codenamesWordListOptions } from './i18n'
+import { codenamesLobbyText, codenamesMatchText, codenamesPaceHelp, codenamesPlayText, codenamesRoomError, codenamesWaitingText, codenamesWordLanguageNames, codenamesWordListOptions } from './i18n'
 import { CODENAMES_LOBBY_PATH, CODENAMES_ROOM_PATH, useCodenamesPlay, type CodenamesRoomDetail } from './playContext'
 import { useCodenamesSound } from './useCodenamesSound'
 import { useCodenamesEndEarly } from './useCodenamesEndEarly'
@@ -41,6 +41,7 @@ export default function CodenamesWaitingRoom({ chatActivity, accountPageOpen }: 
   const messages = translations[language]
   const labels = { ...roomLobbyText[language], ...codenamesLobbyText[language] }
   const waitingLabels = codenamesWaitingText[language]
+  const soundLabel = codenamesPlayText[language].gameSound
   const t = (key: RoomHeaderLabel) => key === 'firstPlayerMode' ? labels.firstPlayerMode : translateRoom(language, key)
   const [snapshot, setSnapshot] = useState<{ socketId: string; room: CodenamesRoomDetail }>()
   const [gameSnapshot, setGameSnapshot] = useState<{ socketId: string; game: CodenamesGameView }>()
@@ -112,7 +113,8 @@ export default function CodenamesWaitingRoom({ chatActivity, accountPageOpen }: 
     }
     function receiveGame({ roomId: gameRoomId, state }: { roomId: string; state: CodenamesGameView | null }) {
       if (gameRoomId === requestedRoomId) {
-        setGameSnapshot(state && socket.id ? { game: state, socketId: socket.id } : undefined)
+        const timer = state?.timer && { ...state.timer, endsAt: Date.now() + state.timer.remainingMs }
+        setGameSnapshot(state && socket.id ? { game: { ...state, timer }, socketId: socket.id } : undefined)
       }
     }
     socket.on('connect', resume)
@@ -190,6 +192,7 @@ export default function CodenamesWaitingRoom({ chatActivity, accountPageOpen }: 
   )
 
   const firstTurn = room.firstPlayerMode ?? 'randomized'
+  const pace = room.pace ?? CODENAMES_PACES[0]
   const isHost = room.hostUserId === user.id
   const isSpectator = room.spectators.some(({ userId }) => userId === user.id)
   const player = room.players.find(({ userId }) => userId === user.id)
@@ -206,7 +209,12 @@ export default function CodenamesWaitingRoom({ chatActivity, accountPageOpen }: 
   const profileMember = members.find(({ userId }) => userId === profileMemberId)
   const waitingAction = (action: CodenamesWaitingAction) => { void submit(CODENAMES_WAITING_EVENT, action) }
   const gameAction = (action: CodenamesAction) => {
-    if (game && matchReady) void submit(CodenamesGameEvents.ACTION, { matchId: game.matchId, action })
+    if (!game || !matchReady) return
+    if (action.type === 'clue-draft') {
+      socket.timeout(5_000).emit(CodenamesGameEvents.ACTION, { roomId: room.id, matchId: game.matchId, action }, () => {})
+    } else {
+      void submit(CodenamesGameEvents.ACTION, { matchId: game.matchId, action })
+    }
   }
 
   return (
@@ -225,6 +233,7 @@ export default function CodenamesWaitingRoom({ chatActivity, accountPageOpen }: 
         spectators={room.allowSpectators ? room.spectators : undefined}
         myPlayerId={user.id}
         settings={{
+          pace,
           allowSpectators: !!room.allowSpectators,
           firstPlayerLabel: labels.firstTurns[firstTurn].label,
           language: { label: messages.language, code: wordLanguage, name: wordLanguageName },
@@ -236,7 +245,15 @@ export default function CodenamesWaitingRoom({ chatActivity, accountPageOpen }: 
         disabled={!ready || busy}
         resources={(actions) => <CodenamesResources roomActions={actions} />}
         gameProgress={game ? <>
-          <CodenamesGameStatus game={game} language={language} />
+          <div className="flex w-full max-w-xl items-center justify-center gap-2">
+            <CodenamesGameStatus game={game} language={language} />
+            {game.phase !== 'game-over' && (
+              <button type="button" className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-lg text-muted hover:bg-raised hover:text-ink"
+                aria-label={soundLabel} title={soundLabel} aria-pressed={sound.enabled} onClick={sound.toggle}>
+                {sound.enabled ? <Volume2 size={18} aria-hidden="true" /> : <VolumeX size={18} aria-hidden="true" />}
+              </button>
+            )}
+          </div>
           {endEarly.waiting && <span role="status" className="text-xs text-muted">{translateRoom(language, 'voteWaiting')}</span>}
         </> : null}
         idleIndicator={<span title={translateRoom(language, 'memberIdle')}>…</span>}
@@ -274,7 +291,8 @@ export default function CodenamesWaitingRoom({ chatActivity, accountPageOpen }: 
           </aside>
         </> : game ? (
           <CodenamesMatch key={game.matchId} game={game} language={language} userId={user.id}
-            disabled={!matchReady || busy} sound={sound} onAction={gameAction} profileMemberIds={profileMemberIds} onOpenProfile={setProfileMemberId}
+            disabled={!matchReady || busy} onAction={gameAction} profileMemberIds={profileMemberIds} onOpenProfile={setProfileMemberId}
+            timerSound={sound.enabled && matchReady && !isSpectator ? { socket, roomId: room.id } : undefined}
             onReturn={game.phase === 'game-over' ? () => gameAction({ type: 'return-to-waiting' }) : undefined}
           />
         ) : (
@@ -323,12 +341,13 @@ export default function CodenamesWaitingRoom({ chatActivity, accountPageOpen }: 
         t={(key) => key === 'cancel' ? messages.cancel : labels[key]}
         minimumPlayersLabel={labels.minimumRoomPlayers}
         currentSettings={{
-          name: room.name, maxPlayers: room.maxPlayers, firstPlayerMode: firstTurn,
+          name: room.name, maxPlayers: room.maxPlayers, firstPlayerMode: firstTurn, pace,
           allowSpectators: room.allowSpectators ?? false, wordLanguage: room.wordLanguage,
         }}
         firstPlayerOptions={CODENAMES_FIRST_TURNS.map((value) => ({ value, ...labels.firstTurns[value] }))}
         playerCounts={CODENAMES_PLAYER_COUNTS}
         playerCountDropdown
+        paceSettings={{ language, options: CODENAMES_PACES, help: codenamesPaceHelp[language] }}
         wordList={{ label: labels.wordList, options: codenamesWordListOptions }}
         isPrivate={room.isPrivate}
         minPlayers={room.players.length}

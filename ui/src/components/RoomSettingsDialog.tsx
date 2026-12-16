@@ -65,7 +65,7 @@ export interface RoomSettingsDialogProps<FirstTurn extends string = Mode> {
 	paceSettings?: {
 		language: Language;
 		options: RoomPaceOptions;
-		help?: { label: string; descriptions: Record<RoomPace, string> };
+		help?: { label: string; descriptions: Partial<Record<RoomPace, string>> };
 	};
 	minimumPlayersLabel: (count: number) => string;
 	pending?: boolean;
@@ -418,7 +418,7 @@ export function RoomSettingsDialog<FirstTurn extends string = Mode>({
 									options={paceSettings.options.map((value) => ({
 										value,
 										label: roomPaceText[paceSettings.language][value],
-										description: paceHelp.descriptions[value],
+										description: paceHelp.descriptions[value] ?? "",
 									}))}
 								/>
 							) : roomPaceText[paceSettings.language].label}

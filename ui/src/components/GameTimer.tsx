@@ -16,20 +16,20 @@ export type GameTimerTiming = {
 export type GameTimerSound = { socket: Socket; roomId: string }
 
 const WARNING_FRACTION = 0.25
+const TICKING_WINDOW_MS = 8_000
 
-function useTimerSound(warning: boolean, sound?: GameTimerSound) {
+function useTimerSound(shouldTick: boolean, sound?: GameTimerSound) {
   const ticking = useRef<HTMLAudioElement>(null)
   const enabled = sound !== undefined
   const socket = sound?.socket
   const roomId = sound?.roomId
 
   useEffect(() => {
-    if (!enabled || !warning) return
+    if (!enabled || !shouldTick) return
     const clip = new Audio(clockTicking)
-    clip.loop = true
     ticking.current = clip
     const play = () => {
-      if (ticking.current === clip && clip.paused) void clip.play().catch(() => {})
+      if (ticking.current === clip && clip.paused && !clip.ended) void clip.play().catch(() => {})
     }
     play()
     // Browsers may require a user gesture before the first sound can play.
@@ -41,7 +41,7 @@ function useTimerSound(warning: boolean, sound?: GameTimerSound) {
       window.removeEventListener('click', play)
       window.removeEventListener('keydown', play)
     }
-  }, [enabled, warning])
+  }, [enabled, shouldTick])
 
   useEffect(() => {
     if (!socket) return
@@ -80,7 +80,7 @@ export function GameTimer({ language, timing: { endsAt, durationMs }, sound }: {
 
   const remainingMs = Math.max(0, Math.min(durationMs, endsAt - now))
   const fraction = remainingMs / durationMs
-  useTimerSound(remainingMs > 0 && fraction <= WARNING_FRACTION, sound)
+  useTimerSound(remainingMs > 0 && remainingMs <= TICKING_WINDOW_MS && fraction <= WARNING_FRACTION, sound)
   const seconds = Math.ceil(remainingMs / 1000)
   const time = seconds < 60 ? String(seconds).padStart(2, '0')
     : `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`

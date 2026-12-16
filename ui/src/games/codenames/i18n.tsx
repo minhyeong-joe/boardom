@@ -5,6 +5,7 @@ import type { MatchOutcome } from "../../../../shared/match-history";
 import { formatMatchOutcome } from "../../i18n/formatMatchOutcome";
 import {
 	CODENAMES_WORD_LANGUAGES,
+	CODENAMES_TIME_SECONDS,
 	type CodenamesFirstTurn,
 } from "../../../../shared/codenames-room.mjs";
 import type { CardIdentity } from "./components/WordCard";
@@ -13,6 +14,23 @@ export const codenamesWordLanguageNames = { en: "English", ko: "한국어" };
 export const codenamesWordListOptions = CODENAMES_WORD_LANGUAGES.map(
 	(value) => ({ value, label: codenamesWordLanguageNames[value] }),
 );
+
+export const codenamesPaceHelp = {
+	en: {
+		label: "Time limits by pace",
+		descriptions: {
+			chill: "No time limit",
+			timed: `${CODENAMES_TIME_SECONDS.preparation} seconds to prepare, ${CODENAMES_TIME_SECONDS['clue-giving']} seconds to give a clue, and ${CODENAMES_TIME_SECONDS.voting} seconds for each guess.`,
+		},
+	},
+	ko: {
+		label: "진행 속도별 시간 제한",
+		descriptions: {
+			chill: "시간 제한 없음",
+			timed: `준비 ${CODENAMES_TIME_SECONDS.preparation}초, 힌트 ${CODENAMES_TIME_SECONDS['clue-giving']}초, 추측마다 ${CODENAMES_TIME_SECONDS.voting}초입니다.`,
+		},
+	},
+};
 
 export const codenamesMatchText = {
 	en: {
@@ -91,6 +109,7 @@ export const codenamesLobbyText = {
 			INVALID_PAYLOAD: "Check the room settings and try again.",
 			INVALID_CLUE: "Check the clue word and number and try again.",
 			STALE_ROUND: "That voting round has ended.",
+			TIME_EXPIRED: "Time is up.",
 			VOTE_LOCKED: "Your choice is already confirmed.",
 			default: "The room request could not be completed.",
 		},
@@ -133,6 +152,7 @@ export const codenamesLobbyText = {
 			INVALID_PAYLOAD: "방 설정을 확인하고 다시 시도해 주세요.",
 			INVALID_CLUE: "힌트 단어와 숫자를 확인하고 다시 시도해 주세요.",
 			STALE_ROUND: "해당 투표가 이미 끝났습니다.",
+			TIME_EXPIRED: "시간이 초과되었습니다.",
 			VOTE_LOCKED: "이미 선택을 확정했습니다.",
 			default: "방 요청을 완료하지 못했습니다.",
 		},
@@ -232,6 +252,11 @@ export const codenamesPlayText = {
 		spymaster: "Spymaster",
 		operative: "Operative",
 		turn: (team: string) => `${team}’s turn`,
+		preparation: "Preparation",
+		prepareClues: "Use this time to prepare your clues.",
+		goesFirst: (team: string) => `${team} goes first.`,
+		noClue: "Empty clue word",
+		noVotes: "No votes cast",
 		remaining: (count: number) => `${count} agents left`,
 		teamColor: { red: "Red", blue: "Blue" },
 		guesses: (count: number) =>
@@ -269,6 +294,11 @@ export const codenamesPlayText = {
 		spymaster: "팀장",
 		operative: "팀원",
 		turn: (team: string) => `${team} 차례`,
+		preparation: "준비단계",
+		prepareClues: "이 시간 동안 힌트를 준비하세요.",
+		goesFirst: (team: string) => `${team}이 먼저 시작합니다.`,
+		noClue: "힌트 단어 없음",
+		noVotes: "투표 없음",
 		remaining: (count: number) => `남은 요원 ${count}명`,
 		teamColor: { red: "빨강", blue: "파랑" },
 		guesses: (count: number) => `남은 추측 ${count}회`,

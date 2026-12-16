@@ -1,15 +1,17 @@
 import {
   CODENAMES_FIRST_TURNS, CODENAMES_PLAYER_COUNTS, CODENAMES_STARTED_EVENT, CODENAMES_TEAMS, CODENAMES_WORD_LANGUAGES,
   CODENAMES_WAITING_EVENT, codenamesAutomatedTeam, codenamesStartIssue, codenamesTeamCapacity,
+  CODENAMES_PACES, CODENAMES_TIME_SECONDS,
 } from '../../../shared/codenames-room.mjs'
 import { CodenamesGameEvents, CodenamesSpymasterChatEvents } from '../../../shared/codenames-game.mjs'
+import { GAME_TIMER_EXPIRED, GAME_TIMER_EXPIRY_DELAY_MS } from '../../../shared/game-timer.mjs'
 import { appendChatEntry, chatHistory, publishChatEntry, sendChatMessage } from '../../realtime/rooms/chat.js'
 import { LobbyEvents, RoomEvents } from '../../realtime/rooms/events.js'
 import { createRoomHandlers } from '../../realtime/rooms/handlers.js'
 import { registerRoomSockets } from '../../realtime/rooms/sockets.js'
 import { createRoomStore, roomMembers } from '../../realtime/rooms/store.js'
 import { closeRoomVote } from '../../realtime/rooms/votes.js'
-import { advanceCodenamesGame, applyCodenamesAction, codenamesGameView, createCodenamesGame, finishCodenamesGame } from './game.js'
+import { advanceCodenamesGame, applyCodenamesAction, codenamesClockOwners, codenamesGameView, createCodenamesGame, finishCodenamesGame, resolveCodenamesTimeout } from './game.js'
 import { persistCodenamesResult } from './results.js'
 
 const minPlayers = CODENAMES_PLAYER_COUNTS[0]
@@ -38,8 +40,10 @@ export const codenamesRooms = createRoomStore({
   defaultFirstPlayerMode: 'randomized',
   defaultMaxPlayers: maxPlayers,
   hostReadyByDefault: false,
-  gameSettings: ({ wordLanguage }, room) => ({ wordLanguage: wordLanguage ?? room?.wordLanguage ?? 'en' }),
-  describeSettings: (room) => ({ wordLanguage: room.wordLanguage }),
+  gameSettings: ({ wordLanguage, pace }, room) => ({
+    wordLanguage: wordLanguage ?? room?.wordLanguage ?? 'en', pace: pace ?? room?.pace ?? CODENAMES_PACES[0],
+  }),
+  describeSettings: (room) => ({ wordLanguage: room.wordLanguage, pace: room.pace ?? CODENAMES_PACES[0] }),
   playerDetails,
   detailSettings: (room) => ({
     duetTestEnabled: duetTestEnabled(),
@@ -75,10 +79,11 @@ const handlers = createRoomHandlers(codenamesRooms, {
   },
   parseSettings(payload, room) {
     if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return null
-    const { name, firstPlayerMode, maxPlayers, allowSpectators, password, isPublic, isPrivate, confirmRemoveSpectators, wordLanguage } = payload
+    const { name, firstPlayerMode, maxPlayers, allowSpectators, password, isPublic, isPrivate, confirmRemoveSpectators, wordLanguage, pace } = payload
     if (name !== undefined && (typeof name !== 'string' || !name.trim())) return null
     if (firstPlayerMode !== undefined && !CODENAMES_FIRST_TURNS.includes(firstPlayerMode)) return null
     if (wordLanguage !== undefined && !CODENAMES_WORD_LANGUAGES.includes(wordLanguage)) return null
+    if (pace !== undefined && !CODENAMES_PACES.includes(pace)) return null
     if (maxPlayers !== undefined && !CODENAMES_PLAYER_COUNTS.includes(maxPlayers)) return null
     if (maxPlayers !== undefined && room && CODENAMES_TEAMS.some((team) =>
       room.players.filter((player) => playerDetails(player).team === team).length > codenamesTeamCapacity(maxPlayers)
@@ -93,7 +98,7 @@ const handlers = createRoomHandlers(codenamesRooms, {
     const privateRoom = privacy ?? room?.isPrivate ?? false
     if (privateRoom && !(password ?? room?.password)?.trim()) return null
     return {
-      name, firstPlayerMode, maxPlayers, allowSpectators, isPrivate: privacy, confirmRemoveSpectators, wordLanguage,
+      name, firstPlayerMode, maxPlayers, allowSpectators, isPrivate: privacy, confirmRemoveSpectators, wordLanguage, pace,
       password: privateRoom ? password : null,
     }
   },
@@ -167,9 +172,10 @@ export function registerCodenamesRooms(io, resolveIdentity, acquireMembership, s
         const game = games.get(room)
         if (!game || game.matchId !== matchId) return { ok: false, code: 'STALE_MATCH' }
         if (!room.players.some((member) => member.socketId === socket.id)) return { ok: false, code: 'NOT_A_PLAYER' }
+        if (expireClock(io, room, game, saveMatch)) return { ok: false, code: 'TIME_EXPIRED' }
         const code = applyCodenamesAction(game, socket.data.userId, action)
         if (code) return { ok: false, code }
-        publishTransition(io, room, game, saveMatch)
+        if (action.type !== 'clue-draft') publishTransition(io, room, game, saveMatch)
         return { ok: true, revision: game.revision }
       })
     },
@@ -184,7 +190,7 @@ function applyWaitingAction(io, socket, room, payload, saveMatch) {
     const issue = codenamesStartIssue(players, room.maxPlayers, room.hostUserId, testEnabled)
     if (issue) return issue
     const game = createCodenamesGame({
-      roomId: room.id, players, firstPlayerMode: room.firstPlayerMode, wordLanguage: room.wordLanguage,
+      roomId: room.id, players, firstPlayerMode: room.firstPlayerMode, wordLanguage: room.wordLanguage, pace: room.pace,
       automatedTeam: codenamesAutomatedTeam(players, testEnabled),
     })
     if (process.env.NODE_ENV !== 'production' && process.env.CODENAMES_DEBUG_STATE === '1') {
@@ -337,8 +343,48 @@ function cancelTransition(room) {
   transitions.delete(room)
 }
 
+function syncClock(game) {
+  const durationMs = game.pace === 'timed' && CODENAMES_TIME_SECONDS[game.phase] * 1000
+  if (!durationMs) {
+    delete game.timer
+    return
+  }
+  const key = game.roundId ?? `${game.phase}:${game.turnNumber}`
+  if (game.timer?.key !== key) game.timer = { key, durationMs, endsAt: Date.now() + durationMs }
+}
+
+function scheduleTransition(room, game, delay, advance) {
+  const timer = setTimeout(() => {
+    if (transitions.get(room) !== timer || codenamesRooms.getRoom(room.id) !== room || games.get(room) !== game) return
+    advance()
+  }, delay)
+  transitions.set(room, timer)
+  timer.unref()
+}
+
+function expireClock(io, room, game, saveMatch) {
+  const clock = game.timer
+  if (!clock) return false
+  if (clock.expired) return true
+  if (Date.now() < clock.endsAt) return false
+  clock.expired = true
+  cancelTransition(room)
+  scheduleTransition(room, game, GAME_TIMER_EXPIRY_DELAY_MS, () => {
+    resolveCodenamesTimeout(game)
+    publishTransition(io, room, game, saveMatch)
+  })
+  const owners = new Set(codenamesClockOwners(game))
+  for (const member of room.players) {
+    if (owners.has(member.userId) && member.isConnected) {
+      io.sockets.get(member.socketId)?.emit(GAME_TIMER_EXPIRED, { roomId: room.id })
+    }
+  }
+  return true
+}
+
 function publishTransition(io, room, game, saveMatch) {
   cancelTransition(room)
+  syncClock(game)
   if (game.phase === 'game-over') {
     openMatchReviews(room, game)
     persistCodenamesResult(game, saveMatch)
@@ -347,15 +393,19 @@ function publishTransition(io, room, game, saveMatch) {
   }
   if (game.pendingResult) closeRoomVote(io, room)
   publishGame(io, room, game)
+  if (game.timer) {
+    const scheduleClock = () => scheduleTransition(room, game, Math.max(0, game.timer.endsAt - Date.now()), () => {
+      if (!expireClock(io, room, game, saveMatch)) scheduleClock()
+    })
+    scheduleClock()
+    return
+  }
   const delay = game.pendingResult
     ? terminalRevealDelaysMs[game.pendingResult.winner === game.currentTeam ? 'success' : 'failure']
     : transitionDelaysMs[game.phase]
   if (delay === undefined) return
 
-  const timer = setTimeout(() => {
-    if (transitions.get(room) !== timer || codenamesRooms.getRoom(room.id) !== room || games.get(room) !== game) return
+  scheduleTransition(room, game, delay, () => {
     if (advanceCodenamesGame(game)) publishTransition(io, room, game, saveMatch)
-  }, delay)
-  transitions.set(room, timer)
-  timer.unref()
+  })
 }
