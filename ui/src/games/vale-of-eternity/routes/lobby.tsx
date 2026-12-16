@@ -81,6 +81,7 @@ export default function Lobby() {
 				<RoomLobbyList
 					className="mt-3"
 					rooms={rooms}
+					showPace
 					language={lang}
 					connection={connection}
 					busy={busy}
@@ -97,6 +98,7 @@ export default function Lobby() {
 
 			{showCreateModal && (
 				<RoomSettingsModal
+					paceOptions={["chill", "slow", "fast"]}
 					defaultRoomName={
 						lang === "ko"
 							? `${user.displayName}의 방`

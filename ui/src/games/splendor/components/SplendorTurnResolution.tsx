@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import type { SplendorAction, SplendorGameState } from '../../../../../shared/splendor-game.mjs'
 import { SPLENDOR_GEMS, SPLENDOR_TOKEN_LIMIT, type SplendorNobleId, type SplendorToken } from '../../../../../shared/splendor-room.mjs'
 import { ModalDialog } from '../../../components/ModalDialog'
+import { GameTimer, type GameTimerSound } from '../../../components/GameTimer'
 import { translateRoom } from '../../../i18n/roomText'
 import type { Language } from '../../../i18n/translations'
 import { splendorText, splendorTurnResolutionText } from '../i18n'
@@ -13,11 +14,12 @@ import { Noble } from './Noble'
 
 type FollowUp = Exclude<NonNullable<NonNullable<SplendorGameState['you']>['turnOptions']>, { type: 'action' }>
 
-export function SplendorTurnResolution({ game, choice, language, suspended, onSubmit }: {
+export function SplendorTurnResolution({ game, choice, language, suspended, timerSound, onSubmit }: {
   game: SplendorGameState
   choice: FollowUp | { type: 'pass' }
   language: Language
   suspended: boolean
+  timerSound?: GameTimerSound
   onSubmit: (action: SplendorAction) => Promise<RoomResult>
 }) {
   const titleId = useId()
@@ -106,6 +108,9 @@ export function SplendorTurnResolution({ game, choice, language, suspended, onSu
       <p className="mt-1 mb-0 text-sm text-muted">
         {returning ? labels.returnHint(SPLENDOR_TOKEN_LIMIT) : selectingNoble ? labels.nobleHint : labels.passHint}
       </p>
+      {selectingNoble && game.timer?.kind === 'noble' && (
+        <div className="mt-3"><GameTimer language={language} timing={game.timer} sound={timerSound} /></div>
+      )}
       <form className="mt-3" onSubmit={(event) => { event.preventDefault(); void submit(action) }}>
         {returning && (
           <>

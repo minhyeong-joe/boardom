@@ -281,6 +281,26 @@ function recordAction(game, player, { type }, details, turnNumber, claimedCount)
   return { ok: true }
 }
 
+function undoOverflow(game, player) {
+  transferTokens(player.tokens, game.supply, game.pendingOverflow.tokens)
+  delete game.pendingOverflow
+  game.phase = 'action'
+}
+
+export function applyTurnTimeout(game) {
+  const player = getActivePlayer(game)
+  if (!player) return
+  const { turnNumber } = game
+  const claimedCount = player.claimedNobles.length
+  if (game.phase === 'return-tokens') undoOverflow(game, player)
+  if (game.phase === 'choose-noble') {
+    const [noble] = getEligibleNobles(game, player)
+    if (noble) claimNoble(game, player, noble)
+  }
+  finishTurn(game, player)
+  recordAction(game, player, { type: 'timeout' }, {}, turnNumber, claimedCount)
+}
+
 export function applyTurnAction(game, userId, action) {
   if (!game) return { ok: false, code: 'NO_ACTIVE_GAME' }
   const player = getActivePlayer(game)
@@ -296,9 +316,7 @@ export function applyTurnAction(game, userId, action) {
   if (game.phase === 'return-tokens') {
     const pending = game.pendingOverflow
     if (action.type === 'cancel-overflow' && pending) {
-      transferTokens(player.tokens, game.supply, pending.tokens)
-      delete game.pendingOverflow
-      game.phase = 'action'
+      undoOverflow(game, player)
       game.revision++
       return { ok: true }
     }

@@ -19,7 +19,7 @@ type RoomDialog<Room> = { kind: 'create' } | { kind: 'join'; room: Room }
 export function MultiplayerLobby<Mode extends string>({
   socket, language, connection, displayName, roomPath, labels, roomError,
   defaultFirstPlayerMode, firstPlayerOptions, playerCounts, playerCountDropdown, wordList, maxScoreOptions, resources, showReturnToRoom,
-  supportsSeatOrder, spectatorRolesLabel,
+  supportsSeatOrder, spectatorRolesLabel, paceOptions, paceHelp,
 }: {
   socket: Socket
   language: Language
@@ -34,6 +34,8 @@ export function MultiplayerLobby<Mode extends string>({
   playerCountDropdown?: boolean
   wordList?: RoomSettingsDialogProps<Mode>['wordList']
   maxScoreOptions?: RoomSettingsDialogProps<Mode>['maxScoreOptions']
+  paceOptions?: NonNullable<RoomSettingsDialogProps<Mode>['paceSettings']>['options']
+  paceHelp?: NonNullable<RoomSettingsDialogProps<Mode>['paceSettings']>['help']
   resources: ReactNode
   showReturnToRoom?: boolean
   supportsSeatOrder?: boolean
@@ -68,6 +70,7 @@ export function MultiplayerLobby<Mode extends string>({
         busy={busy}
         t={(key) => labels[key] ?? ''}
         roomsAvailable={labels.roomsAvailable}
+        showPace={!!paceOptions}
         settingsForRoom={(room) => {
           const firstPlayer = firstPlayerOptions.find(({ value }) => value === (room.firstPlayerMode ?? defaultFirstPlayerMode))
           const wordLanguage = wordList?.options.find(({ value }) => value === room.wordLanguage) ?? wordList?.options[0]
@@ -96,6 +99,7 @@ export function MultiplayerLobby<Mode extends string>({
         spectatorRolesLabel={spectatorRolesLabel}
         wordList={wordList}
         maxScoreOptions={maxScoreOptions}
+        paceSettings={paceOptions && { language, options: paceOptions, help: paceHelp }}
         defaultRoomName={labels.defaultRoomName(displayName)}
         pending={busy}
         disableSubmit={connection !== 'connected'}

@@ -3,6 +3,7 @@ import { SPLENDOR_DEFAULT_MAX_SCORE, SPLENDOR_GEMS, SPLENDOR_MARKET_SIZE, SPLEND
 import { matchSeats, nextStartingSeat } from '../../realtime/rooms/seats.js'
 import { developmentCards, nobles } from './catalog.js'
 import { createTurnPlayer } from './turns.js'
+import { stopSplendorClock } from './timing.js'
 
 const games = new WeakMap()
 
@@ -86,6 +87,7 @@ export function roomBoard(room) {
 export function clearBoard(room) {
   const game = getBoard(room)
   if (!game) return
+  stopSplendorClock(game)
   if (game.result) {
     for (const player of room.players) {
       player.lastSplendorRank = game.result.players.find(({ userId }) => userId === player.userId)?.rank

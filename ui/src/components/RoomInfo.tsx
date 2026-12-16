@@ -4,8 +4,10 @@ import { createPortal } from "react-dom";
 import type { RoomSeatOrder } from "../../../shared/room-seats.mjs";
 import { roomToast } from "../realtime/roomToast";
 import { roomLobbyText, roomSeatText } from "../i18n/roomLobbyText";
+import type { RoomPace } from "../i18n/roomPaceText";
 import { translations, type Language } from "../i18n/translations";
 import { roomInviteUrl } from "../realtime/roomInvite";
+import { RoomPaceLabel } from "./RoomPaceLabel";
 
 export type RoomInfoPreview = { kind: "hover"; x: number; y: number } | { kind: "focus" | "touch" };
 
@@ -25,6 +27,7 @@ export type RoomInfoProps = {
     seatOrder?: RoomSeatOrder;
     language?: { label: string; name: string; code: string };
     maxScore?: { label: string; value: number };
+    pace?: RoomPace;
   };
   t: (key: "host" | "private" | "public" | "firstPlayerMode" | "spectatorsAllowed" | "spectatorsNotAllowed") => string;
 };
@@ -51,6 +54,11 @@ function RoomInfoDetails({ name, host, isPrivate, language, settings, t }: RoomI
       </div>
       {settings && (
         <>
+          {settings.pace && (
+            <div className="flex text-xs text-muted">
+              <RoomPaceLabel pace={settings.pace} language={language} />
+            </div>
+          )}
           {settings.firstPlayerLabel && <div className="flex items-center gap-2 text-xs text-muted">
             <ListOrdered size={14} className="shrink-0" aria-hidden="true" />
             <span>{t("firstPlayerMode")} · {settings.firstPlayerLabel}</span>

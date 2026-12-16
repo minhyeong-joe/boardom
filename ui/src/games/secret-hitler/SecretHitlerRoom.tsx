@@ -1,4 +1,4 @@
-import { Bot, Clock3 } from 'lucide-react'
+import { Bot, Clock3, Volume2, VolumeX } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { toast } from 'sonner'
@@ -6,7 +6,7 @@ import { roomToast } from '../../realtime/roomToast'
 import { SECRET_HITLER_STARTING_POLICIES, SecretHitlerGameEvents, secretHitlerBoardForPlayerCount,
   type SecretHitlerAction, type SecretHitlerActionRequest, type SecretHitlerActionResult,
   type SecretHitlerStartResult, type SecretHitlerStatePayload, type SecretHitlerStateResult } from '../../../../shared/secret-hitler-game.mjs'
-import { SECRET_HITLER_DEFAULT_FIRST_PRESIDENT, SECRET_HITLER_PLAYER_COUNTS, type SecretHitlerStartIssue } from '../../../../shared/secret-hitler-room.mjs'
+import { SECRET_HITLER_DEFAULT_FIRST_PRESIDENT, SECRET_HITLER_PACES, SECRET_HITLER_PLAYER_COUNTS, type SecretHitlerStartIssue } from '../../../../shared/secret-hitler-room.mjs'
 import { DEFAULT_ROOM_SEAT_ORDER } from '../../../../shared/room-seats.mjs'
 import { GameRoomDock, GameRoomDockButton, GameRoomDockCloseButton, GameRoomDockPinButton } from '../../components/GameRoomDock'
 import { LeaveRoomDialog } from '../../components/LeaveRoomDialog'
@@ -22,7 +22,7 @@ import { translateRoom } from '../../i18n/roomText'
 import { translations } from '../../i18n/translations'
 import { RoomEvents } from '../../realtime/roomEvents'
 import type { RoomChatActivity } from '../../realtime/useRoomSession'
-import { secretHitlerFirstPresidentOptions, secretHitlerPlayText, secretHitlerRoomError, secretHitlerRoomText } from './i18n'
+import { secretHitlerFirstPresidentOptions, secretHitlerPaceHelp, secretHitlerPlayText, secretHitlerRoomError, secretHitlerRoomText } from './i18n'
 import { GameTable, PolicyTable, RoleSetupSummary } from './GameTable'
 import { MatchHistory } from './MatchHistory'
 import { SECRET_HITLER_LOBBY_PATH, SECRET_HITLER_ROOM_PATH } from './paths'
@@ -158,7 +158,8 @@ export default function SecretHitlerRoom({ accountPageOpen, chatActivity }: {
       const startIssue = command === 'start-with-bots' && result.code === 'INVALID_PLAYER_COUNT' ? text.botNeedsEmptySeat
         : text.startIssues[result.code as SecretHitlerStartIssue]
       const message = starting ? startIssue ?? secretHitlerRoomError(language, result.code)
-        : result.code === 'INVALID_TARGET' || result.code === 'INVALID_POLICY' ? playText.invalidChoice : playText.rejectedAction
+        : result.code === 'TIME_EXPIRED' ? playText.timeExpired
+          : result.code === 'INVALID_TARGET' || result.code === 'INVALID_POLICY' ? playText.invalidChoice : playText.rejectedAction
       if (starting || command.type === 'return-to-waiting') roomToast(message, 'error')
       else toast.error(message, { position: 'bottom-right' })
       if (!starting) await refreshMatch(socketId)
@@ -209,6 +210,7 @@ export default function SecretHitlerRoom({ accountPageOpen, chatActivity }: {
 
   const isHost = room.hostUserId === user.id
   const firstPresident = room.firstPlayerMode ?? SECRET_HITLER_DEFAULT_FIRST_PRESIDENT
+  const pace = room.pace ?? SECRET_HITLER_PACES[0]
   const player = room.players.find(({ userId }) => userId === user.id)
   const isSpectator = room.spectators.some(({ userId }) => userId === user.id)
   const chatReadOnly = room.status === 'in-progress' &&
@@ -229,6 +231,14 @@ export default function SecretHitlerRoom({ accountPageOpen, chatActivity }: {
     <h1>{playText.round(game.round)} · {playText.phase[game.phase]}{game.specialElectionCallerId && ` · ${playText.specialRound}`}</h1>
     {progressDetail && <span>{progressDetail}</span>}
   </div>
+  const matchControls = game && <>
+    {matchProgress}
+    <button type="button" className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-lg text-muted hover:bg-raised hover:text-ink"
+      title={playText.sound} aria-label={playText.sound}
+      aria-pressed={feedback.soundEnabled} onClick={feedback.toggleSound}>
+      {feedback.soundEnabled ? <Volume2 size={18} aria-hidden="true" /> : <VolumeX size={18} aria-hidden="true" />}
+    </button>
+  </>
   const seatingProgress = room.status === 'finished' ? <span role="status" className="text-sm text-muted">{playText.waitingReturns}</span>
     : canShowBotStart ? <button type="button" className="secondary-button inline-flex items-center gap-2"
       disabled={!matchReady || busy || room.botStartIssue !== null} title={botStartHint} onClick={() => void submitGame('start-with-bots')}>
@@ -243,6 +253,7 @@ export default function SecretHitlerRoom({ accountPageOpen, chatActivity }: {
         isPrivate={room.isPrivate} isHost={isHost} isSpectator={isSpectator} myPlayerId={user.id}
         spectators={room.allowSpectators ? room.spectators : undefined}
         settings={{
+          pace,
           allowSpectators: !!room.allowSpectators,
           firstPlayerLabel: text.firstPresident[firstPresident].label,
           seatOrder: room.seatOrder ?? DEFAULT_ROOM_SEAT_ORDER,
@@ -252,8 +263,12 @@ export default function SecretHitlerRoom({ accountPageOpen, chatActivity }: {
         startDisabledHint={room.startIssue && room.status === 'waiting' ? text.startIssues[room.startIssue] : undefined}
         resources={(actions) => <SecretHitlerResources roomActions={actions} />}
         seatShuffle={{ socket, roomId: room.id }}
-        gameProgress={matchProgress}
-        additionalProgress={room.status !== 'in-progress' ? matchProgress ?? seatingProgress : undefined}
+        gameProgress={matchControls}
+        timer={matchReady && !accountPageOpen && game?.timer ? {
+          ...game.timer,
+          sound: feedback.soundEnabled && game.private?.decision ? { socket, roomId: room.id } : undefined,
+        } : undefined}
+        additionalProgress={room.status !== 'in-progress' ? matchControls ?? seatingProgress : undefined}
         onOpenProfile={setProfileId} onLeave={() => openDialog(RoomEvents.LEAVE)} onSettings={() => openDialog(RoomEvents.UPDATE)}
         onSwitchRole={room.allowSpectators ? () => void submit(RoomEvents.SET_ROLE, { role: isSpectator ? 'player' : 'spectator' }) : undefined}
         onReady={room.status === 'waiting' && player ? () => void submit(RoomEvents.READY, { isReady: !player.isReady }) : undefined}
@@ -319,8 +334,9 @@ export default function SecretHitlerRoom({ accountPageOpen, chatActivity }: {
         firstPlayerOptions={secretHitlerFirstPresidentOptions(language)} isPrivate={room.isPrivate} minPlayers={room.currentPlayers}
         seatOrderText={roomSeatText[language]}
         spectatorRolesLabel={text.spectatorRoles}
+        paceSettings={{ language, options: SECRET_HITLER_PACES, help: secretHitlerPaceHelp[language] }}
         currentSettings={{ name: room.name, maxPlayers: room.maxPlayers, firstPlayerMode: firstPresident,
-          seatOrder: room.seatOrder, allowSpectators: !!room.allowSpectators, spectatorCanSeeRoles: room.spectatorCanSeeRoles }}
+          seatOrder: room.seatOrder, allowSpectators: !!room.allowSpectators, spectatorCanSeeRoles: room.spectatorCanSeeRoles, pace }}
         spectators={room.spectators} isSpectator={isSpectator} pending={busy} disableSubmit={!ready} error={error}
         onClose={() => setDialog(undefined)} onSave={({ password, ...settings }, confirmRemoveSpectators) => void submit(RoomEvents.UPDATE, {
           ...settings, password, isPrivate: password === undefined ? undefined : !!password.trim(), confirmRemoveSpectators,
@@ -339,5 +355,6 @@ function mergeMatchSnapshot(previous: MatchSnapshot | undefined, payload: Secret
     return previous
   }
   const fresh = !!(sameConnection && payload.state?.revision === 0 && previous.state?.matchId !== payload.state.matchId)
-  return { ...payload, socketId, fresh }
+  const timer = payload.state?.timer && { ...payload.state.timer, endsAt: Date.now() + payload.state.timer.remainingMs }
+  return { ...payload, state: payload.state && { ...payload.state, timer }, socketId, fresh }
 }

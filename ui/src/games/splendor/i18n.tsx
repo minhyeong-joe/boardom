@@ -1,8 +1,27 @@
 import type { ReactNode } from "react";
 import { roomLobbyText } from "../../i18n/roomLobbyText";
-import type { SplendorToken } from "../../../../shared/splendor-room.mjs";
+import { SPLENDOR_NOBLE_SECONDS, SPLENDOR_TURN_SECONDS, type SplendorToken } from "../../../../shared/splendor-room.mjs";
 
 export type GemName = SplendorToken;
+
+export const splendorPaceHelp = {
+	en: {
+		label: "Time limits by pace",
+		descriptions: {
+			chill: "No time limit",
+			slow: `${SPLENDOR_TURN_SECONDS.slow} seconds per turn. If you need to choose a noble, you get a fresh ${SPLENDOR_NOBLE_SECONDS} seconds.`,
+			fast: `${SPLENDOR_TURN_SECONDS.fast} seconds per turn. If you need to choose a noble, you get a fresh ${SPLENDOR_NOBLE_SECONDS} seconds.`,
+		},
+	},
+	ko: {
+		label: "진행 속도별 시간 제한",
+		descriptions: {
+			chill: "시간 제한 없음",
+			slow: `턴당 ${SPLENDOR_TURN_SECONDS.slow}초. 귀족을 선택해야 하면 별도로 ${SPLENDOR_NOBLE_SECONDS}초가 주어집니다.`,
+			fast: `턴당 ${SPLENDOR_TURN_SECONDS.fast}초. 귀족을 선택해야 하면 별도로 ${SPLENDOR_NOBLE_SECONDS}초가 주어집니다.`,
+		},
+	},
+};
 
 export const splendorCatalogText = {
 	title: { en: "Splendor", ko: "스플렌더" },
@@ -284,6 +303,7 @@ const reviewEn = {
 	nobleVisited: (player: string, noble: string) => `${noble} visited ${player}`,
 	prestigeEarned: (points: number) => `+${points} prestige`,
 	passed: "Passed",
+	timedOut: "Timed out",
 	results: "Match results",
 	viewResults: "View results",
 	interrupted: "A player left before the match finished.",
@@ -304,6 +324,7 @@ const reviewKo: typeof reviewEn = {
 	nobleVisited: (player, noble) => `${noble}이(가) ${player}님을 방문함`,
 	prestigeEarned: (points) => `명성 +${points}`,
 	passed: "차례를 넘김",
+	timedOut: "시간 초과",
 	results: "경기 결과",
 	viewResults: "결과 보기",
 	interrupted: "경기가 끝나기 전에 플레이어가 나갔습니다.",

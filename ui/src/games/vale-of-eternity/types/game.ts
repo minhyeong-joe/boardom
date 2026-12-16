@@ -82,6 +82,7 @@ export interface InteractionPayload {
 }
 
 export interface GameState {
+    timer?: ValeTimer;
     round: number | null;
     phase: Phase | '';
     activePlayerId: string | null;
@@ -100,4 +101,7 @@ export interface GameState {
     pendingInteraction: InteractionPayload | null;
 }
 import type { CardRuleNote } from '../data/ruleNotes';
+import type { GameTimerTiming } from '../../../components/GameTimer';
+
+export type ValeTimer = GameTimerTiming & { userId: string; opponent: boolean };
 

@@ -10,3 +10,6 @@ export const SPLENDOR_MAX_NOBLES = 5
 export const SPLENDOR_TOKEN_LIMIT = 10
 export const SPLENDOR_MAX_SCORES = Object.freeze([15, 20, 25])
 export const SPLENDOR_DEFAULT_MAX_SCORE = SPLENDOR_MAX_SCORES[0]
+export const SPLENDOR_PACES = Object.freeze(['chill', 'slow', 'fast'])
+export const SPLENDOR_TURN_SECONDS = Object.freeze({ slow: 90, fast: 45 })
+export const SPLENDOR_NOBLE_SECONDS = 15

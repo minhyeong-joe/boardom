@@ -10,6 +10,7 @@ import { CardData } from "../effects/cardData.js";
 import { summonInstantFeasible } from "../effects/feasibility.js";
 import { toValeMember } from "./rooms.js";
 import { getTransaction, clearTransaction, transactionView, markHiddenInformationRevealed } from "./transactions.js";
+import { gameClock, stopGameClock } from "./timing.js";
 
 /** @type {Map<string, object>} roomId → GameState */
 const games = new Map();
@@ -131,6 +132,8 @@ export function getGame(roomId) {
 
 /** @param {string} roomId */
 export function deleteGame(roomId) {
+	const game = games.get(roomId);
+	if (game) stopGameClock(game);
 	clearTransaction(roomId);
 	games.delete(roomId);
 }
@@ -675,10 +678,20 @@ export function checkEndGame(gs) {
  * Opponent hands are hidden (handCount only).
  */
 export function toClientState(gs, forUserId, { spectator = false } = {}) {
+	const clock = gameClock(gs);
 	if (!spectator) gs = transactionView(gs, forUserId);
 	const { CardData: _cd, ...rest } = gs; // strip any accidental CardData ref
 	return {
 		roomId: gs.roomId,
+		...(clock && {
+			timer: {
+				userId: clock.userId,
+				endsAt: clock.endsAt,
+				durationMs: clock.durationMs,
+				remainingMs: Math.max(0, clock.endsAt - Date.now()),
+				opponent: Boolean(clock.interactionId),
+			},
+		}),
 		...(spectator ? { viewedPlayerId: forUserId } : {}),
 		round: gs.round,
 		phase: gs.phase,

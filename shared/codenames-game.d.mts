@@ -18,6 +18,7 @@ export type CodenamesIdentity = CodenamesTeam | 'bystander' | 'assassin'
 export type CodenamesChoice = { type: 'tile'; tileId: string } | { type: 'end-turn' }
 export type CodenamesAction =
   | { type: 'clue'; turnNumber: number; word: string; number: number }
+  | { type: 'clue-draft'; turnNumber: number; word: string; number: number }
   | { type: 'select'; roundId: string; choice: CodenamesChoice }
   | { type: 'confirm'; roundId: string }
   | { type: 'return-to-waiting' }
@@ -37,7 +38,10 @@ export type CodenamesGameView = {
   matchId: string
   revision: number
   wordLanguage: CodenamesWordLanguage
-  phase: 'clue-giving' | 'voting' | 'resolving' | 'revealing' | 'automated-turn' | 'game-over'
+  pace: 'chill' | 'timed'
+  phase: 'preparation' | 'clue-giving' | 'voting' | 'resolving' | 'revealing' | 'automated-turn' | 'game-over'
+  timer?: { endsAt: number; durationMs: number; remainingMs: number }
+  clueDraft?: { word: string; number: number }
   players: { userId: string; displayName: string; avatarId: string; team: CodenamesTeam; role: CodenamesRole }[]
   tiles: { id: string; word: string; identity?: CodenamesIdentity; revealed: boolean }[]
   startingTeam: CodenamesTeam

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { isValidClue } from '../../../shared/codenames-game.mjs'
-import { advanceCodenamesGame, applyCodenamesAction, codenamesGameView, createCodenamesGame } from './game.js'
+import { advanceCodenamesGame, applyCodenamesAction, codenamesClockOwners, codenamesGameView, createCodenamesGame, resolveCodenamesTimeout } from './game.js'
 import { words } from './words.js'
 import { koreanWords } from './words.ko.js'
 
@@ -29,6 +29,89 @@ test('clues accept only English or Korean letters within the normalized length l
   for (const clue of ['', 'a'.repeat(21), '한'.repeat(9), 'ABC한', '다람 쥐', 'sea-life', 'ocean2', 'café', '바다!', ' ocean']) {
     assert.equal(isValidClue(clue), false)
   }
+})
+
+function timedGame() {
+  const players = ['master', 'a', 'b', 'c'].map((userId) => ({ userId, team: 'red', wantsSpymaster: userId === 'master' }))
+  players.push({ userId: 'blue-master', team: 'blue', wantsSpymaster: true })
+  return createCodenamesGame({ roomId: 'timed', players, firstPlayerMode: 'red-first', pace: 'timed' })
+}
+
+test('timed Codenames prepares both spymasters and keeps clue drafts private until expiry', () => {
+  const game = timedGame()
+  assert.equal(game.phase, 'preparation')
+  assert.deepEqual(codenamesClockOwners(game), ['master', 'blue-master'])
+  assert.ok(codenamesGameView(game, 'blue-master').tiles.every(({ identity }) => identity))
+  assert.ok(codenamesGameView(game, 'a').tiles.every(({ identity }) => !identity))
+  resolveCodenamesTimeout(game)
+  assert.equal(game.phase, 'clue-giving')
+  assert.deepEqual(codenamesClockOwners(game), ['master'])
+  const draft = { type: 'clue-draft', turnNumber: 1, word: 'Forest', number: 2 }
+  assert.equal(applyCodenamesAction(game, 'a', draft), 'CLUE_UNAVAILABLE')
+  assert.equal(applyCodenamesAction(game, 'master', draft), undefined)
+  assert.deepEqual(codenamesGameView(game, 'master').clueDraft, { word: 'Forest', number: 2 })
+  for (const userId of ['a', 'blue-master', 'watcher']) assert.equal(codenamesGameView(game, userId).clueDraft, undefined)
+  resolveCodenamesTimeout(game)
+  assert.deepEqual(game.clue, { word: 'Forest', number: 2, userId: 'master' })
+  assert.equal(game.guessesRemaining, 3)
+  assert.equal(game.clueDraft, undefined)
+})
+
+test('empty timed clue words keep the selected number and the extra chance after a correct guess', () => {
+  for (const [word, number] of [[null, 1], ['', 1], ['invalid clue', 4]]) {
+    const game = timedGame()
+    resolveCodenamesTimeout(game)
+    if (word !== null) applyCodenamesAction(game, 'master', { type: 'clue-draft', turnNumber: 1, word, number })
+    resolveCodenamesTimeout(game)
+    assert.equal(game.phase, 'voting')
+    assert.equal(game.clue.word, '')
+    assert.equal(game.clue.number, number)
+    assert.equal(game.guessesRemaining, number + 1)
+    game.tiles[0].revealed = true
+    game.tiles[1].identity = 'red'
+    resolveCodenamesTimeout(game)
+    assert.equal(game.phase, 'resolving')
+    assert.equal(game.pendingTileId, game.tiles[1].id)
+    advanceCodenamesGame(game)
+    advanceCodenamesGame(game)
+    assert.equal(game.phase, 'voting')
+    assert.equal(game.guessesRemaining, number)
+    assert.equal(game.clue.number, number)
+  }
+})
+
+test('timed votes count unconfirmed selections and exclude abstentions', () => {
+  const game = timedGame()
+  resolveCodenamesTimeout(game)
+  applyCodenamesAction(game, 'master', { type: 'clue', turnNumber: 1, word: 'Forest', number: 3 })
+  const select = (userId, choice) => applyCodenamesAction(game, userId, { type: 'select', roundId: game.roundId, choice })
+  const confirm = (userId) => applyCodenamesAction(game, userId, { type: 'confirm', roundId: game.roundId })
+  const [hat, horse] = game.tiles.filter(({ identity }) => identity === 'red')
+  assert.equal(select('c', { type: 'end-turn' }), 'INVALID_CHOICE')
+  select('a', { type: 'tile', tileId: hat.id })
+  select('b', { type: 'tile', tileId: horse.id })
+  select('c', { type: 'tile', tileId: horse.id })
+  confirm('a')
+  confirm('b')
+  assert.deepEqual(codenamesClockOwners(game), ['c'])
+  resolveCodenamesTimeout(game, () => 0)
+  assert.equal(game.pendingTileId, horse.id)
+  assert.ok(game.history.at(-1).votes.every(({ confirmed }) => confirmed))
+
+  advanceCodenamesGame(game)
+  advanceCodenamesGame(game)
+  select('a', { type: 'tile', tileId: hat.id })
+  select('b', { type: 'end-turn' })
+  resolveCodenamesTimeout(game, () => 0)
+  assert.equal(game.pendingTileId, hat.id)
+  assert.deepEqual(game.history.at(-1).votes.at(-1), { userId: 'c', choice: null, confirmed: false })
+
+  advanceCodenamesGame(game)
+  advanceCodenamesGame(game)
+  resolveCodenamesTimeout(game)
+  assert.equal(game.currentTeam, 'blue')
+  assert.equal(game.phase, 'clue-giving')
+  assert.deepEqual(game.history.at(-2).choice, { type: 'end-turn' })
 })
 
 test('the final agent is revealed before the server publishes the winning result', () => {

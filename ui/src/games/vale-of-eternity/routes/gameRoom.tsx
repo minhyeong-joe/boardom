@@ -197,6 +197,7 @@ function transformServerState(ss: ServerGameState): GameState {
 		drawPileCount: ss.drawDeckCount,
 		discardPileCount: ss.discardPileCount,
 		pendingInteraction: ss.pendingInteraction,
+		timer: ss.timer && { ...ss.timer, endsAt: Date.now() + ss.timer.remainingMs },
 	};
 }
 
@@ -1096,7 +1097,7 @@ function GameRoom({
 	// ── Game action handlers ──────────────────────────────────────────────
 
 	const handleHuntPick = (cardId: number) => {
-		socket.emit(GameEvents.HUNT_PICK, { cardId });
+		socket.emit(GameEvents.HUNT_PICK, { cardId, round: gameState.round, huntPicksDone: gameState.huntPicksDone });
 	};
 
 	const handleSell = (cardId: number) => {
@@ -1147,6 +1148,10 @@ function GameRoom({
 	const board = accountPageOpen || !roomReady ? null : (
 		<div className="relative flex min-w-0 flex-col">
 			<GameHeader
+				timer={gameState.timer && {
+					...gameState.timer,
+					sound: !isSpectator && gameState.timer.userId === myPlayerId ? { socket, roomId: roomInfo.id } : undefined,
+				}}
 				status={gameStatus}
 				round={gameState.round}
 				phase={gameState.phase}
@@ -1558,6 +1563,7 @@ function GameRoom({
 						`${gameState.pendingInteraction.cardId}-${gameState.pendingInteraction.type}`
 					}
 					interaction={gameState.pendingInteraction}
+					timer={gameState.timer?.opponent && gameState.timer.userId === myPlayerId ? gameState.timer : undefined}
 					myUserId={myPlayerId}
 					players={gameState.players}
 					onRespond={handleRespond}

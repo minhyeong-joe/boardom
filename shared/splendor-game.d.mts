@@ -33,7 +33,7 @@ export type SplendorActionError =
   | 'NOT_YOUR_TURN' | 'MATCH_FINISHED' | 'INVALID_PHASE' | 'INVALID_ACTION'
   | 'INVALID_TAKE' | 'RESERVATION_LIMIT' | 'CARD_UNAVAILABLE' | 'INVALID_PAYMENT'
   | 'RETURN_TOKENS_REQUIRED' | 'INVALID_RETURN' | 'NOBLE_CHOICE_REQUIRED'
-  | 'NOBLE_UNAVAILABLE' | 'LEGAL_ACTION_AVAILABLE'
+  | 'NOBLE_UNAVAILABLE' | 'LEGAL_ACTION_AVAILABLE' | 'TURN_EXPIRED'
 
 export type SplendorCard = SplendorCardReference & SplendorDevelopment & {
   id: string
@@ -72,7 +72,7 @@ export type SplendorHistoryEntry = {
   | { type: 'reserve-card'; source: 'deck'; tier: SplendorTier; gold: 0 | 1 }
   | { type: 'purchase-card'; source: PurchaseSource; cardId: string; card: SplendorCard; payment: TokenCounts }
   | { type: 'choose-noble'; claimedNobleId: SplendorNobleId; claimedNoble: SplendorNobleTile }
-  | { type: 'pass' }
+  | { type: 'pass' | 'timeout' }
 )
 
 export type SplendorGameState = {
@@ -88,6 +88,7 @@ export type SplendorGameState = {
   maxScore: SplendorMaxScore
   phase: 'action' | 'return-tokens' | 'choose-noble' | 'finished'
   finalRound: number | null
+  timer?: { kind: 'turn' | 'noble'; endsAt: number; durationMs: number; remainingMs: number }
   market: Record<SplendorTier, (SplendorCard | null)[]>
   remaining: Record<SplendorTier, number>
   supply: Record<SplendorToken, number>

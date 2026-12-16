@@ -138,6 +138,8 @@ export const GameEvents = {
 
 export interface HuntPickPayload {
     cardId: number;
+    round?: number;
+    huntPicksDone?: number;
 }
 
 export interface SellPayload {
@@ -200,6 +202,7 @@ export interface ServerPlayer extends RoomMemberIdentity {
 }
 
 export interface ServerGameState {
+    timer?: import('../types/game').ValeTimer & { remainingMs: number };
     finalStandings?: ValeStanding[];
     viewedPlayerId?: string;
     roomId: string;

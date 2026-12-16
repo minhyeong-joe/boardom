@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import type { RoomMemberIdentity } from "../../../shared/room-member";
 import type { Language } from "../i18n/translations";
 import { GameRoomHeader, type RoomSeatShuffle } from "./GameRoomHeader";
@@ -11,7 +11,7 @@ export type RoomHeaderLabel = "cancelReady" | "close" | "endEarly" | "firstPlaye
 
 export function StandardRoomHeader({
   status, roomName, roomHost, invite, isPrivate, isHost, isSpectator, spectators, myPlayerId, language, currentPlayers, maxPlayers,
-  settings, canPlay, canStartGame, startDisabledHint, amIReady, disabled, resources, gameProgress,
+  settings, canPlay, canStartGame, startDisabledHint, amIReady, disabled, resources, gameProgress, timer,
   idleIndicator, additionalProgress, onOpenProfile, onSwitchRole, onStartGame,
   onReady, onLeave, onEndEarly, onSettings, seatShuffle, t,
 }: {
@@ -35,6 +35,7 @@ export function StandardRoomHeader({
   disabled?: boolean;
   resources: (actions: RoomActions) => ReactNode;
   gameProgress: ReactNode;
+  timer?: Omit<NonNullable<ComponentProps<typeof GameRoomHeader>["timer"]>, "language">;
   additionalProgress?: ReactNode;
   idleIndicator?: ReactNode;
   onOpenProfile: (userId: string) => void;
@@ -49,6 +50,7 @@ export function StandardRoomHeader({
 }) {
 	return (
 		<GameRoomHeader
+			timer={status === "in-progress" && timer ? { ...timer, language } : undefined}
 			seatShuffle={isHost && status === "waiting" && seatShuffle ? { ...seatShuffle, language, playerCount: currentPlayers } : undefined}
 			identity={
 				roomName && <RoomInfo name={roomName} host={roomHost} isPrivate={isPrivate} invite={invite} settings={settings}

@@ -70,6 +70,11 @@ function pauseRound(game, event, resume, result = null) {
   phase(game, 'round-feedback')
 }
 
+function nextClockwiseSeat(game, anchor, eligible) {
+  const index = game.seats.findIndex(({ userId }) => userId === anchor)
+  return [...game.seats.slice(index + 1), ...game.seats.slice(0, index + 1)].find(eligible)
+}
+
 export function advanceSecretHitlerRoundFeedback(game) {
   if (game.phase !== 'round-feedback') return false
   const { resume, result } = game.roundFeedback
@@ -95,9 +100,7 @@ function nextNomination(game, specialPresidentId) {
     game.specialElectionCallerId = game.presidentId
     game.presidentId = specialPresidentId
   } else {
-    const index = game.seats.findIndex(({ userId }) => userId === anchor)
-    game.presidentId = [...game.seats.slice(index + 1), ...game.seats.slice(0, index + 1)]
-      .find(({ alive }) => alive).userId
+    game.presidentId = nextClockwiseSeat(game, anchor, ({ alive }) => alive).userId
     game.specialElectionCallerId = null
   }
   game.round++
@@ -324,6 +327,45 @@ export function applySecretHitlerAction(game, userId, decisionId, action) {
   game.revision++
 }
 
+export function secretHitlerClockOwners(game) {
+  if (game.phase === 'election') return livingSeats(game).filter(({ userId }) => !game.votes.has(userId)).map(({ userId }) => userId)
+  return [game.phase === 'chancellor-discard' ? game.chancellorId : game.presidentId]
+}
+
+export function applySecretHitlerTimeout(game) {
+  const decisionId = game.decisionId
+  if (game.phase === 'election') {
+    for (const userId of secretHitlerClockOwners(game)) {
+      applySecretHitlerAction(game, userId, decisionId, { type: 'vote', vote: 'ja' })
+    }
+    return
+  }
+
+  const [userId] = secretHitlerClockOwners(game)
+  const decision = activeDecision(game, userId)
+  const firstTarget = (ids) => nextClockwiseSeat(game, userId, (seat) => ids.includes(seat.userId))?.userId
+  let action
+  switch (decision?.type) {
+    case 'nominate':
+      action = { type: 'nominate', targetUserId: firstTarget(decision.targetUserIds) }
+      break
+    case 'discard':
+    case 'enact':
+      action = { type: decision.type, policyId: decision.policies[0].id }
+      break
+    case 'respond-to-veto':
+      action = { type: decision.type, accept: false }
+      break
+    case 'use-power':
+      action = decision.power === 'policy-peek' ? { type: decision.type }
+        : { type: decision.type, targetUserId: firstTarget(decision.targetUserIds) }
+      break
+    default:
+      return
+  }
+  return applySecretHitlerAction(game, userId, decisionId, action)
+}
+
 // Assign IDs by hand position so a tile ID cannot disclose its party or link two private hands.
 function handView(game) {
   const office = game.phase === 'president-discard' ? 'president' : 'chancellor'
@@ -342,6 +384,8 @@ export function secretHitlerGameView(game, userId, { revealRoles = false } = {})
   return {
     roomId: game.roomId, matchId: game.matchId, revision: game.revision, decisionId: game.decisionId,
     phase: game.phase, round: game.round, board: game.board,
+    ...(game.timer && { timer: { endsAt: game.timer.endsAt, durationMs: game.timer.durationMs,
+      remainingMs: Math.max(0, game.timer.endsAt - Date.now()) } }),
     seats: game.seats.map(({ userId, displayName, avatarId, alive, isBot }) => ({ userId, displayName, avatarId, alive, ...(isBot && { isBot }) })),
     presidentId: game.presidentId, chancellorId: game.chancellorId,
     specialElectionCallerId: game.specialElectionCallerId, lastGovernment: game.lastGovernment,

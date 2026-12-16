@@ -1,12 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { GAME_TIMER_EXPIRED, GAME_TIMER_EXPIRY_DELAY_MS } from "../../../../shared/game-timer.mjs";
 import { registerSocketHandlers } from "../socket/index.js";
 import { ChatEvents, GameEvents, RoomEvents } from "../socket/contracts.js";
 import { getGame } from "../socket/store/game.js";
 import { getRoom } from "../socket/store/rooms.js";
 import { beginTransaction, clearTransaction, getTransaction } from "../socket/store/transactions.js";
 
-function makeRoom({ maxPlayers = 2, saveMatch } = {}) {
+function makeRoom({ maxPlayers = 2, saveMatch, pace } = {}) {
 	let connect;
 	const sockets = new Map();
 	const io = {
@@ -46,10 +47,38 @@ function makeRoom({ maxPlayers = 2, saveMatch } = {}) {
 	};
 	const host = connectUser("host");
 	const { roomDetail } = host.request(RoomEvents.CREATE, {
-		name: "Spectators", maxPlayers, allowSpectators: true, isPrivate: true, password: "fixture",
+		name: "Spectators", maxPlayers, allowSpectators: true, isPrivate: true, password: "fixture", pace,
 	});
 	return { host, roomId: roomDetail.id, connectUser };
 }
+
+test("the timeout cue precedes the automatic action and the expired turn rejects late moves", (t) => {
+	t.mock.timers.enable({ apis: ["Date", "setTimeout"], now: 100_000 });
+	const { host, roomId, connectUser } = makeRoom({ pace: "fast" });
+	const player = connectUser("player");
+	try {
+		player.request(RoomEvents.JOIN, { roomId, password: "fixture" });
+		player.request(RoomEvents.READY);
+		host.request(GameEvents.START);
+		const game = getGame(roomId);
+		const [left, next] = Object.values(game.boardZones).flat();
+		const sendLatePick = () => host.request(GameEvents.HUNT_PICK, { cardId: next, round: 1, huntPicksDone: 0 });
+		t.mock.timers.tick(30_000);
+		assert.deepEqual(host.last(GAME_TIMER_EXPIRED), { roomId });
+		assert.equal(player.last(GAME_TIMER_EXPIRED), undefined);
+		sendLatePick();
+		t.mock.timers.tick(GAME_TIMER_EXPIRY_DELAY_MS - 1);
+		sendLatePick();
+		assert.equal(game.huntPicksDone, 0);
+		assert.equal(player.last(GameEvents.ACTION).action, "start");
+		t.mock.timers.tick(1);
+		assert.equal(game.huntPicksDone, 1);
+		assert.equal(player.last(GameEvents.ACTION).cardId, left);
+		assert.equal(player.last(GameEvents.STATE).timer.remainingMs, 15_000);
+	} finally {
+		for (const socket of [player, host]) socket.request(RoomEvents.LEAVE, { roomId });
+	}
+});
 
 test("unanimous anonymous kick votes remove the target from the waiting room", async () => {
 	const saved = [];

@@ -3,6 +3,7 @@ import { lazy } from "react";
 import {
 	SECRET_HITLER_DEFAULT_FIRST_PRESIDENT,
 	SECRET_HITLER_GAME_ID,
+	SECRET_HITLER_PACES,
 	SECRET_HITLER_PLAYER_COUNTS,
 } from "../../../../shared/secret-hitler-room.mjs";
 import { GameResourceBar } from "../../components/GameResourceBar";
@@ -13,6 +14,7 @@ import { roomLobbyText } from "../../i18n/roomLobbyText";
 import { translations } from "../../i18n/translations";
 import {
 	secretHitlerFirstPresidentOptions,
+	secretHitlerPaceHelp,
 	secretHitlerRoomError,
 	secretHitlerRoomText,
 	secretHitlerTitle,
@@ -78,6 +80,8 @@ export default function SecretHitlerLobby() {
 			firstPlayerOptions={secretHitlerFirstPresidentOptions(language)}
 			playerCounts={SECRET_HITLER_PLAYER_COUNTS}
 			playerCountDropdown
+			paceOptions={SECRET_HITLER_PACES}
+			paceHelp={secretHitlerPaceHelp[language]}
 			spectatorRolesLabel={secretHitlerRoomText[language].spectatorRoles}
 			supportsSeatOrder
 			showReturnToRoom

@@ -36,11 +36,12 @@ export function CodenamesHistory({ game, language }: { game: CodenamesGameView; 
           case 'clue':
             content = <><Lightbulb size={17} className="shrink-0 text-warning" aria-hidden="true" />
               <span className="sr-only">{labels.clueWord}</span>
-              <strong className="wrap-anywhere">{entry.clue.word}</strong>
+              <strong className="wrap-anywhere">{entry.clue.word || labels.noClue}</strong>
               <span className="rounded bg-raised px-1.5 py-0.5 font-bold tabular-nums">{entry.clue.number}</span></>
             break
           case 'vote':
             content = <><Check size={17} className="shrink-0 text-info" aria-hidden="true" />
+              {entry.votes.every(({ choice }) => !choice) && <span>{labels.noVotes} · </span>}
               {labels.voteResult(entry.choice.type === 'tile' ? tileWord(entry.choice.tileId) : labels[entry.choice.type])}</>
             break
           case 'reveal':

@@ -1,13 +1,13 @@
 import { BookOpen } from 'lucide-react'
 import { lazy } from 'react'
-import { CODENAMES_FIRST_TURNS, CODENAMES_GAME_ID, CODENAMES_PLAYER_COUNTS } from '../../../../shared/codenames-room.mjs'
+import { CODENAMES_FIRST_TURNS, CODENAMES_GAME_ID, CODENAMES_PACES, CODENAMES_PLAYER_COUNTS } from '../../../../shared/codenames-room.mjs'
 import { GameResourceBar } from '../../components/GameResourceBar'
 import type { RoomActions } from '../../components/RoomActionsMenu'
 import { MultiplayerLobby } from '../../components/MultiplayerLobby'
 import { games } from '../../data/games'
 import { roomLobbyText } from '../../i18n/roomLobbyText'
 import { translations } from '../../i18n/translations'
-import { codenamesLobbyText, codenamesRoomError, codenamesWordListOptions } from './i18n'
+import { codenamesLobbyText, codenamesPaceHelp, codenamesRoomError, codenamesWordListOptions } from './i18n'
 import { CODENAMES_ROOM_PATH, useCodenamesPlay } from './playContext'
 
 const game = games.find(({ id }) => id === CODENAMES_GAME_ID)
@@ -50,6 +50,8 @@ export default function CodenamesLobby() {
       firstPlayerOptions={CODENAMES_FIRST_TURNS.map((value) => ({ value, ...labels.firstTurns[value] }))}
       playerCounts={CODENAMES_PLAYER_COUNTS}
       playerCountDropdown
+      paceOptions={CODENAMES_PACES}
+      paceHelp={codenamesPaceHelp[language]}
       wordList={{ label: labels.wordList, options: codenamesWordListOptions }}
       resources={<CodenamesResources lobby />}
     />

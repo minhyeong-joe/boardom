@@ -77,6 +77,9 @@ function HistoryAction({ entry, playerName, language }: {
     case 'pass':
       action = labels.passed
       break
+    case 'timeout':
+      action = labels.timedOut
+      break
     case 'choose-noble':
       break
   }

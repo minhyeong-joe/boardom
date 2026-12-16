@@ -3,7 +3,7 @@ import type { LucideIcon } from "lucide-react";
 import { useState } from "react";
 import { DEFAULT_ROOM_SEAT_ORDER } from "../../../../../shared/room-seats.mjs";
 import { IdleIndicator } from "../../../components/IdleIndicator";
-import type { Phase, Player, GameStatus } from "../types/game";
+import type { Phase, Player, GameStatus, ValeTimer } from "../types/game";
 import { RoomSettingsModal } from "./RoomSettingsModal";
 import type { RoomSettingsFormData } from "./RoomSettingsModal";
 import { useI18n } from "../i18n";
@@ -11,6 +11,7 @@ import { GameReference } from "./GameReference";
 import { StandardRoomHeader } from "../../../components/StandardRoomHeader";
 import type { RoomInfoProps } from "../../../components/RoomInfo";
 import type { RoomSeatShuffle } from "../../../components/GameRoomHeader";
+import type { GameTimerSound } from "../../../components/GameTimer";
 import { translateRoom } from "../../../i18n/roomText";
 import type { RoomDetail } from "../sockets/contract";
 
@@ -37,6 +38,7 @@ const PHASE_CFG: Partial<
 
 interface GameHeaderProps {
 	status: GameStatus;
+	timer?: ValeTimer & { sound?: GameTimerSound };
 	round: number | null;
 	phase: Phase | "";
 	players: Player[];
@@ -74,6 +76,7 @@ interface GameHeaderProps {
 
 export function GameHeader({
 	status,
+	timer,
 	round,
 	phase,
 	players,
@@ -105,6 +108,7 @@ export function GameHeader({
 		? PHASE_CFG[phase as import("../types/game").Phase]
 		: null;
 	const activePlayer = players.find((p) => p.id === activePlayerId);
+	const respondingPlayer = timer?.opponent ? players.find((p) => p.id === timer.userId) : undefined;
 	const isMyTurn = activePlayerId === myPlayerId;
 	const isAllReady = roomPlayers
 		? roomPlayers.every((p) => p.isConnected && (p.isReady || (isHost && p.userId === myPlayerId)))
@@ -119,6 +123,7 @@ export function GameHeader({
     <>
       <StandardRoomHeader
         status={status}
+        timer={timer}
         roomName={roomName}
         roomHost={roomHost}
         language={lang}
@@ -134,6 +139,7 @@ export function GameHeader({
           allowSpectators: roomSettings.allowSpectators,
           firstPlayerLabel: t(roomSettings.firstPlayerMode),
           seatOrder: roomSettings.seatOrder ?? DEFAULT_ROOM_SEAT_ORDER,
+          pace: roomSettings.pace,
         }}
         canPlay={canPlay}
         canStartGame={canStartGame}
@@ -149,6 +155,7 @@ export function GameHeader({
         onSettings={roomSettings && onSaveSettings ? () => setShowSettings(true) : undefined}
         seatShuffle={seatShuffle}
         t={(key) => translateRoom(lang, key)}
+        additionalProgress={respondingPlayer && <span className="text-sm text-muted">{t("waitingForPlayerChoice", { name: respondingPlayer.username })}</span>}
         gameProgress={
 							/* ── In-progress: round / phase / turn / dots ── */
 							<>
@@ -220,6 +227,7 @@ export function GameHeader({
 			{/* Room settings modal */}
 			{showSettings && roomSettings && onSaveSettings && (
 				<RoomSettingsModal
+					paceOptions={["chill", "slow", "fast"]}
 					currentSettings={roomSettings}
 					isPrivate={isPrivate}
 					minPlayers={currentPlayerCount}

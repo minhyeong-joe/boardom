@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { GAME_TIMER_EXPIRY_DELAY_MS } from '../../../shared/game-timer.mjs'
 import { getBoard, roomBoard, startBoard } from './board.js'
 import { developmentCards, nobles } from './catalog.js'
 import { getPrestige } from './results.js'
-import { applyTurnAction, getActivePlayer, getBonuses, getEligibleNobles } from './turns.js'
+import { applyTurnAction, applyTurnTimeout, getActivePlayer, getBonuses, getEligibleNobles } from './turns.js'
+import { expireSplendorClock, splendorClockView, stopSplendorClock, syncSplendorClock } from './timing.js'
 
 function setup(lastStartingSeat, maxScore) {
   const room = {
@@ -204,6 +206,75 @@ test('Splendor can undo the entire overflowing token pickup without spending the
   apply(game, { type: 'return-tokens', tokens: { ruby: 1 } })
   assert.equal(game.turnNumber, 2)
   assert.deepEqual(game.history.map(({ revision }) => revision), [3, 4])
+})
+
+test('Splendor timeout rolls back an uncommitted blind reservation and consumes the turn', () => {
+  const { game, player } = setup()
+  Object.assign(player.tokens, { sapphire: 4, diamond: 4, gold: 2 })
+  const before = structuredClone(game)
+  apply(game, { type: 'reserve-card', source: 'deck', tier: 1 })
+  applyTurnTimeout(game)
+  assert.deepEqual(game.players, before.players)
+  assert.deepEqual(game.decks, before.decks)
+  assert.deepEqual(game.supply, before.supply)
+  assert.equal(game.turnNumber, 2)
+  assert.deepEqual(game.history.map(({ type }) => type), ['timeout'])
+})
+
+test('Splendor keeps the turn clock through overflow and replaces it with a full noble clock', (t) => {
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 100_000 })
+  const { game, player } = setup()
+  const isabella = noble('isabella')
+  game.nobles = [isabella, noble('machiavelli')]
+  player.purchasedCards = ['diamond', 'sapphire', 'onyx'].flatMap((bonus) => zeroPointCards(bonus, 4))
+  Object.assign(player.tokens, { ruby: 5, sapphire: 5 })
+  const events = []
+  function sync(pace) {
+    syncSplendorClock(game, pace, {
+      onTimeout: () => events.push('cue'),
+      onExpire: () => { applyTurnTimeout(game); sync(pace) },
+    })
+  }
+  t.after(() => stopSplendorClock(game))
+  sync('chill')
+  assert.equal(splendorClockView(game), undefined)
+  sync('fast')
+  assert.equal(splendorClockView(game).durationMs, 45_000)
+  stopSplendorClock(game)
+  sync('slow')
+  assert.equal(splendorClockView(game).durationMs, 90_000)
+
+  t.mock.timers.tick(89_999)
+  apply(game, { type: 'take-tokens', tokens: { emerald: 2 } })
+  sync('slow')
+  assert.equal(splendorClockView(game).remainingMs, 1)
+  apply(game, { type: 'return-tokens', tokens: { ruby: 2 } })
+  sync('slow')
+  assert.equal(splendorClockView(game).kind, 'noble')
+  assert.equal(splendorClockView(game).remainingMs, 15_000)
+
+  t.mock.timers.tick(14_999)
+  assert.deepEqual(events, [])
+  t.mock.timers.tick(1)
+  assert.deepEqual(events, ['cue'])
+  assert.equal(expireSplendorClock(game), true)
+  assert.deepEqual(player.claimedNobles, [])
+  t.mock.timers.tick(GAME_TIMER_EXPIRY_DELAY_MS)
+  assert.deepEqual(player.claimedNobles, [isabella])
+  assert.equal(game.history.at(-1).type, 'timeout')
+  assert.equal(game.history.at(-1).claimedNobleId, isabella.id)
+  assert.equal(game.turnNumber, 2)
+  assert.equal(splendorClockView(game).remainingMs, 90_000)
+})
+
+test('Splendor counts a timeout on the last turn of the final round as complete', () => {
+  const { game } = setup()
+  game.turnNumber = game.players.length
+  game.finalRound = 1
+  applyTurnTimeout(game)
+  assert.equal(game.phase, 'finished')
+  assert.ok(game.result)
+  assert.equal(game.history.at(-1).type, 'timeout')
 })
 
 test('Splendor can cancel an overflowing reservation before the deck or market changes', () => {

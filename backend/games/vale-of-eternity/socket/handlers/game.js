@@ -2,10 +2,12 @@ import { broadcastGameState, emitGameAction } from "../broadcast.js";
 import { describeResponse, logStoneCounts } from "../logging.js";
 import { runTransaction } from "./transactions.js";
 import { getTransaction } from "../store/transactions.js";
+import { gameClock, pendingChoice, startGameClock, stopGameClock } from "../store/timing.js";
 import { closeRoomVote } from "../store/votes.js";
 import { completedValeMatch, persistValeMatch } from "../../results.js";
 import { publicStandings } from "../../../../matches/standings.js";
 import { nextStartingSeat } from "../../../../realtime/rooms/seats.js";
+import { GAME_TIMER_EXPIRED } from "../../../../../shared/game-timer.mjs";
 /**
  * Socket event handlers for all in-game actions.
  * Every handler validates state before mutating.
@@ -43,7 +45,9 @@ import {
 	fireOnTameTriggers,
 	checkSummonFeasibility,
 	hasResolvableActiveEffect,
+	getActivatableCards,
 } from "../effects/index.js";
+import { timeoutResponses } from "./timeout-responses.js";
 
 // ─── Broadcast helpers ─────────────────────────────────────────────────────
 
@@ -75,7 +79,7 @@ function emitInteractionIfPending(io, gs) {
 
 // ─── game:start ────────────────────────────────────────────────────────────
 
-export function handleGameStart(io, socket) {
+export function handleGameStart(io, socket, saveMatch) {
 	const { userId } = socket.data;
 	const room = getRoomBySocketId(socket.id);
 	if (!room) return gameError(socket, "Room not found");
@@ -100,6 +104,13 @@ export function handleGameStart(io, socket) {
 	const randomized = room.firstPlayerMode === "randomized";
 	const startIndex = nextStartingSeat(room.lastRotatingStartIndex, room.players.length);
 	const gs = createGame(room.id, room.players, { startIndex, randomized, seatOrder: room.seatOrder });
+	startGameClock(gs, room.pace, {
+		onTimeout({ userId }) {
+			const player = getPlayer(gs, userId);
+			io.to(player.socketId).emit(GAME_TIMER_EXPIRED, { roomId: gs.roomId });
+		},
+		onExpire: (clock) => finishTimedTurn(io, gs, clock, saveMatch),
+	});
 	if (!randomized) room.lastRotatingStartIndex = startIndex;
 	for (const spectator of room.spectators) spectator.viewedPlayerId = gs.players[gs.firstPlayerIndex]?.userId;
 
@@ -115,9 +126,8 @@ export function handleGameStart(io, socket) {
 
 // ─── game:hunt-pick ────────────────────────────────────────────────────────
 
-export function handleHuntPick(io, socket, payload) {
+export function handleHuntPick(io, socket, payload, gs = getGameForSocket(socket)) {
 	const { userId } = socket.data;
-	const gs = getGameForSocket(socket);
 	if (!gs) return gameError(socket, "No active game");
 
 	if (gs.phase !== "hunting") return gameError(socket, "Not in hunting phase");
@@ -126,8 +136,12 @@ export function handleHuntPick(io, socket, payload) {
 	if (activeUserId !== userId)
 		return gameError(socket, "Not your turn to hunt");
 
-	const { cardId } = payload ?? {};
+	const { cardId, round, huntPicksDone } = payload ?? {};
 	if (!cardId) return gameError(socket, "cardId required");
+	if ((round !== undefined && round !== gs.round) ||
+		(huntPicksDone !== undefined && huntPicksDone !== gs.huntPicksDone)) {
+		return gameError(socket, "This hunting pick is no longer current");
+	}
 
 	// Validate: card is on board and unclaimed
 	const allBoardCards = Object.values(gs.boardZones).flat();
@@ -212,9 +226,8 @@ function executeSell(io, socket, payload, draft) {
 
 // ─── game:tame ─────────────────────────────────────────────────────────────
 
-export function handleTame(io, socket, payload) {
+export function handleTame(io, socket, payload, gs = getGameForSocket(socket)) {
 	const { userId } = socket.data;
-	const gs = getGameForSocket(socket);
 	if (!gs) return gameError(socket, "No active game");
 	if (gs.phase !== "action") return gameError(socket, "Not in action phase");
 	if (gs.players[gs.activePlayerIndex]?.userId !== userId)
@@ -601,10 +614,10 @@ function buildResponseContext(type, value, pCtx) {
 
 // ─── game:end-turn ─────────────────────────────────────────────────────────
 
-export function handleEndTurn(io, socket, saveMatch) {
+export function handleEndTurn(io, socket, saveMatch, gs = getGameForSocket(socket)) {
 	const { userId } = socket.data;
-	const gs = getGameForSocket(socket);
 	if (!gs) return gameError(socket, "No active game");
+	if (pendingChoice(gs)) return gameError(socket, "Finish the pending action first");
 	if (gs.players[gs.activePlayerIndex]?.userId !== userId)
 		return gameError(socket, "Not your turn");
 
@@ -680,6 +693,7 @@ export function handleEndTurn(io, socket, saveMatch) {
 function endRound(io, gs, saveMatch) {
 	if (checkEndGame(gs)) {
 		gs.phase = "finished";
+		stopGameClock(gs);
 		const room = getRoom(gs.roomId);
 		if (room) closeRoomVote(io, room);
 		const match = completedValeMatch(gs);
@@ -731,4 +745,58 @@ export function handleActivate(io, socket, payload) {
 
 export function handleRespond(io, socket, payload) {
 	return runTransaction(io, socket, payload, executeRespond, true);
+}
+
+function finishTimedTurn(io, game, expired, saveMatch) {
+	if (getGame(game.roomId) !== game || getRoom(game.roomId)?.status !== "in-progress") {
+		stopGameClock(game);
+		return;
+	}
+	const { userId } = expired;
+	const player = getPlayer(game, userId);
+	const socket = { id: player.socketId, data: { userId }, emit() {} };
+	if (game.phase === "hunting") {
+		const cardId = Object.values(game.boardZones).flat().find((id) => !game.boardMarkers[id]);
+		handleHuntPick(io, socket, { cardId }, game);
+		return;
+	}
+
+	// Finish the expired turn's own choices and actions in display order. A new
+	// opponent prompt takes over the clock until that player responds or expires.
+	while (gameClock(game) === expired) {
+		const pending = pendingChoice(game);
+		if (pending) {
+			const draft = getTransaction(game.roomId)?.draft ?? game;
+			const values = timeoutResponses(pending, getPlayer(draft, pending.forUserId));
+			let resolved = false;
+			for (const value of values) {
+				let rejected = false;
+				const chooser = { data: { userId: pending.forUserId }, emit: () => { rejected = true; } };
+				runTransaction(io, chooser, { interactionId: pending.interactionId, value }, executeRespond, true, game);
+				if (!rejected) {
+					resolved = true;
+					break;
+				}
+			}
+			if (!resolved) {
+				console.error("Vale timer could not resolve a card prompt", { cardId: pending.cardId, type: pending.type });
+				return;
+			}
+			if (expired.interactionId) return;
+		} else if (game.phase === "action") {
+			for (const cardId of Object.values(game.boardZones).flat()) {
+				if (game.boardMarkers[cardId] === userId) handleTame(io, socket, { cardId }, game);
+			}
+			return handleEndTurn(io, socket, saveMatch, game);
+		} else {
+			const cardId = getActivatableCards(player)[0];
+			if (cardId === undefined) return handleEndTurn(io, socket, saveMatch, game);
+			let rejected = false;
+			runTransaction(io, { ...socket, emit: () => { rejected = true; } }, { cardId }, executeActivate, false, game);
+			if (rejected) {
+				console.error("Vale timer could not activate a card", { cardId });
+				return;
+			}
+		}
+	}
 }

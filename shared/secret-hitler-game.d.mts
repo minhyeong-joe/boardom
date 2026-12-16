@@ -81,6 +81,7 @@ export type SecretHitlerGameView = {
   revision: number
   decisionId: number
   phase: SecretHitlerPhase
+  timer?: { endsAt: number; durationMs: number; remainingMs: number }
   round: number
   board: SecretHitlerBoard
   seats: { userId: string; displayName: string; avatarId?: string; alive: boolean; isBot?: true }[]
@@ -122,7 +123,7 @@ export type SecretHitlerStateResult = ({ ok: true } & SecretHitlerStatePayload) 
 export type SecretHitlerActionResult = { ok: true; revision?: number } | RequestError | {
   ok: false
   code: 'STALE_MATCH' | 'STALE_DECISION' | 'NOT_A_PLAYER' | 'NOT_A_LIVING_PLAYER'
-    | 'ACTION_UNAVAILABLE' | 'INVALID_TARGET' | 'INVALID_POLICY'
+    | 'ACTION_UNAVAILABLE' | 'INVALID_TARGET' | 'INVALID_POLICY' | 'TIME_EXPIRED'
 }
 
 export interface SecretHitlerClientEvents {

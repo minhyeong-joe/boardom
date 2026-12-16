@@ -1,4 +1,4 @@
-import { Bot, Eye, EyeOff, Volume2, VolumeX } from 'lucide-react'
+import { Bot, Eye, EyeOff } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { SecretHitlerAction, SecretHitlerDecision, SecretHitlerGameView, SecretHitlerParty } from '../../../../shared/secret-hitler-game.mjs'
 import bulletHole from '../../assets/secret-hitler/bullet-hole.png'
@@ -34,9 +34,9 @@ function PolicyCards({ policies, selected, disabled, onChoose, language }: {
   )
 }
 
-function DecisionPanel({ decision, language, selected, chosenName, disabled, onChoose, onAction }: {
+function DecisionPanel({ decision, language, selected, chosenName, disabled, timed, onChoose, onAction }: {
   decision: SecretHitlerDecision; language: Language; selected?: string; chosenName: string
-  disabled: boolean; onChoose: (id: string) => void; onAction: (action: SecretHitlerAction) => void
+  disabled: boolean; timed: boolean; onChoose: (id: string) => void; onAction: (action: SecretHitlerAction) => void
 }) {
   const text = secretHitlerPlayText[language]
   switch (decision.type) {
@@ -46,6 +46,7 @@ function DecisionPanel({ decision, language, selected, chosenName, disabled, onC
           onClick={() => selected && onAction({ type: 'nominate', targetUserId: selected })}>{text.nominate}</button></>
     case 'vote':
       return <><h2>{text.vote}</h2><p>{text.voteHint}</p>
+        {timed && <p>{text.voteTimeoutHint}</p>}
         <div className="sh-vote-choices">
           <Ballot vote="yes" language={language} wrapperClassName="sh-policy-choice" action={{ disabled, onActivate: () => onAction({ type: 'vote', vote: 'ja' }) }} />
           <Ballot vote="no" language={language} wrapperClassName="sh-policy-choice" action={{ disabled, onActivate: () => onAction({ type: 'vote', vote: 'nein' }) }} />
@@ -224,9 +225,6 @@ export function SecretHitlerMatch({ game, language, userId, isSpectator, disable
   const toolbar = (
     <div className="sh-table-tools">
       <p className="sh-table-narration" role="status">{narration}</p>
-      <button type="button" className="sh-table-tool" title={text.sound} aria-label={text.sound} aria-pressed={feedback.soundEnabled} onClick={feedback.toggleSound}>
-        {feedback.soundEnabled ? <Volume2 size={18} /> : <VolumeX size={18} />}
-      </button>
       {(game.private || game.revealedRoles || isSpectator) && <button type="button" className="sh-table-tool"
         title={roleToggleDisabled ? text.spectatorRolesDisabled : roleToggleLabel} aria-label={roleToggleLabel}
         aria-pressed={showRoles} aria-disabled={roleToggleDisabled || undefined} onClick={roleToggleDisabled ? undefined : () => {
@@ -249,7 +247,7 @@ export function SecretHitlerMatch({ game, language, userId, isSpectator, disable
             {game.result.winner ? <VictoryBanner party={game.result.winner} language={language} /> : <h2>{text.closedMatch}</h2>}
             <p>{resultText(game.result, language, name)}</p>
             <button type="button" className="primary-button" onClick={onReturn} disabled={disabled}>{text.returnToRoom}</button>
-          </div> : decision ? <DecisionPanel key={game.decisionId} decision={decision} language={language} disabled={disabled}
+          </div> : decision ? <DecisionPanel key={game.decisionId} decision={decision} language={language} disabled={disabled} timed={!!game.timer}
             selected={selected} chosenName={selected ? name(selected) : ''} onChoose={choose} onAction={act} />
             : <><h2>{waitingText}</h2>
               {game.private?.vote && <p>{pieces.vote[game.private.vote === 'ja' ? 'yes' : 'no']}</p>}

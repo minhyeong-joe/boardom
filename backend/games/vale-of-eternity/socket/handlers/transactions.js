@@ -3,10 +3,12 @@ import { GameEvents } from "../contracts.js";
 import { getRoomBySocketId } from "../store/rooms.js";
 import { getGame, toClientState } from "../store/game.js";
 import { beginTransaction, getTransaction, clearTransaction, prepareInteraction } from "../store/transactions.js";
+import { gameClock } from "../store/timing.js";
 
 const error = (socket, message) => socket.emit(GameEvents.ERROR, { message });
 
 function publishPreview(io, game, transaction) {
+	if (gameClock(game)) return broadcastGameState(io, game);
 	const recipients = new Set([transaction.userId, transaction.draft.pendingInteraction?.forUserId]);
 	for (const player of game.players) {
 		if (recipients.has(player.userId)) {
@@ -17,11 +19,14 @@ function publishPreview(io, game, transaction) {
 
 // Effects execute on a detached draft. Their broadcasts are held until the
 // entire action resolves; only the chooser receives provisional state.
-export function runTransaction(io, socket, payload, action, responding = false) {
-	const room = getRoomBySocketId(socket.id);
-	const game = room?.status === "in-progress" ? getGame(room.id) : null;
+export function runTransaction(io, socket, payload, action, responding = false, game = null) {
+	if (!game) {
+		const room = getRoomBySocketId(socket.id);
+		game = room?.status === "in-progress" ? getGame(room.id) : null;
+	}
 	if (!game || game.phase === "finished") return error(socket, "No active game");
-	let transaction = getTransaction(room.id);
+	const roomId = game.roomId;
+	let transaction = getTransaction(roomId);
 	if (responding && !transaction) return action(io, socket, payload, game);
 	if (!responding && (transaction || game.pendingInteraction)) {
 		return error(socket, "Finish or cancel the pending action first");
@@ -50,14 +55,14 @@ export function runTransaction(io, socket, payload, action, responding = false) 
 	} catch {
 		transaction.draft = before;
 		transaction.cancellable = wasCancellable;
-		if (!responding) clearTransaction(room.id);
+		if (!responding) clearTransaction(roomId);
 		else publishPreview(io, game, transaction);
 		return error(socket, "Action failed; please try again");
 	}
 	if (failure) {
 		transaction.draft = before;
 		transaction.cancellable = wasCancellable;
-		if (!responding) clearTransaction(room.id);
+		if (!responding) clearTransaction(roomId);
 		else publishPreview(io, game, transaction);
 		return error(socket, failure);
 	}
@@ -74,7 +79,7 @@ export function runTransaction(io, socket, payload, action, responding = false) 
 	});
 	for (const key of Object.keys(game)) delete game[key];
 	Object.assign(game, transaction.draft);
-	clearTransaction(room.id);
+	clearTransaction(roomId);
 	broadcastGameState(io, game);
 	for (const { target, data, details } of transaction.actions) emitGameAction(io, target, data, details);
 }
@@ -89,5 +94,6 @@ export function handleCancelAction(io, socket, payload) {
 	if (payload?.interactionId !== pending.interactionId) return error(socket, "This choice is no longer current");
 	clearTransaction(room.id);
 	const game = getGame(room.id);
-	if (game) socket.emit(GameEvents.STATE, toClientState(game, socket.data.userId));
+	if (gameClock(game)) broadcastGameState(io, game);
+	else if (game) socket.emit(GameEvents.STATE, toClientState(game, socket.data.userId));
 }
