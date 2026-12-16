@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { CodenamesGameEvents } from '../../../shared/codenames-game.mjs'
-import { CODENAMES_WAITING_EVENT } from '../../../shared/codenames-room.mjs'
+import { CODENAMES_TIME_SECONDS, CODENAMES_WAITING_EVENT } from '../../../shared/codenames-room.mjs'
 import { GAME_TIMER_EXPIRED, GAME_TIMER_EXPIRY_DELAY_MS } from '../../../shared/game-timer.mjs'
 import { RoomEvents } from '../../realtime/rooms/events.js'
 import { registerCodenamesRooms } from './rooms.js'
@@ -67,34 +67,37 @@ test('timed Codenames locks expired inputs, gives the cue first and advances eac
   const initial = read(host)
   const act = (socket, action) => socket.request(CodenamesGameEvents.ACTION, { roomId, matchId: initial.matchId, action })
   assert.equal(initial.phase, 'preparation')
-  assert.equal(initial.timer.durationMs, 60_000)
+  const preparationMs = CODENAMES_TIME_SECONDS.preparation * 1000
+  const clueMs = CODENAMES_TIME_SECONDS['clue-giving'] * 1000
+  const votingMs = CODENAMES_TIME_SECONDS.voting * 1000
+  assert.equal(initial.timer.durationMs, preparationMs)
   assert.ok(read(blueMaster).tiles.every(({ identity }) => identity))
   assert.ok(read(red).tiles.every(({ identity }) => !identity))
 
   const draft = { type: 'clue-draft', turnNumber: 1, word: 'Forest', number: 2 }
-  t.mock.timers.tick(60_000)
+  t.mock.timers.tick(preparationMs)
   assert.equal(act(host, draft).code, 'TIME_EXPIRED')
   assert.deepEqual(host.last(GAME_TIMER_EXPIRED), { roomId })
   assert.deepEqual(blueMaster.last(GAME_TIMER_EXPIRED), { roomId })
   assert.equal(red.last(GAME_TIMER_EXPIRED), undefined)
   assert.equal(read(host).phase, 'preparation')
   t.mock.timers.tick(GAME_TIMER_EXPIRY_DELAY_MS)
-  assert.equal(read(host).timer.remainingMs, 120_000)
+  assert.equal(read(host).timer.remainingMs, clueMs)
   assert.equal(act(host, draft).ok, true)
   assert.equal(read(host).clueDraft.word, 'Forest')
   assert.equal(read(red).clueDraft, undefined)
   assert.equal(act(host, { ...draft, word: 'invalid word' }).ok, true)
 
-  t.mock.timers.tick(120_000)
+  t.mock.timers.tick(clueMs)
   assert.equal(act(host, draft).code, 'TIME_EXPIRED')
   t.mock.timers.tick(GAME_TIMER_EXPIRY_DELAY_MS)
   const vote = read(red)
   assert.equal(vote.clue.word, '')
   assert.equal(vote.clue.number, 2)
   assert.equal(vote.guessesRemaining, 3)
-  assert.equal(vote.timer.remainingMs, 60_000)
+  assert.equal(vote.timer.remainingMs, votingMs)
 
-  t.mock.timers.tick(60_000)
+  t.mock.timers.tick(votingMs)
   assert.equal(act(red, { type: 'confirm', roundId: vote.roundId }).code, 'TIME_EXPIRED')
   assert.deepEqual(red.last(GAME_TIMER_EXPIRED), { roomId })
   assert.equal(blue.last(GAME_TIMER_EXPIRED), undefined)

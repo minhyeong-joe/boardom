@@ -2,8 +2,10 @@ import { randomInt, randomUUID } from 'node:crypto'
 import {
   SECRET_HITLER_DEFAULT_FIRST_PRESIDENT, SECRET_HITLER_FIRST_PRESIDENT_MODES,
   SECRET_HITLER_GAME_ID, SECRET_HITLER_PLAYER_COUNTS,
+  SECRET_HITLER_PACES, SECRET_HITLER_TIME_SECONDS,
 } from '../../../shared/secret-hitler-room.mjs'
 import { SECRET_HITLER_EXECUTIVE_FEEDBACK_MS, SECRET_HITLER_ROUND_FEEDBACK_MS, SecretHitlerGameEvents } from '../../../shared/secret-hitler-game.mjs'
+import { GAME_TIMER_EXPIRED, GAME_TIMER_EXPIRY_DELAY_MS } from '../../../shared/game-timer.mjs'
 import { LobbyEvents, RoomEvents } from '../../realtime/rooms/events.js'
 import { createRoomHandlers } from '../../realtime/rooms/handlers.js'
 import { matchSeats, nextStartingSeat } from '../../realtime/rooms/seats.js'
@@ -12,8 +14,8 @@ import { createRoomStore, roomMembers } from '../../realtime/rooms/store.js'
 import { closeRoomVote } from '../../realtime/rooms/votes.js'
 import { nextSecretHitlerBotAction } from './bots.js'
 import {
-  advanceSecretHitlerExecutiveFeedback, advanceSecretHitlerRoundFeedback, applySecretHitlerAction, createSecretHitlerGame,
-  secretHitlerGameView, stopSecretHitlerGame,
+  advanceSecretHitlerExecutiveFeedback, advanceSecretHitlerRoundFeedback, applySecretHitlerAction, applySecretHitlerTimeout,
+  createSecretHitlerGame, secretHitlerClockOwners, secretHitlerGameView, stopSecretHitlerGame,
 } from './game.js'
 
 const limits = { minPlayers: SECRET_HITLER_PLAYER_COUNTS[0], maxPlayers: SECRET_HITLER_PLAYER_COUNTS.at(-1) }
@@ -21,6 +23,7 @@ const games = new WeakMap()
 const reviews = new WeakMap()
 const botTimers = new WeakMap()
 const feedbackTimers = new WeakMap()
+const decisionTimers = new WeakMap()
 const botDelayMs = 750
 const testBotsEnabled = () => process.env.NODE_ENV !== 'production' && process.env.SECRET_HITLER_TEST_BOTS === '1'
 
@@ -40,9 +43,11 @@ export const secretHitlerRooms = createRoomStore({
   firstPlayerModes: SECRET_HITLER_FIRST_PRESIDENT_MODES,
   defaultFirstPlayerMode: SECRET_HITLER_DEFAULT_FIRST_PRESIDENT,
   supportsSeatOrder: true,
-  gameSettings: ({ spectatorCanSeeRoles }, room) => ({
+  gameSettings: ({ spectatorCanSeeRoles, pace }, room) => ({
     spectatorCanSeeRoles: spectatorCanSeeRoles ?? room?.spectatorCanSeeRoles ?? true,
+    pace: pace ?? room?.pace ?? SECRET_HITLER_PACES[0],
   }),
+  describeSettings: (room) => ({ pace: room.pace ?? SECRET_HITLER_PACES[0] }),
   detailSettings: (room) => ({
     spectatorCanSeeRoles: room.spectatorCanSeeRoles ?? true,
     startIssue: startIssue(room),
@@ -63,6 +68,7 @@ const handlers = createRoomHandlers(secretHitlerRooms, {
   handleGameDeparture(room, { deleted, wasPlayer, userId }) {
     reviews.get(room)?.delete(userId)
     if (room.status === 'finished') reopenRoom(room)
+    if (deleted) cancelDecisionClock(room)
     if (deleted || !wasPlayer || room.status !== 'in-progress' || !isLivingPlayer(room, userId)) return
     const game = games.get(room)
     if (game.executiveFeedback?.result || game.roundFeedback?.result) return
@@ -73,10 +79,11 @@ const handlers = createRoomHandlers(secretHitlerRooms, {
   },
   parseSettings(payload, room) {
     if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return null
-    const { name, maxPlayers, firstPlayerMode, allowSpectators, spectatorCanSeeRoles, isPublic, isPrivate, password, confirmRemoveSpectators } = payload
+    const { name, maxPlayers, firstPlayerMode, allowSpectators, spectatorCanSeeRoles, isPublic, isPrivate, password, confirmRemoveSpectators, pace } = payload
     if (name !== undefined && (typeof name !== 'string' || !name.trim())) return null
     if (maxPlayers !== undefined && !SECRET_HITLER_PLAYER_COUNTS.includes(maxPlayers)) return null
     if (firstPlayerMode !== undefined && !SECRET_HITLER_FIRST_PRESIDENT_MODES.includes(firstPlayerMode)) return null
+    if (pace !== undefined && !SECRET_HITLER_PACES.includes(pace)) return null
     if ([allowSpectators, spectatorCanSeeRoles, isPublic, isPrivate].some((value) => value !== undefined && typeof value !== 'boolean')) return null
     if (isPublic !== undefined && isPublic === isPrivate) return null
     if (password !== undefined && typeof password !== 'string') return null
@@ -84,7 +91,7 @@ const handlers = createRoomHandlers(secretHitlerRooms, {
     const privacy = isPublic === undefined ? isPrivate : !isPublic
     const privateRoom = privacy ?? room?.isPrivate ?? false
     if (privateRoom && !(password ?? room?.password)?.trim()) return null
-    return { name, maxPlayers, firstPlayerMode, allowSpectators, spectatorCanSeeRoles, isPrivate: privacy, password: privateRoom ? password : null, confirmRemoveSpectators }
+    return { name, maxPlayers, firstPlayerMode, allowSpectators, spectatorCanSeeRoles, isPrivate: privacy, password: privateRoom ? password : null, confirmRemoveSpectators, pace }
   },
 })
 
@@ -167,6 +174,7 @@ function isLivingPlayer(room, userId) {
 }
 
 function finishRoom(room) {
+  cancelDecisionClock(room)
   clearTimeout(botTimers.get(room))
   botTimers.delete(room)
   clearTimeout(feedbackTimers.get(room))
@@ -231,6 +239,7 @@ function publishRoom(io, room) {
 }
 
 function publishTransition(io, room, game) {
+  syncDecisionClock(io, room, game)
   if (game.result) {
     closeRoomVote(io, room)
     finishRoom(room)
@@ -242,12 +251,68 @@ function publishTransition(io, room, game) {
 }
 
 function applyMatchAction(io, room, game, userId, decisionId, action) {
+  if (expireDecision(io, room, game)) return 'TIME_EXPIRED'
   const executing = game.power === 'execution'
   const code = applySecretHitlerAction(game, userId, decisionId, action)
   if (code) return code
   // Refresh the end-early electorate when an execution changes who can vote.
   if (executing) closeRoomVote(io, room)
   publishTransition(io, room, game)
+}
+
+function cancelDecisionClock(room) {
+  clearTimeout(decisionTimers.get(room))
+  decisionTimers.delete(room)
+  const game = games.get(room)
+  if (game) delete game.timer
+}
+
+function scheduleDecisionClock(room, game, clock, delay, callback) {
+  const timer = setTimeout(() => {
+    if (decisionTimers.get(room) !== timer || secretHitlerRooms.getRoom(room.id) !== room ||
+        games.get(room) !== game || game.timer !== clock || room.status !== 'in-progress') return
+    callback()
+  }, delay)
+  decisionTimers.set(room, timer)
+  timer.unref()
+}
+
+function syncDecisionClock(io, room, game) {
+  const seconds = room.pace === 'timed' ? SECRET_HITLER_TIME_SECONDS[game.phase] : undefined
+  if (!seconds) return cancelDecisionClock(room)
+  if (game.timer?.decisionId === game.decisionId) return
+  cancelDecisionClock(room)
+  const durationMs = seconds * 1000
+  const clock = { decisionId: game.decisionId, durationMs, endsAt: Date.now() + durationMs }
+  game.timer = clock
+  const arm = () => scheduleDecisionClock(room, game, clock, Math.max(0, clock.endsAt - Date.now()), () => {
+    if (!expireDecision(io, room, game)) arm()
+  })
+  arm()
+}
+
+function expireDecision(io, room, game) {
+  const clock = game.timer
+  if (!clock) return false
+  if (clock.expired) return true
+  if (Date.now() < clock.endsAt) return false
+
+  clock.expired = true
+  clearTimeout(decisionTimers.get(room))
+  scheduleDecisionClock(room, game, clock, GAME_TIMER_EXPIRY_DELAY_MS, () => {
+    const executing = game.power === 'execution'
+    const code = applySecretHitlerTimeout(game)
+    if (!code && executing) closeRoomVote(io, room)
+    logGameEvent('secret-hitler:timeout', room, undefined, { game, code })
+    publishTransition(io, room, game)
+  })
+  const owners = new Set(secretHitlerClockOwners(game))
+  for (const member of room.players) {
+    if (member.isConnected && owners.has(member.userId)) {
+      io.sockets.get(member.socketId)?.emit(GAME_TIMER_EXPIRED, { roomId: room.id })
+    }
+  }
+  return true
 }
 
 function scheduleFeedback(io, room, game) {

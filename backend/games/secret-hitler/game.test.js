@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
   advanceSecretHitlerExecutiveFeedback, advanceSecretHitlerRoundFeedback, applySecretHitlerAction,
-  createSecretHitlerGame, secretHitlerGameView,
+  applySecretHitlerTimeout, createSecretHitlerGame, secretHitlerClockOwners, secretHitlerGameView,
 } from './game.js'
 
 function setup(count = 5) {
@@ -30,6 +30,61 @@ function discard(game, userId, index = 0) {
 }
 
 const policies = (...parties) => parties.map((party) => ({ party }))
+
+test('timeout nominates clockwise and casts Ja only for living players who have not voted', () => {
+  const game = setup(7)
+  game.presidentId = 'p5'
+  game.lastGovernment = { presidentId: 'p0', chancellorId: 'p6' }
+  game.seats[1].alive = false
+  assert.equal(applySecretHitlerTimeout(game), undefined)
+  assert.equal(game.chancellorId, 'p2')
+  act(game, 'p5', 'vote', { vote: 'nein' })
+  assert.ok(!secretHitlerClockOwners(game).includes('p5'))
+  assert.ok(!secretHitlerClockOwners(game).includes('p1'))
+  assert.equal(applySecretHitlerTimeout(game), undefined)
+  const { ballots, elected } = game.history.at(-1)
+  assert.equal(elected, true)
+  assert.deepEqual(ballots.map(({ userId, vote }) => [userId, vote]), [
+    ['p0', 'ja'], ['p2', 'ja'], ['p3', 'ja'], ['p4', 'ja'], ['p5', 'nein'], ['p6', 'ja'],
+  ])
+})
+
+test('timeout uses the leftmost policy for each legislative decision and refuses a veto', () => {
+  const game = setup()
+  game.policies.fascist = 5
+  game.deck = policies('fascist', 'liberal', 'fascist', 'liberal', 'liberal', 'liberal')
+  elect(game, 'p3')
+  applySecretHitlerTimeout(game)
+  assert.equal(view(game, 'p2').private.history.at(-1).party, 'fascist')
+  advanceSecretHitlerRoundFeedback(game)
+  assert.deepEqual(view(game, 'p3').private.decision.policies.map(({ party }) => party), ['liberal', 'fascist'])
+  act(game, 'p3', 'request-veto')
+  applySecretHitlerTimeout(game)
+  assert.equal(game.history.at(-1).accepted, false)
+  advanceSecretHitlerRoundFeedback(game)
+  applySecretHitlerTimeout(game)
+  const policy = game.history.findLast(({ type }) => type === 'policy')
+  assert.equal(policy.party, 'liberal')
+})
+
+test('power timeouts preserve the peeked deck and pick the next eligible clockwise seat', () => {
+  for (const power of ['policy-peek', 'investigate-loyalty', 'special-election', 'execution']) {
+    const game = setup()
+    game.phase = 'executive-action'
+    game.power = power
+    game.seats[3].alive = false
+    game.investigated.add('p4')
+    const deck = structuredClone(game.deck)
+    const target = power === 'investigate-loyalty' ? 'p0' : 'p4'
+    if (power === 'policy-peek') game.privateHistory.get('p2').push({ policies: game.deck.slice(0, 3).map(({ party }) => party) })
+    assert.equal(applySecretHitlerTimeout(game), undefined)
+    assert.equal(game.phase, 'executive-feedback')
+    assert.equal(game.history.at(-1).targetUserId, power === 'policy-peek' ? undefined : target)
+    assert.deepEqual(game.deck, deck)
+    if (power === 'execution') assert.equal(game.seats[4].alive, false)
+    if (power === 'special-election') assert.equal(game.executiveFeedback.specialPresidentId, target)
+  }
+})
 
 test('deals the right roles and briefing for all six rosters, with a fixed board and a 17-policy deck', () => {
   for (const [index, fascists] of [1, 1, 2, 2, 3, 3].entries()) {

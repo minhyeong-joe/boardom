@@ -4,9 +4,26 @@ import type {
 	SecretHitlerGameView,
 	SecretHitlerHistoryEntry,
 } from "../../../../shared/secret-hitler-game.mjs";
-import { SECRET_HITLER_FIRST_PRESIDENT_MODES } from "../../../../shared/secret-hitler-room.mjs";
+import { SECRET_HITLER_FIRST_PRESIDENT_MODES, SECRET_HITLER_TIME_SECONDS } from "../../../../shared/secret-hitler-room.mjs";
 
 export const secretHitlerTitle = { en: "Secret Hitler", ko: "시크릿 히틀러" };
+
+export const secretHitlerPaceHelp = {
+	en: {
+		label: "Time limits by pace",
+		descriptions: {
+			chill: "No time limit",
+			timed: `${SECRET_HITLER_TIME_SECONDS.nomination}s to discuss and nominate, ${SECRET_HITLER_TIME_SECONDS.election}s to vote, ${SECRET_HITLER_TIME_SECONDS['president-discard']}s per policy choice or veto response, and ${SECRET_HITLER_TIME_SECONDS['executive-action']}s for a presidential power.`,
+		},
+	},
+	ko: {
+		label: "진행 속도별 시간 제한",
+		descriptions: {
+			chill: "시간 제한 없음",
+			timed: `토론 및 총리 지명 ${SECRET_HITLER_TIME_SECONDS.nomination}초, 투표 ${SECRET_HITLER_TIME_SECONDS.election}초, 정책 선택 또는 거부권 응답마다 ${SECRET_HITLER_TIME_SECONDS['president-discard']}초, 대통령 권한 행사 ${SECRET_HITLER_TIME_SECONDS['executive-action']}초입니다.`,
+		},
+	},
+};
 
 export const secretHitlerHistoryText = {
 	en: {
@@ -384,6 +401,8 @@ export const secretHitlerPlayText = {
 		leaveLosesMatch:
 			"Leave the room? The match will end because your seat is still in play.",
 		sound: "Game sounds",
+		timeExpired: "Time is up.",
+		voteTimeoutHint: "Uncast ballots count as Yes when time runs out.",
 		history: "Game History",
 		returnToRoom: "Back to waiting",
 		closedMatch: "Match ended",
@@ -491,6 +510,8 @@ export const secretHitlerPlayText = {
 		leaveLosesMatch:
 			"방을 나갈까요? 아직 생존 중이므로 방을 나가면 게임이 종료됩니다.",
 		sound: "게임 효과음",
+		timeExpired: "시간이 초과되었습니다.",
+		voteTimeoutHint: "시간이 지나면 미투표는 찬성으로 처리됩니다.",
 		history: "게임 기록",
 		returnToRoom: "대기실로 돌아가기",
 		closedMatch: "게임 종료",
