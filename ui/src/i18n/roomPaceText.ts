@@ -17,7 +17,7 @@ export const roomPaceText = {
     chill: '느긋',
     slow: '천천히',
     fast: '스겜',
-    timed: '시간제한',
+    timed: '스겜',
     remaining: '남은 시간',
   },
 } as const
