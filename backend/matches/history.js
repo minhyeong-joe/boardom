@@ -124,10 +124,11 @@ export async function getMatchHistoryDetail(req, res) {
   const { player } = req.query
   const peer = player === undefined ? null : await findHistoryPlayer(session.userId, player)
   if (player !== undefined && !peer) return sendAuthError(res, 404, 'matchNotFound')
-  const match = await CompletedMatch.findOne({ _id: matchId, 'players.userId': peer?.userId ?? session.userId }).lean()
+  const historyUserId = peer?.userId ?? session.userId
+  const match = await CompletedMatch.findOne({ _id: matchId, 'players.userId': historyUserId }).lean()
   if (!match || (peer && !await findHistoryPlayer(session.userId, player))) return sendAuthError(res, 404, 'matchNotFound')
   const players = match.gameId === SPLENDOR_GAME_ID && match.resultVersion === 1
     ? restoreLegacySplendorArtwork(match.players)
     : match.players
-  res.json({ gameId: match.gameId, resultVersion: match.resultVersion, players: publicStandings(players) })
+  res.json({ gameId: match.gameId, resultVersion: match.resultVersion, players: publicStandings(players, historyUserId) })
 }

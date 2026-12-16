@@ -1,5 +1,6 @@
 import { Trophy } from 'lucide-react'
 import type { SplendorStanding } from '../../../../shared/splendor-match'
+import { MatchPlayerName } from '../../components/MatchPlayerName'
 import { MatchStandingsList } from '../../components/MatchStandingsList'
 import { MemberAvatar } from '../../components/MemberAvatar'
 import type { Language } from '../../i18n/translations'
@@ -13,12 +14,12 @@ export default function SplendorStandings({ players, language }: { players: Sple
   const text = splendorText[language]
   return (
     <MatchStandingsList players={players} language={language} itemClassName="border-line bg-paper"
-      renderPlayer={({ avatarId, details }, { outcome, displayName }) => (
+      renderPlayer={({ avatarId, details, displayName, isHistoryPlayer }, outcome) => (
         <>
           <div className="flex flex-wrap items-center gap-2 text-sm">
             <span className="font-bold text-muted">{outcome}</span>
             {avatarId && <MemberAvatar avatarId={avatarId} size={28} />}
-            <strong className="min-w-0 flex-1 wrap-anywhere">{displayName}</strong>
+            <MatchPlayerName player={{ displayName, isHistoryPlayer }} language={language} className="min-w-0 flex-1 font-bold" />
             <span className="inline-flex shrink-0 items-center gap-1.5 font-semibold text-warning">
               <Trophy size={16} aria-hidden="true" />{labels.prestige} {details.prestigePoints}
             </span>

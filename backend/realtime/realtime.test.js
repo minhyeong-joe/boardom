@@ -2334,6 +2334,7 @@ test('room peers and accepted friends can view match history while pending frien
   const gameId = VALE_GAME_ID
   const completedAt = new Date('2026-01-01T00:00:00Z')
   const standing = { userId: target.id, displayName: target.displayName, rank: 1, details: { score: 65 } }
+  const viewerStanding = { userId: viewer.id, displayName: target.displayName, rank: 2, details: { score: 30 } }
   t.mock.method(CompletedMatch, 'find', (filter, projection) => {
     assert.equal(filter['players.userId'].toHexString(), target.id)
     assert.equal(projection.players.$elemMatch.userId.toHexString(), target.id)
@@ -2347,7 +2348,7 @@ test('room peers and accepted friends can view match history while pending frien
   })
   t.mock.method(CompletedMatch, 'findOne', ({ _id, 'players.userId': userId }) => ({
     lean: async () => _id === matchId && userId.toString() === target.id
-      ? { gameId, resultVersion: 1, players: [standing] } : null,
+      ? { gameId, resultVersion: 1, players: [standing, viewerStanding] } : null,
   }))
 
   const updates = []
@@ -2386,7 +2387,10 @@ test('room peers and accepted friends can view match history while pending frien
     matches: [{ id: matchId, gameId, completedAt: completedAt.toISOString(), rank: 1 }],
   })
   assert.deepEqual(await (await get(detailPath, viewerAccount)).json(), {
-    gameId, resultVersion: 1, players: [{ displayName: target.displayName, rank: 1, details: { score: 65 } }],
+    gameId, resultVersion: 1, players: [
+      { displayName: target.displayName, rank: 1, details: { score: 65 }, isHistoryPlayer: true },
+      { displayName: target.displayName, rank: 2, details: { score: 30 } },
+    ],
   })
   assert.equal((await get(`match-history/${matchId}`, viewerAccount)).status, 404)
 
@@ -2882,28 +2886,33 @@ test('match history limits the latest results by game and applies the signed-in 
   assert.equal(codenames.matches[0].endReason, 'aborted')
   assert.equal(codenames.matches[0].status, 'abandoned')
   const codenamesDetails = await (await get(`/${codenames.matches[0].id}`, player)).json()
-  assert.deepEqual(codenamesDetails.players, earlyPlayers.map(({ userId: _userId, ...standing }) => standing))
+  const expectedStandings = (roster) => roster.map(({ userId, ...standing }) => ({
+    ...standing, ...(userId === 'player' && { isHistoryPlayer: true }),
+  }))
+  assert.deepEqual(codenamesDetails.players, expectedStandings(earlyPlayers))
   const secretHitler = await (await get(`?game=${SECRET_HITLER_GAME_ID}`, player)).json()
   assert.deepEqual(secretHitler.stats, { gamesPlayed: 4, winsAsLiberal: 1, winsAsFascist: 2 })
   assert.deepEqual(secretHitler.matches.map(({ rank }) => rank), [2, 1, 1, 1])
   const secretHitlerPath = `/${secretHitler.matches[1].id}`
   assert.equal((await get(secretHitlerPath, spectator)).status, 404)
   const secretHitlerDetails = await (await get(secretHitlerPath, player)).json()
-  assert.deepEqual(secretHitlerDetails.players, [{ displayName: 'Player', rank: 1, details: { role: 'hitler' } }])
+  assert.deepEqual(secretHitlerDetails.players, [{ displayName: 'Player', rank: 1, details: { role: 'hitler' }, isHistoryPlayer: true }])
   const fullResult = await (await get(`/${splendor.matches[0].id}`, player)).json()
   assert.equal(fullResult.resultVersion, 2)
+  assert.equal(fullResult.players[0].isHistoryPlayer, true)
   assert.deepEqual(fullResult.players[0].details, fullDetails)
   const legacyResult = await (await get(`/${splendor.matches[1].id}`, player)).json()
   assert.equal(legacyResult.resultVersion, 1)
+  assert.equal(legacyResult.players[0].isHistoryPlayer, true)
   assert.deepEqual(legacyResult.players[0].details, {
     prestigePoints: 4, purchasedCards: [exactCard, ambiguousCard], claimedNobles: [isabella],
   })
   const matchPath = `/${vale.matches[0].id}`
   assert.equal((await get(matchPath, spectator)).status, 404)
   const details = await (await get(matchPath, player)).json()
-  assert.deepEqual(details.players, players.map(({ userId: _userId, ...standing }) => standing))
+  assert.deepEqual(details.players, expectedStandings(players))
   const interruptedDetails = await (await get(`/${vale.matches[2].id}`, player)).json()
-  assert.deepEqual(interruptedDetails.players, abandoned.map(({ userId: _userId, ...standing }) => standing))
+  assert.deepEqual(interruptedDetails.players, expectedStandings(abandoned))
 })
 
 test('account deletion clears Vale connections, room membership and chat while other accounts retain access', { timeout: 8_000 }, async (t) => {

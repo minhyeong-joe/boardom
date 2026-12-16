@@ -1,6 +1,7 @@
 import type { SecretHitlerStanding } from '../../../../shared/match-history'
+import { MatchPlayerName } from '../../components/MatchPlayerName'
 import { MemberAvatar } from '../../components/MemberAvatar'
-import { translations, type Language } from '../../i18n/translations'
+import type { Language } from '../../i18n/translations'
 import { IdentityCard } from './GamePieces'
 import { secretHitlerMatchText } from './i18n'
 import { identityFor } from './pieces'
@@ -44,7 +45,7 @@ export default function SecretHitlerStandings({ players, language }: {
                 </div>
                 <div className="flex min-w-0 items-center gap-2">
                   <MemberAvatar avatarId={player.avatarId} size={24} />
-                  <strong className="wrap-anywhere text-sm">{player.displayName ?? translations[language].deletedPlayer}</strong>
+                  <MatchPlayerName player={player} language={language} className="text-sm font-bold" />
                 </div>
               </li>
             ))}

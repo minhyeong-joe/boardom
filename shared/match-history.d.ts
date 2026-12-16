@@ -40,6 +40,7 @@ export interface MatchHistoryResult {
 export type MatchStanding<Details = unknown> = MatchOutcome & {
   displayName?: string
   avatarId?: string
+  isHistoryPlayer?: true
   details: Details
 }
 
