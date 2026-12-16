@@ -3,12 +3,10 @@ import { GameAssetDetails } from '../../components/GameAssetDetails'
 import type { Language } from '../../i18n/translations'
 import { pieceImage } from './assets'
 import { secretHitlerText } from './i18n'
+import type { Identity } from './pieces'
 import './pieces.css'
 
 export type Party = 'liberal' | 'fascist'
-export type Identity = { role: 'liberal'; portrait: 1 | 2 | 3 | 4 | 5 | 6 }
-  | { role: 'fascist'; portrait: 1 | 2 | 3 }
-  | { role: 'hitler' }
 export type Office = 'president' | 'chancellor'
 export type VoteChoice = 'yes' | 'no'
 

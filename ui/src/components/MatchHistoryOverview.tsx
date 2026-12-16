@@ -1,8 +1,10 @@
 import { useId } from 'react'
 import type { MatchHistoryStats } from '../../../shared/match-history'
 import { CODENAMES_GAME_ID } from '../../../shared/codenames-room.mjs'
+import { SECRET_HITLER_GAME_ID } from '../../../shared/secret-hitler-room.mjs'
 import { games } from '../data/games'
 import { codenamesMatchText } from '../games/codenames/i18n'
+import { secretHitlerMatchText } from '../games/secret-hitler/i18n'
 import { splendorText } from '../games/splendor/i18n'
 import { SPLENDOR_GAME_ID } from '../games/splendor/playContext'
 import { VALE_GAME_ID } from '../games/vale-of-eternity/playContext'
@@ -53,6 +55,10 @@ export function MatchHistoryOverview({ stats, game, language }: { stats: MatchHi
   if (game === CODENAMES_GAME_ID) metrics.push(
     { label: codenamesMatchText[language].winsAsSpymaster, value: stats.winsAsSpymaster ?? 0 },
     { label: codenamesMatchText[language].winsAsOperative, value: stats.winsAsOperative ?? 0 },
+  )
+  if (game === SECRET_HITLER_GAME_ID) metrics.push(
+    { label: secretHitlerMatchText[language].winsAsLiberal, value: stats.winsAsLiberal ?? 0 },
+    { label: secretHitlerMatchText[language].winsAsFascist, value: stats.winsAsFascist ?? 0 },
   )
   const topGames = stats.topGames ?? []
   const ranks = stats.ranks ?? []

@@ -2713,6 +2713,10 @@ test('match history limits the latest results by game and applies the signed-in 
     { userId: 'other', displayName: 'Other', status: 'abandoned', details: { team: 'blue', role: 'operative', endReason: 'aborted', remainingAgents: { red: 6, blue: 7 } } },
   ]
   codenamesMatches[0].players = earlyPlayers
+  const secretHitlerMatches = makeMatches(SECRET_HITLER_GAME_ID, 4, 42)
+  for (const [index, role] of ['liberal', 'fascist', 'hitler', 'liberal'].entries()) {
+    secretHitlerMatches[index].players = [{ ...players[1], rank: index === 3 ? 2 : 1, details: { role } }]
+  }
   const exactCard = developmentCards(1).find(({ bonus, prestigePoints }) => bonus === 'diamond' && prestigePoints === 1)
   const isabella = nobles.find(({ id }) => id === 'isabella')
   const ambiguousCard = { tier: 1, bonus: 'diamond', prestigePoints: 0 }
@@ -2725,7 +2729,7 @@ test('match history limits the latest results by game and applies the signed-in 
   splendorMatches.at(-1).resultVersion = 2
   splendorMatches.at(-1).players = [{ ...players[1], details: fullDetails }]
   splendorMatches.at(-2).players = [{ ...players[1], details: legacyDetails }]
-  const matches = [...valeMatches, ...splendorMatches, ...codenamesMatches]
+  const matches = [...valeMatches, ...splendorMatches, ...codenamesMatches, ...secretHitlerMatches]
   valeMatches.at(-2).players = forfeited
   valeMatches.at(-3).players = abandoned
 
@@ -2758,7 +2762,10 @@ test('match history limits the latest results by game and applies the signed-in 
       assert.deepEqual(pipeline[4].$sort, { gamesPlayed: -1, _id: 1 })
       assert.deepEqual(pipeline[5].$group.gamesPlayed, { $sum: '$gamesPlayed' })
       assert.deepEqual(pipeline[6].$project.topGames, { $slice: ['$topGames', 10] })
-      return [{ gamesPlayed: 34, topGames: [{ gameId: VALE_GAME_ID, gamesPlayed: 19 }, { gameId: 'splendor', gamesPlayed: 15 }] }]
+      return [{ gamesPlayed: 38, topGames: [
+        { gameId: VALE_GAME_ID, gamesPlayed: 19 }, { gameId: 'splendor', gamesPlayed: 15 },
+        { gameId: SECRET_HITLER_GAME_ID, gamesPlayed: 4 },
+      ] }]
     }
     if (filter.gameId === CODENAMES_GAME_ID) {
       assert.deepEqual(pipeline[1], { $unwind: '$players' })
@@ -2772,6 +2779,18 @@ test('match history limits the latest results by game and applies the signed-in 
         }, 1, 0] } })
       }
       return [{ gamesPlayed: 5, winsAsSpymaster: 2, winsAsOperative: 1 }]
+    }
+    if (filter.gameId === SECRET_HITLER_GAME_ID) {
+      assert.deepEqual(pipeline[1], { $unwind: '$players' })
+      assert.deepEqual(pipeline[2], { $match: { 'players.userId': 'player', 'players.status': { $ne: 'abandoned' } } })
+      const stats = pipeline[3].$group
+      assert.equal(stats.averageRank, undefined)
+      for (const [metric, roles] of [['winsAsLiberal', ['liberal']], ['winsAsFascist', ['fascist', 'hitler']]]) {
+        assert.deepEqual(stats[metric], { $sum: { $cond: [{
+          $and: [{ $eq: ['$players.rank', 1] }, { $in: ['$players.details.role', roles] }],
+        }, 1, 0] } })
+      }
+      return [{ gamesPlayed: 4, winsAsLiberal: 1, winsAsFascist: 2 }]
     }
     assert.deepEqual(pipeline[1], { $set: { playerCount: { $size: '$players' } } })
     assert.deepEqual(pipeline[2], { $unwind: '$players' })
@@ -2827,7 +2846,10 @@ test('match history limits the latest results by game and applies the signed-in 
     matches.toSorted((a, b) => b.completedAt - a.completedAt).slice(0, 20).map(({ _id }) => _id))
   assert.equal(all.nextCursor, undefined)
   assert.deepEqual(all.stats, {
-    gamesPlayed: 34, topGames: [{ gameId: VALE_GAME_ID, gamesPlayed: 19 }, { gameId: 'splendor', gamesPlayed: 15 }],
+    gamesPlayed: 38, topGames: [
+      { gameId: VALE_GAME_ID, gamesPlayed: 19 }, { gameId: 'splendor', gamesPlayed: 15 },
+      { gameId: SECRET_HITLER_GAME_ID, gamesPlayed: 4 },
+    ],
   })
 
   const vale = await (await get(`?game=${VALE_GAME_ID}`, player)).json()
@@ -2861,6 +2883,13 @@ test('match history limits the latest results by game and applies the signed-in 
   assert.equal(codenames.matches[0].status, 'abandoned')
   const codenamesDetails = await (await get(`/${codenames.matches[0].id}`, player)).json()
   assert.deepEqual(codenamesDetails.players, earlyPlayers.map(({ userId: _userId, ...standing }) => standing))
+  const secretHitler = await (await get(`?game=${SECRET_HITLER_GAME_ID}`, player)).json()
+  assert.deepEqual(secretHitler.stats, { gamesPlayed: 4, winsAsLiberal: 1, winsAsFascist: 2 })
+  assert.deepEqual(secretHitler.matches.map(({ rank }) => rank), [2, 1, 1, 1])
+  const secretHitlerPath = `/${secretHitler.matches[1].id}`
+  assert.equal((await get(secretHitlerPath, spectator)).status, 404)
+  const secretHitlerDetails = await (await get(secretHitlerPath, player)).json()
+  assert.deepEqual(secretHitlerDetails.players, [{ displayName: 'Player', rank: 1, details: { role: 'hitler' } }])
   const fullResult = await (await get(`/${splendor.matches[0].id}`, player)).json()
   assert.equal(fullResult.resultVersion, 2)
   assert.deepEqual(fullResult.players[0].details, fullDetails)

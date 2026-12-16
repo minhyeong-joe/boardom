@@ -6,18 +6,13 @@ import magnifyingGlass from '../../assets/secret-hitler/investigate-magnifying-g
 import { MemberAvatar } from '../../components/MemberAvatar'
 import { roomLobbyText } from '../../i18n/roomLobbyText'
 import type { Language } from '../../i18n/translations'
-import { Ballot, IdentityCard, PartyMembershipCard, PolicyTile, VictoryBanner, type Identity } from './GamePieces'
+import { Ballot, IdentityCard, PartyMembershipCard, PolicyTile, VictoryBanner } from './GamePieces'
 import { GameTable, PolicyTable, RoleSetupSummary, type TableSeat } from './GameTable'
 import { pieceImage } from './assets'
 import { resultText, secretHitlerPlayText, secretHitlerText, tableFeedbackText } from './i18n'
+import { identityFor } from './pieces'
 import type { useTablePresentation } from './useTablePresentation'
 import './match.css'
-
-function identityFor(role: Identity['role'], index: number): Identity {
-  if (role === 'hitler') return { role }
-  if (role === 'fascist') return { role, portrait: ([1, 2, 3] as const)[index % 3] }
-  return { role, portrait: ([1, 2, 3, 4, 5, 6] as const)[index % 6] }
-}
 
 function PolicyCards({ policies, selected, disabled, onChoose, language }: {
   policies: readonly { id: string; party: SecretHitlerParty }[]

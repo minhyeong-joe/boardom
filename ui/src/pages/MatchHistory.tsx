@@ -1,8 +1,9 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { ArrowLeft, ChevronDown, Dices } from 'lucide-react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
-import type { CodenamesStanding, MatchDetail, MatchHistoryResult, MatchRow, ValeStanding } from '../../../shared/match-history'
+import type { CodenamesStanding, MatchDetail, MatchHistoryResult, MatchRow, SecretHitlerStanding, ValeStanding } from '../../../shared/match-history'
 import { CODENAMES_GAME_ID } from '../../../shared/codenames-room.mjs'
+import { SECRET_HITLER_GAME_ID } from '../../../shared/secret-hitler-room.mjs'
 import type { SplendorStanding } from '../../../shared/splendor-match'
 import { SPLENDOR_MAX_SCORES, type SplendorMaxScore } from '../../../shared/splendor-room.mjs'
 import { getMatchDetail, listMatchHistory } from '../api/matchHistoryApi'
@@ -10,6 +11,7 @@ import { MatchHistoryOverview } from '../components/MatchHistoryOverview'
 import { MemberAvatar } from '../components/MemberAvatar'
 import { games } from '../data/games'
 import { codenamesMatchOutcome } from '../games/codenames/i18n'
+import { secretHitlerMatchText } from '../games/secret-hitler/i18n'
 import { splendorRoomText } from '../games/splendor/i18n'
 import { SPLENDOR_GAME_ID } from '../games/splendor/playContext'
 import { ValeLanguageContext } from '../games/vale-of-eternity/i18n'
@@ -21,6 +23,7 @@ const ValeStandings = lazy(() => import('../games/vale-of-eternity/components/Va
   .then(({ ValeStandings }) => ({ default: ValeStandings })))
 const SplendorStandings = lazy(() => import('../games/splendor/SplendorStandings'))
 const CodenamesStandings = lazy(() => import('../games/codenames/CodenamesStandings'))
+const SecretHitlerStandings = lazy(() => import('../games/secret-hitler/SecretHitlerStandings'))
 
 function HistoryError({ message, retryLabel, onRetry }: { message: string; retryLabel: string; onRetry: () => void }) {
   return (
@@ -76,6 +79,11 @@ function MatchDetails({ matchId, playerId, language }: { matchId: string; player
       <CodenamesStandings players={match.players as CodenamesStanding[]} language={language} />
     </Suspense>
   }
+  if (match.gameId === SECRET_HITLER_GAME_ID && match.resultVersion === 1) {
+    return <Suspense fallback={loading}>
+      <SecretHitlerStandings players={match.players as SecretHitlerStanding[]} language={language} />
+    </Suspense>
+  }
   return <p className="m-0 text-sm text-muted">{messages.historyDetailsUnavailable}</p>
 }
 
@@ -88,6 +96,10 @@ function HistoryRow({ match, playerId, language }: { match: MatchRow; playerId?:
   const forfeited = match.status === 'forfeited'
   const abandoned = match.status === 'abandoned'
   const isCodenames = match.gameId === CODENAMES_GAME_ID
+  const isSecretHitler = match.gameId === SECRET_HITLER_GAME_ID
+  const outcome = isCodenames ? codenamesMatchOutcome(match, language, match.endReason)
+    : isSecretHitler && !match.status ? secretHitlerMatchText[language][match.rank === 1 ? 'win' : 'loss']
+    : formatMatchOutcome(match, language)
   const outcomeTone = forfeited ? 'border-danger-red/50 bg-danger-fill text-white'
     : abandoned ? 'border-line bg-surface text-muted'
     : match.rank === 1 ? 'border-warning-line bg-warning-surface text-warning'
@@ -118,8 +130,8 @@ function HistoryRow({ match, playerId, language }: { match: MatchRow; playerId?:
           <time className="text-xs leading-tight text-muted sm:text-sm" dateTime={match.completedAt}>{date}</time>
         </span>
         <span className={`flex min-h-11 min-w-12 items-center justify-center rounded-lg border px-2 font-extrabold tabular-nums sm:min-h-13 sm:min-w-16 sm:px-3 ${outcomeTone} ${
-          match.status || isCodenames ? 'text-xs sm:text-sm' : 'text-xl sm:text-2xl'
-        }`}>{isCodenames ? codenamesMatchOutcome(match, language, match.endReason) : formatMatchOutcome(match, language)}</span>
+          match.status || isCodenames || isSecretHitler ? 'text-xs sm:text-sm' : 'text-xl sm:text-2xl'
+        }`}>{outcome}</span>
         <ChevronDown size={16} aria-hidden="true" className="text-muted motion-safe:transition-transform group-open:rotate-180" />
       </summary>
       {open && (

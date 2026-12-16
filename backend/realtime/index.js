@@ -38,7 +38,7 @@ export function attachGameSockets(httpServer, { uiOrigin, resolveIdentity, acqui
   registerSocketHandlers(io.of(`/${VALE_GAME_ID}`), resolveIdentity, acquireMembership, saveMatch, roomNamespaces)
   registerSplendorRoomSockets(io.of(`/${SPLENDOR_GAME_ID}`), resolveIdentity, acquireMembership, saveMatch, roomNamespaces)
   registerCodenamesRooms(io.of(`/${CODENAMES_GAME_ID}`), resolveIdentity, acquireMembership, saveMatch, roomNamespaces)
-  registerSecretHitlerRooms(io.of(`/${SECRET_HITLER_GAME_ID}`), resolveIdentity, acquireMembership, roomNamespaces)
+  registerSecretHitlerRooms(io.of(`/${SECRET_HITLER_GAME_ID}`), resolveIdentity, acquireMembership, roomNamespaces, saveMatch)
   return io
 }
 
