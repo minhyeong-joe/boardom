@@ -20,6 +20,7 @@ import {
 	exchangeAllStonesToPurple,
 	drawCards,
 	recoverCard,
+	summonCard,
 	discardFromHand,
 	discardFromArea,
 	fromDiscardToHand,
@@ -472,9 +473,7 @@ function executeStep(gs, player, sourceCardId, step, context, effectType) {
 						// Discard Dragon Egg from area
 						discardFromArea(gs, player, sourceCardId);
 						// Summon the chosen dragon for free (zero payment)
-						const idx = player.hand.indexOf(chosen);
-						player.hand.splice(idx, 1);
-						player.area.push(chosen);
+						summonCard(gs, player, chosen, {});
 						recomputePermanents(player);
 						// Fire the summoned card's instant effect
 						const def = CardEffectRepo[chosen];
@@ -507,9 +506,7 @@ function executeStep(gs, player, sourceCardId, step, context, effectType) {
 					!summonInstantFeasible(gs, player, summonCardId)) {
 					return { ok: false, error: "Invalid summon card" };
 				}
-				const idx = player.hand.indexOf(summonCardId);
-				player.hand.splice(idx, 1);
-				player.area.push(summonCardId);
+				summonCard(gs, player, summonCardId, {});
 				recomputePermanents(player);
 				const def = CardEffectRepo[summonCardId];
 				if (def) {

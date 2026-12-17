@@ -1,12 +1,12 @@
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { BrowserRouter, matchPath, Navigate, Outlet, Route, Routes, useLocation } from 'react-router'
 import { CODENAMES_GAME_ID } from '../../shared/codenames-room.mjs'
 import { SECRET_HITLER_GAME_ID } from '../../shared/secret-hitler-room.mjs'
 import { CODENAMES_LOBBY_PATH, CODENAMES_ROOM_PATH } from './games/codenames/playContext'
 import { SECRET_HITLER_LOBBY_PATH, SECRET_HITLER_ROOM_PATH } from './games/secret-hitler/paths'
 import { GameConnectionStatus } from './components/GameConnectionStatus'
-import { Toaster } from 'sonner'
-import { AuthError, authErrorMessage, getSession, logout } from './api/authApi'
+import { Toaster, toast } from 'sonner'
+import { AuthError, authErrorMessage, getSession, logout, markAvatarSeen } from './api/authApi'
 import type { SessionUser } from './api/authApi'
 import { AuthScreen } from './pages/AuthScreen'
 import { GameCatalog } from './pages/GameCatalog'
@@ -15,6 +15,7 @@ import { FriendsProvider } from './components/friends/FriendsProvider'
 import { DisplayNameSetup } from './pages/DisplayNameSetup'
 import { ProfileScreen } from './pages/ProfileScreen'
 import { translations } from './i18n/translations'
+import { LanguageContext } from './i18n/languageContext'
 import type { Language } from './i18n/translations'
 import { VALE_GAME_ID, VALE_LOBBY_PATH, VALE_ROOM_PATH } from './games/vale-of-eternity/playContext'
 import { SPLENDOR_GAME_ID, SPLENDOR_LOBBY_PATH, SPLENDOR_ROOM_PATH } from './games/splendor/playContext'
@@ -39,6 +40,13 @@ function App() {
   return <BrowserRouter><AppShell /></BrowserRouter>
 }
 
+function mergeAvatarProgress(current: SessionUser, updated: SessionUser) {
+  return {
+    avatarUnlocks: [...new Set([...(current.avatarUnlocks ?? []), ...(updated.avatarUnlocks ?? [])])],
+    seenAvatars: [...new Set([...(current.seenAvatars ?? []), ...(updated.seenAvatars ?? [])])],
+  }
+}
+
 function AppShell() {
   const location = useLocation()
   const [darkMode, setDarkMode] = useState(() => document.documentElement.dataset.theme === 'dark')
@@ -46,11 +54,40 @@ function AppShell() {
     localStorage.getItem('boardom_language') === 'ko' ? 'ko' : 'en'
   ))
   const [user, setUser] = useState<SessionUser | null>()
+  const markingSeen = useRef(new Set<string>())
+  const [pendingSeen, setPendingSeen] = useState<ReadonlySet<string>>(() => new Set())
+  const onAvatarUnlocks = useCallback((accountId: string, ids: string[]) => {
+    setUser((current) => current?.id === accountId ? {
+      ...current, avatarUnlocks: [...new Set([...(current.avatarUnlocks ?? []), ...ids])],
+    } : current)
+  }, [])
+  const onAvatarSeen = useCallback((accountId: string, id: string) => {
+    setUser((current) => current?.id === accountId ? {
+      ...current, seenAvatars: [...new Set([...(current.seenAvatars ?? []), id])],
+    } : current)
+  }, [])
   const [loadFailed, setLoadFailed] = useState(false)
   const [sessionAttempt, setSessionAttempt] = useState(0)
   const [loggingOut, setLoggingOut] = useState(false)
   const [logoutError, setLogoutError] = useState<ReturnType<typeof authErrorMessage> | null>(null)
   const messages = translations[language]
+  const newAvatars = user?.avatarUnlocks?.filter((id) => !user.seenAvatars?.includes(id) && !pendingSeen.has(`${user.id}:${id}`)) ?? []
+
+  function viewAvatar(id: string) {
+    if (!user || !newAvatars.includes(id)) return
+    const account = user.id
+    const key = `${account}:${id}`
+    const pending = markingSeen.current
+    if (pending.has(key)) return
+    pending.add(key)
+    setPendingSeen(new Set(pending))
+    void markAvatarSeen(id).then(() => onAvatarSeen(account, id)).catch((error: unknown) => {
+      toast.error(messages[authErrorMessage(error)])
+    }).finally(() => {
+      pending.delete(key)
+      setPendingSeen(new Set(pending))
+    })
+  }
   const displayName = user?.displayName
   const accountId = displayName ? user?.id : undefined
   const roomChatSound = useRoomChatSound()
@@ -93,7 +130,12 @@ function AppShell() {
       home={home}
       roomPath={roomPath}
       loggingOut={loggingOut}
-      onUpdate={(updated) => setUser((current) => current?.id === updated.id ? updated : current)}
+      newAvatars={newAvatars}
+      onAvatarSeen={viewAvatar}
+      onAvatarRefresh={(updated) => setUser((current) => current?.id === updated.id
+        ? { ...current, ...mergeAvatarProgress(current, updated) } : current)}
+      onUpdate={(updated) => setUser((current) => current?.id === updated.id
+        ? { ...updated, ...mergeAvatarProgress(current, updated) } : current)}
       onSessionEnd={() => setUser((current) => current?.id === user.id ? null : current)}
     />
   ) : <Navigate to="/" replace />
@@ -153,7 +195,8 @@ function AppShell() {
   const signInScreen = <AuthScreen language={language} darkMode={darkMode} onSignedIn={onSignedIn} />
   const displayNameScreen = user && !displayName ? (
     <DisplayNameSetup
-      language={language} initialAvatarId={user.avatarId} onComplete={setUser} onLogout={onLogout}
+      language={language} initialAvatarId={user.avatarId} avatarUnlocks={user.avatarUnlocks}
+      newAvatars={newAvatars} onAvatarSeen={viewAvatar} onComplete={setUser} onLogout={onLogout}
       loggingOut={loggingOut} logoutError={logoutError}
     />
   ) : catalogRedirect
@@ -165,7 +208,8 @@ function AppShell() {
   const inviteLobby = lobbyPaths.find((path) => path === `/${inviteParams?.gameId}/lobby`)
 
   return (
-    <FriendsProvider key={user?.id} accountId={accountId} displayName={displayName}>
+    <LanguageContext value={language}>
+    <FriendsProvider key={user?.id} accountId={accountId} displayName={displayName} onAvatarUnlocks={onAvatarUnlocks} onAvatarSeen={onAvatarSeen}>
       <div className="app-shell">
         <SiteHeader
           home={home}
@@ -175,6 +219,7 @@ function AppShell() {
           activeRoomPath={roomLocation?.pathname}
           displayName={displayName ?? user?.username}
           avatarId={user?.avatarId}
+          newAvatarCount={newAvatars.length}
           language={language}
           onLogout={onLogout}
           loggingOut={loggingOut}
@@ -266,6 +311,7 @@ function AppShell() {
       </div>
       <Toaster position="top-left" richColors duration={1500} theme={darkMode ? 'dark' : 'light'} />
     </FriendsProvider>
+    </LanguageContext>
   )
 }
 

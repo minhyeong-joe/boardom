@@ -83,6 +83,7 @@ export function createGame(roomId, players, { startIndex = 0, randomized = false
 		color: PLAYER_COLORS[i] ?? "gray",
 		hand: [],
 		area: [],
+		summonedFamilies: [],
 		discard: [],
 		// Players start with 1 to 4 points in first-round turn order.
 		score: ((i - firstPlayerIndex + players.length) % players.length) + 1,
@@ -461,6 +462,11 @@ export function summonCard(gs, player, cardId, payment) {
 	player.stones.purple -= payment.purple ?? 0;
 	player.hand.splice(idx, 1);
 	player.area.push(cardId);
+	const family = CardData[cardId]?.family;
+	if (family) {
+		player.summonedFamilies ??= [];
+		if (!player.summonedFamilies.includes(family)) player.summonedFamilies.push(family);
+	}
 	return true;
 }
 
@@ -683,6 +689,7 @@ export function toClientState(gs, forUserId, { spectator = false } = {}) {
 	const { CardData: _cd, ...rest } = gs; // strip any accidental CardData ref
 	return {
 		roomId: gs.roomId,
+		matchId: gs.matchId,
 		...(clock && {
 			timer: {
 				userId: clock.userId,

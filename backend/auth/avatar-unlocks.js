@@ -1,0 +1,59 @@
+import { achievementAvatar as avatar, starterAvatarIds } from '../../shared/avatars.mjs'
+import { valeAllSummonedFamilies } from '../games/vale-of-eternity/results.js'
+import { VALE_GAME_ID } from '../games/vale-of-eternity/socket/game-id.js'
+import CompletedMatch from '../models/CompletedMatch.js'
+import Friendship from '../models/Friendship.js'
+import User from '../models/User.js'
+import { publishAvatarUnlocks } from './avatar-unlock-events.js'
+
+export function canSelectAvatar(avatarId, unlocks) {
+  return starterAvatarIds.includes(avatarId) || (unlocks?.includes(avatarId) ?? false)
+}
+
+async function addUnlocks(userId, ids, options) {
+  if (ids.length === 0) return []
+  const previous = await User.findOneAndUpdate(
+    { _id: userId }, { $addToSet: { avatarUnlocks: { $each: ids } } },
+    { ...options, timestamps: false, projection: { avatarUnlocks: 1 }, returnDocument: 'before' },
+  ).lean()
+  return previous ? ids.filter((id) => !previous.avatarUnlocks?.includes(id)) : []
+}
+
+export async function recordRoomCreation(userId) {
+  const ids = await addUnlocks(userId, [avatar.createRoom], { maxTimeMS: 4_000 })
+  publishAvatarUnlocks(userId, ids)
+}
+
+export async function awardFriendAvatar(userId, { session, count } = {}) {
+  const options = { session, maxTimeMS: 4_000 }
+  const friendCount = count ?? await Friendship.countDocuments({ members: userId, accepted: true, removedAt: null })
+    .limit(10).setOptions(options)
+  return friendCount >= 10 ? addUnlocks(userId, [avatar.have10Friends], options) : []
+}
+
+export async function awardMatchAvatars(userId, { session, includeVale = true, unlocks } = {}) {
+  const options = { session, maxTimeMS: 4_000 }
+  const owned = unlocks ?? (await User.findById(userId, { avatarUnlocks: 1 }).setOptions(options).lean())?.avatarUnlocks ?? []
+  const earned = []
+  const completed = (player = {}) => ({ players: { $elemMatch: { userId, rank: { $gte: 1 }, ...player } } })
+  const vale = (player) => ({ gameId: VALE_GAME_ID, ...completed(player) })
+  const count = (filter, limit) => CompletedMatch.countDocuments(filter).limit(limit).setOptions(options)
+  const exists = (filter) => CompletedMatch.exists(filter).setOptions(options)
+
+  if (!owned.includes(avatar.play100) || !owned.includes(avatar.play10)) {
+    const matches = await count(completed(), owned.includes(avatar.play100) ? 10 : 100)
+    if (matches >= 10 && !owned.includes(avatar.play10)) earned.push(avatar.play10)
+    if (matches >= 100 && !owned.includes(avatar.play100)) earned.push(avatar.play100)
+  }
+  if (includeVale) {
+    if (!owned.includes(avatar.valePlay10) && await count(vale(), 10) >= 10) earned.push(avatar.valePlay10)
+    if (!owned.includes(avatar.valeWin5) && await count(vale({ rank: 1 }), 5) >= 5) earned.push(avatar.valeWin5)
+    if (!owned.includes(avatar.valeScore70) && await exists(vale({ 'details.score': { $gte: 70 } }))) {
+      earned.push(avatar.valeScore70)
+    }
+    if (!owned.includes(avatar.valeSummonAllFamilies) && await exists(vale(valeAllSummonedFamilies))) {
+      earned.push(avatar.valeSummonAllFamilies)
+    }
+  }
+  return addUnlocks(userId, earned, options)
+}

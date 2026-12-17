@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { achievementAvatarIds, DEFAULT_AVATAR_ID, starterAvatarIds } from "../../shared/avatars.mjs";
 import {
 	isValidDisplayName,
 	isValidEmail,
@@ -40,18 +41,12 @@ const userSchema = new mongoose.Schema(
 		},
 		avatarId: {
 			type: String,
-			enum: [
-				"avatar_1",
-				"avatar_2",
-				"avatar_3",
-				"avatar_4",
-				"avatar_5",
-				"avatar_6",
-				"avatar_7",
-			],
-			default: "avatar_1",
+			enum: [...starterAvatarIds, ...achievementAvatarIds],
+			default: DEFAULT_AVATAR_ID,
 			required: true,
 		},
+		avatarUnlocks: { type: [{ type: String, enum: achievementAvatarIds }], default: undefined },
+		seenAvatars: { type: [{ type: String, enum: achievementAvatarIds }], default: undefined },
 		email: {
 			type: String,
 			required: true,

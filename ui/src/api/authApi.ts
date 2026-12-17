@@ -3,6 +3,8 @@ export type SessionUser = {
   username: string
   displayName: string | null
   avatarId?: string
+  avatarUnlocks?: string[]
+  seenAvatars?: string[]
   email: string
   provider: 'Boardom' | 'Google'
 }
@@ -87,10 +89,14 @@ export async function signInWithGoogle(credential: string) {
   await post('google', { credential })
 }
 
-export async function getSession(signal?: AbortSignal): Promise<SessionUser | null> {
-  const response = await request('session', { signal })
+export async function getSession(signal?: AbortSignal, refreshAvatars = false): Promise<SessionUser | null> {
+  const response = await request(refreshAvatars ? 'session?refreshAvatars=1' : 'session', { signal })
   const { user } = await response.json()
   return user
+}
+
+export async function markAvatarSeen(avatarId: string) {
+  await post('avatars/seen', { avatarId })
 }
 
 export async function getSocketTicket(): Promise<string> {

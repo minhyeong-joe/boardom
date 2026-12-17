@@ -42,6 +42,7 @@ import { GameBoard } from "../components/GameBoard";
 import { PlayerArea } from "../components/PlayerArea";
 import { InteractionModal } from "../components/InteractionModal";
 import { GameOverModal } from "../components/GameOverModal";
+import { useAchievementResult } from "../../../realtime/achievementResult";
 import { AnimationLayer, type AnimSpec } from "../components/AnimationLayer";
 import type {
 	GameState,
@@ -398,6 +399,8 @@ function GameRoom({
 	const viewedPlayerRef = useRef<string | undefined>(undefined);
 	const [gameResult, setGameResult] =
 		useState<ServerGameState["finalStandings"]>();
+	const [resultMatchId, setResultMatchId] = useState<string>();
+	useAchievementResult(resultMatchId);
 	const [exitAfterResult, setExitAfterResult] = useState<string | null>(null);
 	const leavePending = useRef(false);
 	const [kicked, setKicked] = useState(false);
@@ -625,6 +628,7 @@ function GameRoom({
 					: { socketId, includesGameState: true },
 			);
 			setSelfReconnectStart(null);
+			setResultMatchId(ss.matchId);
 			if (ss.phase === "finished") {
 				if (gameStatusRef.current === "in-progress")
 					playAudio(valeAudio.gameEnd);
@@ -1545,6 +1549,7 @@ function GameRoom({
 					players={gameResult}
 					onClose={() => {
 						setGameResult(undefined);
+						setResultMatchId(undefined);
 						if (exitAfterResult)
 							navigate(exitAfterResult, {
 								replace: true,

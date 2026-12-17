@@ -9,7 +9,8 @@ import type { Language } from '../i18n/translations'
 import { getAvatar } from '../data/avatars'
 import { games } from '../data/games'
 import type { CurrentRoom } from '../realtime/useRoomSession'
-import { FriendsBadge, FriendsPanel } from './friends/FriendsPanel'
+import { FriendsPanel } from './friends/FriendsPanel'
+import { NotificationBadge } from './NotificationBadge'
 import { useFriends } from './friends/friendsContext'
 import logo from '../assets/logo.png'
 
@@ -18,6 +19,7 @@ type AccountProps = {
   activeRoomPath?: string
   displayName?: string | null
   avatarId?: string
+  newAvatarCount: number
   onLogout: () => void
   loggingOut: boolean
   logoutError: ReturnType<typeof authErrorMessage> | null
@@ -37,7 +39,7 @@ function isSameTabClick(event: MouseEvent<HTMLAnchorElement>) {
 const FRIENDS_PANEL_ID = 'header-friends-panel'
 const FRIENDS_SIDE_PANEL = '(min-width: 40rem)'
 
-function AccountMenu({ language, displayName, avatarId, onLogout, loggingOut, logoutError, activeRoomPath, currentRoom }: AccountProps & {
+function AccountMenu({ language, displayName, avatarId, newAvatarCount, onLogout, loggingOut, logoutError, activeRoomPath, currentRoom }: AccountProps & {
   displayName: string
   currentRoom: CurrentRoom | null
 }) {
@@ -58,6 +60,8 @@ function AccountMenu({ language, displayName, avatarId, onLogout, loggingOut, lo
   const friendLabels = friendsText[language]
   const unreadLabel = friends?.unreadCount ? ` · ${friendLabels.newItems(friends.unreadCount)}` : ''
   const messages = translations[language]
+  const avatarUnreadLabel = newAvatarCount ? ` · ${messages.newAvatars(newAvatarCount)}` : ''
+  const accountUnreadCount = (friends?.unreadCount ?? 0) + newAvatarCount
   const switchingRoomAccountPages = !!activeRoomPath && pathname !== activeRoomPath
   const returnToRoom = activeRoomPath === pathname || state?.roomPath === activeRoomPath
 
@@ -115,7 +119,7 @@ function AccountMenu({ language, displayName, avatarId, onLogout, loggingOut, lo
     }
   }
 
-  function accountLink(to: string, label: string, Icon: LucideIcon) {
+  function accountLink(to: string, label: string, Icon: LucideIcon, count = 0) {
     const isCurrentPage = pathname === to
       && (to !== '/match-history' || !new URLSearchParams(search).has('player'))
     return (
@@ -125,6 +129,7 @@ function AccountMenu({ language, displayName, avatarId, onLogout, loggingOut, lo
           replace={switchingRoomAccountPages}
           state={{ returnToPrevious: true, roomPath: returnToRoom ? activeRoomPath : undefined }}
           aria-current={isCurrentPage ? 'page' : undefined}
+          aria-label={count ? `${label} · ${messages.newAvatars(count)}` : undefined}
           onClick={(event) => {
             closeAccount()
             if (isSameTabClick(event) && isCurrentPage) {
@@ -132,7 +137,11 @@ function AccountMenu({ language, displayName, avatarId, onLogout, loggingOut, lo
               trigger.current?.focus()
             }
           }}
-        ><Icon size={16} aria-hidden="true" />{label}</Link>
+        >
+          <Icon size={16} aria-hidden="true" />
+          <span className="flex-1">{label}</span>
+          <NotificationBadge count={count} />
+        </Link>
       </li>
     )
   }
@@ -189,7 +198,7 @@ function AccountMenu({ language, displayName, avatarId, onLogout, loggingOut, lo
         aria-expanded={open}
         onPointerEnter={hoverOtherOption}
         aria-controls="header-account-options"
-        aria-label={`${displayName} · ${messages.accountMenu}${unreadLabel}`}
+        aria-label={`${displayName} · ${messages.accountMenu}${unreadLabel}${avatarUnreadLabel}`}
         onClick={() => {
           if (open) closeAccount()
           else {
@@ -201,14 +210,14 @@ function AccountMenu({ language, displayName, avatarId, onLogout, loggingOut, lo
         <span className="account-display-name">{displayName}</span>
         <span className="relative shrink-0">
           <img src={getAvatar(avatarId).image} alt="" width="36" height="36" />
-          <FriendsBadge count={friends?.unreadCount ?? 0} className="absolute -top-1 -right-1.5 ring-2 ring-paper" />
+          <NotificationBadge count={accountUnreadCount} className="absolute -top-1 -right-1.5 ring-2 ring-paper" />
         </span>
         <ChevronDown size={16} aria-hidden="true" />
       </button>
       <div className="account-dropdowns" hidden={!open && !showFriends}>
         <div className="account-options" id="header-account-options" hidden={!open}>
           <ul>
-            {accountLink('/profile', messages.profile, UserRound)}
+            {accountLink('/profile', messages.profile, UserRound, newAvatarCount)}
             {friends && (
               <li onPointerEnter={openFriendsOnHover} onPointerLeave={leaveFriends}>
                 <button ref={friendsTrigger} type="button"
@@ -229,7 +238,7 @@ function AccountMenu({ language, displayName, avatarId, onLogout, loggingOut, lo
                   }}>
                   <UsersRound size={16} aria-hidden="true" />
                   <span className="flex-1">{friendLabels.friends}</span>
-                  <FriendsBadge count={friends.unreadCount} />
+                  <NotificationBadge count={friends.unreadCount} />
                 </button>
               </li>
             )}

@@ -1,9 +1,12 @@
 import { randomBytes } from "node:crypto";
 import mongoose from "mongoose";
+import { achievementAvatar, achievementAvatarIds } from "../../shared/avatars.mjs";
 import { outsideRoomFilter } from "../realtime/room-membership.js";
 import AuthSession from "../models/AuthSession.js";
 import { removeMatchAccount } from "../matches/persistence.js";
 import { removeFriendships } from "../auth/friends.js";
+import { awardFriendAvatar, awardMatchAvatars, canSelectAvatar } from "../auth/avatar-unlocks.js";
+import { publishAvatarSeen, publishAvatarUnlocks } from "../auth/avatar-unlock-events.js";
 import User, {
 	claimDisplayName,
 	DisplayNameTakenError,
@@ -43,6 +46,8 @@ function userResponse({
 	username,
 	displayName,
 	avatarId,
+	avatarUnlocks = [],
+	seenAvatars = [],
 	email,
 	provider,
 }) {
@@ -51,6 +56,8 @@ function userResponse({
 		username: username,
 		displayName: displayName ?? null,
 		avatarId,
+		avatarUnlocks,
+		seenAvatars,
 		email,
 		provider,
 	};
@@ -209,7 +216,17 @@ async function findSessionUser(req) {
 }
 
 export async function getSession(req, res) {
-	const user = await findSessionUser(req);
+	let user = await findSessionUser(req);
+	if (user && req.query.refreshAvatars === "1") {
+		const attempts = await Promise.allSettled([
+			awardMatchAvatars(user._id, { unlocks: user.avatarUnlocks ?? [] }),
+			user.avatarUnlocks?.includes(achievementAvatar.have10Friends) ? [] : awardFriendAvatar(user._id),
+		]);
+		publishAvatarUnlocks(user._id, attempts.flatMap((result) => result.status === "fulfilled" ? result.value : []));
+		const failure = attempts.find((result) => result.status === "rejected");
+		if (failure) throw failure.reason;
+		user = await User.findById(user._id);
+	}
 	res.locals.authOutcome = user ? "authenticated" : "anonymous";
 	return res.json({ user: user ? userResponse(user) : null });
 }
@@ -221,6 +238,21 @@ export async function createSocketTicket(req, res) {
 	return res.json({ ticket });
 }
 
+export async function markAvatarSeen(req, res) {
+	const session = await findActiveSession(req);
+	if (!session) return sendAuthError(res, 401, "sessionUnavailable");
+	const { avatarId } = req.body ?? {};
+	if (!achievementAvatarIds.includes(avatarId)) return sendAuthError(res, 400, "invalidAvatar");
+	const { matchedCount } = await User.updateOne(
+		{ _id: session.userId, avatarUnlocks: avatarId },
+		{ $addToSet: { seenAvatars: avatarId } },
+		{ timestamps: false },
+	);
+	if (!matchedCount) return sendAuthError(res, 400, "invalidAvatar");
+	publishAvatarSeen(session.userId, avatarId);
+	return res.status(204).end();
+}
+
 export async function setUpDisplayName(req, res) {
 	const user = await findSessionUser(req);
 	if (!user) return sendAuthError(res, 401, "sessionUnavailable");
@@ -229,7 +261,7 @@ export async function setUpDisplayName(req, res) {
 	if (!isValidDisplayName(displayName))
 		return sendAuthError(res, 400, "invalidDisplayName");
 	const avatarId = req.body?.avatarId;
-	if (avatarId !== undefined && !availableAvatars.includes(avatarId))
+	if (avatarId !== undefined && !canSelectAvatar(avatarId, user.avatarUnlocks))
 		return sendAuthError(res, 400, "invalidAvatar");
 
 	if (user.displayName === displayName) return res.json({ user: userResponse(user) });
@@ -271,6 +303,12 @@ export async function updateProfile(req, res) {
 	if (avatarId !== undefined) {
 		if (!availableAvatars.includes(avatarId))
 			return sendAuthError(res, 400, "invalidAvatar");
+		if (!canSelectAvatar(avatarId)) {
+			const owner = await User.findById(session.userId).select("avatarUnlocks");
+			if (!owner) return sendAuthError(res, 401, "sessionUnavailable");
+			if (!canSelectAvatar(avatarId, owner.avatarUnlocks))
+				return sendAuthError(res, 400, "invalidAvatar");
+		}
 		changes.avatarId = avatarId;
 	}
 	if (Object.keys(changes).length === 0)
