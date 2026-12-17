@@ -25,7 +25,7 @@ export async function saveCompletedMatch(match) {
       )
       for (const { userId, rank } of players) {
         if (!userId || !rank) continue
-        const ids = await awardMatchAvatars(userId, { session, includeVale: match.gameId === VALE_GAME_ID })
+        const ids = await awardMatchAvatars(userId, { session, includeVale: match.gameId === VALE_GAME_ID, matchPlayers: players })
         if (ids.length > 0) earned.push({ userId, ids })
       }
     }

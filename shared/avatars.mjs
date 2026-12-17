@@ -12,6 +12,7 @@ export const achievementAvatar = {
   valeWin5: 'voe_5_wins',
   valeScore70: 'voe_70_plus_score',
   valeSummonAllFamilies: 'voe_summon_all_families',
+  miduck: 'miduck',
 }
 
 export const achievementAvatarIds = Object.values(achievementAvatar)

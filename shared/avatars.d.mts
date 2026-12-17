@@ -11,6 +11,7 @@ export const achievementAvatar: {
   readonly valeWin5: 'voe_5_wins'
   readonly valeScore70: 'voe_70_plus_score'
   readonly valeSummonAllFamilies: 'voe_summon_all_families'
+  readonly miduck: 'miduck'
 }
 export const achievementAvatarIds: readonly AchievementAvatarId[]
 export type AchievementAvatarId = (typeof achievementAvatar)[keyof typeof achievementAvatar]

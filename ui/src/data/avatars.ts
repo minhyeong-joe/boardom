@@ -15,6 +15,7 @@ import valePlay10 from '../assets/unlockable_avatars/voe_play_10_games.png'
 import valeWin5 from '../assets/unlockable_avatars/voe_5_wins.png'
 import valeScore70 from '../assets/unlockable_avatars/voe_70+_scores.png'
 import valeSummonAllFamilies from '../assets/unlockable_avatars/voe_summon_all_families.png'
+import miduck from '../assets/unlockable_avatars/miduck.png'
 
 const starterArtwork = [avatar1, avatar2, avatar3, avatar4, avatar5, avatar6, avatar7]
 const achievementArtwork: Record<AchievementAvatarId, string> = {
@@ -26,6 +27,7 @@ const achievementArtwork: Record<AchievementAvatarId, string> = {
   [achievementAvatar.valeWin5]: valeWin5,
   [achievementAvatar.valeScore70]: valeScore70,
   [achievementAvatar.valeSummonAllFamilies]: valeSummonAllFamilies,
+  [achievementAvatar.miduck]: miduck,
 }
 
 type Avatar = { id: string; image: string; achievement?: AchievementAvatarId }

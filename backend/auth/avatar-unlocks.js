@@ -6,8 +6,15 @@ import Friendship from '../models/Friendship.js'
 import User from '../models/User.js'
 import { publishAvatarUnlocks } from './avatar-unlock-events.js'
 
-export function canSelectAvatar(avatarId, unlocks) {
-  return starterAvatarIds.includes(avatarId) || (unlocks?.includes(avatarId) ?? false)
+const MIDUCK_OWNER_ID = '6b1a3e9f2dda6112d569d514'
+
+export function isMiduckOwner(userId) {
+  return String(userId) === MIDUCK_OWNER_ID
+}
+
+export function canSelectAvatar(avatarId, unlocks, userId) {
+  return starterAvatarIds.includes(avatarId) || (avatarId === avatar.miduck && isMiduckOwner(userId)) ||
+    (unlocks?.includes(avatarId) ?? false)
 }
 
 async function addUnlocks(userId, ids, options) {
@@ -31,7 +38,7 @@ export async function awardFriendAvatar(userId, { session, count } = {}) {
   return friendCount >= 10 ? addUnlocks(userId, [avatar.have10Friends], options) : []
 }
 
-export async function awardMatchAvatars(userId, { session, includeVale = true, unlocks } = {}) {
+export async function awardMatchAvatars(userId, { session, includeVale = true, unlocks, matchPlayers } = {}) {
   const options = { session, maxTimeMS: 4_000 }
   const owned = unlocks ?? (await User.findById(userId, { avatarUnlocks: 1 }).setOptions(options).lean())?.avatarUnlocks ?? []
   const earned = []
@@ -54,6 +61,11 @@ export async function awardMatchAvatars(userId, { session, includeVale = true, u
     if (!owned.includes(avatar.valeSummonAllFamilies) && await exists(vale(valeAllSummonedFamilies))) {
       earned.push(avatar.valeSummonAllFamilies)
     }
+  }
+  if (matchPlayers && !isMiduckOwner(userId) && !owned.includes(avatar.miduck)) {
+    const wonAgainstMidew = matchPlayers.some((player) => String(player.userId) === String(userId) && player.rank === 1) &&
+      matchPlayers.some((player) => isMiduckOwner(player.userId) && player.rank > 1)
+    if (wonAgainstMidew) earned.push(avatar.miduck)
   }
   return addUnlocks(userId, earned, options)
 }

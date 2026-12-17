@@ -1761,6 +1761,32 @@ test('first-time setup saves the selected avatar with the display name', async (
   assert.equal((await legacy.json()).user.avatarId, 'avatar_3')
 })
 
+test('Miduck is available to its designated account even after a display name change', async (t) => {
+  const createAccountSession = testAccounts(t)
+  const owner = { id: '6b1a3e9f2dda6112d569d514', displayName: 'Renamed player', avatarId: 'avatar_1' }
+  const namesake = { id: new mongoose.Types.ObjectId().toHexString(), displayName: 'midew', avatarId: 'avatar_1' }
+  const ownerSession = createAccountSession(owner)
+  const namesakeSession = createAccountSession(namesake)
+  t.mock.method(User, 'findByIdAndUpdate', async (id, { $set }) => {
+    assert.equal(id, owner.id)
+    return Object.assign(owner, $set)
+  })
+  const { origin } = await startServer(t, {})
+
+  const selectMiduck = ({ cookie }) => postAuth(origin, 'profile', cookie, {
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ avatarId: achievementAvatar.miduck }),
+  })
+  const rejected = await selectMiduck(namesakeSession)
+  assert.equal(rejected.status, 400)
+  assert.deepEqual(await rejected.json(), { error: 'invalidAvatar' })
+  const selected = await selectMiduck(ownerSession)
+  assert.equal(selected.status, 200)
+  const { user } = await selected.json()
+  assert.equal(user.avatarId, achievementAvatar.miduck)
+  assert.deepEqual(user.avatarUnlocks, [achievementAvatar.miduck])
+})
+
 async function getTicket(origin, account) {
   const response = await postAuth(origin, 'socket-ticket', account.cookie)
   assert.equal(response.status, 200)
