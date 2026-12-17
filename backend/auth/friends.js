@@ -12,6 +12,8 @@ import { isValidDisplayName } from './validation.js'
 import { acceptedPair, notifySocial, parseFriendId } from './friend-access.js'
 import { removeDirectMessages } from './direct-messages.js'
 import { listFriendRoomRequests, removeFriendRoomRequests } from './friend-room-requests.js'
+import { awardFriendAvatar } from './avatar-unlocks.js'
+import { publishAvatarUnlocks } from './avatar-unlock-events.js'
 
 const publicFields = { displayName: 1, avatarId: 1 }
 
@@ -33,12 +35,15 @@ async function lockFriendAccounts(members, transaction) {
   return result.matchedCount === members.length
 }
 
-async function friendCapacityError(userId, peerId, transaction) {
+async function friendCapacity(userId, peerId, transaction) {
+  const counts = []
   for (const [member, error] of [[userId, 'friendLimitReached'], [peerId, 'otherFriendLimitReached']]) {
     const count = await Friendship.countDocuments({ members: member, accepted: true, removedAt: null })
       .limit(FRIEND_LIMIT).session(transaction)
-    if (count >= FRIEND_LIMIT) return error
+    if (count >= FRIEND_LIMIT) return { error }
+    counts.push([member, count])
   }
+  return { counts }
 }
 
 export async function findAcceptedFriend(viewerId, player) {
@@ -158,7 +163,7 @@ export async function sendFriendRequest(req, res) {
     const existing = await Friendship.findOne({ pairKey }).session(transaction).lean()
     if (existing?.accepted) return 'accepted'
     if (existing && !existing.removedAt) return 'pending'
-    const error = await friendCapacityError(session.userId, requestedId, transaction)
+    const { error } = await friendCapacity(session.userId, requestedId, transaction)
     if (error) return { error }
     if (existing) {
       const requestId = new mongoose.Types.ObjectId()
@@ -195,13 +200,19 @@ export async function respondToFriendRequest(req, res) {
       if (!pair) return { status: 404, error: 'friendRequestNotFound' }
       if (pair.accepted) return {}
       if (!await lockFriendAccounts(pair.members, transaction)) return { status: 404, error: 'friendRequestNotFound' }
-      const error = await friendCapacityError(active.userId, pair.requesterId, transaction)
+      const { error, counts } = await friendCapacity(active.userId, pair.requesterId, transaction)
       if (error) return { status: 409, error }
       await Friendship.updateOne({ _id: pair._id }, { $set: { accepted: true } }, { session: transaction })
-      return { members: pair.members }
+      const unlocks = []
+      for (const [userId, count] of counts) {
+        const ids = await awardFriendAvatar(userId, { session: transaction, count: count + 1 })
+        if (ids.length > 0) unlocks.push({ userId, ids })
+      }
+      return { members: pair.members, unlocks }
     })
     if (result.error) return sendAuthError(res, result.status, result.error)
     if (result.members) notifySocial(req, result.members)
+    for (const { userId, ids } of result.unlocks ?? []) publishAvatarUnlocks(userId, ids)
   } else {
     const pair = await Friendship.findOneAndUpdate({ ...recipient, accepted: false }, {
       $currentDate: { removedAt: true },

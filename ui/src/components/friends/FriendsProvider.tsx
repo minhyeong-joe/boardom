@@ -1,4 +1,7 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { toast } from 'sonner'
+import { AVATARS_UNLOCKED_EVENT, AVATAR_SEEN_EVENT } from '../../../../shared/avatars.mjs'
+import type { AchievementAvatarId, AvatarUnlockNotice } from '../../../../shared/avatars.mjs'
 import type { RoomMemberIdentity } from '../../../../shared/room-member'
 import type { FriendRoomAdmission, FriendRoomNotice, FriendsSnapshot, FriendsUpdate } from '../../../../shared/friends'
 import {
@@ -7,7 +10,12 @@ import {
 } from '../../api/friendsApi'
 import receiveSound from '../../assets/audio/message-receive.wav'
 import requestSound from '../../assets/audio/friend-request.wav'
+import achievementSound from '../../assets/audio/achievement-unlocked.wav'
+import { avatarText } from '../../i18n/avatarText'
+import { LanguageContext } from '../../i18n/languageContext'
+import { translations } from '../../i18n/translations'
 import { useGameConnection } from '../../realtime/useGameConnection'
+import { AchievementResultContext } from '../../realtime/achievementResult'
 import { FriendsContext } from './friendsContext'
 
 const emptyFriends: FriendsSnapshot = {
@@ -26,12 +34,30 @@ function normalizeName(name: string) {
   return name.trim().toLowerCase()
 }
 
-function useFriendsState(accountId: string | undefined, displayName: string | null | undefined) {
+function useFriendsState(
+  accountId: string | undefined,
+  displayName: string | null | undefined,
+  onAvatarUnlocks: (accountId: string, ids: AchievementAvatarId[]) => void,
+  onAvatarSeen: (accountId: string, id: string) => void,
+) {
   const [snapshot, setSnapshot] = useState<FriendsSnapshot>()
   const [loadFailed, setLoadFailed] = useState(false)
   const live = snapshot ?? emptyFriends
   const [messageUpdates, setMessageUpdates] = useState<Record<string, string>>({})
   const heard = useRef(new Set<string>())
+  const announced = useRef(new Set<AchievementAvatarId>())
+  const [avatarNotices, setAvatarNotices] = useState<AvatarUnlockNotice[]>([])
+  const [pendingResults, setPendingResults] = useState<ReadonlySet<string>>(() => new Set())
+  const setAchievementResultPending = useCallback((matchId: string, pending: boolean) => {
+    setPendingResults((current) => {
+      if (current.has(matchId) === pending) return current
+      const next = new Set(current)
+      if (pending) next.add(matchId)
+      else next.delete(matchId)
+      return next
+    })
+  }, [])
+  const language = useContext(LanguageContext)
   const { socket } = useGameConnection('friends', accountId)
   const loading = useRef<AbortController>(null)
   const [pinned, setPinned] = useState(false)
@@ -91,6 +117,47 @@ function useFriendsState(accountId: string | undefined, displayName: string | nu
       loading.current?.abort()
     }
   }, [accountId, refreshFriends, socket])
+
+  useEffect(() => {
+    if (!accountId) return
+    const account = accountId
+    function onUnlocked({ ids, matchId }: AvatarUnlockNotice) {
+      const fresh = ids.filter((id) => {
+        if (announced.current.has(id)) return false
+        announced.current.add(id)
+        return true
+      })
+      if (fresh.length === 0) return
+      onAvatarUnlocks(account, fresh)
+      setAvatarNotices((current) => [...current, { ids: fresh, matchId }])
+    }
+    const onSeen = (id: string) => onAvatarSeen(account, id)
+    socket.on(AVATARS_UNLOCKED_EVENT, onUnlocked)
+    socket.on(AVATAR_SEEN_EVENT, onSeen)
+    return () => {
+      socket.off(AVATARS_UNLOCKED_EVENT, onUnlocked)
+      socket.off(AVATAR_SEEN_EVENT, onSeen)
+    }
+  }, [accountId, onAvatarSeen, onAvatarUnlocks, socket])
+
+  useEffect(() => {
+    const ready = avatarNotices.filter(({ matchId }) => !matchId || !pendingResults.has(matchId))
+    if (!accountId || ready.length === 0) return
+    // Allow the native results dialog to leave the top layer before showing the toast.
+    const frame = requestAnimationFrame(() => {
+      setAvatarNotices((current) => current.filter((notice) => !ready.includes(notice)))
+      for (const id of ready.flatMap(({ ids }) => ids)) {
+        toast.success(translations[language].avatarUnlocked, {
+          id: `${accountId}-${id}`,
+          description: avatarText[language][id].earned,
+          position: 'top-left',
+          duration: 4500,
+        })
+      }
+      playSound(achievementSound)
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [accountId, avatarNotices, language, pendingResults])
 
   async function markRequestsSeen() {
     const pairs = live.incoming.filter(({ seen }) => !seen).map(({ id }) => id)
@@ -165,6 +232,7 @@ function useFriendsState(accountId: string | undefined, displayName: string | nu
   }
 
   return {
+    setAchievementResultPending,
     friends: live.friends, requests, messageUpdates, accountId, requestCount, unreadCount, sort, setSort,
     loadState: snapshot ? 'ready' : loadFailed ? 'failed' : 'loading',
     hidden: live.appearOffline, setHidden, pinned, setPinned, pendingRoomRequests: live.pendingRoomRequests,
@@ -175,12 +243,18 @@ function useFriendsState(accountId: string | undefined, displayName: string | nu
 
 export type FriendsState = ReturnType<typeof useFriendsState>
 
-export function FriendsProvider({ accountId, displayName, children }: {
+export function FriendsProvider({ accountId, displayName, onAvatarUnlocks, onAvatarSeen, children }: {
   accountId?: string
   displayName?: string | null
+  onAvatarUnlocks: (accountId: string, ids: AchievementAvatarId[]) => void
+  onAvatarSeen: (accountId: string, id: string) => void
   children: ReactNode
 }) {
-  const friends = useFriendsState(accountId, displayName)
-  return <FriendsContext value={accountId ? friends : null}>{children}</FriendsContext>
+  const friends = useFriendsState(accountId, displayName, onAvatarUnlocks, onAvatarSeen)
+  return (
+    <AchievementResultContext value={friends.setAchievementResultPending}>
+      <FriendsContext value={accountId ? friends : null}>{children}</FriendsContext>
+    </AchievementResultContext>
+  )
 }
 

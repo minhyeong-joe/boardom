@@ -16,6 +16,8 @@ import { splendorRooms } from '../games/splendor/rooms.js'
 import { SplendorGameEvents } from '../../shared/splendor-game.mjs'
 import { SPLENDOR_START_EVENT } from '../../shared/splendor-room.mjs'
 import { CODENAMES_GAME_ID, CODENAMES_STARTED_EVENT, CODENAMES_WAITING_EVENT } from '../../shared/codenames-room.mjs'
+import { achievementAvatar, AVATARS_UNLOCKED_EVENT, AVATAR_SEEN_EVENT } from '../../shared/avatars.mjs'
+import { recordRoomCreation } from '../auth/avatar-unlocks.js'
 import { SECRET_HITLER_GAME_ID } from '../../shared/secret-hitler-room.mjs'
 import { SECRET_HITLER_EXECUTIVE_FEEDBACK_MS, SECRET_HITLER_ROUND_FEEDBACK_MS, SecretHitlerGameEvents } from '../../shared/secret-hitler-game.mjs'
 import { CodenamesGameEvents, CodenamesSpymasterChatEvents } from '../../shared/codenames-game.mjs'
@@ -1744,6 +1746,10 @@ test('first-time setup saves the selected avatar with the display name', async (
   assert.equal(user.displayName, null)
   assert.equal(user.avatarId, 'avatar_1')
 
+  const locked = await setUp(account, { displayName: 'New Player', avatarId: achievementAvatar.play10 })
+  assert.equal(locked.status, 400)
+  assert.deepEqual(await locked.json(), { error: 'invalidAvatar' })
+
   const completed = await setUp(account, { displayName: 'New Player', avatarId: 'avatar_5' })
   assert.equal(completed.status, 200)
   assert.equal(user.displayName, 'New Player')
@@ -1755,12 +1761,114 @@ test('first-time setup saves the selected avatar with the display name', async (
   assert.equal((await legacy.json()).user.avatarId, 'avatar_3')
 })
 
+test('Miduck is available to its designated account even after a display name change', async (t) => {
+  const createAccountSession = testAccounts(t)
+  const owner = { id: '6b1a3e9f2dda6112d569d514', displayName: 'Renamed player', avatarId: 'avatar_1' }
+  const namesake = { id: new mongoose.Types.ObjectId().toHexString(), displayName: 'midew', avatarId: 'avatar_1' }
+  const ownerSession = createAccountSession(owner)
+  const namesakeSession = createAccountSession(namesake)
+  t.mock.method(User, 'findByIdAndUpdate', async (id, { $set }) => {
+    assert.equal(id, owner.id)
+    return Object.assign(owner, $set)
+  })
+  const { origin } = await startServer(t, {})
+
+  const selectMiduck = ({ cookie }) => postAuth(origin, 'profile', cookie, {
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ avatarId: achievementAvatar.miduck }),
+  })
+  const rejected = await selectMiduck(namesakeSession)
+  assert.equal(rejected.status, 400)
+  assert.deepEqual(await rejected.json(), { error: 'invalidAvatar' })
+  const selected = await selectMiduck(ownerSession)
+  assert.equal(selected.status, 200)
+  const { user } = await selected.json()
+  assert.equal(user.avatarId, achievementAvatar.miduck)
+  assert.deepEqual(user.avatarUnlocks, [achievementAvatar.miduck])
+})
+
 async function getTicket(origin, account) {
   const response = await postAuth(origin, 'socket-ticket', account.cookie)
   assert.equal(response.status, 200)
   assert.equal(response.headers.get('cache-control'), 'no-store')
   return (await response.json()).ticket
 }
+
+test('a successful room creation earns the avatar, while joining and taking over do not', async (t) => {
+  const createSession = testAccounts(t)
+  const creatorAccount = createSession({ id: 'room-creator' })
+  const successorAccount = createSession({ id: 'room-successor' })
+  const unlocks = new Map()
+  const seen = new Map()
+  t.mock.method(User, 'findById', (id) => ({
+    lean: async () => null,
+    select: async () => ({ id, avatarUnlocks: unlocks.get(id), seenAvatars: seen.get(id) }),
+  }))
+  t.mock.method(User, 'findOneAndUpdate', ({ _id }, { $addToSet }) => ({ lean: async () => {
+    const previous = unlocks.get(_id) ?? []
+    unlocks.set(_id, [...new Set([...previous, ...$addToSet.avatarUnlocks.$each])])
+    return { avatarUnlocks: previous }
+  } }))
+  t.mock.method(User, 'updateOne', async ({ _id, avatarUnlocks }, { $addToSet }) => {
+    if (!unlocks.get(_id)?.includes(avatarUnlocks)) return { matchedCount: 0 }
+    seen.set(_id, [...new Set([...(seen.get(_id) ?? []), $addToSet.seenAvatars])])
+    return { matchedCount: 1 }
+  })
+  const { origin, newClient } = await startServer(t, {
+    enableFriends: true,
+    resolveIdentity(socket) {
+      const userId = socket.handshake.auth.ticket
+      return { userId, displayName: userId }
+    },
+    async acquireMembership(userId) {
+      return {
+        user: { displayName: userId, avatarId: 'avatar_1' },
+        isActive: () => true,
+        release: async () => {},
+        recordRoomCreation: () => recordRoomCreation(userId),
+      }
+    },
+  })
+  const open = (ticket) => connect(newClient(`/${VALE_GAME_ID}`, { auth: { ticket } }))
+  const creator = await open('room-creator')
+  const successor = await open('room-successor')
+  const creatorUpdates = await connect(newClient('/friends', { auth: { ticket: 'room-creator' } }))
+  const successorUpdates = await connect(newClient('/friends', { auth: { ticket: 'room-successor' } }))
+  const creatorEvents = []
+  const successorEvents = []
+  creatorUpdates.on(AVATARS_UNLOCKED_EVENT, (ids) => creatorEvents.push(ids))
+  successorUpdates.on(AVATARS_UNLOCKED_EVENT, (ids) => successorEvents.push(ids))
+  assert.equal((await request(creator, RoomEvents.CREATE, { name: '' })).ok, false)
+  assert.equal(unlocks.size, 0)
+
+  const unlocked = receive(creatorUpdates, AVATARS_UNLOCKED_EVENT)
+  const created = await request(creator, RoomEvents.CREATE, { name: 'Avatar room' })
+  assert.equal(created.ok, true)
+  const roomNotice = { ids: [achievementAvatar.createRoom] }
+  assert.deepEqual(await unlocked, roomNotice)
+  const roomId = created.roomDetail.id
+  assert.equal((await request(successor, RoomEvents.JOIN, { roomId })).ok, true)
+  assert.equal((await request(creator, RoomEvents.TRANSFER_HOST, { roomId, targetUserId: 'room-successor' })).ok, true)
+  assert.deepEqual([...unlocks.keys()], ['room-creator'])
+  await request(creator, RoomEvents.LEAVE, { roomId })
+  await request(successor, RoomEvents.LEAVE, { roomId })
+  const nextRoom = await request(creator, RoomEvents.CREATE, { name: 'Another avatar room' })
+  assert.equal(nextRoom.ok, true)
+  await request(creator, RoomEvents.LEAVE, { roomId: nextRoom.roomDetail.id })
+  assert.deepEqual(creatorEvents, [roomNotice])
+  assert.deepEqual(successorEvents, [])
+
+  const markSeen = (account) => postAuth(origin, 'avatars/seen', account.cookie, {
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ avatarId: achievementAvatar.createRoom }),
+  })
+  assert.equal((await markSeen(successorAccount)).status, 400)
+  const marked = receive(creatorUpdates, AVATAR_SEEN_EVENT)
+  assert.equal((await markSeen(creatorAccount)).status, 204)
+  assert.equal(await marked, achievementAvatar.createRoom)
+  const response = await fetch(`${origin}/api/auth/session`, { headers: { Cookie: creatorAccount.cookie } })
+  assert.deepEqual((await response.json()).user.seenAvatars, [achievementAvatar.createRoom])
+})
 
 test('Splendor shares account sessions and room behavior while keeping rooms and chat in its own namespace', { timeout: 8_000 }, async (t) => {
   const createAccountSession = testAccounts(t)
@@ -2087,11 +2195,16 @@ test('room entry honors remote leases and refreshes older lobby identities', { t
   t.mock.method(User, 'exists', ({ _id }) => typeof _id === 'string'
     ? Promise.resolve(users.has(_id))
     : { collation: async () => null })
-  t.mock.method(User, 'findOneAndUpdate', async ({ _id, $expr }, update) => {
+  t.mock.method(User, 'findOneAndUpdate', ({ _id, $expr }, update) => {
+    const user = users.get(_id)
+    if (update.$addToSet) return { lean: async () => {
+      const previous = user.avatarUnlocks ?? []
+      user.avatarUnlocks = [...new Set([...previous, ...update.$addToSet.avatarUnlocks.$each])]
+      return { avatarUnlocks: previous }
+    } }
     assert.deepEqual($expr, outsideRoomFilter.$expr)
     const now = Date.now()
     if (memberships.get(_id)?.expiresAt > now) return null
-    const user = users.get(_id)
     if (Array.isArray(update)) {
       const { token, expiresAt } = update[0].$set.roomMembership
       const [clock, duration] = expiresAt.$add
@@ -2130,6 +2243,7 @@ test('room entry honors remote leases and refreshes older lobby identities', { t
   const { roomDetail: { id: roomId } } = await request(hostSocket, RoomEvents.CREATE, {
     name: 'Display names', maxPlayers: 2, allowSpectators: true,
   })
+  assert.deepEqual(host.avatarUnlocks, [achievementAvatar.createRoom])
   assert.ok((await request(viewerSocket, RoomEvents.JOIN, { roomId })).ok)
   const spectatorSocket = await connect(newClient(namespace, { auth: { ticket: await getTicket(origin, spectatorAccount) } }))
   const joined = await request(spectatorSocket, RoomEvents.JOIN, { roomId })
@@ -2263,6 +2377,12 @@ test('room peers and accepted friends can view match history while pending frien
     return { matchedCount: 2 }
   })
   const otherFriendCounts = new Map([[viewer.id, 49], [target.id, 49]])
+  const awardAvatar = t.mock.method(User, 'findOneAndUpdate', ({ _id }, { $addToSet }, { session }) => {
+    assert.ok(session)
+    assert.equal(String(_id), viewer.id)
+    assert.deepEqual($addToSet.avatarUnlocks.$each, [achievementAvatar.have10Friends])
+    return { lean: async () => ({ avatarUnlocks: [] }) }
+  })
   t.mock.method(Friendship, 'countDocuments', ({ members, accepted, removedAt }) => ({
     limit: (limit) => ({ session: async (session) => {
       assert.ok(session)
@@ -2430,9 +2550,11 @@ test('room peers and accepted friends can view match history while pending frien
   otherFriendCounts.set(target.id, 49)
   otherFriendCounts.set(viewer.id, 50)
   await expectLimit(respondToFriendRequest, targetAccount, { accepted: true }, 'otherFriendLimitReached')
-  otherFriendCounts.set(viewer.id, 49)
+  otherFriendCounts.set(viewer.id, 9)
+  otherFriendCounts.set(target.id, 8)
   assert.equal((await post(acceptPath, targetAccount, { accepted: true })).status, 204)
   assert.equal((await post(acceptPath, targetAccount, { accepted: true })).status, 204)
+  assert.equal(awardAvatar.mock.callCount(), 1)
   assert.deepEqual(await (await get('friends', viewerAccount)).json(), {
     friends: [{ ...identity, status: 'offline', unread: 0 }],
     incoming: [], outgoing: [], roomRequests: [], pendingRoomRequests: [], appearOffline: false,

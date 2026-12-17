@@ -7,10 +7,12 @@ import {
 	authErrorMessage,
 	changePassword,
 	deleteAccount,
+	getSession,
 	updateProfile,
 } from "../api/authApi";
 import type { SessionUser } from "../api/authApi";
 import { AvatarPicker } from "../components/AvatarPicker";
+import { NotificationBadge } from "../components/NotificationBadge";
 import { DisplayNameField } from "../components/DisplayNameField";
 import { PasswordField } from "../components/PasswordField";
 import { getAvatar } from "../data/avatars";
@@ -27,6 +29,9 @@ type ProfileProps = {
 	home: string;
 	roomPath?: string;
 	loggingOut: boolean;
+	newAvatars: readonly string[];
+	onAvatarSeen: (id: string) => void;
+	onAvatarRefresh: (user: SessionUser) => void;
 	onUpdate: (user: SessionUser) => void;
 	onSessionEnd: () => void;
 };
@@ -49,6 +54,9 @@ export function ProfileScreen({
 	home,
 	roomPath,
 	loggingOut,
+	newAvatars,
+	onAvatarSeen,
+	onAvatarRefresh,
 	onUpdate,
 	onSessionEnd,
 }: ProfileProps) {
@@ -66,6 +74,7 @@ export function ProfileScreen({
 	const deleteDialog = useRef<HTMLDialogElement>(null);
 	const cancelDeletionButton = useRef<HTMLButtonElement>(null);
 	const avatarDialog = useRef<HTMLDialogElement>(null);
+	const avatarRefresh = useRef<AbortController>(null);
 	const nameDialog = useRef<HTMLDialogElement>(null);
 	const busy = pending !== null || loggingOut;
 	const googleAccount = user.provider === "Google";
@@ -207,7 +216,7 @@ export function ProfileScreen({
 						<button
 							className="profile-avatar-trigger"
 							type="button"
-							aria-label={messages.chooseAvatar}
+							aria-label={newAvatars.length ? `${messages.chooseAvatar} · ${messages.newAvatars(newAvatars.length)}` : messages.chooseAvatar}
 							title={messages.chooseAvatar}
 							aria-haspopup="dialog"
 							aria-disabled={busy}
@@ -216,6 +225,14 @@ export function ProfileScreen({
 								setAvatarId(currentAvatar.id);
 								setFeedback(null);
 								avatarDialog.current?.showModal();
+								avatarRefresh.current?.abort();
+								const refresh = new AbortController();
+								avatarRefresh.current = refresh;
+								void getSession(refresh.signal, true).then((updated) => {
+									if (!refresh.signal.aborted && updated?.id === user.id) onAvatarRefresh(updated);
+								}).catch((error: unknown) => {
+									if (!refresh.signal.aborted) setFeedback({ action: "avatar", key: authErrorMessage(error) });
+								});
 							}}
 						>
 							<img
@@ -230,6 +247,7 @@ export function ProfileScreen({
 								size={14}
 								aria-hidden="true"
 							/>
+							<NotificationBadge count={newAvatars.length} className="pointer-events-none absolute -top-1 -right-1 ring-2 ring-paper" />
 						</button>
 						<div className="min-w-0">
 							<h2 id="account-details-title">
@@ -422,6 +440,7 @@ export function ProfileScreen({
 			<dialog
 				className="panel profile-dialog profile-avatar-dialog"
 				ref={avatarDialog}
+				onClose={() => avatarRefresh.current?.abort()}
 				aria-labelledby="avatar-dialog-title"
 				onCancel={(event) => {
 					if (busy) event.preventDefault();
@@ -429,7 +448,8 @@ export function ProfileScreen({
 			>
 				<h2 id="avatar-dialog-title">{messages.chooseAvatar}</h2>
 				<form onSubmit={saveAvatar} aria-busy={pending === "avatar"}>
-					<AvatarPicker language={language} value={avatarId} disabled={busy} onChange={setAvatarId} />
+					<AvatarPicker language={language} value={avatarId} unlocked={user.avatarUnlocks} newAvatars={newAvatars}
+						onAvatarSeen={onAvatarSeen} disabled={busy} onChange={setAvatarId} />
 					{messageFor("avatar")}
 					<div className="flex flex-wrap justify-end gap-2 pt-2">
 						<button

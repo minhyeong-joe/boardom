@@ -1,4 +1,18 @@
 import { VALE_GAME_ID } from './socket/game-id.js'
+import { CardData } from './socket/effects/cardData.js'
+
+const cards = Object.values(CardData)
+const families = [...new Set(cards.map(({ family }) => family))]
+
+export const valeAllSummonedFamilies = {
+  $or: [
+    { 'details.summonedFamilies': { $all: families } },
+    // Older results only kept the cards still in the player's area at the end.
+    { 'details.summonedFamilies': { $exists: false }, $and: families.map((family) => ({
+      'details.summonedCardIds': { $in: cards.filter((card) => card.family === family).map(({ id }) => id) },
+    })) },
+  ],
+}
 
 export function completedValeMatch(game) {
   const compare = (a, b) => b.score - a.score || b.area.length - a.area.length
@@ -28,7 +42,12 @@ function valePlayerResult(player) {
     userId: player.userId,
     displayName: player.username,
     avatarId: player.avatarId,
-    details: { score: player.score, color: player.color, summonedCardIds: [...player.area] },
+    details: {
+      score: player.score,
+      color: player.color,
+      summonedCardIds: [...player.area],
+      summonedFamilies: player.summonedFamilies,
+    },
   }
 }
 

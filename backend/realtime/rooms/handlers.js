@@ -102,6 +102,13 @@ export function createRoomHandlers(store, {
 			else await membership.release();
 		}
 		if (result) {
+			if (result.ok && enter === handleRoomCreate) {
+				try {
+					await membership.recordRoomCreation?.();
+				} catch (error) {
+					logSocketEvent("room:avatar_unlock_failed", { userId, outcome: "failed", reason: error.name });
+				}
+			}
 			const { ok, ...response } = result;
 			reply(socket, acknowledge, ok ? RoomEvents.JOINED : RoomEvents.ERROR, response);
 		}

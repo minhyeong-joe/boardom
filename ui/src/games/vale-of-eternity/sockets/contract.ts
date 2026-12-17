@@ -202,6 +202,7 @@ export interface ServerPlayer extends RoomMemberIdentity {
 }
 
 export interface ServerGameState {
+    matchId: string;
     timer?: import('../types/game').ValeTimer & { remainingMs: number };
     finalStandings?: ValeStanding[];
     viewedPlayerId?: string;

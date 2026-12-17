@@ -13,6 +13,7 @@ import type { CurrentRoom } from '../../realtime/useRoomSession'
 import { friendRoomPath } from '../../realtime/roomInvite'
 import { GameRoomDockPinButton } from '../GameRoomDock'
 import { MemberAvatar } from '../MemberAvatar'
+import { NotificationBadge } from '../NotificationBadge'
 import type { FriendsState } from './FriendsProvider'
 import { useDirectConversation } from './useDirectConversation'
 
@@ -26,15 +27,6 @@ const statuses = {
   offline: 'bg-muted',
 }
 const presenceOrder = ['inGame', 'waiting', 'online', 'offline']
-
-export function FriendsBadge({ count, className = '' }: { count: number; className?: string }) {
-  if (!count) return null
-  return (
-    <span aria-hidden="true" className={`inline-grid min-h-5 min-w-5 shrink-0 place-items-center rounded-full bg-danger-fill px-1 text-[0.68rem] leading-none font-bold whitespace-nowrap text-white ${className}`}>
-      {count > 99 ? '99+' : count}
-    </span>
-  )
-}
 
 function gameTitle(id: string, language: Language) {
   return games.find((game) => game.id === id)?.title[language] ?? id
@@ -217,7 +209,7 @@ export function FriendsPanel({ id, friends, language, currentRoom, adding, onAdd
                   }}
                 >
                   {showingRequests ? <List size={18} aria-hidden="true" /> : <Bell size={18} aria-hidden="true" />}
-                  {!showingRequests && <FriendsBadge count={friends.requestCount} className="absolute -top-1.5 -right-1.5 ring-2 ring-paper" />}
+                  {!showingRequests && <NotificationBadge count={friends.requestCount} className="absolute -top-1.5 -right-1.5 ring-2 ring-paper" />}
                 </button>
               </div>
             </div>
@@ -292,7 +284,7 @@ export function FriendsPanel({ id, friends, language, currentRoom, adding, onAdd
                             <span className="truncate" title={status}>{status}</span>
                           </span>
                         </span>
-                        <FriendsBadge count={unread} />
+                        <NotificationBadge count={unread} />
                       </button>
                     </li>
                   )

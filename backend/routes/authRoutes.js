@@ -1,7 +1,7 @@
 import express from 'express'
 import { rateLimit } from 'express-rate-limit'
 import {
-  changePassword, createSocketTicket, deleteAccount, getGoogleConfig, getSession, logout, setUpDisplayName,
+  changePassword, createSocketTicket, deleteAccount, getGoogleConfig, getSession, logout, markAvatarSeen, setUpDisplayName,
   signIn, signInWithGoogle, signUp, updateProfile,
 } from '../controllers/authController.js'
 import { logAuthEvent, logAuthRequest, sendAuthError } from '../auth/logging.js'
@@ -80,6 +80,7 @@ authRouter.post('/friends/room-requests/:requestId', limitFriendRequests, respon
 authRouter.post('/socket-ticket', createSocketTicket)
 authRouter.post('/setup-display-name', limitAuthAttempts, setUpDisplayName)
 authRouter.post('/profile', limitAuthAttempts, updateProfile)
+authRouter.post('/avatars/seen', markAvatarSeen)
 authRouter.post('/profile/password', limitAuthAttempts, changePassword)
 authRouter.post('/profile/delete', limitAuthAttempts, deleteAccount)
 authRouter.post('/logout', logout)

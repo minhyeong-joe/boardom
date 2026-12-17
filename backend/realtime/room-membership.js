@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import User from '../models/User.js'
+import { recordRoomCreation } from '../auth/avatar-unlocks.js'
 
 const leaseMs = 90_000
 const renewMs = 25_000
@@ -84,5 +85,5 @@ export async function acquireRoomMembership(userId, onExpire) {
   }
 
   schedule()
-  return { user, release, isActive, expire }
+  return { user, release, isActive, expire, recordRoomCreation: () => recordRoomCreation(userId) }
 }

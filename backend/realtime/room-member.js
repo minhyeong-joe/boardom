@@ -1,4 +1,5 @@
-export const DEFAULT_AVATAR_ID = 'avatar_1'
+import { DEFAULT_AVATAR_ID } from '../../shared/avatars.mjs'
+export { DEFAULT_AVATAR_ID }
 
 /** @returns {import('../../shared/room-member.js').RoomMemberIdentity} */
 export function roomMemberIdentity({ userId, displayName, avatarId }) {

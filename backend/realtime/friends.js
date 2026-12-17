@@ -1,6 +1,8 @@
 import Friendship from '../models/Friendship.js'
 import User from '../models/User.js'
 import { findAccountRoom, roomHasSeat } from './room-directory.js'
+import { AVATARS_UNLOCKED_EVENT, AVATAR_SEEN_EVENT } from '../../shared/avatars.mjs'
+import { avatarUnlockEvents } from '../auth/avatar-unlock-events.js'
 
 export function friendPresence(user, realtime) {
   if (user.appearOffline) return { status: 'offline' }
@@ -23,6 +25,10 @@ export function registerFriendsSockets(namespace, resolveIdentity) {
   const notify = (userIds, event = { kind: 'list' }) => {
     for (const id of new Set(userIds.map(String))) namespace.to(id).emit('friends:changed', event)
   }
+  const notifyAvatars = (userId, notice) => namespace.to(userId).emit(AVATARS_UNLOCKED_EVENT, notice)
+  const notifyAvatarSeen = (userId, avatarId) => namespace.to(userId).emit(AVATAR_SEEN_EVENT, avatarId)
+  avatarUnlockEvents.on('unlocked', notifyAvatars)
+  avatarUnlockEvents.on('seen', notifyAvatarSeen)
 
   async function notifyFriends(userId) {
     const friendships = await Friendship.find({ members: userId, accepted: true }, { members: 1 }).lean()
@@ -96,6 +102,8 @@ export function registerFriendsSockets(namespace, resolveIdentity) {
     }
   }, 2_000).unref()
   namespace.server.httpServer.once('close', () => {
+    avatarUnlockEvents.off('unlocked', notifyAvatars)
+    avatarUnlockEvents.off('seen', notifyAvatarSeen)
     clearInterval(timer)
     connected.clear()
   })

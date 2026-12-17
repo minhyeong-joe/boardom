@@ -16,6 +16,9 @@ import type { Language } from "../i18n/translations";
 export function DisplayNameSetup({
 	language,
 	initialAvatarId,
+	avatarUnlocks,
+	newAvatars,
+	onAvatarSeen,
 	onComplete,
 	onLogout,
 	loggingOut,
@@ -23,6 +26,9 @@ export function DisplayNameSetup({
 }: {
 	language: Language;
 	initialAvatarId?: string;
+	avatarUnlocks?: readonly string[];
+	newAvatars?: readonly string[];
+	onAvatarSeen?: (id: string) => void;
 	onComplete: (user: SessionUser) => void;
 	onLogout: () => void;
 	loggingOut: boolean;
@@ -70,6 +76,9 @@ export function DisplayNameSetup({
 					language={language}
 					label={messages.chooseYourAvatar}
 					value={avatarId}
+					unlocked={avatarUnlocks}
+					newAvatars={newAvatars}
+					onAvatarSeen={onAvatarSeen}
 					disabled={saving || loggingOut}
 					onChange={(value) => {
 						setAvatarId(value);

@@ -39,6 +39,7 @@ import { SplendorCardActions, type CardActionTarget } from "./components/Splendo
 import { SplendorFlights } from "./components/SplendorFlights";
 import { IdleIndicator } from "../../components/IdleIndicator";
 import { SplendorResultsDialog, SplendorRoomHistory, type SplendorRoomReview } from "./components/SplendorMatchReview";
+import { useAchievementResult } from "../../realtime/achievementResult";
 import { SplendorTurnResolution } from "./components/SplendorTurnResolution";
 import type { GemSelection } from "./components/SplendorGemSupply";
 import {
@@ -110,6 +111,7 @@ export default function SplendorRoom({
 		(currentSync?.ok === false || (roomReady && !waiting && currentGameSync?.state === null));
 	const roomLabels = splendorRoomText[language];
 	const review = matchReview?.roomId === roomId ? matchReview : undefined;
+	useAchievementResult(review?.matchId !== dismissedResult ? review?.matchId : undefined);
 	const ending = review?.ending;
 	const vote = roomVote?.roomId === roomId ? roomVote : undefined;
 	const { board, capture, flights, soundEnabled, toggleSound } = useSplendorFeedback(

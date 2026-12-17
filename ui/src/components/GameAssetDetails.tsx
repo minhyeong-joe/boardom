@@ -4,7 +4,7 @@ import { translateRoom } from '../i18n/roomText'
 import type { Language } from '../i18n/translations'
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type HTMLAttributes, type ReactNode } from 'react'
 
-export function GameAssetDetails({ children, language, label, details, size = 'regular', onActivate, activationAttributes, wrapperClassName = '', wrapperAttributes }: {
+export function GameAssetDetails({ children, language, label, details, size = 'regular', onActivate, activationAttributes, wrapperClassName = '', wrapperAttributes, passive = false }: {
   children: ReactNode
   language: Language
   label: string
@@ -13,15 +13,17 @@ export function GameAssetDetails({ children, language, label, details, size = 'r
   onActivate?: () => void
   activationAttributes?: Pick<ButtonHTMLAttributes<HTMLButtonElement>, 'disabled' | 'aria-pressed'>
   wrapperClassName?: string
-  wrapperAttributes?: HTMLAttributes<HTMLDivElement> & Record<`data-${string}`, string | undefined>
+  wrapperAttributes?: HTMLAttributes<HTMLElement> & Record<`data-${string}`, string | undefined>
+  passive?: boolean
 }) {
   const id = useId()
-  const trigger = useRef<HTMLDivElement>(null)
-  const panel = useRef<HTMLDivElement>(null)
+  const trigger = useRef<HTMLElement>(null)
+  const panel = useRef<HTMLSpanElement>(null)
   const [openBy, setOpenBy] = useState<'hover' | 'focus' | null>(null)
   const [detailsOpen, setDetailsOpen] = useState(false)
   const touchInspection = useTouchInspection()
-  const tapToInspect = touchInspection && !onActivate
+  const tapToInspect = touchInspection && !onActivate && !passive
+  const Wrapper = passive ? 'span' : 'div'
   const Trigger = onActivate || tapToInspect ? 'button' : 'span'
   const showDialog = tapToInspect && detailsOpen
   const open = openBy !== null && !showDialog
@@ -69,12 +71,12 @@ export function GameAssetDetails({ children, language, label, details, size = 'r
   }, [open])
 
   return (
-    <div {...wrapperAttributes} ref={trigger} className={`inline-flex min-w-0 shrink-0 ${wrapperClassName}`}>
+    <Wrapper {...wrapperAttributes} ref={(element) => { trigger.current = element }} className={`inline-flex min-w-0 shrink-0 ${wrapperClassName}`}>
       <Trigger
         {...(onActivate && activationAttributes)}
         type={Trigger === 'button' ? 'button' : undefined}
         role={Trigger === 'span' ? 'img' : undefined}
-        tabIndex={Trigger === 'span' ? 0 : undefined}
+        tabIndex={Trigger === 'span' && !passive ? 0 : undefined}
         className={`inline-flex w-full min-w-0 rounded-lg border-0 bg-transparent p-0 text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-blue ${Trigger === 'button' ? 'cursor-pointer' : 'cursor-help'}`}
         aria-label={label}
         aria-describedby={details ? id : undefined}
@@ -95,7 +97,7 @@ export function GameAssetDetails({ children, language, label, details, size = 'r
       >
         {children}
       </Trigger>
-      <div
+      <span
         ref={panel}
         id={id}
         role="tooltip"
@@ -108,12 +110,12 @@ export function GameAssetDetails({ children, language, label, details, size = 'r
       >
         <strong>{label}</strong>
         {details}
-      </div>
+      </span>
       {showDialog && (
         <GamePieceDetailsDialog title={label} closeLabel={translateRoom(language, 'close')} onClose={() => setDetailsOpen(false)}>
           {details}
         </GamePieceDetailsDialog>
       )}
-    </div>
+    </Wrapper>
   )
 }

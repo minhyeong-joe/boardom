@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { registerSocketHandlers } from "../socket/index.js";
 import { GameEvents, RoomEvents } from "../socket/contracts.js";
 import { createRoom, addPlayer, removePlayer } from "../socket/store/rooms.js";
-import { createGame, getGame, deleteGame } from "../socket/store/game.js";
+import { createGame, getGame, deleteGame, summonCard, discardFromArea } from "../socket/store/game.js";
 import { completedValeMatch } from "../results.js";
 
 test("Vale shares the rank for equal scores and summoned card counts", () => {
@@ -15,6 +15,17 @@ test("Vale shares the rank for equal scores and summoned card counts", () => {
 	] };
 	assert.deepEqual(completedValeMatch(game).players.map(({ userId, rank }) => [userId, rank]),
 		[["b", 1], ["d", 1], ["a", 3], ["c", 4]]);
+});
+
+test("Vale results retain the families of summoned cards that left the play area", () => {
+	const player = { hand: [1, 16], area: [], discard: [], score: 0, stones: { red: 0, blue: 0, purple: 0 } };
+	const game = { players: [player], discardPile: [] };
+	summonCard(game, player, 1, {});
+	summonCard(game, player, 16, {});
+	discardFromArea(game, player, 1);
+	const { details } = completedValeMatch(game).players[0];
+	assert.deepEqual(details.summonedFamilies, ["fire", "water"]);
+	assert.deepEqual(details.summonedCardIds, [16]);
 });
 
 test("finished results are saved once before delivery and are not replayed in the waiting room", async () => {
