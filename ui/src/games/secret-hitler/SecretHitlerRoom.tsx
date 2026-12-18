@@ -10,7 +10,6 @@ import { SECRET_HITLER_DEFAULT_FIRST_PRESIDENT, SECRET_HITLER_PACES, SECRET_HITL
 import { DEFAULT_ROOM_SEAT_ORDER } from '../../../../shared/room-seats.mjs'
 import { GameRoomDock, GameRoomDockButton, GameRoomDockCloseButton, GameRoomDockPinButton } from '../../components/GameRoomDock'
 import { LeaveRoomDialog } from '../../components/LeaveRoomDialog'
-import { MemberAvatar } from '../../components/MemberAvatar'
 import { PlayerProfileDialog } from '../../components/PlayerProfileDialog'
 import { RoomChat } from '../../components/RoomChat'
 import { RoomSettingsDialog } from '../../components/RoomSettingsDialog'
@@ -287,7 +286,7 @@ export default function SecretHitlerRoom({ accountPageOpen, chatActivity }: {
           const viewingResults = room.reviewingUserIds?.includes(member.userId)
           return {
             id: member.userId, name: member.displayName,
-            avatar: <MemberAvatar avatarId={member.avatarId} size={32} />,
+            avatarId: member.avatarId,
             ready: !viewingResults && member.isConnected ? member.isReady : undefined,
             status: viewingResults ? <>
               <span className="sr-only">{playText.viewingResults}</span>

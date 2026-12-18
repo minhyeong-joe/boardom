@@ -75,9 +75,13 @@
   .sh-live-table .sh-table-surface { padding: .7rem .85rem; }
 }
 
+@media (max-width: 48rem) {
+  .sh-live-table .sh-seat-tile { flex-direction: column; }
+}
+
 @media (max-width: 36rem) {
   .sh-live-table .sh-seat-tile { min-height: 3.15rem; padding: .2rem .15rem; }
-  .sh-live-table .sh-seat-tile > :is(img, svg) { width: 1.25rem; height: 1.25rem; }
+  .sh-live-table .sh-seat-tile :is([data-avatar-id], .sh-seat-bot) { width: clamp(2.5rem, 13vw, 3.25rem); height: clamp(2.5rem, 13vw, 3.25rem); }
   .sh-live-table .sh-seat-name small { font-size: .58rem; }
   .sh-live-table .sh-seat .sh-placard { font-size: .58rem; line-height: 1; }
   .sh-mat-layout .sh-pile figcaption { font-size: .55rem; overflow-wrap: anywhere; }

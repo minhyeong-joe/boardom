@@ -78,30 +78,32 @@ interface PlayerAreaProps {
 
 // ─── Compact opponent card ────────────────────────────────────────────────
 
-export function ValePlayerAvatar({ player, size }: { player: Pick<Player, "avatarId" | "color">; size: number }) {
+export function ValePlayerAvatar({ player, size, previewName }: {
+	player: Pick<Player, "avatarId" | "color">;
+	size: number;
+	previewName?: string;
+}) {
 	if (!player.avatarId) return <PlayerAvatar color={player.color} size={size} />;
 	return (
 		<span className="relative inline-flex shrink-0">
-			<MemberAvatar avatarId={player.avatarId} size={size} />
-			<span className="absolute -right-0.5 -bottom-0.5 rounded-full ring-1 ring-paper">
+			<MemberAvatar avatarId={player.avatarId} size={size} previewName={previewName} />
+			<span className="pointer-events-none absolute -right-0.5 -bottom-0.5 rounded-full ring-1 ring-paper">
 				<PlayerAvatar color={player.color} size={Math.round(size / 2)} />
 			</span>
 		</span>
 	);
 }
 
-function PlayerProfileTrigger({ children, onOpen, className, label }: {
+function PlayerProfileTrigger({ children, onOpen, className }: {
 	children: React.ReactNode;
 	onOpen?: () => void;
 	className?: string;
-	label?: string;
 }) {
 	if (!onOpen) return <span className={className}>{children}</span>;
 	return (
 		<button
 			type="button"
 			aria-haspopup="dialog"
-			aria-label={label}
 			className={`min-w-0 cursor-pointer rounded-sm hover:underline ${className ?? ""}`}
 			onClick={(event) => {
 				event.stopPropagation();
@@ -163,9 +165,7 @@ function CompactPlayerArea({
 		>
 			{/* Top row: avatar + name + score */}
 			<div className="flex items-center gap-2">
-				<PlayerProfileTrigger onOpen={onOpenProfile} label={player.username} className="flex shrink-0">
-					<ValePlayerAvatar player={player} size={44} />
-				</PlayerProfileTrigger>
+				<ValePlayerAvatar player={player} size={56} previewName={player.username} />
 				<div className="flex flex-col min-w-0 flex-1">
 					<div className="flex items-center gap-1.5 flex-wrap">
 						<PlayerProfileTrigger onOpen={onOpenProfile} className="text-ink text-xs font-semibold truncate">
@@ -449,9 +449,7 @@ function FullPlayerArea({
 		>
 			{/* Header */}
 			<div className="flex flex-wrap items-center gap-2 sm:gap-3">
-				<PlayerProfileTrigger onOpen={onOpenProfile} label={player.username} className="flex shrink-0">
-					<ValePlayerAvatar player={player} size={46} />
-				</PlayerProfileTrigger>
+				<ValePlayerAvatar player={player} size={60} previewName={player.username} />
 				<div className="flex min-w-0 flex-1 flex-col gap-0.5">
 					<div className="flex items-center gap-2 flex-wrap">
 						<PlayerProfileTrigger onOpen={onOpenProfile} className="text-ink font-bold wrap-anywhere">{player.username}</PlayerProfileTrigger>

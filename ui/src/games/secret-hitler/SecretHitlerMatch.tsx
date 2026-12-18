@@ -1,9 +1,8 @@
-import { Bot, Eye, EyeOff } from 'lucide-react'
+import { Eye, EyeOff } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { SecretHitlerAction, SecretHitlerDecision, SecretHitlerGameView, SecretHitlerParty } from '../../../../shared/secret-hitler-game.mjs'
 import bulletHole from '../../assets/secret-hitler/bullet-hole.png'
 import magnifyingGlass from '../../assets/secret-hitler/investigate-magnifying-glass.png'
-import { MemberAvatar } from '../../components/MemberAvatar'
 import { roomLobbyText } from '../../i18n/roomLobbyText'
 import type { Language } from '../../i18n/translations'
 import { Ballot, IdentityCard, PartyMembershipCard, PolicyTile, VictoryBanner } from './GamePieces'
@@ -191,7 +190,7 @@ export function SecretHitlerMatch({ game, language, userId, isSpectator, disable
       active: seat.alive && (game.phase === 'election' ? !submitted : actor === seat.userId) && !game.result,
       target: targetIds.includes(seat.userId) ? { selected: selected === seat.userId, disabled, onSelect: () => choose(seat.userId) } : undefined,
       onProfile: !mine && members.some((member) => member.userId === seat.userId) ? () => onProfile(seat.userId) : undefined,
-      avatar: seat.isBot ? <Bot size={28} className="shrink-0" aria-hidden="true" /> : <MemberAvatar avatarId={seat.avatarId} size={32} />,
+      avatarId: seat.avatarId, isBot: seat.isBot,
       piece: <div className="sh-live-seat-pieces" data-sh-location={seat.userId}>
         <div className="sh-seat-identity" data-briefing={fresh && game.round === 1 && (mine ? 'own' : role ? 'known' : 'dealt') || undefined}>
           {shownParty ? <PartyMembershipCard party={shownParty} language={language} />

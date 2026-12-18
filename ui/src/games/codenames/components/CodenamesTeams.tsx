@@ -68,18 +68,15 @@ export function CodenamesTeams({ room, player, language, disabled, onAction, onO
                 const readyLabel = t(member.isReady ? 'readyBadge' : 'notReadyBadge')
                 return (
                   <li key={member.userId} className="grid min-h-12 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 border-b border-line py-1.5 last:border-b-0">
-                    {own ? (
-                      <span className="flex min-w-0 items-center gap-2 text-sm font-semibold">
-                        <MemberAvatar avatarId={member.avatarId} size={30} />
-                        <span className="wrap-anywhere">{member.displayName}</span>
-                      </span>
-                    ) : (
-                      <button type="button" onClick={() => onOpenProfile(member.userId)} aria-haspopup="dialog"
-                        className="flex min-w-0 cursor-pointer items-center gap-2 rounded text-left text-sm font-semibold hover:underline">
-                        <MemberAvatar avatarId={member.avatarId} size={30} />
-                        <span className="wrap-anywhere">{member.displayName}</span>
-                      </button>
-                    )}
+                    <div className="flex min-w-0 items-center gap-2 text-sm font-semibold">
+                      <MemberAvatar avatarId={member.avatarId} size={52} previewName={member.displayName} />
+                      {own ? <span className="min-w-0 wrap-anywhere">{member.displayName}</span> : (
+                        <button type="button" onClick={() => onOpenProfile(member.userId)} aria-haspopup="dialog"
+                          className="min-w-0 cursor-pointer rounded text-left wrap-anywhere hover:underline">
+                          {member.displayName}
+                        </button>
+                      )}
+                    </div>
                     <div className="flex items-center gap-1.5">
                       {host && <span title={lobbyLabels.host} className="text-warning">
                         <Crown size={15} aria-hidden="true" /><span className="sr-only">{lobbyLabels.host}</span>

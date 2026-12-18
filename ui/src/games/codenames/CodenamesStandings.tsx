@@ -38,7 +38,7 @@ export default function CodenamesStandings({ players, language }: {
             <ul className="m-0 grid list-none gap-1.5 bg-paper p-2.5 text-ink">
               {roster.map((player, index) => (
                 <li key={index} className="flex min-w-0 flex-wrap items-center gap-2 rounded-lg border border-line bg-surface p-2">
-                  <MemberAvatar avatarId={player.avatarId} size={28} />
+                  <MemberAvatar avatarId={player.avatarId} size={36} previewName={player.displayName} />
                   <span className="grid min-w-0 flex-1 gap-0.5">
                     <MatchPlayerName player={player} language={language} className="text-sm font-bold" />
                     <span className="text-xs text-muted">{labels[player.details.role]}</span>

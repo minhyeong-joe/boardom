@@ -86,7 +86,7 @@ export function PlayerProfileDialog({
 	const profile = createPortal(
 		<dialog
 			ref={dialog}
-			onClose={onClose}
+			onClose={(event) => { if (event.target === event.currentTarget) onClose(); }}
 			aria-labelledby="room-player-profile-title"
 			className="room-ui m-auto w-sm max-w-[calc(100%-2rem)] rounded-xl border border-line bg-paper p-5 text-ink shadow-xl backdrop:bg-black/65"
 		>
@@ -105,7 +105,7 @@ export function PlayerProfileDialog({
 				</button>
 			</div>
 			<div className="flex items-center gap-4">
-				<MemberAvatar avatarId={member.avatarId} size={64} />
+				<MemberAvatar avatarId={member.avatarId} size={64} previewName={member.displayName} />
 				<dl className="m-0 min-w-0 space-y-2">
 					<div>
 						<dt className="text-xs text-muted">{messages.displayName}</dt>

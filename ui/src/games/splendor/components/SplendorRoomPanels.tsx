@@ -59,7 +59,7 @@ export function SplendorPlayers({ players, hostId, game, waiting, onOpenProfile 
             aria-current={isTurn ? 'true' : undefined}
           >
             <div className="splendor-player-heading" data-splendor-motion={`player:${player.userId}`}>
-              <MemberAvatar avatarId={player.avatarId} size={40} />
+              <MemberAvatar avatarId={player.avatarId} size={60} previewName={player.displayName} />
               <div className="min-w-0">
                 {isSelf ? (
                   <strong className="wrap-anywhere">{player.displayName}</strong>
@@ -217,10 +217,10 @@ export function SplendorPlayerArea({ player, game, onOpenCard }: {
   return (
     <section className="splendor-personal">
       <header className="splendor-personal-heading">
-        <h2>
-          <MemberAvatar avatarId={player.avatarId} size={28} />
-          <span className="min-w-0 wrap-anywhere">{labels.personalArea(player.displayName)}</span>
-        </h2>
+        <div className="flex min-w-0 items-center gap-2">
+          <MemberAvatar avatarId={player.avatarId} size={52} previewName={player.displayName} />
+          <h2 className="min-w-0 wrap-anywhere">{labels.personalArea(player.displayName)}</h2>
+        </div>
         <PrestigeBadge label={labels.prestige} points={state?.prestigePoints ?? 0} />
       </header>
       <div className="splendor-personal-grid">

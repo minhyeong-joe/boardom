@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type FormEvent, type PointerEvent } from 'react'
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type FormEvent, type PointerEvent, type RefObject } from 'react'
 import { Bell, Check, ChevronLeft, History, List, Plus, UserRoundX, X } from 'lucide-react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { FRIEND_LIMIT } from '../../../../shared/friend-limit.mjs'
@@ -95,7 +95,7 @@ export function FriendsPanel({ id, friends, language, currentRoom, adding, onAdd
   function backToFriends() {
     setReturning(true)
     setView((current) => current.kind === 'conversation' && current.friendId === selected ? { kind: 'friends' } : current)
-    const selector = `[data-friend-id="${CSS.escape(selected ?? '')}"]`
+    const selector = `[data-friend-id="${CSS.escape(selected ?? '')}"] > [data-friend-conversation]`
     requestAnimationFrame(() => {
       const target = panel.current?.querySelector<HTMLElement>(selector) ?? addButton.current
       target?.focus()
@@ -139,8 +139,8 @@ export function FriendsPanel({ id, friends, language, currentRoom, adding, onAdd
   }
 
   function startSwipe(event: PointerEvent<HTMLElement>) {
-    if (event.pointerType !== 'touch' || !(event.target instanceof Element) || showingRequests) return
-    const row = event.target.closest<HTMLButtonElement>('[data-friend-id]')
+    if (event.pointerType !== 'touch' || !(event.target instanceof Element) || showingRequests || event.target.closest('dialog')) return
+    const row = event.target.closest<HTMLElement>('[data-friend-id]')
     if (!row && (!friend || event.target.closest('button, input, select, textarea, a'))) return
     swipe.current = { x: event.clientX, y: event.clientY, pointerId: event.pointerId, friendId: row?.dataset.friendId }
   }
@@ -173,7 +173,7 @@ export function FriendsPanel({ id, friends, language, currentRoom, adding, onAdd
       }}>
       {friend ? (
         <FriendConversation key={friend.userId} friend={friend} friends={friends} language={language} currentRoom={currentRoom}
-          titleId={`${id}-title`} onBack={backToFriends} />
+          titleId={`${id}-title`} onBack={backToFriends} previewContainer={panel} />
       ) : (
         <div className="flex min-h-0 flex-1 flex-col" data-friends-slide={returning ? 'back' : undefined}>
           <div className="shrink-0 border-b border-line px-3 py-2.5">
@@ -237,7 +237,7 @@ export function FriendsPanel({ id, friends, language, currentRoom, adding, onAdd
                 {friends.requests.map((request) => (
                   <li key={request.id} className="rounded-lg border border-line bg-paper p-3">
                     <div className="flex items-start gap-2">
-                      <MemberAvatar avatarId={request.sender.avatarId} size={32} />
+                      <MemberAvatar avatarId={request.sender.avatarId} size={32} previewName={request.sender.displayName} previewContainer={panel} />
                       <div className="min-w-0">
                         <p className="text-sm font-medium">{request.kind === 'friend'
                           ? text.friendRequestTitle(request.sender.displayName)
@@ -271,12 +271,13 @@ export function FriendsPanel({ id, friends, language, currentRoom, adding, onAdd
                   const status = friendStatus(member, language)
                   const { unread } = member
                   return (
-                    <li key={member.userId}>
-                      <button type="button" data-friend-id={member.userId}
+                    <li key={member.userId} data-friend-id={member.userId}
+                      className="flex touch-pan-y touch-pinch-zoom items-center gap-2 rounded-lg px-2 hover:bg-surface focus-within:bg-surface">
+                      <MemberAvatar avatarId={member.avatarId} size={40} previewName={member.displayName} previewContainer={panel} />
+                      <button type="button" data-friend-conversation
                         aria-label={unread ? `${member.displayName}, ${status}, ${text.unreadMessages(unread)}` : undefined}
-                        className="flex w-full cursor-pointer touch-pan-y touch-pinch-zoom items-center gap-2 rounded-lg px-2 py-1.5 text-start hover:bg-surface"
+                        className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-lg py-1.5 text-start"
                         onClick={() => openConversation(member.userId)}>
-                        <MemberAvatar avatarId={member.avatarId} size={36} />
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-sm font-semibold">{member.displayName}</span>
                           <span className="flex items-center gap-1.5 text-xs text-muted">
@@ -376,13 +377,14 @@ function AddFriendForm({ id, friends, language }: { id: string; friends: Friends
   )
 }
 
-function FriendConversation({ friend, friends, language, currentRoom, titleId, onBack }: {
+function FriendConversation({ friend, friends, language, currentRoom, titleId, onBack, previewContainer }: {
   friend: FriendIdentity
   friends: FriendsState
   language: Language
   currentRoom: CurrentRoom | null
   titleId: string
   onBack: () => void
+  previewContainer: RefObject<HTMLElement | null>
 }) {
   const text = friendsText[language]
   const common = translations[language]
@@ -524,7 +526,7 @@ function FriendConversation({ friend, friends, language, currentRoom, titleId, o
       <header className="flex shrink-0 items-center gap-2 border-b border-line px-3 py-2.5">
         <button type="button" className={iconButton} aria-label={text.backToFriends}
           title={text.backToFriends} onClick={onBack}><ChevronLeft size={18} aria-hidden="true" /></button>
-        <MemberAvatar avatarId={friend.avatarId} size={36} />
+        <MemberAvatar avatarId={friend.avatarId} size={40} previewName={friend.displayName} previewContainer={previewContainer} />
         <div className="min-w-0 flex-1">
           <h2 id={titleId} className="wrap-anywhere font-semibold">{friend.displayName}</h2>
           <p className="text-xs text-muted">{friendStatus(friend, language)}</p>
