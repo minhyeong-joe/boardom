@@ -1,5 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { once } from "node:events";
+import { achievementAvatar as avatar } from "../../../../shared/avatars.mjs";
+import { avatarUnlockEvents } from "../../../auth/avatar-unlock-events.js";
+import User from "../../../models/User.js";
+import { broadcastGameState } from "../socket/broadcast.js";
 import { createRoom, addPlayer, removePlayer } from "../socket/store/rooms.js";
 import { createGame, deleteGame, toClientState, updateGamePlayerSocketId } from "../socket/store/game.js";
 import { getTransaction } from "../socket/store/transactions.js";
@@ -168,6 +173,34 @@ test("paid summon cancellation refunds stones and removes provisional triggered 
 	assert.equal(draft.players[0].score, before.players[0].score + 3);
 	f.cancel();
 	assert.deepEqual(f.game, before);
+});
+
+test("committing a summon immediately awards score and family milestones once", { timeout: 2000 }, async (t) => {
+	const f = setup(t, [34, 9], [35]);
+	const [player] = f.game.players;
+	player.score = 67;
+	player.summonedFamilies = ["fire", "water", "wind", "dragon"];
+	player.onSummonTriggers = [{ cardId: 35, condition: { check: "paymentUsedStone", stoneType: "purple" }, steps: [{ action: "earnScore", amount: 3 }] }];
+	const ids = [avatar.valeScore70, avatar.valeSummonAllFamilies];
+	const save = t.mock.method(User, "findOneAndUpdate", ({ _id }, { $addToSet }) => {
+		assert.equal(_id, player.userId);
+		assert.deepEqual($addToSet.avatarUnlocks.$each, ids);
+		return { lean: async () => ({ avatarUnlocks: [] }) };
+	});
+
+	f.summon(34, { purple: 1 });
+	assert.equal(getTransaction(f.room.id).draft.players[0].score, 70);
+	assert.equal(save.mock.callCount(), 0);
+	f.cancel();
+	assert.equal(save.mock.callCount(), 0);
+
+	const unlock = once(avatarUnlockEvents, "unlocked", { signal: AbortSignal.timeout(1500) });
+	f.summon(34, { purple: 1 });
+	f.respond(9);
+	broadcastGameState(f.io, f.game);
+	assert.deepEqual(await unlock, [player.userId, { ids, matchId: undefined }]);
+	assert.equal(f.game.phase, "action");
+	assert.equal(save.mock.callCount(), 1);
 });
 
 test("complete multi-step summon commits once and only then notifies opponents", (t) => {

@@ -1,5 +1,5 @@
 import { achievementAvatar as avatar, starterAvatarIds } from '../../shared/avatars.mjs'
-import { valeAllSummonedFamilies } from '../games/vale-of-eternity/results.js'
+import { VALE_AVATAR_SCORE, valeAllSummonedFamilies } from '../games/vale-of-eternity/results.js'
 import { VALE_GAME_ID } from '../games/vale-of-eternity/socket/game-id.js'
 import CompletedMatch from '../models/CompletedMatch.js'
 import Friendship from '../models/Friendship.js'
@@ -26,9 +26,13 @@ async function addUnlocks(userId, ids, options) {
   return previous ? ids.filter((id) => !previous.avatarUnlocks?.includes(id)) : []
 }
 
-export async function recordRoomCreation(userId) {
-  const ids = await addUnlocks(userId, [avatar.createRoom], { maxTimeMS: 4_000 })
-  publishAvatarUnlocks(userId, ids)
+export async function recordAvatarUnlocks(userId, ids) {
+  const earned = await addUnlocks(userId, ids, { maxTimeMS: 4_000 })
+  publishAvatarUnlocks(userId, earned)
+}
+
+export function recordRoomCreation(userId) {
+  return recordAvatarUnlocks(userId, [avatar.createRoom])
 }
 
 export async function awardFriendAvatar(userId, { session, count } = {}) {
@@ -45,7 +49,6 @@ export async function awardMatchAvatars(userId, { session, includeVale = true, u
   const completed = (player = {}) => ({ players: { $elemMatch: { userId, rank: { $gte: 1 }, ...player } } })
   const vale = (player) => ({ gameId: VALE_GAME_ID, ...completed(player) })
   const count = (filter, limit) => CompletedMatch.countDocuments(filter).limit(limit).setOptions(options)
-  const exists = (filter) => CompletedMatch.exists(filter).setOptions(options)
 
   if (!owned.includes(avatar.play100) || !owned.includes(avatar.play10)) {
     const matches = await count(completed(), owned.includes(avatar.play100) ? 10 : 100)
@@ -55,11 +58,17 @@ export async function awardMatchAvatars(userId, { session, includeVale = true, u
   if (includeVale) {
     if (!owned.includes(avatar.valePlay10) && await count(vale(), 10) >= 10) earned.push(avatar.valePlay10)
     if (!owned.includes(avatar.valeWin5) && await count(vale({ rank: 1 }), 5) >= 5) earned.push(avatar.valeWin5)
-    if (!owned.includes(avatar.valeScore70) && await exists(vale({ 'details.score': { $gte: 70 } }))) {
-      earned.push(avatar.valeScore70)
-    }
-    if (!owned.includes(avatar.valeSummonAllFamilies) && await exists(vale(valeAllSummonedFamilies))) {
-      earned.push(avatar.valeSummonAllFamilies)
+    if (!matchPlayers) {
+      // Refresh can recover milestones from recorded matches, including interrupted ones.
+      const hasValeMilestone = (details) => CompletedMatch.exists({
+        gameId: VALE_GAME_ID, players: { $elemMatch: { userId, ...details } },
+      }).setOptions(options)
+      if (!owned.includes(avatar.valeScore70) && await hasValeMilestone({ 'details.score': { $gte: VALE_AVATAR_SCORE } })) {
+        earned.push(avatar.valeScore70)
+      }
+      if (!owned.includes(avatar.valeSummonAllFamilies) && await hasValeMilestone(valeAllSummonedFamilies)) {
+        earned.push(avatar.valeSummonAllFamilies)
+      }
     }
   }
   if (matchPlayers?.length === 2 && !isMiduckOwner(userId) && !owned.includes(avatar.miduck)) {
