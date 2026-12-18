@@ -1,6 +1,7 @@
 import { achievementAvatar as avatar, starterAvatarIds } from '../../shared/avatars.mjs'
 import { VALE_AVATAR_SCORE, valeAllSummonedFamilies } from '../games/vale-of-eternity/results.js'
 import { VALE_GAME_ID } from '../games/vale-of-eternity/socket/game-id.js'
+import { SPLENDOR_GAME_ID } from '../games/splendor/results.js'
 import CompletedMatch from '../models/CompletedMatch.js'
 import Friendship from '../models/Friendship.js'
 import User from '../models/User.js'
@@ -42,7 +43,7 @@ export async function awardFriendAvatar(userId, { session, count } = {}) {
   return friendCount >= 10 ? addUnlocks(userId, [avatar.have10Friends], options) : []
 }
 
-export async function awardMatchAvatars(userId, { session, includeVale = true, unlocks, matchPlayers } = {}) {
+export async function awardMatchAvatars(userId, { session, unlocks, match } = {}) {
   const options = { session, maxTimeMS: 4_000 }
   const owned = unlocks ?? (await User.findById(userId, { avatarUnlocks: 1 }).setOptions(options).lean())?.avatarUnlocks ?? []
   const earned = []
@@ -55,10 +56,10 @@ export async function awardMatchAvatars(userId, { session, includeVale = true, u
     if (matches >= 10 && !owned.includes(avatar.play10)) earned.push(avatar.play10)
     if (matches >= 100 && !owned.includes(avatar.play100)) earned.push(avatar.play100)
   }
-  if (includeVale) {
+  if (!match || match.gameId === VALE_GAME_ID) {
     if (!owned.includes(avatar.valePlay10) && await count(vale(), 10) >= 10) earned.push(avatar.valePlay10)
     if (!owned.includes(avatar.valeWin5) && await count(vale({ rank: 1 }), 5) >= 5) earned.push(avatar.valeWin5)
-    if (!matchPlayers) {
+    if (!match) {
       // Refresh can recover milestones from recorded matches, including interrupted ones.
       const hasValeMilestone = (details) => CompletedMatch.exists({
         gameId: VALE_GAME_ID, players: { $elemMatch: { userId, ...details } },
@@ -71,10 +72,16 @@ export async function awardMatchAvatars(userId, { session, includeVale = true, u
       }
     }
   }
-  if (matchPlayers?.length === 2 && !isMiduckOwner(userId) && !owned.includes(avatar.miduck)) {
-    const wonAgainstMidew = matchPlayers.some((player) => String(player.userId) === String(userId) && player.rank === 1) &&
-      matchPlayers.some((player) => isMiduckOwner(player.userId) && player.rank > 1)
-    if (wonAgainstMidew) earned.push(avatar.miduck)
+  const wonMatch = match?.players.some((player) => String(player.userId) === String(userId) && player.rank === 1)
+  if (wonMatch) {
+    if (match.gameId === SPLENDOR_GAME_ID && match.tracksSplendorWins && !owned.includes(avatar.splendor5Wins) &&
+        await count({ gameId: SPLENDOR_GAME_ID, tracksSplendorWins: true, ...completed({ rank: 1 }) }, 5) >= 5) {
+      earned.push(avatar.splendor5Wins)
+    }
+    if (match.players.length === 2 && !isMiduckOwner(userId) && !owned.includes(avatar.miduck) &&
+        match.players.some((player) => isMiduckOwner(player.userId) && player.rank > 1)) {
+      earned.push(avatar.miduck)
+    }
   }
   return addUnlocks(userId, earned, options)
 }

@@ -7,6 +7,7 @@ import { createRoomHandlers } from '../../realtime/rooms/handlers.js'
 import { registerRoomSockets } from '../../realtime/rooms/sockets.js'
 import { createRoomStore } from '../../realtime/rooms/store.js'
 import { closeRoomVote } from '../../realtime/rooms/votes.js'
+import { recordSplendorMilestones } from './avatar-unlocks.js'
 import { clearBoard, getBoard, roomBoard, startBoard } from './board.js'
 import { interruptedSplendorMatch, persistSplendorMatch, SPLENDOR_GAME_ID } from './results.js'
 import { applyTurnAction, applyTurnTimeout, getActivePlayer } from './turns.js'
@@ -154,6 +155,7 @@ export function registerSplendorRoomSockets(io, resolveIdentity, acquireMembersh
       },
     })
     broadcastGameState(io, room, game)
+    recordSplendorMilestones(game)
     if (game.result) {
       void persistSplendorMatch(saveMatch, game.result)
       closeRoomVote(io, room)

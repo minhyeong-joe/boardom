@@ -1,5 +1,6 @@
 import { createContext, useContext, useLayoutEffect } from 'react'
 
+export const ACHIEVEMENT_RESULT_TOASTER_ID = 'achievement-result'
 export const AchievementResultContext = createContext<(matchId: string, pending: boolean) => void>(() => {})
 
 export function useAchievementResult(matchId: string | undefined) {

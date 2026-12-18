@@ -16,6 +16,7 @@ const schema = new mongoose.Schema({
   completedAt: { type: Date, required: true },
   resultVersion: { type: Number, required: true },
   maxScore: { type: Number, enum: SPLENDOR_MAX_SCORES },
+  tracksSplendorWins: Boolean,
   players: { type: [playerSchema], required: true },
 }, { collection: 'CompletedMatches', autoCreate: false, autoIndex: false })
 

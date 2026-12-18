@@ -15,7 +15,7 @@ import { avatarText } from '../../i18n/avatarText'
 import { LanguageContext } from '../../i18n/languageContext'
 import { translations } from '../../i18n/translations'
 import { useGameConnection } from '../../realtime/useGameConnection'
-import { AchievementResultContext } from '../../realtime/achievementResult'
+import { ACHIEVEMENT_RESULT_TOASTER_ID, AchievementResultContext } from '../../realtime/achievementResult'
 import { FriendsContext } from './friendsContext'
 
 const emptyFriends: FriendsSnapshot = {
@@ -146,13 +146,17 @@ function useFriendsState(
     // Allow the native results dialog to leave the top layer before showing the toast.
     const frame = requestAnimationFrame(() => {
       setAvatarNotices((current) => current.filter((notice) => !ready.includes(notice)))
-      for (const id of ready.flatMap(({ ids }) => ids)) {
-        toast.success(translations[language].avatarUnlocked, {
-          id: `${accountId}-${id}`,
-          description: avatarText[language][id].earned,
-          position: 'top-left',
-          duration: 4500,
-        })
+      const resultToaster = document.querySelector(`dialog:modal .${ACHIEVEMENT_RESULT_TOASTER_ID}`)
+      for (const { ids, matchId } of ready) {
+        for (const id of ids) {
+          toast.success(translations[language].avatarUnlocked, {
+            id: `${accountId}-${id}`,
+            description: avatarText[language][id].earned,
+            position: 'top-left',
+            duration: 4500,
+            toasterId: !matchId && resultToaster ? ACHIEVEMENT_RESULT_TOASTER_ID : undefined,
+          })
+        }
       }
       playSound(achievementSound)
     })

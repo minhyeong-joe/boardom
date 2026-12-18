@@ -1,11 +1,13 @@
 import { Trophy } from 'lucide-react'
 import { useId, useLayoutEffect, useRef, type ReactNode } from 'react'
+import { Toaster } from 'sonner'
 import type { SplendorGameEnded, SplendorGameStanding, SplendorHistoryEntry } from '../../../../../shared/splendor-game.mjs'
 import { GameRoomDockCloseButton, GameRoomDockPinButton } from '../../../components/GameRoomDock'
 import { ModalDialog } from '../../../components/ModalDialog'
 import { ResultCloseButton } from '../../../components/ResultCloseButton'
 import type { GameRoomDockPin } from '../../../components/useGameRoomDock'
 import type { Language } from '../../../i18n/translations'
+import { ACHIEVEMENT_RESULT_TOASTER_ID } from '../../../realtime/achievementResult'
 import { splendorLobbyText, splendorReviewText, splendorRoomText, splendorText } from '../i18n'
 import SplendorStandings from '../SplendorStandings'
 import { AssetDetails } from './AssetDetails'
@@ -219,6 +221,10 @@ export function SplendorResultsDialog({ ending, language, onClose }: {
   return (
     <ModalDialog titleId={titleId} onClose={onClose} initialFocus="[data-results-title]"
       className="m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-2xl overflow-y-auto rounded-xl border border-line bg-surface p-0 text-ink shadow-2xl backdrop:bg-black/60">
+      <div className={ACHIEVEMENT_RESULT_TOASTER_ID}>
+        <Toaster id={ACHIEVEMENT_RESULT_TOASTER_ID} position="top-left" richColors
+          theme={document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light'} />
+      </div>
       <header className="flex items-center justify-between gap-3 border-b border-line px-4 py-3 sm:px-6">
         <h2 id={titleId} tabIndex={-1} data-results-title className="m-0 flex items-center gap-2 text-lg font-bold">
           <Trophy size={20} aria-hidden="true" className="text-warning" />{splendorReviewText[language].results}

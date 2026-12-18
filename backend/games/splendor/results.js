@@ -31,7 +31,8 @@ export function completedSplendorMatch(state, completedAt = new Date()) {
     if (index === 0 || compare(standings[index - 1], standing) !== 0) rank = index + 1
     return { ...standing, rank }
   })
-  return splendorMatch(state, completedAt, players)
+  // The five-win avatar starts counting with results written by this version.
+  return { ...splendorMatch(state, completedAt, players), tracksSplendorWins: true }
 }
 
 export function interruptedSplendorMatch(state, departingUserId, completedAt = new Date()) {
