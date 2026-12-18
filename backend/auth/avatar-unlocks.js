@@ -62,7 +62,7 @@ export async function awardMatchAvatars(userId, { session, includeVale = true, u
       earned.push(avatar.valeSummonAllFamilies)
     }
   }
-  if (matchPlayers && !isMiduckOwner(userId) && !owned.includes(avatar.miduck)) {
+  if (matchPlayers?.length === 2 && !isMiduckOwner(userId) && !owned.includes(avatar.miduck)) {
     const wonAgainstMidew = matchPlayers.some((player) => String(player.userId) === String(userId) && player.rank === 1) &&
       matchPlayers.some((player) => isMiduckOwner(player.userId) && player.rank > 1)
     if (wonAgainstMidew) earned.push(avatar.miduck)

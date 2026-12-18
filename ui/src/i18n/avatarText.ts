@@ -6,7 +6,7 @@ type AvatarText = { requirement: string; earned: string }
 
 export const avatarText: Record<Language, Record<AchievementAvatarId, AvatarText>> = {
   en: {
-    [avatar.miduck]: { requirement: 'Beat midew in any game', earned: 'Miduck · Beat midew in any game' },
+    [avatar.miduck]: { requirement: 'defeat midew 1v1 in any game', earned: 'Miduck · defeat midew 1v1 in any game' },
     [avatar.play10]: { requirement: 'Finish 10 matches across any Boardom games.', earned: 'Finished 10 Boardom matches' },
     [avatar.play100]: { requirement: 'Finish 100 matches across any Boardom games.', earned: 'Finished 100 Boardom matches' },
     [avatar.createRoom]: { requirement: 'Create a game room in Boardom.', earned: 'Created a Boardom game room' },
@@ -20,7 +20,7 @@ export const avatarText: Record<Language, Record<AchievementAvatarId, AvatarText
     },
   },
   ko: {
-    [avatar.miduck]: { requirement: 'midew에게 아무 게임이나 이기기', earned: 'Miduck · midew에게 아무 게임이나 이기기' },
+    [avatar.miduck]: { requirement: 'midew와 1대1 이기기', earned: 'Miduck · midew와 1대1 이기기' },
     [avatar.play10]: { requirement: '게임 종류에 관계없이 10판을 끝까지 플레이하세요.', earned: '게임 10판 완료' },
     [avatar.play100]: { requirement: '게임 종류에 관계없이 100판을 끝까지 플레이하세요.', earned: '게임 100판 완료' },
     [avatar.createRoom]: { requirement: '게임 방을 직접 만드세요.', earned: '게임 방 만들기 완료' },

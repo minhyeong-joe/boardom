@@ -11,7 +11,7 @@ const challenger = new mongoose.Types.ObjectId()
 const other = new mongoose.Types.ObjectId()
 const otherUnlocks = [avatar.play10, avatar.play100]
 
-test('Miduck goes to the winning side only when the account ID is on the losing side', async (t) => {
+test('Miduck requires a win against the designated account in a two-player match', async (t) => {
   const award = t.mock.method(User, 'findOneAndUpdate', ({ _id }, { $addToSet }) => ({
     lean: async () => {
       assert.equal(String(_id), String(challenger))
@@ -22,8 +22,9 @@ test('Miduck goes to the winning side only when the account ID is on the losing 
   const player = (userId, rank) => ({ userId, rank })
   const cases = [
     { players: [player(challenger, 1), player(midew, 2)], earned: [avatar.miduck] },
-    { players: [player(challenger, 1), player(other, 1), player(midew, 2)], earned: [avatar.miduck] },
-    { players: [player(challenger, 1), player(midew, 1), player(other, 2)], earned: [] },
+    { players: [player(challenger, 1), player(other, 1), player(midew, 2)], earned: [] },
+    { players: [player(challenger, 1), player(midew, 2), { status: 'forfeited' }], earned: [] },
+    { players: [player(challenger, 1), player(midew, 1)], earned: [] },
     { players: [player(other, 1), player(challenger, 2), player(midew, 3)], earned: [] },
     { players: [player(challenger, 1), { ...player(other, 2), displayName: 'midew' }], earned: [] },
     { players: [player(challenger, 1), { userId: midew, status: 'forfeited' }], earned: [] },
@@ -33,7 +34,7 @@ test('Miduck goes to the winning side only when the account ID is on the losing 
       includeVale: false, unlocks: otherUnlocks, matchPlayers: players,
     }), earned)
   }
-  assert.equal(award.mock.callCount(), 2)
+  assert.equal(award.mock.callCount(), 1)
 })
 
 test('refreshing avatar unlocks skips Miduck even when there is an earlier win', async (t) => {
