@@ -37,7 +37,7 @@ function discard(game, userId, index = 0) {
 const policies = (...parties) => parties.map((party) => ({ party }))
 
 test('Ttubie is awarded immediately to the player who chooses the execution', async (t) => {
-  const ttubie = '6b1b66b39a1a78f059c69f30'
+  const ttubie = '6b24d0281c4bcccd26232e89'
   const setupExecution = () => {
     const game = setup()
     game.phase = 'executive-action'

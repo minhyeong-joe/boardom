@@ -8,7 +8,7 @@ export const avatarText: Record<Language, Record<AchievementAvatarId, AvatarText
   en: {
     [avatar.miduck]: { requirement: 'Miduck · defeat midew 1v1 in any game', earned: 'Miduck · defeat midew 1v1 in any game' },
     [avatar.sleeplendor]: { requirement: 'Sleeplendor · Defeat sleepisgood 1v1 in Fast Splendor.', earned: 'Sleeplendor · Defeated sleepisgood 1v1 in Fast Splendor' },
-    [avatar.lux]: { requirement: 'Final Spark · Defeat 규귤 1v1 in Vale of Eternity.', earned: 'Final Spark · Defeated 규귤 1v1 in Vale of Eternity' },
+    [avatar.lux]: { requirement: 'Final Spark · Defeat yaa 1v1 in Vale of Eternity.', earned: 'Final Spark · Defeated yaa 1v1 in Vale of Eternity' },
     [avatar.ttubi]: { requirement: 'Ttubie · Execute ttubie in Secret Hitler.', earned: 'Ttubie · Executed ttubie in Secret Hitler' },
     [avatar.chikorita]: { requirement: 'Chikorita', earned: 'Chikorita' },
     [avatar.defeatedChikorita]: { requirement: 'Prep Chikorita · Finish ahead of Chikorita in any game.', earned: 'Prep Chikorita · Finished ahead of Chikorita' },
@@ -31,7 +31,7 @@ export const avatarText: Record<Language, Record<AchievementAvatarId, AvatarText
   ko: {
     [avatar.miduck]: { requirement: '미덕 · midew와 1대1 이기기', earned: '미덕 · midew와 1대1 이기기' },
     [avatar.sleeplendor]: { requirement: '슬리플랜더 · 스플렌더 스겜모드에서 sleepisgood 1대1 이기기', earned: '슬리플랜더 · 스플렌더 스겜모드에서 sleepisgood 1대1 승리' },
-    [avatar.lux]: { requirement: '최후의 섬광 · 베일 오브 이터니티에서 규귤과 1대1 이기기', earned: '최후의 섬광 · 베일 오브 이터니티에서 규귤과 1대1 승리' },
+    [avatar.lux]: { requirement: '최후의 섬광 · 베일 오브 이터니티에서 yaa 1대1 이기기', earned: '최후의 섬광 · 베일 오브 이터니티에서 yaa 1대1 승리' },
     [avatar.ttubi]: { requirement: '뚜비 · 시크릿 히틀러에서 ttubie 처형하기', earned: '뚜비 · 시크릿 히틀러에서 ttubie 처형' },
     [avatar.chikorita]: { requirement: '치코리타', earned: '치코리타' },
     [avatar.defeatedChikorita]: { requirement: '치코리타 손질 · 아무 게임에서 치코리타보다 높은 순위로 마치기', earned: '치코리타 손질 · 치코리타보다 높은 순위 달성' },
