@@ -26,7 +26,7 @@ export const avatarText: Record<Language, Record<AchievementAvatarId, AvatarText
     [avatar.splendor2Nobles]: { requirement: 'Invite at least 2 nobles in one Splendor game.', earned: 'Invited 2 nobles in one Splendor game' },
     [avatar.splendor5Wins]: { requirement: 'Place 1st in 5 Splendor games.', earned: 'Placed 1st in 5 Splendor games' },
     [avatar.splendor20Points]: { requirement: 'Reach 20 or more prestige points in a 15-prestige Splendor game.', earned: 'Reached 20 prestige in a 15-prestige Splendor game' },
-    [avatar.splendorThanos]: { requirement: 'Thanos · Hold at least one token of each gem type at the same time, including gold.', earned: 'Thanos · Held every gem type at once, including gold' },
+    [avatar.splendorThanos]: { requirement: 'Thanos · Buy at least one development card of each of the five bonus colors in a single game.', earned: 'Thanos · Bought development cards of all five bonus colors in one game' },
   },
   ko: {
     [avatar.miduck]: { requirement: '미덕 · midew와 1대1 이기기', earned: '미덕 · midew와 1대1 이기기' },
@@ -34,7 +34,7 @@ export const avatarText: Record<Language, Record<AchievementAvatarId, AvatarText
     [avatar.lux]: { requirement: '최후의 섬광 · 베일 오브 이터니티에서 yaa 1대1 이기기', earned: '최후의 섬광 · 베일 오브 이터니티에서 yaa 1대1 승리' },
     [avatar.ttubi]: { requirement: '뚜비 · 시크릿 히틀러에서 ttubie 처형하기', earned: '뚜비 · 시크릿 히틀러에서 ttubie 처형' },
     [avatar.chikorita]: { requirement: '치코리타', earned: '치코리타' },
-    [avatar.defeatedChikorita]: { requirement: '치코리타 손질 · 아무 게임에서 치코리타보다 높은 순위로 마치기', earned: '치코리타 손질 · 치코리타보다 높은 순위 달성' },
+    [avatar.defeatedChikorita]: { requirement: '치코리타 손질 · 아무 게임에서 Chikorita보다 높은 순위로 마치기', earned: '치코리타 손질 · Chikorita보다 높은 순위 달성' },
     [avatar.play10]: { requirement: '게임 종류에 관계없이 10판을 끝까지 플레이하세요.', earned: '게임 10판 완료' },
     [avatar.play100]: { requirement: '게임 종류에 관계없이 100판을 끝까지 플레이하세요.', earned: '게임 100판 완료' },
     [avatar.createRoom]: { requirement: '게임 방을 직접 만드세요.', earned: '게임 방 만들기 완료' },
@@ -49,6 +49,6 @@ export const avatarText: Record<Language, Record<AchievementAvatarId, AvatarText
     [avatar.splendor2Nobles]: { requirement: '스플렌더 한 판에서 귀족을 2명 이상 초대하세요.', earned: '스플렌더 한 판에서 귀족 2명 초대' },
     [avatar.splendor5Wins]: { requirement: '스플렌더에서 5판을 1위로 마치세요.', earned: '스플렌더 5판에서 1위 달성' },
     [avatar.splendor20Points]: { requirement: '스플렌더 15점 모드에서 20점 이상을 달성하세요.', earned: '스플렌더 15점 모드에서 20점 달성' },
-    [avatar.splendorThanos]: { requirement: '타노스 · 금 토큰을 포함해 모든 종류의 보석 토큰을 한 개 이상 동시에 보유하세요.', earned: '타노스 · 금 토큰을 포함한 모든 종류의 보석 토큰 동시 보유' },
+    [avatar.splendorThanos]: { requirement: '타노스 · 한 게임에서 다섯 가지 보너스 색상의 개발 카드를 각각 한 장 이상 구매하세요.', earned: '타노스 · 한 게임에서 다섯 가지 보너스 색상의 개발 카드 구매' },
   },
 }
