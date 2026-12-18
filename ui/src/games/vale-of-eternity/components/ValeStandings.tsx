@@ -24,7 +24,7 @@ export function ValeStandings({ players }: { players: ValeStanding[] }) {
             <span className={`shrink-0 text-xs font-semibold ${status === 'forfeited' ? 'text-danger-red' : 'text-muted'}`}>
               {outcome}
             </span>
-            <ValePlayerAvatar player={{ avatarId, color: details.color }} size={28} />
+            <ValePlayerAvatar player={{ avatarId, color: details.color }} size={36} previewName={displayName} />
             <MatchPlayerName player={{ displayName, isHistoryPlayer }} language={lang} className="min-w-0 flex-1 text-sm font-semibold text-ink" />
             <span className="shrink-0 text-right">
               <span className="text-lg font-bold text-warning">{details.score}</span>

@@ -1,13 +1,14 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 
-export function ModalDialog({ children, titleId, className, onClose, dismissible = true, initialFocus }: {
+export function ModalDialog({ children, titleId, className, onClose, dismissible = true, initialFocus, container }: {
   children: ReactNode
   titleId: string
   className: string
   onClose: () => void
   dismissible?: boolean
   initialFocus?: string
+  container?: RefObject<HTMLElement | null>
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
 
@@ -29,9 +30,12 @@ export function ModalDialog({ children, titleId, className, onClose, dismissible
       className={className}
       closedby={dismissible ? undefined : 'none'}
       onKeyDown={(event) => {
-        if (!dismissible && event.key === 'Escape') event.preventDefault()
+        if (event.key !== 'Escape' || !event.currentTarget.contains(event.target as Node)) return
+        event.stopPropagation()
+        if (!dismissible) event.preventDefault()
       }}
       onCancel={(event) => {
+        if (event.target !== event.currentTarget) return
         event.preventDefault()
         if (dismissible) onClose()
       }}
@@ -43,6 +47,6 @@ export function ModalDialog({ children, titleId, className, onClose, dismissible
     >
       {children}
     </dialog>,
-    document.body,
+    container?.current ?? document.body,
   )
 }

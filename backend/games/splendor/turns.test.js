@@ -47,25 +47,22 @@ function reject(game, action, code, userId = getActivePlayer(game).userId) {
   assert.deepEqual(game, before)
 }
 
-test('Thanos is awarded for a committed handful of all six token types', async (t) => {
+test('Thanos is awarded on purchasing the fifth development card bonus color in one match', async (t) => {
   const { game, player } = setup()
   game.nobles = []
-  Object.assign(player.tokens, { diamond: 5, sapphire: 2, emerald: 1, ruby: 1, onyx: 1 })
   const save = t.mock.method(User, 'findOneAndUpdate', () => ({ lean: async () => ({ avatarUnlocks: [] }) }))
-  const reserve = { type: 'reserve-card', source: 'deck', tier: 1 }
+  Object.assign(player.tokens, { diamond: 1, sapphire: 1, emerald: 2, ruby: 1, onyx: 1, gold: 1 })
+  player.purchasedCards = ['diamond', 'sapphire', 'emerald', 'ruby'].map((bonus) => card(1, bonus, 1))
+  player.purchasedCards.push(card(1, 'diamond', 2))
+  const missingColor = card(1, 'onyx', 1)
+  player.reservedCards = [missingColor]
 
-  recordSplendorMilestones(game)
-  apply(game, reserve)
-  assert.equal(player.tokens.gold, 1)
-  assert.equal(game.phase, 'return-tokens')
-  recordSplendorMilestones(game)
-  apply(game, { type: 'cancel-overflow' })
   recordSplendorMilestones(game)
   assert.equal(save.mock.callCount(), 0)
 
+  player.tokens.gold = 0
   const notice = once(avatarUnlockEvents, 'unlocked', { signal: AbortSignal.timeout(2000) })
-  apply(game, reserve)
-  apply(game, { type: 'return-tokens', tokens: { diamond: 1 } })
+  apply(game, { type: 'purchase-card', source: 'reserved', cardId: missingColor.id })
   recordSplendorMilestones(game)
   recordSplendorMilestones(game)
   assert.deepEqual(await notice, [player.userId, { ids: [avatar.splendorThanos], matchId: undefined }])
@@ -79,7 +76,7 @@ test('the second noble awards immediately and 20 prestige qualifies only in a 15
   game.nobles = [secondNoble]
   player.claimedNobles = [noble('isabella')]
   player.purchasedCards = ['diamond', 'sapphire'].flatMap((bonus) => zeroPointCards(bonus, 4))
-  player.purchasedCards.push(...['onyx', 'emerald', 'ruby', 'diamond'].map((bonus) => card(3, bonus, 1)))
+  player.purchasedCards.push(...['onyx', 'emerald', 'sapphire', 'diamond'].map((bonus) => card(3, bonus, 1)))
   recordSplendorMilestones(game)
   assert.equal(save.mock.callCount(), 0)
 
@@ -96,7 +93,7 @@ test('the second noble awards immediately and 20 prestige qualifies only in a 15
     ...['onyx', 'emerald', 'diamond'].map((bonus) => card(3, bonus, 1)),
     card(1, 'diamond', 2),
   ]
-  const purchase = { ...card(3, 'ruby', 1), cost: {} }
+  const purchase = { ...card(3, 'sapphire', 1), cost: {} }
   fifteen.player.reservedCards = [purchase]
   const prestigeNotice = once(avatarUnlockEvents, 'unlocked', { signal: AbortSignal.timeout(2000) })
   apply(fifteen.game, { type: 'purchase-card', source: 'reserved', cardId: purchase.id })

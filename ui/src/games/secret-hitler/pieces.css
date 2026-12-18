@@ -191,19 +191,6 @@
 
 .sh-seat-name { min-width: 0; overflow-wrap: anywhere; }
 
-.sh-seat-token {
-  display: grid;
-  flex: none;
-  width: 1.45rem;
-  height: 1.45rem;
-  place-items: center;
-  color: #392b20;
-  background: #e6c797;
-  border-radius: 50%;
-  font-size: .69rem;
-  font-weight: 800;
-}
-
 .sh-seat .sh-placard { grid-row: 2; align-self: center; }
 .sh-seat-piece { grid-row: 3; align-self: end; width: min(90%, 2.75rem); }
 .sh-seat-piece:empty { display: none; }

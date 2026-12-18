@@ -1,7 +1,9 @@
+import { Bot } from 'lucide-react'
 import type { CSSProperties, ReactNode } from 'react'
 import { secretHitlerRoleCounts, type SecretHitlerGameView, type SecretHitlerHistoryEntry, type SecretHitlerParty } from '../../../../shared/secret-hitler-game.mjs'
 import { SECRET_HITLER_PLAYER_COUNTS } from '../../../../shared/secret-hitler-room.mjs'
 import { GameAssetDetails } from '../../components/GameAssetDetails'
+import { MemberAvatar } from '../../components/MemberAvatar'
 import type { Language } from '../../i18n/translations'
 import { pieceImage } from './assets'
 import { OfficePlacard, PolicyPile, PolicyTile } from './GamePieces'
@@ -127,28 +129,25 @@ export type TableSeat = {
   eliminated?: boolean
   target?: { selected: boolean; disabled: boolean; onSelect: () => void }
   onProfile?: () => void
-  avatar?: ReactNode
+  avatarId?: string
+  isBot?: boolean
   status?: ReactNode
   ready?: boolean
   officeLabel?: string
   piece?: ReactNode
 }
 
-function SeatRow({ seats, language, bottom = false, seating = false }: {
+function SeatRow({ seats, language, bottom = false }: {
   seats: readonly TableSeat[]
   language: Language
   bottom?: boolean
-  seating?: boolean
 }) {
   return (
     <ul className={`sh-seats ${bottom ? 'sh-seats-bottom' : ''}`}>
-      {seats.map(({ id, name, revealedParty, active, office, piece, eliminated, target, onProfile, avatar, status, ready, officeLabel }) => {
-        const contents = (
-          <>
-            {avatar ?? (!seating && <span className="sh-seat-token" aria-hidden="true">{Array.from(name)[0]}</span>)}
-            <span className="sh-seat-name" data-revealed-party={revealedParty}>{name}{status && <small data-ready={ready}>{status}</small>}</span>
-          </>
-        )
+      {seats.map(({ id, name, revealedParty, active, office, piece, eliminated, target, onProfile, avatarId, isBot, status, ready, officeLabel }) => {
+        const avatar = isBot ? <Bot size={44} className="sh-seat-bot shrink-0" aria-hidden="true" />
+          : <MemberAvatar avatarId={avatarId} size={56} previewName={name} hoverOnly={!!target} />
+        const seatName = <>{name}{status && <small data-ready={ready}>{status}</small>}</>
         return (
           <li key={id} className="sh-seat" data-active={active || undefined} data-eliminated={eliminated || undefined}
             data-selectable={target && !target.disabled || undefined} data-selected={target?.selected || undefined}
@@ -159,9 +158,14 @@ function SeatRow({ seats, language, bottom = false, seating = false }: {
               target.onSelect()
             } : undefined}>
             {target ? <button type="button" className="sh-seat-tile" aria-pressed={target.selected} disabled={target.disabled} onClick={target.onSelect}>
-              {contents}
-            </button> : onProfile ? <button type="button" className="sh-seat-tile" onClick={onProfile}>{contents}</button>
-              : <div className="sh-seat-tile">{contents}</div>}
+              {avatar}
+              <span className="sh-seat-name" data-revealed-party={revealedParty}>{seatName}</span>
+            </button> : <div className="sh-seat-tile">
+              {avatar}
+              {onProfile ? <button type="button" aria-haspopup="dialog" className="sh-seat-name cursor-pointer rounded hover:underline"
+                data-revealed-party={revealedParty} onClick={onProfile}>{seatName}</button>
+                : <span className="sh-seat-name" data-revealed-party={revealedParty}>{seatName}</span>}
+            </div>}
             {office && <OfficePlacard key={`${office}:${officeLabel}`} office={office} language={language} label={officeLabel} />}
             {piece && <div className="sh-seat-piece">{piece}</div>}
           </li>
@@ -188,9 +192,9 @@ export function GameTable({ seats, language, facingSeatId, toolbar, footer, chil
   return (
     <div className={`sh-table${seating ? ' sh-table-seating' : ''}`}>
       {toolbar}
-      <SeatRow seats={orderedSeats.slice(0, split)} language={language} seating={seating} />
+      <SeatRow seats={orderedSeats.slice(0, split)} language={language} />
       <div className="sh-table-surface">{children}</div>
-      <SeatRow seats={orderedSeats.slice(split)} language={language} seating={seating} bottom />
+      <SeatRow seats={orderedSeats.slice(split)} language={language} bottom />
       {footer}
     </div>
   )

@@ -93,7 +93,9 @@ function AccountMenu({ language, displayName, avatarId, newAvatarCount, onLogout
     if (pinned || event.pointerType !== 'mouse' || !openedWithMouse.current || addingFriend) return
     cancelFriendsClose()
     // Allow the pointer to cross the gap between the two panels.
-    closeTimer.current = window.setTimeout(() => setFriendsOpen(false), 130)
+    closeTimer.current = window.setTimeout(() => {
+      if (!account.current?.querySelector(`#${FRIENDS_PANEL_ID} dialog[open]`)) setFriendsOpen(false)
+    }, 130)
   }
 
   function hoverOtherOption(event: ReactPointerEvent) {
@@ -173,7 +175,9 @@ function AccountMenu({ language, displayName, avatarId, newAvatarCount, onLogout
       onPointerLeave={(event) => {
         if (!pinned || !open || event.pointerType !== 'mouse') return
         cancelFriendsClose()
-        closeTimer.current = window.setTimeout(closeAccount, 130)
+        closeTimer.current = window.setTimeout(() => {
+          if (!account.current?.querySelector(`#${FRIENDS_PANEL_ID} dialog[open]`)) closeAccount()
+        }, 130)
       }}
       onBlur={(event) => {
         if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) closeAccount()

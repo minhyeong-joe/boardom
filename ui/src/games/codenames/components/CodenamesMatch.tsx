@@ -18,13 +18,9 @@ const teamStyle = { red: 'border-danger-red/40 bg-danger-red/10 text-danger-red'
 const teamBadge = { red: 'bg-danger-fill text-white', blue: 'bg-action-blue text-white' }
 const fieldClass = 'min-h-11 w-full rounded-lg border border-field-line bg-field px-3 py-2 text-ink focus-visible:outline-2 focus-visible:outline-focus-blue'
 
-function VoteMarker({ voter, sizeClass }: {
-  voter: CodenamesGameView['players'][number]
-  sizeClass: string
-}) {
-  return <span title={voter.displayName}
-    className={`block shrink-0 overflow-hidden rounded-full border border-info bg-paper shadow-sm [&_img]:size-full ${sizeClass}`}>
-    <MemberAvatar avatarId={voter.avatarId} size={28} />
+function VoteMarker({ voter }: { voter: CodenamesGameView['players'][number] }) {
+  return <span className="block size-[min(32cqi,1.75rem)] shrink-0 overflow-hidden rounded-full border border-info bg-paper shadow-sm [&>span:first-child]:w-full [&_[data-avatar-id]]:size-full">
+    <MemberAvatar avatarId={voter.avatarId} size={28} previewName={voter.displayName} hoverOnly />
     <span className="sr-only">{voter.displayName}</span>
   </span>
 }
@@ -122,18 +118,17 @@ function TeamRosters({ game, language, profileMemberIds, onOpenProfile }: {
               .sort((first, second) => Number(second.role === 'spymaster') - Number(first.role === 'spymaster'))
               .map((member) => {
                 const spymaster = member.role === 'spymaster'
-                const nameClass = 'flex min-h-7 min-w-0 flex-1 items-center gap-1.5 text-left text-ink'
-                const name = <>
-                  <MemberAvatar avatarId={member.avatarId} size={22} />
-                  <span className={`min-w-0 text-xs wrap-anywhere ${spymaster ? 'font-bold' : 'font-medium'}`}>{member.displayName}</span>
-                </>
+                const nameClass = `min-w-0 text-left text-xs wrap-anywhere text-ink ${spymaster ? 'font-bold' : 'font-medium'}`
                 return (
                   <li key={member.userId}
                     className={`flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 rounded-lg border px-1.5 py-1 sm:px-2 ${spymaster ? 'border-current/25 bg-current/5' : 'border-transparent'}`}>
-                    {profileMemberIds.has(member.userId) ? (
-                      <button type="button" className={`${nameClass} cursor-pointer rounded hover:underline`}
-                        aria-haspopup="dialog" onClick={() => onOpenProfile(member.userId)}>{name}</button>
-                    ) : <span className={nameClass}>{name}</span>}
+                    <div className="flex min-w-0 flex-[1_1_6.5rem] items-center gap-1.5">
+                      <MemberAvatar avatarId={member.avatarId} size={48} previewName={member.displayName} />
+                      {profileMemberIds.has(member.userId) ? (
+                        <button type="button" className={`${nameClass} cursor-pointer rounded hover:underline`}
+                          aria-haspopup="dialog" onClick={() => onOpenProfile(member.userId)}>{member.displayName}</button>
+                      ) : <span className={nameClass}>{member.displayName}</span>}
+                    </div>
                     {spymaster && <span className={`inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 text-[0.625rem] font-bold leading-tight ${teamBadge[team]}`}>
                       <HatGlasses size={11} aria-hidden="true" />{labels.spymaster}
                     </span>}
@@ -246,7 +241,7 @@ export function CodenamesMatch({ game, language, userId, disabled, timerSound, o
                   {markers.map((marker) => {
                     const voter = game.players.find((member) => member.userId === marker.userId)
                     if (!voter) return null
-                    return <VoteMarker key={voter.userId} voter={voter} sizeClass="size-[min(32cqi,1.75rem)]" />
+                    return <VoteMarker key={voter.userId} voter={voter} />
                   })}
                 </span>}
               </WordCard>
@@ -292,7 +287,9 @@ export function CodenamesMatch({ game, language, userId, disabled, timerSound, o
                   aria-pressed={vote?.choice?.type === 'end-turn'} disabled={!canChoose} onClick={() => select({ type: 'end-turn' })}>
                   {labels['end-turn']}
                 </button>
-                {endTurnVoters.map((voter) => <VoteMarker key={voter.userId} voter={voter} sizeClass="size-7" />)}
+                {endTurnVoters.map((voter) => (
+                  <MemberAvatar key={voter.userId} avatarId={voter.avatarId} size={32} previewName={voter.displayName} />
+                ))}
               </div>}
               {vote && <button type="button" className="primary-button ml-auto" disabled={!canChoose || !vote.choice || !roundId}
                 onClick={() => { if (roundId) onAction({ type: 'confirm', roundId }) }}>
@@ -307,7 +304,7 @@ export function CodenamesMatch({ game, language, userId, disabled, timerSound, o
                 return <li key={entry.userId} className="min-w-0 max-w-full">
                   <span className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-line bg-surface px-2 py-1 text-xs"
                     title={entry.confirmed ? labels.confirmed : labels.unconfirmed}>
-                    <MemberAvatar avatarId={voter.avatarId} size={18} /><span className="min-w-0 wrap-anywhere">{voter.displayName}</span>
+                    <MemberAvatar avatarId={voter.avatarId} size={32} previewName={voter.displayName} /><span className="min-w-0 wrap-anywhere">{voter.displayName}</span>
                     <Icon size={entry.confirmed ? 14 : 10} className={entry.confirmed ? 'text-positive' : 'text-muted'} aria-hidden="true" />
                     <span className="sr-only">{entry.confirmed ? labels.confirmed : labels.unconfirmed}</span>
                   </span>

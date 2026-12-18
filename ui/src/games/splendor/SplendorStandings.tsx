@@ -18,7 +18,7 @@ export default function SplendorStandings({ players, language }: { players: Sple
         <>
           <div className="flex flex-wrap items-center gap-2 text-sm">
             <span className="font-bold text-muted">{outcome}</span>
-            {avatarId && <MemberAvatar avatarId={avatarId} size={28} />}
+            {avatarId && <MemberAvatar avatarId={avatarId} size={36} previewName={displayName} />}
             <MatchPlayerName player={{ displayName, isHistoryPlayer }} language={language} className="min-w-0 flex-1 font-bold" />
             <span className="inline-flex shrink-0 items-center gap-1.5 font-semibold text-warning">
               <Trophy size={16} aria-hidden="true" />{labels.prestige} {details.prestigePoints}

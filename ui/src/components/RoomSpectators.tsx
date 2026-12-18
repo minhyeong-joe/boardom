@@ -27,11 +27,9 @@ export function RoomSpectators({ spectators, label, closeLabel, myPlayerId, onOp
   const title = `${label}: ${spectators.length}`;
   const entries = spectators.map((viewer) => (
     <li key={viewer.userId} className="flex items-center gap-2 px-1 py-0.5 wrap-anywhere">
+      <MemberAvatar avatarId={viewer.avatarId} size={32} previewName={viewer.displayName} />
       {viewer.userId === myPlayerId ? (
-        <>
-          <MemberAvatar avatarId={viewer.avatarId} size={20} />
-          {viewer.displayName}
-        </>
+        <span className="min-w-0">{viewer.displayName}</span>
       ) : (
         <button
           type="button"
@@ -40,9 +38,8 @@ export function RoomSpectators({ spectators, label, closeLabel, myPlayerId, onOp
             setOpen(false);
             onOpenProfile(viewer.userId);
           }}
-          className={`${touchInspection ? 'min-h-11' : 'py-1'} flex cursor-pointer items-center gap-2 rounded text-left hover:underline`}
+          className={`${touchInspection ? 'min-h-11' : 'py-1'} min-w-0 cursor-pointer rounded text-left wrap-anywhere hover:underline`}
         >
-          <MemberAvatar avatarId={viewer.avatarId} size={20} />
           {viewer.displayName}
         </button>
       )}

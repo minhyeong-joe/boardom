@@ -44,7 +44,7 @@ export default function SecretHitlerStandings({ players, language }: {
                   <IdentityCard identity={identity} language={language} />
                 </div>
                 <div className="flex min-w-0 items-center gap-2">
-                  <MemberAvatar avatarId={player.avatarId} size={24} />
+                  <MemberAvatar avatarId={player.avatarId} size={36} previewName={player.displayName} />
                   <MatchPlayerName player={player} language={language} className="text-sm font-bold" />
                 </div>
               </li>
