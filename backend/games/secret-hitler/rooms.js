@@ -12,9 +12,10 @@ import { matchSeats, nextStartingSeat } from '../../realtime/rooms/seats.js'
 import { registerRoomSockets } from '../../realtime/rooms/sockets.js'
 import { createRoomStore, roomMembers } from '../../realtime/rooms/store.js'
 import { closeRoomVote } from '../../realtime/rooms/votes.js'
+import { applySecretHitlerActionWithAvatars } from './avatar-unlocks.js'
 import { nextSecretHitlerBotAction } from './bots.js'
 import {
-  advanceSecretHitlerExecutiveFeedback, advanceSecretHitlerRoundFeedback, applySecretHitlerAction, applySecretHitlerTimeout,
+  advanceSecretHitlerExecutiveFeedback, advanceSecretHitlerRoundFeedback, applySecretHitlerTimeout,
   createSecretHitlerGame, secretHitlerClockOwners, secretHitlerGameView, stopSecretHitlerGame,
 } from './game.js'
 import { persistSecretHitlerResult } from './results.js'
@@ -255,7 +256,7 @@ function publishTransition(io, room, game, saveMatch) {
 function applyMatchAction(io, room, game, userId, decisionId, action, saveMatch) {
   if (expireDecision(io, room, game, saveMatch)) return 'TIME_EXPIRED'
   const executing = game.power === 'execution'
-  const code = applySecretHitlerAction(game, userId, decisionId, action)
+  const code = applySecretHitlerActionWithAvatars(game, userId, decisionId, action)
   if (code) return code
   // Refresh the end-early electorate when an execution changes who can vote.
   if (executing) closeRoomVote(io, room)

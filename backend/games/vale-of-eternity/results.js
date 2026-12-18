@@ -2,13 +2,14 @@ import { VALE_GAME_ID } from './socket/game-id.js'
 import { CardData } from './socket/effects/cardData.js'
 
 const cards = Object.values(CardData)
-const families = [...new Set(cards.map(({ family }) => family))]
+export const valeFamilies = [...new Set(cards.map(({ family }) => family))]
+export const VALE_AVATAR_SCORE = 70
 
 export const valeAllSummonedFamilies = {
   $or: [
-    { 'details.summonedFamilies': { $all: families } },
+    { 'details.summonedFamilies': { $all: valeFamilies } },
     // Older results only kept the cards still in the player's area at the end.
-    { 'details.summonedFamilies': { $exists: false }, $and: families.map((family) => ({
+    { 'details.summonedFamilies': { $exists: false }, $and: valeFamilies.map((family) => ({
       'details.summonedCardIds': { $in: cards.filter((card) => card.family === family).map(({ id }) => id) },
     })) },
   ],

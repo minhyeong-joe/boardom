@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict'
+import { once } from 'node:events'
 import test from 'node:test'
+import { achievementAvatar as avatar } from '../../../shared/avatars.mjs'
 import { GAME_TIMER_EXPIRY_DELAY_MS } from '../../../shared/game-timer.mjs'
+import { avatarUnlockEvents } from '../../auth/avatar-unlock-events.js'
+import User from '../../models/User.js'
+import { recordSplendorMilestones } from './avatar-unlocks.js'
 import { getBoard, roomBoard, startBoard } from './board.js'
 import { developmentCards, nobles } from './catalog.js'
 import { getPrestige } from './results.js'
@@ -41,6 +46,65 @@ function reject(game, action, code, userId = getActivePlayer(game).userId) {
   assert.deepEqual(applyTurnAction(game, userId, action), { ok: false, code })
   assert.deepEqual(game, before)
 }
+
+test('Thanos is awarded for a committed handful of all six token types', async (t) => {
+  const { game, player } = setup()
+  game.nobles = []
+  Object.assign(player.tokens, { diamond: 5, sapphire: 2, emerald: 1, ruby: 1, onyx: 1 })
+  const save = t.mock.method(User, 'findOneAndUpdate', () => ({ lean: async () => ({ avatarUnlocks: [] }) }))
+  const reserve = { type: 'reserve-card', source: 'deck', tier: 1 }
+
+  recordSplendorMilestones(game)
+  apply(game, reserve)
+  assert.equal(player.tokens.gold, 1)
+  assert.equal(game.phase, 'return-tokens')
+  recordSplendorMilestones(game)
+  apply(game, { type: 'cancel-overflow' })
+  recordSplendorMilestones(game)
+  assert.equal(save.mock.callCount(), 0)
+
+  const notice = once(avatarUnlockEvents, 'unlocked', { signal: AbortSignal.timeout(2000) })
+  apply(game, reserve)
+  apply(game, { type: 'return-tokens', tokens: { diamond: 1 } })
+  recordSplendorMilestones(game)
+  recordSplendorMilestones(game)
+  assert.deepEqual(await notice, [player.userId, { ids: [avatar.splendorThanos], matchId: undefined }])
+  assert.equal(save.mock.callCount(), 1)
+})
+
+test('the second noble awards immediately and 20 prestige qualifies only in a 15-prestige game', async (t) => {
+  const save = t.mock.method(User, 'findOneAndUpdate', () => ({ lean: async () => ({ avatarUnlocks: [] }) }))
+  const { game, player } = setup(undefined, 20)
+  const secondNoble = noble('machiavelli')
+  game.nobles = [secondNoble]
+  player.claimedNobles = [noble('isabella')]
+  player.purchasedCards = ['diamond', 'sapphire'].flatMap((bonus) => zeroPointCards(bonus, 4))
+  player.purchasedCards.push(...['onyx', 'emerald', 'ruby', 'diamond'].map((bonus) => card(3, bonus, 1)))
+  recordSplendorMilestones(game)
+  assert.equal(save.mock.callCount(), 0)
+
+  const nobleNotice = once(avatarUnlockEvents, 'unlocked', { signal: AbortSignal.timeout(2000) })
+  apply(game, { type: 'reserve-card', source: 'deck', tier: 1 })
+  assert.ok(getPrestige(player) >= 20)
+  recordSplendorMilestones(game)
+  assert.deepEqual(await nobleNotice, [player.userId, { ids: [avatar.splendor2Nobles], matchId: undefined }])
+
+  const fifteen = setup(undefined, 15)
+  fifteen.game.nobles = [secondNoble]
+  fifteen.player.purchasedCards = [
+    ...['diamond', 'sapphire'].flatMap((bonus) => zeroPointCards(bonus, 4)),
+    ...['onyx', 'emerald', 'diamond'].map((bonus) => card(3, bonus, 1)),
+    card(1, 'diamond', 2),
+  ]
+  const purchase = { ...card(3, 'ruby', 1), cost: {} }
+  fifteen.player.reservedCards = [purchase]
+  const prestigeNotice = once(avatarUnlockEvents, 'unlocked', { signal: AbortSignal.timeout(2000) })
+  apply(fifteen.game, { type: 'purchase-card', source: 'reserved', cardId: purchase.id })
+  assert.equal(getPrestige(fifteen.player), 20)
+  recordSplendorMilestones(fifteen.game)
+  assert.deepEqual(await prestigeNotice, [fifteen.player.userId, { ids: [avatar.splendor20Points], matchId: undefined }])
+  assert.equal(save.mock.callCount(), 2)
+})
 
 test('Splendor takes one action per turn in seat order starting from the selected player', () => {
   const { game } = setup(0)

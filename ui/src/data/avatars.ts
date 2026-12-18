@@ -15,7 +15,16 @@ import valePlay10 from '../assets/unlockable_avatars/voe_play_10_games.png'
 import valeWin5 from '../assets/unlockable_avatars/voe_5_wins.png'
 import valeScore70 from '../assets/unlockable_avatars/voe_70+_scores.png'
 import valeSummonAllFamilies from '../assets/unlockable_avatars/voe_summon_all_families.png'
+import splendor2Nobles from '../assets/unlockable_avatars/splendor_2_nobles.png'
+import splendor5Wins from '../assets/unlockable_avatars/splendor_5_wins.png'
+import splendor20Points from '../assets/unlockable_avatars/splendor_20_points.png'
+import splendorThanos from '../assets/unlockable_avatars/splendor_thanos.png'
 import miduck from '../assets/unlockable_avatars/miduck.png'
+import sleeplendor from '../assets/unlockable_avatars/Sleeplendor.png'
+import lux from '../assets/unlockable_avatars/lux.png'
+import ttubi from '../assets/unlockable_avatars/ttubi.png'
+import chikorita from '../assets/unlockable_avatars/chikorita.png'
+import defeatedChikorita from '../assets/unlockable_avatars/defeated_chikorita.png'
 
 const starterArtwork = [avatar1, avatar2, avatar3, avatar4, avatar5, avatar6, avatar7]
 const achievementArtwork: Record<AchievementAvatarId, string> = {
@@ -27,7 +36,16 @@ const achievementArtwork: Record<AchievementAvatarId, string> = {
   [achievementAvatar.valeWin5]: valeWin5,
   [achievementAvatar.valeScore70]: valeScore70,
   [achievementAvatar.valeSummonAllFamilies]: valeSummonAllFamilies,
+  [achievementAvatar.splendor2Nobles]: splendor2Nobles,
+  [achievementAvatar.splendor5Wins]: splendor5Wins,
+  [achievementAvatar.splendor20Points]: splendor20Points,
+  [achievementAvatar.splendorThanos]: splendorThanos,
   [achievementAvatar.miduck]: miduck,
+  [achievementAvatar.sleeplendor]: sleeplendor,
+  [achievementAvatar.lux]: lux,
+  [achievementAvatar.ttubi]: ttubi,
+  [achievementAvatar.chikorita]: chikorita,
+  [achievementAvatar.defeatedChikorita]: defeatedChikorita,
 }
 
 type Avatar = { id: string; image: string; achievement?: AchievementAvatarId }

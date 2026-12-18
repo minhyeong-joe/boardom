@@ -3,7 +3,6 @@ import CompletedMatch from '../models/CompletedMatch.js'
 import User from '../models/User.js'
 import { awardMatchAvatars } from '../auth/avatar-unlocks.js'
 import { publishAvatarUnlocks } from '../auth/avatar-unlock-events.js'
-import { VALE_GAME_ID } from '../games/vale-of-eternity/socket/game-id.js'
 
 export async function saveCompletedMatch(match) {
   const unlocks = await mongoose.connection.transaction(async (session) => {
@@ -20,12 +19,13 @@ export async function saveCompletedMatch(match) {
       players.push(matchedCount ? { userId, displayName, avatarId, ...result } : result)
     }
     if (players.some((player) => player.userId)) {
+      const savedMatch = { ...match, players }
       await CompletedMatch.updateOne(
-        { _id: match._id }, { $setOnInsert: { ...match, players } }, { ...options, upsert: true },
+        { _id: match._id }, { $setOnInsert: savedMatch }, { ...options, upsert: true },
       )
       for (const { userId, rank } of players) {
         if (!userId || !rank) continue
-        const ids = await awardMatchAvatars(userId, { session, includeVale: match.gameId === VALE_GAME_ID, matchPlayers: players })
+        const ids = await awardMatchAvatars(userId, { session, match: savedMatch })
         if (ids.length > 0) earned.push({ userId, ids })
       }
     }

@@ -1,5 +1,6 @@
 import { GameEvents } from "./contracts.js";
-import { toClientState } from "./store/game.js";
+import { recordValeMilestones } from "../avatar-unlocks.js";
+import { getGame, toClientState } from "./store/game.js";
 import { getRoom } from "./store/rooms.js";
 import { updateGameClock } from "./store/timing.js";
 
@@ -17,6 +18,8 @@ export function spectatorState(game, member) {
 }
 
 export function broadcastGameState(io, game, finalStandings) {
+	// Effects also broadcast transaction drafts. Only the stored game can earn milestones.
+	if (getGame(game.roomId) === game) recordValeMilestones(game);
 	updateGameClock(game);
 	const room = getRoom(game.roomId);
 	const standings = finalStandings ? { finalStandings } : {};

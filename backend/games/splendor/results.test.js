@@ -15,6 +15,7 @@ test('Splendor final state projects public prestige and resolves ties by purchas
   })
   const game = {
     matchId: 'test-match',
+    pace: 'fast',
     players: [
       makePlayer('more-cards', tied),
       makePlayer('shared-first', developments),
@@ -28,6 +29,8 @@ test('Splendor final state projects public prestige and resolves ties by purchas
   const match = completedSplendorMatch(game, completedAt)
   assert.equal(match.completedAt, completedAt)
   assert.equal(match.resultVersion, 2)
+  assert.equal(match.tracksSplendorWins, true)
+  assert.equal(match.pace, 'fast')
   assert.deepEqual(
     match.players.map(({ userId, rank, details }) => [userId, rank, details.prestigePoints, details.purchasedCards.length]),
     [['shared-first', 1, 15, 4], ['also-first', 1, 15, 4], ['more-cards', 3, 15, 5], ['fourth', 4, 13, 10]],

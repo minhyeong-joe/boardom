@@ -12,7 +12,16 @@ export const achievementAvatar = {
   valeWin5: 'voe_5_wins',
   valeScore70: 'voe_70_plus_score',
   valeSummonAllFamilies: 'voe_summon_all_families',
+  splendor2Nobles: 'splendor_2_nobles',
+  splendor5Wins: 'splendor_5_wins',
+  splendor20Points: 'splendor_20_points',
+  splendorThanos: 'splendor_thanos',
   miduck: 'miduck',
+  sleeplendor: 'sleeplendor',
+  lux: 'lux',
+  ttubi: 'ttubi',
+  chikorita: 'chikorita',
+  defeatedChikorita: 'defeated_chikorita',
 }
 
 export const achievementAvatarIds = Object.values(achievementAvatar)

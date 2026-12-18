@@ -1,6 +1,6 @@
 import type { MatchStanding } from './match-history'
 import type { SplendorCard, SplendorNobleTile } from './splendor-game.mjs'
-import type { SplendorMaxScore } from './splendor-room.mjs'
+import type { SPLENDOR_PACES, SplendorMaxScore } from './splendor-room.mjs'
 
 export type SplendorGem = 'diamond' | 'sapphire' | 'emerald' | 'ruby' | 'onyx'
 
@@ -24,6 +24,7 @@ export interface SplendorTableau {
 export interface SplendorFinalState {
   matchId: string
   maxScore?: SplendorMaxScore
+  pace?: typeof SPLENDOR_PACES[number]
   players: { userId: string; displayName: string; avatarId?: string; purchasedCards: SplendorCard[]; claimedNobles: SplendorNobleTile[] }[]
 }
 
