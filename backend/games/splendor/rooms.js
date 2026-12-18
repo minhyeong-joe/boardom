@@ -143,7 +143,7 @@ export function updateSplendorPlayerAvatar(room, userId, avatarId) {
 export function registerSplendorRoomSockets(io, resolveIdentity, acquireMembership, saveMatch, roomNamespaces) {
   function publishGame(room, game) {
     const activeUserId = getActivePlayer(game)?.userId
-    syncSplendorClock(game, room.pace, {
+    syncSplendorClock(game, game.pace, {
       onTimeout() {
         const player = room.players.find(({ userId }) => userId === activeUserId)
         if (player?.isConnected) io.sockets.get(player.socketId)?.emit(GAME_TIMER_EXPIRED, { roomId: room.id })

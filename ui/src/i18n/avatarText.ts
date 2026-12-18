@@ -7,6 +7,9 @@ type AvatarText = { requirement: string; earned: string }
 export const avatarText: Record<Language, Record<AchievementAvatarId, AvatarText>> = {
   en: {
     [avatar.miduck]: { requirement: 'Miduck · defeat midew 1v1 in any game', earned: 'Miduck · defeat midew 1v1 in any game' },
+    [avatar.sleeplendor]: { requirement: 'Sleeplendor · Defeat sleepisgood 1v1 in Fast Splendor.', earned: 'Sleeplendor · Defeated sleepisgood 1v1 in Fast Splendor' },
+    [avatar.lux]: { requirement: 'Final Spark · Defeat 규귤 1v1 in Vale of Eternity.', earned: 'Final Spark · Defeated 규귤 1v1 in Vale of Eternity' },
+    [avatar.ttubi]: { requirement: 'Ttubie · Execute ttubie in Secret Hitler.', earned: 'Ttubie · Executed ttubie in Secret Hitler' },
     [avatar.play10]: { requirement: 'Finish 10 matches across any Boardom games.', earned: 'Finished 10 Boardom matches' },
     [avatar.play100]: { requirement: 'Finish 100 matches across any Boardom games.', earned: 'Finished 100 Boardom matches' },
     [avatar.createRoom]: { requirement: 'Create a game room in Boardom.', earned: 'Created a Boardom game room' },
@@ -25,6 +28,9 @@ export const avatarText: Record<Language, Record<AchievementAvatarId, AvatarText
   },
   ko: {
     [avatar.miduck]: { requirement: '미덕 · midew와 1대1 이기기', earned: '미덕 · midew와 1대1 이기기' },
+    [avatar.sleeplendor]: { requirement: '슬리플랜더 · 스플렌더 스겜모드에서 sleepisgood와 1대1 이기기', earned: '슬리플랜더 · 스플렌더 스겜모드에서 sleepisgood와 1대1 승리' },
+    [avatar.lux]: { requirement: '최후의 섬광 · 베일 오브 이터니티에서 규귤과 1대1 이기기', earned: '최후의 섬광 · 베일 오브 이터니티에서 규귤과 1대1 승리' },
+    [avatar.ttubi]: { requirement: '뚜비 · 시크릿 히틀러에서 ttubie 처형하기', earned: '뚜비 · 시크릿 히틀러에서 ttubie 처형' },
     [avatar.play10]: { requirement: '게임 종류에 관계없이 10판을 끝까지 플레이하세요.', earned: '게임 10판 완료' },
     [avatar.play100]: { requirement: '게임 종류에 관계없이 100판을 끝까지 플레이하세요.', earned: '게임 100판 완료' },
     [avatar.createRoom]: { requirement: '게임 방을 직접 만드세요.', earned: '게임 방 만들기 완료' },

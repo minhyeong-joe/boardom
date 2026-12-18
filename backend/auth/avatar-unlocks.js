@@ -6,15 +6,10 @@ import CompletedMatch from '../models/CompletedMatch.js'
 import Friendship from '../models/Friendship.js'
 import User from '../models/User.js'
 import { publishAvatarUnlocks } from './avatar-unlock-events.js'
-
-const MIDUCK_OWNER_ID = '6b1a3e9f2dda6112d569d514'
-
-export function isMiduckOwner(userId) {
-  return String(userId) === MIDUCK_OWNER_ID
-}
+import { designatedAvatarIds, isDesignatedAvatarOwner } from './special-avatars.js'
 
 export function canSelectAvatar(avatarId, unlocks, userId) {
-  return starterAvatarIds.includes(avatarId) || (avatarId === avatar.miduck && isMiduckOwner(userId)) ||
+  return starterAvatarIds.includes(avatarId) || isDesignatedAvatarOwner(avatarId, userId) ||
     (unlocks?.includes(avatarId) ?? false)
 }
 
@@ -78,9 +73,12 @@ export async function awardMatchAvatars(userId, { session, unlocks, match } = {}
         await count({ gameId: SPLENDOR_GAME_ID, tracksSplendorWins: true, ...completed({ rank: 1 }) }, 5) >= 5) {
       earned.push(avatar.splendor5Wins)
     }
-    if (match.players.length === 2 && !isMiduckOwner(userId) && !owned.includes(avatar.miduck) &&
-        match.players.some((player) => isMiduckOwner(player.userId) && player.rank > 1)) {
-      earned.push(avatar.miduck)
+    if (match.players.length === 2) {
+      const opponent = match.players.find((player) => player.rank > 1)
+      const eligible = [avatar.miduck]
+      if (match.gameId === SPLENDOR_GAME_ID && match.pace === 'fast') eligible.push(avatar.sleeplendor)
+      if (match.gameId === VALE_GAME_ID) eligible.push(avatar.lux)
+      earned.push(...designatedAvatarIds(opponent?.userId).filter((id) => eligible.includes(id) && !owned.includes(id)))
     }
   }
   return addUnlocks(userId, earned, options)

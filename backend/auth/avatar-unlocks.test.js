@@ -3,6 +3,7 @@ import test from 'node:test'
 import mongoose from 'mongoose'
 import { achievementAvatar as avatar } from '../../shared/avatars.mjs'
 import { SPLENDOR_GAME_ID } from '../games/splendor/results.js'
+import { VALE_GAME_ID } from '../games/vale-of-eternity/socket/game-id.js'
 import CompletedMatch from '../models/CompletedMatch.js'
 import User from '../models/User.js'
 import { awardMatchAvatars } from './avatar-unlocks.js'
@@ -46,6 +47,33 @@ test('refreshing avatar unlocks skips Miduck even when there is an earlier win',
   assert.deepEqual(await awardMatchAvatars(challenger, { unlocks }), [])
   assert.equal(previousWin.mock.callCount(), 0)
   assert.equal(award.mock.callCount(), 0)
+})
+
+test('Sleeplendor and Final Spark require wins against the designated opponent in the specified game and pace', async (t) => {
+  const writes = []
+  const unlocks = [...otherUnlocks, avatar.valePlay10, avatar.valeWin5]
+  t.mock.method(User, 'findOneAndUpdate', (_filter, { $addToSet }) => ({
+    lean: async () => {
+      writes.push(...$addToSet.avatarUnlocks.$each)
+      return { avatarUnlocks: unlocks }
+    },
+  }))
+  const sleeper = { userId: '6b1b69359a1a78f059c69f31', rank: 2 }
+  const spark = { userId: '6b18ec566f186b46db4fc7d8', rank: 2 }
+  const winner = { userId: challenger, rank: 1 }
+  const splendor = { gameId: SPLENDOR_GAME_ID, pace: 'fast', players: [winner, sleeper] }
+  const vale = { gameId: VALE_GAME_ID, players: [winner, spark] }
+  const check = (match) => awardMatchAvatars(challenger, { match, unlocks })
+
+  assert.deepEqual(await check(splendor), [avatar.sleeplendor])
+  assert.deepEqual(await check(vale), [avatar.lux])
+  assert.deepEqual(await check({ ...splendor, pace: 'slow' }), [])
+  assert.deepEqual(await check({ ...splendor, players: [...splendor.players, { userId: other, rank: 3 }] }), [])
+  assert.deepEqual(await check({ ...vale, players: [winner, sleeper] }), [])
+  assert.deepEqual(await check({ ...splendor, players: [winner, spark] }), [])
+  assert.deepEqual(await check({ ...vale, players: [winner, { ...spark, rank: 1 }] }), [])
+  assert.deepEqual(await check({ ...vale, players: [winner, { userId: other, rank: 2, displayName: '규귤' }] }), [])
+  assert.deepEqual(writes, [avatar.sleeplendor, avatar.lux])
 })
 
 test('Splendor win avatar counts only new first-place results and awards on the fifth win', async (t) => {

@@ -17,6 +17,9 @@ export const achievementAvatar = {
   splendor20Points: 'splendor_20_points',
   splendorThanos: 'splendor_thanos',
   miduck: 'miduck',
+  sleeplendor: 'sleeplendor',
+  lux: 'lux',
+  ttubi: 'ttubi',
 }
 
 export const achievementAvatarIds = Object.values(achievementAvatar)

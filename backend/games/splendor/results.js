@@ -46,7 +46,7 @@ export function interruptedSplendorMatch(state, departingUserId, completedAt = n
 function splendorMatch(state, completedAt, players) {
   return {
     _id: state.matchId, gameId: SPLENDOR_GAME_ID, completedAt, resultVersion: 2,
-    maxScore: state.maxScore ?? SPLENDOR_DEFAULT_MAX_SCORE, players,
+    maxScore: state.maxScore ?? SPLENDOR_DEFAULT_MAX_SCORE, pace: state.pace, players,
   }
 }
 

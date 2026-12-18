@@ -5,7 +5,8 @@ import { outsideRoomFilter } from "../realtime/room-membership.js";
 import AuthSession from "../models/AuthSession.js";
 import { removeMatchAccount } from "../matches/persistence.js";
 import { removeFriendships } from "../auth/friends.js";
-import { awardFriendAvatar, awardMatchAvatars, canSelectAvatar, isMiduckOwner } from "../auth/avatar-unlocks.js";
+import { awardFriendAvatar, awardMatchAvatars, canSelectAvatar } from "../auth/avatar-unlocks.js";
+import { designatedAvatarIds, isDesignatedAvatarOwner } from "../auth/special-avatars.js";
 import { publishAvatarSeen, publishAvatarUnlocks } from "../auth/avatar-unlock-events.js";
 import User, {
 	claimDisplayName,
@@ -51,14 +52,14 @@ function userResponse({
 	email,
 	provider,
 }) {
-	const owner = isMiduckOwner(id);
+	const designated = designatedAvatarIds(id);
 	return {
 		id,
 		username: username,
 		displayName: displayName ?? null,
 		avatarId,
-		avatarUnlocks: owner ? [...new Set([...avatarUnlocks, achievementAvatar.miduck])] : avatarUnlocks,
-		seenAvatars: owner ? [...new Set([...seenAvatars, achievementAvatar.miduck])] : seenAvatars,
+		avatarUnlocks: [...new Set([...avatarUnlocks, ...designated])],
+		seenAvatars: [...new Set([...seenAvatars, ...designated])],
 		email,
 		provider,
 	};
@@ -244,7 +245,7 @@ export async function markAvatarSeen(req, res) {
 	if (!session) return sendAuthError(res, 401, "sessionUnavailable");
 	const { avatarId } = req.body ?? {};
 	if (!achievementAvatarIds.includes(avatarId)) return sendAuthError(res, 400, "invalidAvatar");
-	if (avatarId === achievementAvatar.miduck && isMiduckOwner(session.userId)) return res.status(204).end();
+	if (isDesignatedAvatarOwner(avatarId, session.userId)) return res.status(204).end();
 	const { matchedCount } = await User.updateOne(
 		{ _id: session.userId, avatarUnlocks: avatarId },
 		{ $addToSet: { seenAvatars: avatarId } },

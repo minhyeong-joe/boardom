@@ -1,5 +1,5 @@
 import crypto, { randomInt, randomUUID } from 'node:crypto'
-import { SPLENDOR_DEFAULT_MAX_SCORE, SPLENDOR_GEMS, SPLENDOR_MARKET_SIZE, SPLENDOR_TIERS } from '../../../shared/splendor-room.mjs'
+import { SPLENDOR_DEFAULT_MAX_SCORE, SPLENDOR_GEMS, SPLENDOR_MARKET_SIZE, SPLENDOR_PACES, SPLENDOR_TIERS } from '../../../shared/splendor-room.mjs'
 import { matchSeats, nextStartingSeat } from '../../realtime/rooms/seats.js'
 import { developmentCards, nobles } from './catalog.js'
 import { createTurnPlayer } from './turns.js'
@@ -46,6 +46,7 @@ export function startBoard(room) {
     market,
     startedAt: Date.now(),
     maxScore: room.maxScore ?? SPLENDOR_DEFAULT_MAX_SCORE,
+    pace: room.pace ?? SPLENDOR_PACES[0],
     firstPlayerId: firstPlayer.userId,
     firstPlayerName: firstPlayer.username,
     players: [...seats.slice(firstSeat), ...seats.slice(0, firstSeat)].map(createTurnPlayer),

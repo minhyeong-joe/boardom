@@ -1,5 +1,10 @@
 import assert from 'node:assert/strict'
+import { once } from 'node:events'
 import test from 'node:test'
+import { achievementAvatar as avatar } from '../../../shared/avatars.mjs'
+import { avatarUnlockEvents } from '../../auth/avatar-unlock-events.js'
+import User from '../../models/User.js'
+import { applySecretHitlerActionWithAvatars } from './avatar-unlocks.js'
 import {
   advanceSecretHitlerExecutiveFeedback, advanceSecretHitlerRoundFeedback, applySecretHitlerAction,
   applySecretHitlerTimeout, createSecretHitlerGame, secretHitlerClockOwners, secretHitlerGameView,
@@ -30,6 +35,42 @@ function discard(game, userId, index = 0) {
 }
 
 const policies = (...parties) => parties.map((party) => ({ party }))
+
+test('Ttubie is awarded immediately to the player who chooses the execution', async (t) => {
+  const ttubie = '6b1b66b39a1a78f059c69f30'
+  const setupExecution = () => {
+    const game = setup()
+    game.phase = 'executive-action'
+    game.power = 'execution'
+    game.seats[3].userId = ttubie
+    game.seats[3].displayName = 'Renamed player'
+    return game
+  }
+  const write = t.mock.method(User, 'findOneAndUpdate', ({ _id }, { $addToSet }) => ({
+    lean: async () => {
+      assert.equal(_id, 'p2')
+      assert.deepEqual($addToSet.avatarUnlocks.$each, [avatar.ttubi])
+      return { avatarUnlocks: [] }
+    },
+  }))
+  const action = { type: 'use-power', targetUserId: ttubie }
+  const game = setupExecution()
+  assert.equal(applySecretHitlerActionWithAvatars(game, 'p1', game.decisionId, action), 'ACTION_UNAVAILABLE')
+  applySecretHitlerTimeout(setupExecution())
+  const botGame = setupExecution()
+  botGame.seats[2].isBot = true
+  assert.equal(applySecretHitlerActionWithAvatars(botGame, 'p2', botGame.decisionId, action), undefined)
+  assert.equal(write.mock.callCount(), 0)
+
+  const notice = once(avatarUnlockEvents, 'unlocked', { signal: AbortSignal.timeout(2000) })
+  const decisionId = game.decisionId
+  assert.equal(applySecretHitlerActionWithAvatars(game, 'p2', decisionId, action), undefined)
+  assert.equal(game.seats[3].alive, false)
+  assert.equal(game.result, null)
+  assert.equal(applySecretHitlerActionWithAvatars(game, 'p2', decisionId, action), 'STALE_DECISION')
+  assert.deepEqual(await notice, ['p2', { ids: [avatar.ttubi], matchId: undefined }])
+  assert.equal(write.mock.callCount(), 1)
+})
 
 test('timeout nominates clockwise and casts Ja only for living players who have not voted', () => {
   const game = setup(7)

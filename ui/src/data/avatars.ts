@@ -20,6 +20,9 @@ import splendor5Wins from '../assets/unlockable_avatars/splendor_5_wins.png'
 import splendor20Points from '../assets/unlockable_avatars/splendor_20_points.png'
 import splendorThanos from '../assets/unlockable_avatars/splendor_thanos.png'
 import miduck from '../assets/unlockable_avatars/miduck.png'
+import sleeplendor from '../assets/unlockable_avatars/Sleeplendor.png'
+import lux from '../assets/unlockable_avatars/lux.png'
+import ttubi from '../assets/unlockable_avatars/ttubi.png'
 
 const starterArtwork = [avatar1, avatar2, avatar3, avatar4, avatar5, avatar6, avatar7]
 const achievementArtwork: Record<AchievementAvatarId, string> = {
@@ -36,6 +39,9 @@ const achievementArtwork: Record<AchievementAvatarId, string> = {
   [achievementAvatar.splendor20Points]: splendor20Points,
   [achievementAvatar.splendorThanos]: splendorThanos,
   [achievementAvatar.miduck]: miduck,
+  [achievementAvatar.sleeplendor]: sleeplendor,
+  [achievementAvatar.lux]: lux,
+  [achievementAvatar.ttubi]: ttubi,
 }
 
 type Avatar = { id: string; image: string; achievement?: AchievementAvatarId }
