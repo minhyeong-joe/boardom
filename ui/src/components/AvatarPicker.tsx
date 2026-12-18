@@ -1,4 +1,5 @@
 import { Check, LockKeyhole } from 'lucide-react'
+import { achievementAvatar } from '../../../shared/avatars.mjs'
 import { avatars } from '../data/avatars'
 import { avatarText } from '../i18n/avatarText'
 import { translations } from '../i18n/translations'
@@ -18,12 +19,15 @@ type AvatarPickerProps = {
 
 export function AvatarPicker({ language, label, value, disabled, unlocked, newAvatars, onAvatarSeen, onChange }: AvatarPickerProps) {
   const messages = translations[language]
+  const isChikoritaOwner = unlocked?.includes(achievementAvatar.chikorita) ?? false
+  const hiddenAvatar = isChikoritaOwner ? achievementAvatar.defeatedChikorita : achievementAvatar.chikorita
 
   return (
     <fieldset className="profile-avatar-fieldset" disabled={disabled}>
       <legend className={label ? undefined : 'sr-only'}>{label ?? messages.avatar}</legend>
       <div className="profile-avatar-grid">
         {avatars.map((avatar, index) => {
+          if (avatar.id === hiddenAvatar) return null
           const text = avatar.achievement && avatarText[language][avatar.achievement]
           const image = <img className="profile-avatar" src={avatar.image} alt="" width="64" height="64" loading="lazy" />
           if (text && !unlocked?.includes(avatar.id)) {

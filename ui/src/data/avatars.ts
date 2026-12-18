@@ -23,6 +23,8 @@ import miduck from '../assets/unlockable_avatars/miduck.png'
 import sleeplendor from '../assets/unlockable_avatars/Sleeplendor.png'
 import lux from '../assets/unlockable_avatars/lux.png'
 import ttubi from '../assets/unlockable_avatars/ttubi.png'
+import chikorita from '../assets/unlockable_avatars/chikorita.png'
+import defeatedChikorita from '../assets/unlockable_avatars/defeated_chikorita.png'
 
 const starterArtwork = [avatar1, avatar2, avatar3, avatar4, avatar5, avatar6, avatar7]
 const achievementArtwork: Record<AchievementAvatarId, string> = {
@@ -42,6 +44,8 @@ const achievementArtwork: Record<AchievementAvatarId, string> = {
   [achievementAvatar.sleeplendor]: sleeplendor,
   [achievementAvatar.lux]: lux,
   [achievementAvatar.ttubi]: ttubi,
+  [achievementAvatar.chikorita]: chikorita,
+  [achievementAvatar.defeatedChikorita]: defeatedChikorita,
 }
 
 type Avatar = { id: string; image: string; achievement?: AchievementAvatarId }

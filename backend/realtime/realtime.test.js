@@ -1779,6 +1779,7 @@ test('special avatars are available to their designated accounts even after a di
     ['6b1b69359a1a78f059c69f31', 'sleepisgood', achievementAvatar.sleeplendor],
     ['6b18ec566f186b46db4fc7d8', '규귤', achievementAvatar.lux],
     ['6b1b66b39a1a78f059c69f30', 'ttubie', achievementAvatar.ttubi],
+    ['6b1a6f8d84f75b880ca4f1ea', 'Chikorita', achievementAvatar.chikorita],
   ]
   for (const [id, displayName, avatarId] of cases) {
     const owner = { id, displayName: 'Renamed player', avatarId: 'avatar_1' }

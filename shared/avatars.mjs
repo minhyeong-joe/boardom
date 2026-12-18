@@ -20,6 +20,8 @@ export const achievementAvatar = {
   sleeplendor: 'sleeplendor',
   lux: 'lux',
   ttubi: 'ttubi',
+  chikorita: 'chikorita',
+  defeatedChikorita: 'defeated_chikorita',
 }
 
 export const achievementAvatarIds = Object.values(achievementAvatar)

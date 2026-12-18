@@ -19,6 +19,8 @@ export const achievementAvatar: {
   readonly sleeplendor: 'sleeplendor'
   readonly lux: 'lux'
   readonly ttubi: 'ttubi'
+  readonly chikorita: 'chikorita'
+  readonly defeatedChikorita: 'defeated_chikorita'
 }
 export const achievementAvatarIds: readonly AchievementAvatarId[]
 export type AchievementAvatarId = (typeof achievementAvatar)[keyof typeof achievementAvatar]

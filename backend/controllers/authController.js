@@ -6,7 +6,7 @@ import AuthSession from "../models/AuthSession.js";
 import { removeMatchAccount } from "../matches/persistence.js";
 import { removeFriendships } from "../auth/friends.js";
 import { awardFriendAvatar, awardMatchAvatars, canSelectAvatar } from "../auth/avatar-unlocks.js";
-import { designatedAvatarIds, isDesignatedAvatarOwner } from "../auth/special-avatars.js";
+import { designatedAvatarIds, isAvatarVisibleTo, isDesignatedAvatarOwner } from "../auth/special-avatars.js";
 import { publishAvatarSeen, publishAvatarUnlocks } from "../auth/avatar-unlock-events.js";
 import User, {
 	claimDisplayName,
@@ -58,8 +58,8 @@ function userResponse({
 		username: username,
 		displayName: displayName ?? null,
 		avatarId,
-		avatarUnlocks: [...new Set([...avatarUnlocks, ...designated])],
-		seenAvatars: [...new Set([...seenAvatars, ...designated])],
+		avatarUnlocks: [...new Set([...avatarUnlocks, ...designated])].filter((avatarId) => isAvatarVisibleTo(avatarId, id)),
+		seenAvatars: [...new Set([...seenAvatars, ...designated])].filter((avatarId) => isAvatarVisibleTo(avatarId, id)),
 		email,
 		provider,
 	};
@@ -244,7 +244,8 @@ export async function markAvatarSeen(req, res) {
 	const session = await findActiveSession(req);
 	if (!session) return sendAuthError(res, 401, "sessionUnavailable");
 	const { avatarId } = req.body ?? {};
-	if (!achievementAvatarIds.includes(avatarId)) return sendAuthError(res, 400, "invalidAvatar");
+	if (!achievementAvatarIds.includes(avatarId) || !isAvatarVisibleTo(avatarId, session.userId))
+		return sendAuthError(res, 400, "invalidAvatar");
 	if (isDesignatedAvatarOwner(avatarId, session.userId)) return res.status(204).end();
 	const { matchedCount } = await User.updateOne(
 		{ _id: session.userId, avatarUnlocks: avatarId },
@@ -309,7 +310,7 @@ export async function updateProfile(req, res) {
 		if (!canSelectAvatar(avatarId, undefined, session.userId)) {
 			const owner = await User.findById(session.userId).select("avatarUnlocks");
 			if (!owner) return sendAuthError(res, 401, "sessionUnavailable");
-			if (!canSelectAvatar(avatarId, owner.avatarUnlocks))
+			if (!canSelectAvatar(avatarId, owner.avatarUnlocks, session.userId))
 				return sendAuthError(res, 400, "invalidAvatar");
 		}
 		changes.avatarId = avatarId;

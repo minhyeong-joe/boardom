@@ -6,9 +6,10 @@ import CompletedMatch from '../models/CompletedMatch.js'
 import Friendship from '../models/Friendship.js'
 import User from '../models/User.js'
 import { publishAvatarUnlocks } from './avatar-unlock-events.js'
-import { designatedAvatarIds, isDesignatedAvatarOwner } from './special-avatars.js'
+import { designatedAvatarIds, isAvatarVisibleTo, isDesignatedAvatarOwner } from './special-avatars.js'
 
 export function canSelectAvatar(avatarId, unlocks, userId) {
+  if (!isAvatarVisibleTo(avatarId, userId)) return false
   return starterAvatarIds.includes(avatarId) || isDesignatedAvatarOwner(avatarId, userId) ||
     (unlocks?.includes(avatarId) ?? false)
 }
@@ -67,8 +68,12 @@ export async function awardMatchAvatars(userId, { session, unlocks, match } = {}
       }
     }
   }
-  const wonMatch = match?.players.some((player) => String(player.userId) === String(userId) && player.rank === 1)
-  if (wonMatch) {
+  const rank = match?.players.find((player) => String(player.userId) === String(userId))?.rank
+  if (rank >= 1 && !owned.includes(avatar.defeatedChikorita) && isAvatarVisibleTo(avatar.defeatedChikorita, userId) &&
+      match.players.some((player) => player.rank > rank && isDesignatedAvatarOwner(avatar.chikorita, player.userId))) {
+    earned.push(avatar.defeatedChikorita)
+  }
+  if (rank === 1) {
     if (match.gameId === SPLENDOR_GAME_ID && match.tracksSplendorWins && !owned.includes(avatar.splendor5Wins) &&
         await count({ gameId: SPLENDOR_GAME_ID, tracksSplendorWins: true, ...completed({ rank: 1 }) }, 5) >= 5) {
       earned.push(avatar.splendor5Wins)
