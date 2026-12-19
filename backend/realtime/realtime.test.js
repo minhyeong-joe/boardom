@@ -905,7 +905,7 @@ test(
 );
 
 test(
-	"Secret Hitler pauses for policy enactment and presidential actions and makes executed seats read-only",
+	"Secret Hitler pauses for feedback and gives executed seats all roles and read-only chat",
 	{ timeout: 30_000 },
 	async (t) => {
 		const { newClient } = await startServer(t, {
@@ -938,6 +938,8 @@ test(
 			name: "Executive feedback",
 			maxPlayers: 5,
 			firstPlayerMode: "rotating",
+			allowSpectators: true,
+			spectatorCanSeeRoles: false,
 		});
 		const roomId = roomDetail.id;
 		const send = (socket, event, payload = {}) =>
@@ -951,6 +953,10 @@ test(
 				true,
 			);
 		}
+		const spectator = await connect(newClient(`/${SECRET_HITLER_GAME_ID}`, {
+			auth: { ticket: "feedback-spectator" },
+		}));
+		assert.equal((await send(spectator, RoomEvents.JOIN)).ok, true);
 		const { matchId } = await send(host, SecretHitlerGameEvents.START);
 		const act = (socket, decisionId, action) =>
 			send(socket, SecretHitlerGameEvents.ACTION, {
@@ -1081,8 +1087,10 @@ test(
 			(id) => id !== game.presidentId && id !== hitlerId,
 		);
 		const target = sockets.get(targetId);
+		assert.equal((await read(target)).revealedRoles, undefined);
 		assert.equal((await post(target, "before execution")).ok, true);
 		const afterExecution = receiveSecretHitlerPhase(executioner, "nomination");
+		const eliminatedState = receiveSecretHitlerPhase(target, "executive-feedback");
 		assert.equal(
 			(
 				await act(executioner, game.decisionId, {
@@ -1096,6 +1104,14 @@ test(
 			(await post(target, "blocked after execution")).code,
 			"CHAT_READ_ONLY",
 		);
+		const revealedRoles = roles.map(([userId, role]) => ({ userId, role }));
+		const eliminated = await eliminatedState;
+		assert.deepEqual(eliminated.revealedRoles, revealedRoles);
+		assert.equal(eliminated.private.decision, null);
+		assert.equal((await read(executioner)).revealedRoles, undefined);
+		assert.equal((await read(spectator)).revealedRoles, undefined);
+		assert.equal((await send(target, RoomEvents.RESUME)).ok, true);
+		assert.deepEqual((await read(target)).revealedRoles, revealedRoles);
 		assert.equal((await post(executioner, "discussion continues")).ok, true);
 		await afterExecution;
 		assert.equal((await post(target, "still blocked")).code, "CHAT_READ_ONLY");

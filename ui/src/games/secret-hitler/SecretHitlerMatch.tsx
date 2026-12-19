@@ -84,11 +84,13 @@ export function SecretHitlerMatch({ game, language, userId, isSpectator, disable
   const pieces = secretHitlerText[language]
   const [initialRoleVisibility] = useState(Boolean(fresh && game.private))
   const [roleVisibility, setRoleVisibility] = useState<boolean>()
+  const [showEliminatedRoles, setShowEliminatedRoles] = useState(false)
   const [hideResultRoles, setHideResultRoles] = useState(false)
   const [selection, setSelection] = useState<{ decisionId: number; id: string }>()
   const [dismissedInvestigation, setDismissedInvestigation] = useState<number>()
   const table = useRef<HTMLDivElement>(null)
   const decision = game.private?.decision
+  const isEliminated = game.seats.find((seat) => seat.userId === userId)?.alive === false
   const selected = selection?.decisionId === game.decisionId ? selection?.id : undefined
   const targetIds = decision && 'targetUserIds' in decision ? decision.targetUserIds : []
   const languageLabels = roomLobbyText[language]
@@ -111,10 +113,11 @@ export function SecretHitlerMatch({ game, language, userId, isSpectator, disable
   const handOwner = game.phase === 'president-discard' ? game.presidentId : game.chancellorId
   const investigations = game.private?.history.filter((entry) => entry.type === 'investigate-loyalty') ?? []
   const investigationCue = !game.result && cue?.type === 'power-used' && cue.power === 'investigate-loyalty' ? cue : undefined
-  const activeInvestigation = investigationCue
+  const activeInvestigation = investigationCue && !isEliminated
     ? investigations.find((entry) => entry.round === investigationCue.round && entry.targetUserId === investigationCue.targetUserId && entry.id > (dismissedInvestigation ?? 0))
     : undefined
-  const showRoles = game.result ? !hideResultRoles : roleVisibility ?? initialRoleVisibility
+  const showRoles = game.result ? !hideResultRoles
+    : isEliminated ? showEliminatedRoles : roleVisibility ?? initialRoleVisibility
 
   function choose(id: string) {
     feedback.selectSound()
@@ -224,6 +227,7 @@ export function SecretHitlerMatch({ game, language, userId, isSpectator, disable
         aria-pressed={showRoles} aria-disabled={roleToggleDisabled || undefined} onClick={roleToggleDisabled ? undefined : () => {
           feedback.selectSound()
           if (game.result) setHideResultRoles(showRoles)
+          else if (isEliminated) setShowEliminatedRoles(!showRoles)
           else {
             setDismissedInvestigation(investigations.at(-1)?.id)
             setRoleVisibility(!showRoles)

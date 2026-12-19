@@ -375,6 +375,7 @@ function handView(game) {
 export function secretHitlerGameView(game, userId, { revealRoles = false } = {}) {
   if (!game) return null
   const seat = game.seats.find((player) => player.userId === userId)
+  const canSeeRoles = game.result || revealRoles || seat?.alive === false
   const knownRoles = seat ? game.seats.filter((other) => other !== seat && other.role !== 'liberal' &&
     (seat.role === 'fascist' || (seat.role === 'hitler' && game.board === '5-6'))) : []
   const history = game.roundFeedback?.result?.reason === 'hitler-elected'
@@ -393,7 +394,7 @@ export function secretHitlerGameView(game, userId, { revealRoles = false } = {})
     electionTracker: game.electionTracker, policies: { ...game.policies }, vetoUnlocked: game.policies.fascist >= 5,
     votedUserIds: [...game.votes.keys()], deckCount: game.deck.length, discardCount: game.discards.length,
     handCount: game.hand.length, power: game.power, result: game.result, history,
-    ...((game.result || revealRoles) && { revealedRoles: game.seats.map(({ userId, role }) => ({ userId, role })) }),
+    ...(canSeeRoles && { revealedRoles: game.seats.map(({ userId, role }) => ({ userId, role })) }),
     canRequestEndEarly: Boolean(!game.result && !game.executiveFeedback && !game.roundFeedback && seat?.alive),
     private: seat ? {
       role: seat.role, party: partyOf(seat),
