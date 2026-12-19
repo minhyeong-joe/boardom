@@ -490,7 +490,7 @@ function viewerDecision(game, seat) {
   }
 }
 
-export function coupGameView(game, viewerId) {
+export function coupGameView(game, viewerId, { revealInfluence = false } = {}) {
   if (!game) return null
   const { roomId, matchId, revision, decisionId, turn, turnOwnerId, firstPlayerId, pace, decision, pending, result } = game
   const viewer = seatFor(game, viewerId)
@@ -515,7 +515,7 @@ export function coupGameView(game, viewerId) {
       userId, displayName, avatarId, ...(isBot && { isBot: true }), coins, eliminated: !!eliminationReason, placement, eliminationReason,
       influence: hand.map((card) => {
         if (card.revealed) return { kind: 'revealed', role: card.role }
-        if (userId === viewerId) return { kind: 'active', role: card.role }
+        if (userId === viewerId || revealInfluence) return { kind: 'active', role: card.role }
         return { kind: 'face-down' }
       }),
     })),

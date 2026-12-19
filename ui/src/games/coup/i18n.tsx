@@ -150,6 +150,7 @@ export const coupRoomText = {
 	en: {
 		firstPlayerMode: "First player",
 		firstPlayerModeHelp: "How the first player is chosen",
+		spectatorChatReadOnly: "Spectators can read chat during the match and send messages once it ends.",
 		firstPlayer: {
 			rotating: {
 				label: "Rotating",
@@ -179,6 +180,7 @@ export const coupRoomText = {
 	ko: {
 		firstPlayerMode: "선 플레이어",
 		firstPlayerModeHelp: "선 플레이어를 정하는 방식",
+		spectatorChatReadOnly: "관전자는 게임 중 채팅을 읽을 수 있으며, 게임이 끝나면 메시지를 보낼 수 있습니다.",
 		firstPlayer: {
 			rotating: {
 				label: "순환",
@@ -224,6 +226,8 @@ export function coupRoomError(language: Language, code: string) {
 export const coupMatchText = {
 	en: {
 		yourTurn: "Your turn",
+		showInfluence: "Show hidden influence",
+		hideInfluence: "Hide hidden influence",
 		playerTurn: (name: string) => `${name}’s turn`,
 		turnNumber: (turn: number) => `Turn ${turn}`,
 		declare: "Choose an action.",
@@ -370,6 +374,8 @@ export const coupMatchText = {
 	},
 	ko: {
 		yourTurn: "내 차례",
+		showInfluence: "숨겨진 영향력 카드 보기",
+		hideInfluence: "숨겨진 영향력 카드 가리기",
 		playerTurn: (name: string) => `${name}님의 차례`,
 		turnNumber: (turn: number) => `${turn}번째 차례`,
 		declare: "행동을 선택하세요.",

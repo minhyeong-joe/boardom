@@ -107,6 +107,7 @@ export function registerCoupRooms(io, resolveIdentity, acquireMembership, roomNa
   registerRoomSockets(io, {
     store: coupRooms, handlers, resolveIdentity, acquireMembership, roomNamespaces, logSocketEvent,
     onRoomResume: sendState,
+    canSendRoomChat: (room, member) => room.status !== 'in-progress' || room.players.includes(member),
     voteOptions: {
       getGame(roomId) {
         const room = coupRooms.getRoom(roomId)
@@ -237,7 +238,8 @@ function memberView(socket, room) {
   const { userId } = socket.data
   const game = reviews.get(room)?.get(userId) ?? (room.status === 'in-progress' ? matches.get(room)?.game : null)
   const seated = room.players.some((player) => player.socketId === socket.id && player.userId === userId)
-  return coupGameView(game, seated ? userId : undefined)
+  const revealInfluence = room.spectators.some((member) => member.socketId === socket.id && member.userId === userId)
+  return coupGameView(game, seated ? userId : undefined, { revealInfluence })
 }
 
 function sendState(socket, room) {

@@ -58,12 +58,14 @@ function phaseMessage(game: CoupGameState, language: Language, userId: string): 
   }
 }
 
-export function CoupMatch({ game, userId, language, disabled, showPrivate, timer, cue, onAction, onSelect }: {
+export function CoupMatch({ game, userId, language, disabled, showPrivate, isSpectator, hideSpectatorInfluence, timer, cue, onAction, onSelect }: {
   game: CoupGameState
   userId: string
   language: Language
   disabled: boolean
   showPrivate: boolean
+  isSpectator: boolean
+  hideSpectatorInfluence: boolean
   timer?: CoupBoardTimer
   cue?: CoupHistoryEvent
   onAction: (choice: CoupChoice) => void
@@ -74,7 +76,7 @@ export function CoupMatch({ game, userId, language, disabled, showPrivate, timer
   const [inspection, setInspection] = useState<{ decisionId: number; role?: CoupRole }>()
   const [title, description] = phaseMessage(game, language, userId)
   const choice = game.choice
-  const seat = game.seats.find(player => player.userId === userId)
+  const seat = isSpectator ? undefined : game.seats.find(player => player.userId === userId)
   const shownProof = game.pending?.proof
   const privateChoice = choice && ('slots' in choice || choice.phase === 'exchange') ? choice : null
   const inlineLoss = isChallengeInfluenceLoss(privateChoice)
@@ -84,7 +86,8 @@ export function CoupMatch({ game, userId, language, disabled, showPrivate, timer
     : null
   const seats = game.seats.map((player): CoupPlayerView => ({
     id: player.userId, name: player.displayName, avatarId: player.avatarId, coins: player.coins,
-    influence: player.influence, isEliminated: player.eliminated, placement: player.placement,
+    influence: player.influence, hideActiveInfluence: hideSpectatorInfluence,
+    isEliminated: player.eliminated, placement: player.placement,
     isTurn: game.turnOwnerId === player.userId && !game.result, isTarget: game.pending?.targetId === player.userId,
     isResponding: game.phase !== 'turn' && !game.timer?.expired && game.responderIds.includes(player.userId),
     reveal: cue?.type === 'revealed' && cue.userId === player.userId ? { slot: cue.slot, eventId: cue.id } : undefined,
@@ -97,19 +100,21 @@ export function CoupMatch({ game, userId, language, disabled, showPrivate, timer
   }))
   return (
     <div ref={tableRoot} className="room-ui mx-auto w-full max-w-7xl px-3 pt-3 pb-24 sm:px-5">
-      <CoupTable language={language} courtCount={game.courtCount} timer={privateDecision && !inlineLoss ? undefined : timer}
+      <CoupTable language={language} courtCount={game.courtCount} isSpectator={isSpectator}
+        timer={privateDecision && !inlineLoss ? undefined : timer}
         exchangeEventId={cue?.type === 'exchange-drawn' || cue?.type === 'exchange-returned' ? cue.id : undefined}
-        localPlayer={seats.find(player => player.id === userId)} opponents={seats.filter(player => player.id !== userId)}
+        localPlayer={seat && seats.find(player => player.id === seat.userId)}
+        opponents={isSpectator ? seats : seats.filter(player => player.id !== userId)}
         status={<CoupPhasePanel title={title} description={description}>
           {game.phase !== 'finished' && <span className="text-xs text-muted">{text.turnNumber(game.turn)}</span>}
           {cue && cue.id !== game.feedback?.eventId && <p key={cue.id} className="coup-event m-0 text-sm font-medium text-ink">
             {coupHistoryLabel(language, cue, (id) => playerName(game, id))}
           </p>}
         </CoupPhasePanel>}
-        actions={!game.result && (inlineLoss && privateDecision ? privateDecision
+        actions={isSpectator || game.result ? undefined : inlineLoss && privateDecision ? privateDecision
           : <MatchActions key={game.decisionId} game={game} seat={seat} language={language}
             disabled={disabled} onAction={onAction} onSelect={onSelect}
-            onInspect={role => setInspection({ decisionId: game.decisionId, role })} />)} />
+            onInspect={role => setInspection({ decisionId: game.decisionId, role })} />} />
       <CoupTransferAnimation table={tableRoot} event={cue} />
       {!inlineLoss && privateDecision}
     </div>

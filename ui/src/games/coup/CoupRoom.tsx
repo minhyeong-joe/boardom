@@ -1,4 +1,4 @@
-import { Bot, Clock3, Volume2, VolumeX } from 'lucide-react'
+import { Bot, Clock3, Eye, EyeOff, Volume2, VolumeX } from 'lucide-react'
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { toast } from 'sonner'
@@ -32,6 +32,7 @@ import { useCoupFeedback } from './useCoupFeedback'
 type RoomCommand = typeof RoomEvents.UPDATE | typeof RoomEvents.LEAVE | typeof RoomEvents.SET_ROLE | typeof RoomEvents.READY
 type MatchSnapshot = CoupStatePayload & { socketId: string }
 const exitOptions = { replace: true, state: { skipAutoResume: true } }
+const iconButtonClass = 'grid size-11 shrink-0 cursor-pointer place-items-center rounded-lg text-muted hover:bg-raised hover:text-ink'
 
 export default function CoupRoom({ chatActivity, accountPageOpen }: {
   chatActivity: RoomChatActivity
@@ -46,6 +47,7 @@ export default function CoupRoom({ chatActivity, accountPageOpen }: {
   const messages = translations[language]
   const [snapshot, setSnapshot] = useState<{ socketId: string; room: CoupRoomDetail }>()
   const [matchSnapshot, setMatchSnapshot] = useState<MatchSnapshot>()
+  const [visibleInfluenceMatchId, setVisibleInfluenceMatchId] = useState<string>()
   const [retry, setRetry] = useState(0)
   const [syncFailed, setSyncFailed] = useState(false)
   const [dialog, setDialog] = useState<'settings' | 'leave'>()
@@ -239,6 +241,8 @@ export default function CoupRoom({ chatActivity, accountPageOpen }: {
 
   const player = room.players.find(member => member.userId === user.id)
   const isSpectator = room.spectators.some(member => member.userId === user.id)
+  const showInfluence = !!game && isSpectator && visibleInfluenceMatchId === game.matchId
+  const influenceLabel = showInfluence ? play.hideInfluence : play.showInfluence
   const isHost = room.hostUserId === user.id
   const firstPlayer = room.firstPlayerMode ?? COUP_FIRST_PLAYER_MODES[0]
   const seatOrder = room.seatOrder ?? DEFAULT_ROOM_SEAT_ORDER
@@ -274,10 +278,17 @@ export default function CoupRoom({ chatActivity, accountPageOpen }: {
         canPlay={room.currentPlayers < room.maxPlayers} amIReady={player?.isReady} disabled={!roomReady || busy}
         canStartGame={room.startIssue === null && !game} startDisabledHint={startHint}
         resources={(actions) => <CoupResources roomActions={actions} />} seatShuffle={{ socket, roomId: room.id }}
-        gameProgress={game && <button type="button" className="secondary-button inline-flex items-center gap-2"
-          aria-pressed={feedback.soundEnabled} aria-label={play.sound} title={play.sound} onClick={feedback.toggleSound}>
-          {feedback.soundEnabled ? <Volume2 size={17} aria-hidden="true" /> : <VolumeX size={17} aria-hidden="true" />}
-        </button>}
+        gameProgress={game && <div className="flex items-center gap-2">
+          <button type="button" className={iconButtonClass}
+            aria-pressed={feedback.soundEnabled} aria-label={play.sound} title={play.sound} onClick={feedback.toggleSound}>
+            {feedback.soundEnabled ? <Volume2 size={18} aria-hidden="true" /> : <VolumeX size={18} aria-hidden="true" />}
+          </button>
+          {matchReady && isSpectator && <button type="button" className={iconButtonClass}
+            aria-pressed={showInfluence} aria-label={influenceLabel} title={influenceLabel}
+            onClick={() => setVisibleInfluenceMatchId(showInfluence ? undefined : game.matchId)}>
+            {showInfluence ? <Eye size={18} aria-hidden="true" /> : <EyeOff size={18} aria-hidden="true" />}
+          </button>}
+        </div>}
         additionalProgress={showBotStart && <button type="button" className="secondary-button inline-flex items-center gap-2"
           title={botStartHint} disabled={!roomReady || busy || room.botStartIssue !== null}
           onClick={() => void submitGame('start-with-bots')}><Bot size={17} aria-hidden="true" />{play.playWithBots}</button>}
@@ -292,12 +303,14 @@ export default function CoupRoom({ chatActivity, accountPageOpen }: {
         {syncFailed && <button type="button" className="secondary-button" onClick={() => setRetry(value => value + 1)}>{messages.retry}</button>}
       </div>}
       {game && matchReady ? <CoupMatch key={game.matchId} game={game} userId={user.id} language={language}
+        isSpectator={isSpectator}
+        hideSpectatorInfluence={isSpectator && !showInfluence}
         disabled={busy || accountPageOpen} showPrivate={!accountPageOpen} timer={timer} cue={feedback.cue} onSelect={feedback.playSelection}
         onAction={choice => void submitGame(choice)} /> : room.status !== 'in-progress' && (
         <div className="room-ui mx-auto w-full max-w-7xl px-3 pt-3 pb-24 sm:px-5">
-          <CoupTable language={language} courtCount={COUP_ROLES.length * 3}
-            localPlayer={waitingSeats.find(seat => seat.id === user.id)}
-            opponents={waitingSeats.filter(seat => seat.id !== user.id)}
+          <CoupTable language={language} courtCount={COUP_ROLES.length * 3} isSpectator={isSpectator}
+            localPlayer={isSpectator ? undefined : waitingSeats.find(seat => seat.id === user.id)}
+            opponents={isSpectator ? waitingSeats : waitingSeats.filter(seat => seat.id !== user.id)}
             status={<CoupPhasePanel title={room.status === 'finished' ? play.reviewing : labels.waiting} />} />
         </div>
       )}
@@ -307,6 +320,7 @@ export default function CoupRoom({ chatActivity, accountPageOpen }: {
           onClick={() => togglePanel('history')} />}
         <RoomChat key={room.id} socket={socket} language={language} roomId={room.id} userId={user.id}
           open={panel === 'chat'} pin={pin} chatActivity={chatActivity} onToggle={() => togglePanel('chat')}
+          readOnlyReason={isSpectator && room.status === 'in-progress' ? text.spectatorChatReadOnly : undefined}
           profileMemberIds={new Set(members.map(member => member.userId))} onOpenProfile={setProfileId} endEarlyPassedMessage={play.aborted} />
         {game && panel === 'history' && <section id={historyId} aria-labelledby={`${historyId}-title`}
           className="game-room-dock-panel absolute right-0 bottom-full mb-2 flex w-[min(24rem,calc(100vw-1.5rem))] flex-col rounded-xl border border-line bg-canvas shadow-2xl">

@@ -277,8 +277,8 @@ test("Coup local practice fills open seats, waits before making bot choices, and
 	assert.equal(start.seats.filter(({ isBot }) => isBot).length, 3);
 	assert.equal(start.turnOwnerId, "coup-bot-host");
 	assert.equal((await send(spectator, RoomEvents.JOIN)).roomDetail.spectators.length, 1);
-	const publicState = await read(spectator);
-	assert.ok(publicState.seats.every(({ influence }) => influence.every(({ kind }) => kind === "face-down")));
+	const spectatorState = await read(spectator);
+	assert.ok(spectatorState.seats.every(({ influence }) => influence.every(({ kind, role }) => kind === "active" && role)));
 	const act = (decisionId, action) =>
 		send(host, CoupGameEvents.ACTION, { matchId, decisionId, commandId: randomUUID(), action });
 	assert.equal((await act(start.decisionId, { type: "declare", action: "exchange" })).ok, true);
@@ -322,7 +322,7 @@ test("Coup local practice fills open seats, waits before making bot choices, and
 	assert.equal((await send(spectator, RoomEvents.LEAVE)).ok, true);
 });
 
-test("Coup sockets isolate hands, arbitrate concurrent responses, and recover the same decision on reconnect", { timeout: 16_000 }, async (t) => {
+test("Coup sockets authorize spectator hands and chat, arbitrate responses, and recover decisions on reconnect", { timeout: 16_000 }, async (t) => {
 	const { newClient } = await startServer(t, {
 		resolveIdentity(socket) {
 			const userId = socket.handshake.auth.ticket;
@@ -341,7 +341,9 @@ test("Coup sockets isolate hands, arbitrate concurrent responses, and recover th
 	const read = async (socket) => (await send(socket, CoupGameEvents.REQUEST_STATE)).state;
 	const act = (socket, { matchId, decisionId }, action, commandId = randomUUID()) =>
 		send(socket, CoupGameEvents.ACTION, { matchId, decisionId, commandId, action });
+	const post = (socket, text) => send(socket, ChatEvents.SEND, { text, requestId: randomUUID() });
 	for (const guest of [first, second, third, spectator]) assert.equal((await send(guest, RoomEvents.JOIN)).ok, true);
+	assert.equal((await post(spectator, "Before the match")).ok, true);
 	assert.equal((await send(first, CoupGameEvents.START)).code, "NOT_HOST");
 	assert.equal((await send(host, CoupGameEvents.START)).code, "PLAYERS_NOT_READY");
 	for (const player of [first, second, third]) {
@@ -350,13 +352,21 @@ test("Coup sockets isolate hands, arbitrate concurrent responses, and recover th
 	assert.equal((await send(host, CoupGameEvents.START)).ok, true);
 	const initial = await read(host);
 	assert.equal(initial.timer.durationMs, 25_000);
+	assert.ok(initial.seats.slice(1).every(({ influence }) => influence.every((card) => card.kind === "face-down" && !("role" in card))));
+	assert.equal((await post(spectator, "Blocked during play")).code, "CHAT_READ_ONLY");
+	assert.equal((await post(host, "Table discussion")).ok, true);
+	const { entries } = await send(spectator, ChatEvents.HISTORY);
+	assert.deepEqual(entries.filter(({ kind }) => kind === "message").map(({ text }) => text), ["Before the match", "Table discussion"]);
 	const broadcast = receiveCoupPhase(spectator, "action-challenge");
 	const declared = await act(host, initial, { type: "declare", action: "tax" }, "declare-tax");
 	assert.deepEqual(await act(host, initial, { type: "declare", action: "tax" }, "declare-tax"), declared);
 	assert.equal((await act(host, initial, { type: "declare", action: "tax" })).code, "STALE_DECISION");
 	const publicView = await broadcast;
 	assert.equal(publicView.choice, null);
-	assert.ok(publicView.seats.every(({ influence }) => influence.every(({ kind }) => kind === "face-down")));
+	assert.ok(publicView.seats.every(({ influence }) => influence.every(({ kind, role }) => kind === "active" && role)));
+	assert.deepEqual(publicView.seats[0].influence, initial.seats[0].influence);
+	assert.equal((await send(spectator, RoomEvents.RESUME)).ok, true);
+	assert.deepEqual((await read(spectator)).seats, publicView.seats);
 	assert.equal(publicView.timer.durationMs, 7_000);
 	assert.equal((await act(spectator, publicView, { type: "challenge" })).code, "NOT_A_PLAYER");
 	assert.equal((await act(first, publicView, { type: "pass" })).ok, true);
@@ -443,6 +453,7 @@ test("Coup sockets isolate hands, arbitrate concurrent responses, and recover th
 	assert.equal(finished.result.reason, "aborted");
 	assert.equal(finished.result.winnerId, null);
 	assert.equal(finished.timer, null);
+	assert.equal((await post(spectator, "After the match")).ok, true);
 	for (const socket of [host, second, third]) {
 		assert.equal((await send(socket, CoupGameEvents.ACTION, {
 			matchId: initial.matchId, action: { type: "return-to-waiting" },

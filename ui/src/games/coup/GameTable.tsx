@@ -46,7 +46,22 @@ export function CoupBoardArea({ language, courtCount, status, timer, exchangeEve
   )
 }
 
-export function CoupTable({ language, opponents, localPlayer, courtCount, status, timer, actions, exchangeEventId }: {
+function CoupOpponents({ players, language, className }: {
+  players: readonly CoupPlayerView[]
+  language: Language
+  className: string
+}) {
+  if (!players.length) return null
+  return (
+    <ul aria-label={coupText[language].otherPlayers} className={`m-0 grid list-none gap-2 p-0 ${className}`}>
+      {players.map(player => <li key={player.id} className="min-w-0">
+        <CoupPlayerArea player={player} language={language} />
+      </li>)}
+    </ul>
+  )
+}
+
+export function CoupTable({ language, opponents, localPlayer, courtCount, status, timer, actions, exchangeEventId, isSpectator = false }: {
   language: Language
   opponents: readonly CoupPlayerView[]
   localPlayer?: CoupPlayerView
@@ -55,16 +70,20 @@ export function CoupTable({ language, opponents, localPlayer, courtCount, status
   timer?: CoupBoardTimer
   actions?: ReactNode
   exchangeEventId?: number
+  isSpectator?: boolean
 }) {
   const text = coupText[language]
+  const spectatorRowClass = 'grid-cols-3'
 
   return (
     <section aria-label={text.table} className="@container min-w-0">
       <div className="grid min-w-0 gap-3 rounded-2xl border border-line bg-paper p-2.5 @md:p-3.5">
-        <div className="@3xl:order-2">
+        {isSpectator && <CoupOpponents language={language} players={opponents.slice(0, 3)} className={spectatorRowClass} />}
+        <div className={isSpectator ? undefined : '@3xl:order-2'}>
           <CoupBoardArea language={language} courtCount={courtCount} status={status} timer={timer} exchangeEventId={exchangeEventId} />
         </div>
-        {(localPlayer || actions != null) && (
+        {isSpectator && <CoupOpponents language={language} players={opponents.slice(3)} className={spectatorRowClass} />}
+        {!isSpectator && (localPlayer || actions != null) && (
           <div className="flex min-w-0 flex-col gap-3 @2xl:flex-row @3xl:order-3">
             {actions != null && <div className="min-w-0 flex-1 @2xl:order-2">{actions}</div>}
             {localPlayer && <div className="min-w-0 @2xl:w-64">
@@ -72,14 +91,8 @@ export function CoupTable({ language, opponents, localPlayer, courtCount, status
             </div>}
           </div>
         )}
-        {opponents.length > 0 && (
-          <ul aria-label={text.otherPlayers}
-            className="m-0 grid list-none grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] gap-2 p-0 @3xl:order-1">
-            {opponents.map(player => <li key={player.id} className="min-w-0">
-              <CoupPlayerArea player={player} language={language} />
-            </li>)}
-          </ul>
-        )}
+        {!isSpectator && <CoupOpponents language={language} players={opponents}
+          className="grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] @3xl:order-1" />}
       </div>
     </section>
   )

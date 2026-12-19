@@ -11,6 +11,7 @@ export type CoupPlayerView = {
   avatarId?: string
   coins?: number
   influence: readonly [CoupInfluence, CoupInfluence]
+  hideActiveInfluence?: boolean
   seatStatus?: string
   onOpenProfile?: () => void
   isTurn?: boolean
@@ -45,11 +46,11 @@ export function CoupPlayerArea({ player, language, local = false }: {
       data-coup-seat={player.id}
       data-current={player.isTurn && !player.isEliminated ? 'true' : undefined}
       data-deciding={player.isResponding && !player.isEliminated ? 'true' : undefined}
-      className={`grid min-w-0 content-start gap-2 rounded-xl border p-2.5 ${player.isResponding && !player.isEliminated
+      className={`@container/seat grid min-w-0 content-start gap-2 rounded-xl border p-2.5 ${player.isResponding && !player.isEliminated
         ? 'border-warning-line bg-warning-surface ring-1 ring-warning-line'
         : player.isTurn && !player.isEliminated ? 'border-info-line bg-info-surface' : 'border-line bg-paper'}`}>
       <header className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
-        <div className="flex min-w-0 items-center gap-2">
+        <div className="flex min-w-0 items-center gap-2 @max-[7rem]/seat:flex-wrap">
           <MemberAvatar avatarId={player.avatarId} size={56} previewName={player.name} />
           <h3 className="min-w-0 text-sm leading-tight font-semibold text-ink [overflow-wrap:anywhere]">
             {player.onOpenProfile
@@ -72,9 +73,10 @@ export function CoupPlayerArea({ player, language, local = false }: {
       <div className={`mx-auto grid w-full grid-cols-2 items-start gap-2 ${local ? 'max-w-64' : 'max-w-44'}`}>
         {player.influence.map((influence, slot) => {
           const proof = player.proof?.slot === slot ? player.proof : undefined
+          const visibleInfluence = player.hideActiveInfluence && influence.kind === 'active' ? { kind: 'face-down' } as const : influence
           return (
             <div key={slot} data-coup-slot={slot} className={player.replacementSlot === slot ? 'coup-replacement-slot min-w-0' : 'min-w-0'}>
-              <CoupInfluenceCard influence={proof ? { kind: 'active', role: proof.role } : influence} language={language}
+              <CoupInfluenceCard influence={proof ? { kind: 'active', role: proof.role } : visibleInfluence} language={language}
                 highlighted={local && influence.kind === 'active' && influence.role === player.highlightedRole}
                 shownProof={!!proof} revealEventId={proof?.eventId ?? (player.reveal?.slot === slot ? player.reveal.eventId : undefined)} />
             </div>
