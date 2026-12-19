@@ -413,7 +413,6 @@ button:disabled:not(:where(.vale-game-surface *, .room-ui *)) {
 }
 
 .game-description {
-	margin-block: 0.75rem;
 	font-size: 0.875rem;
 	line-height: 1.5;
 }
@@ -535,20 +534,6 @@ button:disabled:not(:where(.vale-game-surface *, .room-ui *)) {
 	display: block;
 	color: inherit;
 	text-decoration: none;
-}
-
-.game-card-preview {
-	position: absolute;
-	inset: 0;
-	visibility: hidden;
-	overflow-y: auto;
-	overscroll-behavior: contain;
-	padding: 1rem;
-	background: var(--paper);
-}
-
-.game-card-surface:is(:hover, :focus-visible) .game-card-preview {
-	visibility: visible;
 }
 
 .game-card:has(> .game-card-surface:focus-visible) {

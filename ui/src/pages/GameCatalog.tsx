@@ -1,4 +1,5 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import type { FocusEvent } from "react";
 import { Clock3, Dices, Gauge, Play, Users } from "lucide-react";
 import { Link } from "react-router";
 import { CODENAMES_GAME_ID } from "../../../shared/codenames-room.mjs";
@@ -119,12 +120,16 @@ function CatalogGameDetails({
 	game,
 	language,
 	descriptionId,
+	showCover = false,
 }: {
 	game: Game;
 	language: Language;
 	descriptionId?: string;
+	showCover?: boolean;
 }) {
 	const messages = translations[language];
+	const [landscapeCover, setLandscapeCover] = useState(false);
+	const cover = showCover ? game.cover : undefined;
 	const credits = [
 		[messages.publisher, game.publisher],
 		[messages.publishedAt, game.publishedAt],
@@ -132,12 +137,33 @@ function CatalogGameDetails({
 		[messages.artist, game.artist],
 		[messages.developer, game.developer],
 	];
+	const description = (
+		<p id={descriptionId} className={`game-description ${cover ? "m-0" : "my-3"}`}>
+			{game.description[language]}
+		</p>
+	);
 
 	return (
 		<>
-			<p id={descriptionId} className="game-description">
-				{game.description[language]}
-			</p>
+			{cover ? (
+				<div
+					className={`my-3 gap-3 ${landscapeCover ? "grid" : "flex items-start"}`}
+				>
+					<img
+						src={cover}
+						alt=""
+						className={`rounded-sm object-contain object-top ${landscapeCover ? "max-h-36 w-full" : "h-24 w-20 shrink-0"}`}
+						onLoad={({ currentTarget }) => {
+							const aspectRatio =
+								currentTarget.naturalWidth / currentTarget.naturalHeight;
+							setLandscapeCover(aspectRatio >= 1.1);
+						}}
+					/>
+					{description}
+				</div>
+			) : (
+				description
+			)}
 			<dl className="game-credits">
 				{credits.map(
 					([label, value]) =>
@@ -151,6 +177,22 @@ function CatalogGameDetails({
 			</dl>
 		</>
 	);
+}
+
+function positionGamePreview(preview: HTMLElement, x: number, y: number) {
+	const margin = 8;
+	const gap = 14;
+	const { offsetWidth: width, offsetHeight: height } = preview;
+	const viewportWidth = document.documentElement.clientWidth;
+	const viewportHeight = document.documentElement.clientHeight;
+	const right = x + gap;
+	const below = y + gap;
+	const left =
+		right + width <= viewportWidth - margin ? right : x - gap - width;
+	const top =
+		below + height <= viewportHeight - margin ? below : y - gap - height;
+	preview.style.left = `${Math.max(margin, Math.min(left, viewportWidth - width - margin))}px`;
+	preview.style.top = `${Math.max(margin, Math.min(top, viewportHeight - height - margin))}px`;
 }
 
 function CatalogGameCard({
@@ -168,6 +210,51 @@ function CatalogGameCard({
 	const descriptionId = `${titleId}-description`;
 	const title = game.title[language];
 	const destination = lobbyPaths[game.id];
+	const cardRef = useRef<HTMLLIElement>(null);
+	const previewRef = useRef<HTMLDivElement>(null);
+	const pointer = useRef({ x: 0, y: 0 });
+	const [previewSource, setPreviewSource] = useState<"hover" | "focus" | null>(
+		null,
+	);
+	const activePreview = onInspect ? null : previewSource;
+
+	useLayoutEffect(() => {
+		const card = cardRef.current;
+		const preview = previewRef.current;
+		if (!activePreview || !card || !preview) return;
+
+		const position = () => {
+			if (activePreview === "hover") {
+				positionGamePreview(preview, pointer.current.x, pointer.current.y);
+			} else {
+				const { right, top } = card.getBoundingClientRect();
+				positionGamePreview(preview, right, top);
+			}
+		};
+		preview.showPopover();
+		position();
+		const observer = new ResizeObserver(position);
+		observer.observe(card);
+		observer.observe(preview);
+		window.addEventListener("scroll", position, true);
+		window.addEventListener("resize", position);
+		return () => {
+			observer.disconnect();
+			window.removeEventListener("scroll", position, true);
+			window.removeEventListener("resize", position);
+			if (preview.matches(":popover-open")) preview.hidePopover();
+		};
+	}, [activePreview]);
+
+	useEffect(() => {
+		if (!activePreview) return;
+		function dismissPreview(event: KeyboardEvent) {
+			if (event.key === "Escape") setPreviewSource(null);
+		}
+		window.addEventListener("keydown", dismissPreview);
+		return () => window.removeEventListener("keydown", dismissPreview);
+	}, [activePreview]);
+
 	const summary = (
 		<>
 			<div className="game-banner" aria-hidden="true">
@@ -213,41 +300,73 @@ function CatalogGameCard({
 		);
 	}
 
-	const content = (
-		<>
-			{summary}
-			<div className="game-card-preview">
+	const surfaceProps = {
+		className: "game-card-surface",
+		"aria-labelledby": titleId,
+		"aria-describedby": descriptionId,
+		onFocus(event: FocusEvent<HTMLElement>) {
+			if (event.currentTarget.matches(":focus-visible")) {
+				setPreviewSource((source) => source ?? "focus");
+			}
+		},
+		onBlur() {
+			setPreviewSource((source) => (source === "focus" ? null : source));
+		},
+	};
+
+	return (
+		<li
+			ref={cardRef}
+			className="game-card"
+			onPointerEnter={(event) => {
+				if (event.pointerType !== "touch") {
+					pointer.current = { x: event.clientX, y: event.clientY };
+					setPreviewSource("hover");
+				}
+			}}
+			onPointerMove={(event) => {
+				const preview = previewRef.current;
+				if (
+					event.pointerType === "touch" ||
+					activePreview !== "hover" ||
+					!preview
+				)
+					return;
+				pointer.current = { x: event.clientX, y: event.clientY };
+				positionGamePreview(preview, event.clientX, event.clientY);
+			}}
+			onPointerLeave={(event) => {
+				if (event.pointerType === "touch") return;
+				const focused =
+					event.currentTarget.contains(document.activeElement) &&
+					document.activeElement?.matches(":focus-visible");
+				setPreviewSource((source) =>
+					source === "hover" ? (focused ? "focus" : null) : source,
+				);
+			}}
+		>
+			{destination ? (
+				<Link {...surfaceProps} to={destination}>
+					{summary}
+				</Link>
+			) : (
+				<div {...surfaceProps} role="group" tabIndex={0}>
+					{summary}
+				</div>
+			)}
+			<div
+				ref={previewRef}
+				popover="manual"
+				className="pointer-events-none fixed inset-auto m-0 max-h-[calc(100dvh-1rem)] w-[min(21rem,calc(100%-1rem))] overflow-hidden rounded-xl border border-line bg-paper p-4 text-ink shadow-xl"
+			>
 				<p className="m-0 text-base font-bold">{title}</p>
 				<CatalogGameDetails
 					game={game}
 					language={language}
 					descriptionId={descriptionId}
+					showCover
 				/>
 			</div>
-		</>
-	);
-	return (
-		<li className="game-card">
-			{destination ? (
-				<Link
-					className="game-card-surface"
-					to={destination}
-					aria-labelledby={titleId}
-					aria-describedby={descriptionId}
-				>
-					{content}
-				</Link>
-			) : (
-				<div
-					className="game-card-surface"
-					role="group"
-					tabIndex={0}
-					aria-labelledby={titleId}
-					aria-describedby={descriptionId}
-				>
-					{content}
-				</div>
-			)}
 		</li>
 	);
 }
