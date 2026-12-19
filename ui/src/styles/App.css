@@ -1078,7 +1078,8 @@ form .primary-button {
 	outline: 2px solid var(--focus-blue);
 	outline-offset: 2px;
 }
-.profile-avatar-option:has(input:disabled) {
+.profile-avatar-option:has(input:disabled),
+.profile-avatar-option[aria-disabled="true"] {
 	cursor: default;
 }
 .profile-avatar-check {

@@ -38,7 +38,7 @@ export const avatarText: Record<Language, Record<AchievementAvatarId, AvatarText
     [avatar.play10]: { requirement: '게임 종류에 관계없이 10판을 끝까지 플레이하세요.', earned: '게임 10판 완료' },
     [avatar.play100]: { requirement: '게임 종류에 관계없이 100판을 끝까지 플레이하세요.', earned: '게임 100판 완료' },
     [avatar.createRoom]: { requirement: '게임 방을 직접 만드세요.', earned: '게임 방 만들기 완료' },
-    [avatar.have10Friends]: { requirement: '친구 추가가 완료된 보드옴 친구를 동시에 10명 보유하세요.', earned: '친구 10명 달성' },
+    [avatar.have10Friends]: { requirement: '친구를 10명 보유하세요.', earned: '친구 10명 달성' },
     [avatar.valePlay10]: { requirement: '베일 오브 이터니티 10판을 끝까지 플레이하세요.', earned: '베일 오브 이터니티 10판 완료' },
     [avatar.valeWin5]: { requirement: '베일 오브 이터니티에서 5판을 1위로 마치세요.', earned: '베일 오브 이터니티 5승 달성' },
     [avatar.valeScore70]: { requirement: '베일 오브 이터니티 한 판에서 70점 이상을 달성하세요.', earned: '베일 오브 이터니티에서 70점 이상 달성' },
