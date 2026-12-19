@@ -28,6 +28,8 @@ import {
 import { recordRoomCreation } from "../auth/avatar-unlocks.js";
 import { SECRET_HITLER_GAME_ID } from "../../shared/secret-hitler-room.mjs";
 import { COUP_GAME_ID } from "../../shared/coup-room.mjs";
+import { CoupGameEvents } from "../../shared/coup-game.mjs";
+import { GAME_TIMER_EXPIRED, GAME_TIMER_EXPIRY_DELAY_MS } from "../../shared/game-timer.mjs";
 import {
 	SECRET_HITLER_EXECUTIVE_FEEDBACK_MS,
 	SECRET_HITLER_ROUND_FEEDBACK_MS,
@@ -223,6 +225,140 @@ test("Coup lobby creates and edits waiting rooms with private and spectator acce
 	assert.equal((await send(spectator, RoomEvents.RESUME)).code, "NOT_IN_ROOM");
 	assert.equal((await send(guest, RoomEvents.LEAVE)).ok, true);
 	assert.equal((await send(host, RoomEvents.LEAVE)).ok, true);
+});
+
+test("Coup sockets isolate hands, arbitrate concurrent responses, and recover the same decision on reconnect", { timeout: 8_000 }, async (t) => {
+	const { newClient } = await startServer(t, {
+		resolveIdentity(socket) {
+			const userId = socket.handshake.auth.ticket;
+			return { userId, displayName: userId };
+		},
+	});
+	const open = (ticket) => connect(newClient("/coup", { auth: { ticket } }));
+	const [initialHost, first, second, third, spectator] = await Promise.all(
+		["coup-match-host", "coup-match-first", "coup-match-second", "coup-match-third", "coup-match-spectator"].map(open),
+	);
+	let host = initialHost;
+	const { roomDetail: { id: roomId } } = await request(host, RoomEvents.CREATE, {
+		name: "Coup match", maxPlayers: 4, pace: "fast", allowSpectators: true,
+	});
+	const send = (socket, event, payload = {}) => request(socket, event, { roomId, ...payload });
+	const read = async (socket) => (await send(socket, CoupGameEvents.REQUEST_STATE)).state;
+	const act = (socket, { matchId, decisionId }, action, commandId = randomUUID()) =>
+		send(socket, CoupGameEvents.ACTION, { matchId, decisionId, commandId, action });
+	for (const guest of [first, second, third, spectator]) assert.equal((await send(guest, RoomEvents.JOIN)).ok, true);
+	assert.equal((await send(first, CoupGameEvents.START)).code, "NOT_HOST");
+	assert.equal((await send(host, CoupGameEvents.START)).code, "PLAYERS_NOT_READY");
+	for (const player of [first, second, third]) {
+		assert.equal((await send(player, RoomEvents.READY, { isReady: true })).ok, true);
+	}
+	assert.equal((await send(host, CoupGameEvents.START)).ok, true);
+	const initial = await read(host);
+	assert.equal(initial.timer.durationMs, 25_000);
+	const broadcast = receive(spectator, CoupGameEvents.STATE);
+	const declared = await act(host, initial, { type: "declare", action: "tax" }, "declare-tax");
+	assert.deepEqual(await act(host, initial, { type: "declare", action: "tax" }, "declare-tax"), declared);
+	assert.equal((await act(host, initial, { type: "declare", action: "tax" })).code, "STALE_DECISION");
+	const publicView = (await broadcast).state;
+	assert.equal(publicView.choice, null);
+	assert.ok(publicView.seats.every(({ influence }) => influence.every(({ kind }) => kind === "face-down")));
+	assert.equal(publicView.timer.durationMs, 7_000);
+	assert.equal((await act(spectator, publicView, { type: "challenge" })).code, "NOT_A_PLAYER");
+	assert.equal((await act(first, publicView, { type: "pass" })).ok, true);
+
+	const reconnecting = receive(host, RoomEvents.PLAYER_RECONNECTING);
+	first.disconnect();
+	await reconnecting;
+	const reconnected = await open("coup-match-first");
+	const resumed = receive(reconnected, CoupGameEvents.STATE);
+	assert.equal((await send(reconnected, RoomEvents.RESUME)).ok, true);
+	const resumedState = (await resumed).state;
+	assert.equal(resumedState.timer.endsAt, publicView.timer.endsAt);
+	assert.equal(resumedState.timer.ownsClock, false);
+	assert.equal(resumedState.hasPassed, true);
+	assert.deepEqual(resumedState.seats[1].influence.map(({ kind }) => kind), ["active", "active"]);
+	assert.equal((await act(reconnected, publicView, { type: "challenge" })).code, "ALREADY_PASSED");
+
+	const responses = await Promise.all([second, third].map(socket => act(socket, publicView, { type: "challenge" })));
+	assert.equal(responses.filter(({ ok }) => ok).length, 1);
+	assert.equal(responses.find(({ ok }) => !ok).code, "STALE_DECISION");
+	const proof = await read(host);
+	assert.equal(proof.phase, "proof");
+	assert.equal(proof.timer.durationMs, 10_000);
+	assert.equal((await read(spectator)).choice, null);
+	const hostReconnecting = receive(second, RoomEvents.PLAYER_RECONNECTING);
+	host.disconnect();
+	await hostReconnecting;
+	host = await open("coup-match-host");
+	const hostResumed = receive(host, CoupGameEvents.STATE);
+	assert.equal((await send(host, RoomEvents.RESUME)).ok, true);
+	assert.deepEqual((await hostResumed).state, proof);
+	assert.equal((await act(host, proof, { type: "concede" })).ok, true);
+	assert.equal((await act(host, await read(host), { type: "reveal", slot: 0 })).ok, true);
+
+	const next = await read(reconnected);
+	assert.equal(next.turnOwnerId, "coup-match-first");
+	t.mock.timers.enable({ apis: ["Date", "setTimeout"], now: Date.now() });
+	assert.equal((await act(reconnected, next, { type: "declare", action: "foreign-aid" })).ok, true);
+	const blocking = await read(host);
+	assert.equal((await act(host, blocking, { type: "pass" })).ok, true);
+	const cues = [host, reconnected, second, third, spectator].map((socket) => {
+		const events = [];
+		socket.on(GAME_TIMER_EXPIRED, (payload) => events.push(payload));
+		return events;
+	});
+	t.mock.timers.tick(blocking.timer.durationMs);
+	assert.equal((await act(second, blocking, { type: "block", role: "duke" })).code, "TIME_EXPIRED");
+	assert.equal((await read(third)).timer.expired, true);
+	assert.deepEqual(cues.map(events => events.length), [0, 0, 1, 1, 0]);
+	assert.equal(cues[2][0].decisionId, blocking.decisionId);
+	assert.equal((await send(reconnected, RoomEvents.LEAVE)).ok, true);
+	const departed = await read(host);
+	assert.equal(departed.turnOwnerId, "coup-match-second");
+	assert.equal(departed.seats[1].placement, 4);
+	assert.equal(departed.seats[1].coins, 0);
+	assert.ok(departed.seats[1].influence.every(({ kind }) => kind === "revealed"));
+	t.mock.timers.tick(GAME_TIMER_EXPIRY_DELAY_MS);
+	assert.deepEqual(await read(host), departed);
+	t.mock.timers.tick(departed.timer.durationMs - GAME_TIMER_EXPIRY_DELAY_MS);
+	const lockedTurn = await read(host);
+	assert.equal(lockedTurn.timer.expired, true);
+	assert.equal(lockedTurn.turn, departed.turn);
+	t.mock.timers.tick(GAME_TIMER_EXPIRY_DELAY_MS);
+	const afterFallback = await read(host);
+	assert.equal(afterFallback.turnOwnerId, "coup-match-third");
+	assert.equal(afterFallback.seats[2].coins, departed.seats[2].coins + 1);
+	t.mock.timers.reset();
+
+	const vote = receive(second, RoomEvents.VOTE_STATE);
+	assert.equal((await send(host, RoomEvents.VOTE_START, { kind: "end-early" })).ok, true);
+	const { vote: { id: voteId } } = await vote;
+	for (const socket of [second, third]) assert.equal((await send(socket, RoomEvents.VOTE_CAST, { voteId, yes: true })).ok, true);
+	const finished = await read(spectator);
+	assert.equal(finished.result.reason, "aborted");
+	assert.equal(finished.result.winnerId, null);
+	assert.equal(finished.timer, null);
+	for (const socket of [host, second, third]) {
+		assert.equal((await send(socket, CoupGameEvents.ACTION, {
+			matchId: initial.matchId, action: { type: "return-to-waiting" },
+		})).ok, true);
+	}
+	const waiting = await send(host, RoomEvents.RESUME);
+	assert.equal(waiting.roomDetail.status, "waiting");
+	assert.equal(await read(host), null);
+	for (const socket of [second, third]) assert.equal((await send(socket, RoomEvents.READY, { isReady: true })).ok, true);
+	assert.equal((await send(host, CoupGameEvents.START)).ok, true);
+	const rematch = await read(host);
+	assert.notEqual(rematch.matchId, initial.matchId);
+	assert.deepEqual(rematch.seats.map(({ userId }) => userId), ["coup-match-host", "coup-match-second", "coup-match-third"]);
+	assert.equal(rematch.turnOwnerId, "coup-match-second");
+	assert.equal((await act(host, blocking, { type: "pass" })).code, "STALE_MATCH");
+	for (const socket of [third, second]) assert.equal((await send(socket, RoomEvents.LEAVE)).ok, true);
+	const won = await read(spectator);
+	assert.equal(won.result.reason, "last-survivor");
+	assert.equal(won.result.winnerId, "coup-match-host");
+	assert.deepEqual(won.result.standings.map(({ placement }) => placement), [1, 2, 3]);
+	for (const socket of [spectator, host]) assert.equal((await send(socket, RoomEvents.LEAVE)).ok, true);
 });
 
 test(
@@ -2446,7 +2582,7 @@ test(
 		const initial = await start();
 		assert.equal(initial.maxScore, 25);
 		assert.equal(initial.timer.kind, "turn");
-		assert.equal(initial.timer.durationMs, 45_000);
+		assert.equal(initial.timer.durationMs, 30_000);
 		const locked = receive(host, RoomEvents.ERROR);
 		host.emit(RoomEvents.UPDATE, { roomId, maxScore: 15 });
 		assert.equal((await locked).code, "GAME_IN_PROGRESS");

@@ -300,21 +300,23 @@ test('Splendor keeps the turn clock through overflow and replaces it with a full
   sync('chill')
   assert.equal(splendorClockView(game), undefined)
   sync('fast')
-  assert.equal(splendorClockView(game).durationMs, 45_000)
+  assert.equal(splendorClockView(game).durationMs, 30_000)
   stopSplendorClock(game)
   sync('slow')
-  assert.equal(splendorClockView(game).durationMs, 90_000)
+  const slowTurnMs = 60_000
+  assert.equal(splendorClockView(game).durationMs, slowTurnMs)
 
-  t.mock.timers.tick(89_999)
+  t.mock.timers.tick(slowTurnMs - 1)
   apply(game, { type: 'take-tokens', tokens: { emerald: 2 } })
   sync('slow')
   assert.equal(splendorClockView(game).remainingMs, 1)
   apply(game, { type: 'return-tokens', tokens: { ruby: 2 } })
   sync('slow')
   assert.equal(splendorClockView(game).kind, 'noble')
-  assert.equal(splendorClockView(game).remainingMs, 15_000)
+  const nobleChoiceMs = 10_000
+  assert.equal(splendorClockView(game).remainingMs, nobleChoiceMs)
 
-  t.mock.timers.tick(14_999)
+  t.mock.timers.tick(nobleChoiceMs - 1)
   assert.deepEqual(events, [])
   t.mock.timers.tick(1)
   assert.deepEqual(events, ['cue'])
@@ -325,7 +327,7 @@ test('Splendor keeps the turn clock through overflow and replaces it with a full
   assert.equal(game.history.at(-1).type, 'timeout')
   assert.equal(game.history.at(-1).claimedNobleId, isabella.id)
   assert.equal(game.turnNumber, 2)
-  assert.equal(splendorClockView(game).remainingMs, 90_000)
+  assert.equal(splendorClockView(game).remainingMs, slowTurnMs)
 })
 
 test('Splendor counts a timeout on the last turn of the final round as complete', () => {
