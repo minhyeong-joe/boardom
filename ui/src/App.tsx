@@ -1,8 +1,11 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
-import { BrowserRouter, matchPath, Navigate, Outlet, Route, Routes, useLocation } from 'react-router'
+import { BrowserRouter, matchPath, Navigate, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router'
 import { CODENAMES_GAME_ID } from '../../shared/codenames-room.mjs'
+import { COUP_GAME_ID } from '../../shared/coup-room.mjs'
 import { SECRET_HITLER_GAME_ID } from '../../shared/secret-hitler-room.mjs'
 import { CODENAMES_LOBBY_PATH, CODENAMES_ROOM_PATH } from './games/codenames/playContext'
+import { COUP_HOW_TO_PLAY_PATH, COUP_LOBBY_PATH, COUP_PATH, COUP_PREVIEW_PATH, COUP_ROOM_PATH } from './games/coup/paths'
+import { CoupHowToPlayDialog } from './games/coup/CoupHowToPlayDialog'
 import { SECRET_HITLER_LOBBY_PATH, SECRET_HITLER_ROOM_PATH } from './games/secret-hitler/paths'
 import { GameConnectionStatus } from './components/GameConnectionStatus'
 import { Toaster, toast } from 'sonner'
@@ -34,6 +37,9 @@ const CodenamesLobby = lazy(() => import('./games/codenames/CodenamesLobby'))
 const CodenamesWaitingRoom = lazy(() => import('./games/codenames/CodenamesWaitingRoom'))
 const SecretHitlerLobby = lazy(() => import('./games/secret-hitler/SecretHitlerLobby'))
 const SecretHitlerRoom = lazy(() => import('./games/secret-hitler/SecretHitlerRoom'))
+const CoupLobby = lazy(() => import('./games/coup/CoupLobby'))
+const CoupRoom = lazy(() => import('./games/coup/CoupRoom'))
+const CoupPreview = import.meta.env.DEV ? lazy(() => import('./games/coup/CoupPreview')) : null
 const MatchHistory = lazy(() => import('./pages/MatchHistory'))
 
 function App() {
@@ -49,6 +55,7 @@ function mergeAvatarProgress(current: SessionUser, updated: SessionUser) {
 
 function AppShell() {
   const location = useLocation()
+  const navigate = useNavigate()
   const [darkMode, setDarkMode] = useState(() => document.documentElement.dataset.theme === 'dark')
   const [language, setLanguage] = useState<Language>(() => (
     localStorage.getItem('boardom_language') === 'ko' ? 'ko' : 'en'
@@ -92,24 +99,29 @@ function AppShell() {
   const accountId = displayName ? user?.id : undefined
   const roomChatSound = useRoomChatSound()
   const onCatalog = matchPath('/catalog', location.pathname) !== null
+  const onCoupPreview = CoupPreview !== null && matchPath(COUP_PREVIEW_PATH, location.pathname) !== null
+  const onCoupGuide = matchPath(COUP_HOW_TO_PLAY_PATH, location.pathname) !== null
   const vale = useRoomSession(VALE_GAME_ID, VALE_ROOM_PATH, accountId, location.pathname, roomChatSound, onCatalog, language)
   const splendor = useRoomSession(SPLENDOR_GAME_ID, SPLENDOR_ROOM_PATH, accountId, location.pathname, roomChatSound, onCatalog, language)
   const codenames = useRoomSession(CODENAMES_GAME_ID, CODENAMES_ROOM_PATH, accountId, location.pathname, roomChatSound, onCatalog, language)
+  const coup = useRoomSession(COUP_GAME_ID, COUP_ROOM_PATH, accountId, location.pathname, roomChatSound, onCatalog, language)
   const secretHitler = useRoomSession(SECRET_HITLER_GAME_ID, SECRET_HITLER_ROOM_PATH, accountId, location.pathname, roomChatSound, onCatalog, language)
   const activeUsersByGame = {
     [VALE_GAME_ID]: vale.activeUsers,
     [SPLENDOR_GAME_ID]: splendor.activeUsers,
     [CODENAMES_GAME_ID]: codenames.activeUsers,
+    [COUP_GAME_ID]: coup.activeUsers,
     [SECRET_HITLER_GAME_ID]: secretHitler.activeUsers,
   }
-  const currentRoom = vale.currentRoom ?? splendor.currentRoom ?? codenames.currentRoom ?? secretHitler.currentRoom
+  const currentRoom = vale.currentRoom ?? splendor.currentRoom ?? codenames.currentRoom ?? secretHitler.currentRoom ?? coup.currentRoom
   const home = user ? (displayName ? '/catalog' : '/setup-display-name') : '/'
   const catalogRedirect = <Navigate to={home} replace />
+  const catalogScreen = displayName ? <GameCatalog language={language} activeUsersByGame={activeUsersByGame} /> : catalogRedirect
   const onProfilePage = matchPath('/profile', location.pathname) !== null
   const onAccountPage = onProfilePage || matchPath('/match-history', location.pathname) !== null
   const [lastRoomLocation, setLastRoomLocation] = useState<typeof location | null>(null)
   // Keep the room route mounted underneath the account page until we leave either view.
-  const onRoomPage = [VALE_ROOM_PATH, SPLENDOR_ROOM_PATH, CODENAMES_ROOM_PATH, SECRET_HITLER_ROOM_PATH].some((path) =>
+  const onRoomPage = [VALE_ROOM_PATH, SPLENDOR_ROOM_PATH, CODENAMES_ROOM_PATH, SECRET_HITLER_ROOM_PATH, COUP_ROOM_PATH].some((path) =>
     matchPath(`${path}/:roomId`, location.pathname) !== null)
   const roomLocation = !displayName ? null
     : onRoomPage ? location
@@ -200,7 +212,7 @@ function AppShell() {
       loggingOut={loggingOut} logoutError={logoutError}
     />
   ) : catalogRedirect
-  const lobbyPaths = [VALE_LOBBY_PATH, SPLENDOR_LOBBY_PATH, CODENAMES_LOBBY_PATH, SECRET_HITLER_LOBBY_PATH]
+  const lobbyPaths = [VALE_LOBBY_PATH, SPLENDOR_LOBBY_PATH, CODENAMES_LOBBY_PATH, SECRET_HITLER_LOBBY_PATH, COUP_LOBBY_PATH]
   const followingInvite = lobbyPaths.some((path) =>
     matchPath(path, location.pathname) !== null) && !!readRoomInvite(location.hash)
   const gameRouteFallback = followingInvite ? (user ? displayNameScreen : signInScreen) : catalogRedirect
@@ -227,7 +239,7 @@ function AppShell() {
         />
 
         <main className="page-content grid place-items-center p-4">
-          {user === undefined ? (
+          {user === undefined && !onCoupPreview && !onCoupGuide ? (
             <div className="panel session-panel">
               {loadFailed ? (
                 <>
@@ -249,7 +261,7 @@ function AppShell() {
                 : signInScreen}
               />
               <Route path="/setup-display-name" element={displayNameScreen} />
-              <Route path="/catalog" element={displayName ? <GameCatalog language={language} activeUsersByGame={activeUsersByGame} /> : catalogRedirect} />
+              <Route path="/catalog" element={catalogScreen} />
               {accountRoutes}
               <Route path="/vale-of-eternity" element={user && displayName ? (
                 <Suspense fallback={<p role="status">{messages.loading}</p>}>
@@ -293,6 +305,27 @@ function AppShell() {
                 <Route path="lobby" element={<SecretHitlerLobby />} />
                 <Route path="game-room/:roomId" element={<SecretHitlerRoom accountPageOpen={accountPageOpen} chatActivity={secretHitler.chatActivity} />} />
               </Route>
+              {CoupPreview && <Route path={COUP_PREVIEW_PATH} element={
+                <Suspense fallback={<p role="status">{messages.loading}</p>}>
+                  <CoupPreview language={language} showCatalogLink={!!displayName} />
+                </Suspense>
+              } />}
+              <Route path={COUP_PATH} element={user && displayName ? (
+                <section className={onRoomPage || accountPageOpen ? 'coup-room-shell w-full min-w-0' : 'game-detail min-w-0'} hidden={accountPageOpen}>
+                  <GameConnectionStatus connection={coup.game.connection} language={language} onRetry={coup.game.retryConnection} />
+                  <Suspense fallback={<p role="status">{messages.loading}</p>}>
+                    <Outlet context={{ socket: coup.game.socket, connection: coup.game.connection, language, user }} />
+                  </Suspense>
+                </section>
+              ) : gameRouteFallback}>
+                <Route index element={<Navigate to="lobby" replace />} />
+                <Route path="lobby" element={<CoupLobby />} />
+                <Route path="game-room/:roomId" element={<CoupRoom accountPageOpen={accountPageOpen} chatActivity={coup.chatActivity} />} />
+              </Route>
+              <Route path={COUP_HOW_TO_PLAY_PATH} element={<>
+                {displayName ? catalogScreen : user ? displayNameScreen : signInScreen}
+                <CoupHowToPlayDialog language={language} onClose={() => navigate(home, { replace: true })} />
+              </>} />
               <Route path="*" element={<Navigate to={home} replace />} />
             </Routes>
           )}

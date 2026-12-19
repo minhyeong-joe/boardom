@@ -1,7 +1,9 @@
 import { Server } from 'socket.io'
 import { CODENAMES_GAME_ID } from '../../shared/codenames-room.mjs'
+import { COUP_GAME_ID } from '../../shared/coup-room.mjs'
 import { SECRET_HITLER_GAME_ID } from '../../shared/secret-hitler-room.mjs'
 import { codenamesRooms, registerCodenamesRooms, removeAccountFromCodenames } from '../games/codenames/rooms.js'
+import { coupRooms, registerCoupRooms, removeAccountFromCoup } from '../games/coup/rooms.js'
 import { registerSecretHitlerRooms, removeAccountFromSecretHitler, secretHitlerRooms } from '../games/secret-hitler/rooms.js'
 import { SPLENDOR_GAME_ID } from '../games/splendor/results.js'
 import { registerSplendorRoomSockets, removeAccountFromSplendor, splendorRooms, updateSplendorPlayerAvatar } from '../games/splendor/rooms.js'
@@ -38,6 +40,7 @@ export function attachGameSockets(httpServer, { uiOrigin, resolveIdentity, acqui
   registerSocketHandlers(io.of(`/${VALE_GAME_ID}`), resolveIdentity, acquireMembership, saveMatch, roomNamespaces)
   registerSplendorRoomSockets(io.of(`/${SPLENDOR_GAME_ID}`), resolveIdentity, acquireMembership, saveMatch, roomNamespaces)
   registerCodenamesRooms(io.of(`/${CODENAMES_GAME_ID}`), resolveIdentity, acquireMembership, saveMatch, roomNamespaces)
+  registerCoupRooms(io.of(`/${COUP_GAME_ID}`), resolveIdentity, acquireMembership, roomNamespaces)
   registerSecretHitlerRooms(io.of(`/${SECRET_HITLER_GAME_ID}`), resolveIdentity, acquireMembership, roomNamespaces, saveMatch)
   return io
 }
@@ -46,6 +49,7 @@ export function removeGameAccount(io, userId, saveMatch) {
   removeAccountFromVale(io.of(`/${VALE_GAME_ID}`), userId, saveMatch)
   removeAccountFromSplendor(io.of(`/${SPLENDOR_GAME_ID}`), userId, saveMatch)
   removeAccountFromCodenames(io.of(`/${CODENAMES_GAME_ID}`), userId, saveMatch)
+  removeAccountFromCoup(io.of(`/${COUP_GAME_ID}`), userId)
   removeAccountFromSecretHitler(io.of(`/${SECRET_HITLER_GAME_ID}`), userId)
 }
 
@@ -67,6 +71,7 @@ function updateRoomAvatar(namespace, store, userId, avatarId) {
 export function updateGameAvatar(io, userId, avatarId) {
   updateRoomAvatar(io.of(`/${SECRET_HITLER_GAME_ID}`), secretHitlerRooms, userId, avatarId)
   updateRoomAvatar(io.of(`/${CODENAMES_GAME_ID}`), codenamesRooms, userId, avatarId)
+  updateRoomAvatar(io.of(`/${COUP_GAME_ID}`), coupRooms, userId, avatarId)
   const splendor = updateRoomAvatar(io.of(`/${SPLENDOR_GAME_ID}`), splendorRooms, userId, avatarId)
   if (splendor) updateSplendorPlayerAvatar(splendor.room, userId, avatarId)
   const vale = io.of(`/${VALE_GAME_ID}`)

@@ -2,6 +2,7 @@ const gameNames = new Map([
   ['vale-of-eternity', 'The Vale of Eternity'],
   ['splendor', 'Splendor'],
   ['codenames', 'Codenames'],
+  ['coup', 'Coup'],
 ])
 const roomIdPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/
 

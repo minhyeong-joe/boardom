@@ -1,14 +1,10 @@
 import { useId, useState } from "react";
-import {
-	Clock3,
-	Dices,
-	Gauge,
-	Play,
-	Users,
-} from "lucide-react";
+import { Clock3, Dices, Gauge, Play, Users } from "lucide-react";
 import { Link } from "react-router";
 import { CODENAMES_GAME_ID } from "../../../shared/codenames-room.mjs";
+import { COUP_GAME_ID } from "../../../shared/coup-room.mjs";
 import { CODENAMES_LOBBY_PATH } from "../games/codenames/playContext";
+import { COUP_LOBBY_PATH } from "../games/coup/paths";
 import { SECRET_HITLER_GAME_ID } from "../../../shared/secret-hitler-room.mjs";
 import { SECRET_HITLER_LOBBY_PATH } from "../games/secret-hitler/paths";
 import { CatalogFilter } from "../components/CatalogFilter";
@@ -27,6 +23,7 @@ import {
 	VALE_GAME_ID,
 	VALE_LOBBY_PATH,
 } from "../games/vale-of-eternity/playContext";
+import { BetaTestBadge } from "../components/BetaTestBadge";
 
 function range(min: number, max: number) {
 	return min === max ? String(min) : `${min}–${max}`;
@@ -38,10 +35,16 @@ const lobbyPaths: Partial<Record<string, string>> = {
 	[VALE_GAME_ID]: VALE_LOBBY_PATH,
 	[SPLENDOR_GAME_ID]: SPLENDOR_LOBBY_PATH,
 	[CODENAMES_GAME_ID]: CODENAMES_LOBBY_PATH,
+	[COUP_GAME_ID]: COUP_LOBBY_PATH,
 	[SECRET_HITLER_GAME_ID]: SECRET_HITLER_LOBBY_PATH,
 };
 
-function GameStatus({ gameId, count = 0, language, compact = false }: {
+function GameStatus({
+	gameId,
+	count = 0,
+	language,
+	compact = false,
+}: {
 	gameId: string;
 	count: number | undefined;
 	language: Language;
@@ -49,22 +52,33 @@ function GameStatus({ gameId, count = 0, language, compact = false }: {
 }) {
 	const messages = translations[language];
 	if (!lobbyPaths[gameId]) {
-		return <span className="text-sm font-semibold text-muted">{messages.comingSoon}</span>;
+		return (
+			<span className="text-sm font-semibold text-muted">
+				{messages.comingSoon}
+			</span>
+		);
 	}
 
 	const label = messages.activeUsers(count);
 	const color = count > 0 ? "text-positive" : "text-muted";
 	const dot = count > 0 ? "bg-positive" : "bg-muted";
 	return (
-		<span className={`inline-flex shrink-0 items-center gap-1.5 text-sm font-semibold tabular-nums ${color}`}
-			title={compact ? label : undefined}>
-			<span className={`size-2 shrink-0 rounded-full ${dot}`} aria-hidden="true" />
+		<span
+			className={`inline-flex shrink-0 items-center gap-1.5 text-sm font-semibold tabular-nums ${color}`}
+			title={compact ? label : undefined}
+		>
+			<span
+				className={`size-2 shrink-0 rounded-full ${dot}`}
+				aria-hidden="true"
+			/>
 			{compact ? (
 				<>
 					<span aria-hidden="true">{count.toLocaleString(language)}</span>
 					<span className="sr-only">{label}</span>
 				</>
-			) : label}
+			) : (
+				label
+			)}
 		</span>
 	);
 }
@@ -101,7 +115,15 @@ function GameMetadata({ game, language }: { game: Game; language: Language }) {
 	);
 }
 
-function CatalogGameDetails({ game, language, descriptionId }: { game: Game; language: Language; descriptionId?: string }) {
+function CatalogGameDetails({
+	game,
+	language,
+	descriptionId,
+}: {
+	game: Game;
+	language: Language;
+	descriptionId?: string;
+}) {
 	const messages = translations[language];
 	const credits = [
 		[messages.publisher, game.publisher],
@@ -113,20 +135,30 @@ function CatalogGameDetails({ game, language, descriptionId }: { game: Game; lan
 
 	return (
 		<>
-			<p id={descriptionId} className="game-description">{game.description[language]}</p>
+			<p id={descriptionId} className="game-description">
+				{game.description[language]}
+			</p>
 			<dl className="game-credits">
-				{credits.map(([label, value]) => value && (
-					<div key={label}>
-						<dt>{label}</dt>
-						<dd>{value}</dd>
-					</div>
-				))}
+				{credits.map(
+					([label, value]) =>
+						value && (
+							<div key={label}>
+								<dt>{label}</dt>
+								<dd>{value}</dd>
+							</div>
+						),
+				)}
 			</dl>
 		</>
 	);
 }
 
-function CatalogGameCard({ game, language, activeUsers, onInspect }: {
+function CatalogGameCard({
+	game,
+	language,
+	activeUsers,
+	onInspect,
+}: {
 	game: Game;
 	language: Language;
 	activeUsers: number | undefined;
@@ -143,8 +175,23 @@ function CatalogGameCard({ game, language, activeUsers, onInspect }: {
 			</div>
 			<div className="p-4">
 				<div className="mb-3 grid justify-items-start gap-1">
-					<h2 id={titleId}>{title}</h2>
-					<GameStatus gameId={game.id} count={activeUsers} language={language} compact />
+					{game.betaTest ? (
+						<h2
+							className="flex flex-wrap items-center gap-x-2 gap-y-1"
+							id={titleId}
+						>
+							<span>{title}</span>
+							<BetaTestBadge language={language} />
+						</h2>
+					) : (
+						<h2 id={titleId}>{title}</h2>
+					)}
+					<GameStatus
+						gameId={game.id}
+						count={activeUsers}
+						language={language}
+						compact
+					/>
 				</div>
 				<GameMetadata game={game} language={language} />
 			</div>
@@ -155,7 +202,13 @@ function CatalogGameCard({ game, language, activeUsers, onInspect }: {
 		return (
 			<li className="game-card">
 				{summary}
-				<button type="button" className="game-card-touch-target" aria-labelledby={titleId} aria-haspopup="dialog" onClick={onInspect} />
+				<button
+					type="button"
+					className="game-card-touch-target"
+					aria-labelledby={titleId}
+					aria-haspopup="dialog"
+					onClick={onInspect}
+				/>
 			</li>
 		);
 	}
@@ -165,18 +218,33 @@ function CatalogGameCard({ game, language, activeUsers, onInspect }: {
 			{summary}
 			<div className="game-card-preview">
 				<p className="m-0 text-base font-bold">{title}</p>
-				<CatalogGameDetails game={game} language={language} descriptionId={descriptionId} />
+				<CatalogGameDetails
+					game={game}
+					language={language}
+					descriptionId={descriptionId}
+				/>
 			</div>
 		</>
 	);
 	return (
 		<li className="game-card">
 			{destination ? (
-				<Link className="game-card-surface" to={destination} aria-labelledby={titleId} aria-describedby={descriptionId}>
+				<Link
+					className="game-card-surface"
+					to={destination}
+					aria-labelledby={titleId}
+					aria-describedby={descriptionId}
+				>
 					{content}
 				</Link>
 			) : (
-				<div className="game-card-surface" role="group" tabIndex={0} aria-labelledby={titleId} aria-describedby={descriptionId}>
+				<div
+					className="game-card-surface"
+					role="group"
+					tabIndex={0}
+					aria-labelledby={titleId}
+					aria-describedby={descriptionId}
+				>
 					{content}
 				</div>
 			)}
@@ -184,7 +252,12 @@ function CatalogGameCard({ game, language, activeUsers, onInspect }: {
 	);
 }
 
-function CatalogGameDialog({ game, language, activeUsers, onClose }: {
+function CatalogGameDialog({
+	game,
+	language,
+	activeUsers,
+	onClose,
+}: {
 	game: Game;
 	language: Language;
 	activeUsers: number | undefined;
@@ -192,15 +265,29 @@ function CatalogGameDialog({ game, language, activeUsers, onClose }: {
 }) {
 	const lobbyPath = lobbyPaths[game.id];
 	return (
-		<GamePieceDetailsDialog title={game.title[language]} closeLabel={translateRoom(language, "close")} onClose={onClose}>
+		<GamePieceDetailsDialog
+			title={game.title[language]}
+			closeLabel={translateRoom(language, "close")}
+			onClose={onClose}
+		>
 			<div className="mt-3">
-				{game.banner && <div className="game-banner mb-3 rounded-lg" aria-hidden="true"><img src={game.banner} alt="" /></div>}
+				{game.banner && (
+					<div className="game-banner mb-3 rounded-lg" aria-hidden="true">
+						<img src={game.banner} alt="" />
+					</div>
+				)}
 				<GameStatus gameId={game.id} count={activeUsers} language={language} />
-				<div className="mt-3"><GameMetadata game={game} language={language} /></div>
+				<div className="mt-3">
+					<GameMetadata game={game} language={language} />
+				</div>
 				<CatalogGameDetails game={game} language={language} />
 				{lobbyPath && (
-					<Link className="game-action game-action-play mt-4 w-full" to={lobbyPath}>
-						<Play size={18} aria-hidden="true" />{translations[language].play}
+					<Link
+						className="game-action game-action-play mt-4 w-full"
+						to={lobbyPath}
+					>
+						<Play size={18} aria-hidden="true" />
+						{translations[language].play}
 					</Link>
 				)}
 			</div>
@@ -215,7 +302,10 @@ const playerCounts = Array.from(
 	games.some(({ players }) => count >= players.min && count <= players.max),
 );
 
-export function GameCatalog({ language, activeUsersByGame }: {
+export function GameCatalog({
+	language,
+	activeUsersByGame,
+}: {
 	language: Language;
 	activeUsersByGame: ActiveUsersByGame;
 }) {
@@ -305,16 +395,27 @@ export function GameCatalog({ language, activeUsersByGame }: {
 			{matchingGames.length ? (
 				<ul className="game-grid m-0 grid list-none gap-4 p-0">
 					{matchingGames.map((game) => (
-						<CatalogGameCard key={game.id} game={game} language={language} activeUsers={activeUsersByGame[game.id]}
-						onInspect={touchInspection ? () => setInspectedGame(game) : undefined} />
+						<CatalogGameCard
+							key={game.id}
+							game={game}
+							language={language}
+							activeUsers={activeUsersByGame[game.id]}
+							onInspect={
+								touchInspection ? () => setInspectedGame(game) : undefined
+							}
+						/>
 					))}
 				</ul>
 			) : (
 				<p role="status">{messages.noMatchingGames}</p>
 			)}
 			{inspectedGame && (
-				<CatalogGameDialog game={inspectedGame} language={language} activeUsers={activeUsersByGame[inspectedGame.id]}
-					onClose={() => setInspectedGame(undefined)} />
+				<CatalogGameDialog
+					game={inspectedGame}
+					language={language}
+					activeUsers={activeUsersByGame[inspectedGame.id]}
+					onClose={() => setInspectedGame(undefined)}
+				/>
 			)}
 		</section>
 	);

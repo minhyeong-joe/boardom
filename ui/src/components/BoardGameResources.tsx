@@ -6,7 +6,7 @@ import { GameResourceBar } from './GameResourceBar'
 import type { RoomActions } from './RoomActionsMenu'
 
 export function BoardGameResources({
-  game, language, closeLabel, lobbyTitle, lobby, roomActions, imagePosition, dialogClassName,
+  game, language, closeLabel, lobbyTitle, lobby, roomActions, imagePosition, bannerClassName, dialogClassName,
   renderRulebook,
 }: {
   game: Game | undefined
@@ -16,6 +16,7 @@ export function BoardGameResources({
   lobby: boolean
   roomActions?: RoomActions
   imagePosition?: string
+  bannerClassName?: string
   dialogClassName?: string
   renderRulebook: (url: string) => ReactNode
 }) {
@@ -35,6 +36,7 @@ export function BoardGameResources({
         lobbyTitle,
         banner: game.banner,
         imagePosition,
+        bannerClassName,
       } : undefined}
       resource={{ label: messages.howToPlay, icon: BookOpen, content: renderRulebook(game.rulebook.url) }}
     />

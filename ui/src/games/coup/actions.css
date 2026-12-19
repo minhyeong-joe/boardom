@@ -1,0 +1,107 @@
+.coup-action {
+  --coup-action-accent: var(--muted);
+}
+
+:is(.coup-action, .coup-reference-role, .coup-term)[data-role="duke"] {
+  --coup-action-accent: #a32154;
+  --coup-emblem-background: #30162b;
+}
+
+:is(.coup-action, .coup-reference-role, .coup-term)[data-role="assassin"] {
+  --coup-action-accent: #4c515b;
+  --coup-emblem-background: #d3deea;
+}
+
+:is(.coup-action, .coup-reference-role, .coup-term)[data-role="ambassador"] {
+  --coup-action-accent: #5d711a;
+  --coup-emblem-background: #323b14;
+}
+
+:is(.coup-action, .coup-reference-role, .coup-term)[data-role="captain"] {
+  --coup-action-accent: #246f8b;
+  --coup-emblem-background: #142f48;
+}
+
+:is(.coup-action, .coup-reference-role, .coup-term)[data-role="contessa"] {
+  --coup-action-accent: #9a332d;
+  --coup-emblem-background: #f6debf;
+}
+
+.coup-action[data-role] {
+  border-inline-start: 3px solid var(--coup-action-accent);
+  background-color: color-mix(in srgb, var(--coup-action-accent) 10%, var(--paper));
+}
+
+.coup-action-emblem {
+  background-color: var(--coup-emblem-background);
+}
+
+@media (hover: hover) {
+  button:not(:disabled):hover > .coup-action[data-role],
+  button.coup-action[data-role]:not(:disabled):hover {
+    background-color: color-mix(in srgb, var(--coup-action-accent) 20%, var(--paper));
+  }
+}
+.coup-event {
+  animation: coup-event-in 220ms ease-out both;
+}
+
+.coup-term {
+  border-radius: .35rem;
+  padding: .06rem .35rem;
+  background: color-mix(in srgb, var(--coup-action-accent, var(--info)) 19%, var(--paper));
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+.coup-term[data-role] {
+  box-shadow: inset 0 -2px var(--coup-action-accent);
+}
+
+.coup-challenge-succeeded { background: var(--info-surface); }
+.coup-challenge-failed { background: var(--danger-surface); }
+
+.coup-transfer {
+  position: fixed;
+  z-index: 35;
+  max-width: none;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 3px rgb(0 0 0 / .25));
+}
+
+.coup-card-reveal {
+  animation: coup-card-reveal 450ms ease-out both;
+}
+
+.coup-reveal-back {
+  animation: coup-reveal-back 450ms linear both;
+}
+
+.coup-replacement-slot {
+  animation: coup-replacement-arrival 1200ms linear both;
+}
+
+@keyframes coup-replacement-arrival {
+  0%, 90% { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes coup-card-reveal {
+  from { transform: perspective(24rem) rotateY(-165deg); }
+  to { transform: perspective(24rem) rotateY(0); }
+}
+
+@keyframes coup-reveal-back {
+  0%, 45% { opacity: 1; }
+  46%, 100% { opacity: 0; }
+}
+
+@keyframes coup-event-in {
+  from { opacity: 0; transform: translateY(0.2rem); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .coup-event, .coup-card-reveal, .coup-replacement-slot { animation: none; }
+  .coup-reveal-back { display: none; }
+}
