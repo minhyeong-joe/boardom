@@ -143,6 +143,21 @@ export function ProfileScreen({
 		);
 	}
 
+	function openAvatarPicker() {
+		if (busy) return;
+		setAvatarId(currentAvatar.id);
+		setFeedback(null);
+		avatarDialog.current?.showModal();
+		avatarRefresh.current?.abort();
+		const refresh = new AbortController();
+		avatarRefresh.current = refresh;
+		void getSession(refresh.signal, true).then((updated) => {
+			if (!refresh.signal.aborted && updated?.id === user.id) onAvatarRefresh(updated);
+		}).catch((error: unknown) => {
+			if (!refresh.signal.aborted) setFeedback({ action: "avatar", key: authErrorMessage(error) });
+		});
+	}
+
 	function saveAvatar(event: FormEvent<HTMLFormElement>) {
 		event.preventDefault();
 		if (busy || !avatarChanged) return;
@@ -216,37 +231,14 @@ export function ProfileScreen({
 						<button
 							className="profile-avatar-trigger"
 							type="button"
-							aria-label={newAvatars.length ? `${messages.chooseAvatar} · ${messages.newAvatars(newAvatars.length)}` : messages.chooseAvatar}
-							title={messages.chooseAvatar}
+							aria-label={newAvatars.length ? `${messages.editAvatar} · ${messages.newAvatars(newAvatars.length)}` : messages.editAvatar}
+							title={messages.editAvatar}
 							aria-haspopup="dialog"
 							aria-disabled={busy}
-							onClick={() => {
-								if (busy) return;
-								setAvatarId(currentAvatar.id);
-								setFeedback(null);
-								avatarDialog.current?.showModal();
-								avatarRefresh.current?.abort();
-								const refresh = new AbortController();
-								avatarRefresh.current = refresh;
-								void getSession(refresh.signal, true).then((updated) => {
-									if (!refresh.signal.aborted && updated?.id === user.id) onAvatarRefresh(updated);
-								}).catch((error: unknown) => {
-									if (!refresh.signal.aborted) setFeedback({ action: "avatar", key: authErrorMessage(error) });
-								});
-							}}
+							onClick={openAvatarPicker}
 						>
-							<img
-								className="profile-avatar"
-								src={currentAvatar.image}
-								alt=""
-								width="64"
-								height="64"
-							/>
-							<Pencil
-								className="profile-avatar-pencil"
-								size={14}
-								aria-hidden="true"
-							/>
+							<img className="profile-avatar" src={currentAvatar.image} alt="" width="64" height="64" />
+							<Pencil className="profile-avatar-pencil" size={14} aria-hidden="true" />
 							<NotificationBadge count={newAvatars.length} className="pointer-events-none absolute -top-1 -right-1 ring-2 ring-paper" />
 						</button>
 						<div className="min-w-0">
@@ -440,15 +432,15 @@ export function ProfileScreen({
 			<dialog
 				className="panel profile-dialog profile-avatar-dialog"
 				ref={avatarDialog}
-				onClose={() => avatarRefresh.current?.abort()}
+				onClose={(event) => { if (event.target === event.currentTarget) avatarRefresh.current?.abort(); }}
 				aria-labelledby="avatar-dialog-title"
 				onCancel={(event) => {
-					if (busy) event.preventDefault();
+					if (event.target === event.currentTarget && busy) event.preventDefault();
 				}}
 			>
 				<h2 id="avatar-dialog-title">{messages.chooseAvatar}</h2>
 				<form onSubmit={saveAvatar} aria-busy={pending === "avatar"}>
-					<AvatarPicker language={language} value={avatarId} unlocked={user.avatarUnlocks} newAvatars={newAvatars}
+					<AvatarPicker language={language} value={avatarId} unlocked={user.avatarUnlocks} newAvatars={newAvatars} previewContainer={avatarDialog}
 						onAvatarSeen={onAvatarSeen} disabled={busy} onChange={setAvatarId} />
 					{messageFor("avatar")}
 					<div className="flex flex-wrap justify-end gap-2 pt-2">

@@ -9,9 +9,11 @@ import type { Language } from '../i18n/translations'
 import { getAvatar } from '../data/avatars'
 import { games } from '../data/games'
 import type { CurrentRoom } from '../realtime/useRoomSession'
+import { AvatarPreviewButton } from './AvatarPreviewButton'
 import { FriendsPanel } from './friends/FriendsPanel'
 import { NotificationBadge } from './NotificationBadge'
 import { useFriends } from './friends/friendsContext'
+import { useAvatarPreview } from './useAvatarPreview'
 import logo from '../assets/logo.png'
 
 type AccountProps = {
@@ -60,6 +62,8 @@ function AccountMenu({ language, displayName, avatarId, newAvatarCount, onLogout
   const friendLabels = friendsText[language]
   const unreadLabel = friends?.unreadCount ? ` · ${friendLabels.newItems(friends.unreadCount)}` : ''
   const messages = translations[language]
+  const avatar = getAvatar(avatarId)
+  const preview = useAvatarPreview({ avatar, language, container: account })
   const avatarUnreadLabel = newAvatarCount ? ` · ${messages.newAvatars(newAvatarCount)}` : ''
   const accountUnreadCount = (friends?.unreadCount ?? 0) + newAvatarCount
   const switchingRoomAccountPages = !!activeRoomPath && pathname !== activeRoomPath
@@ -176,7 +180,7 @@ function AccountMenu({ language, displayName, avatarId, newAvatarCount, onLogout
         if (!pinned || !open || event.pointerType !== 'mouse') return
         cancelFriendsClose()
         closeTimer.current = window.setTimeout(() => {
-          if (!account.current?.querySelector(`#${FRIENDS_PANEL_ID} dialog[open]`)) closeAccount()
+          if (!account.current?.querySelector('dialog[open]')) closeAccount()
         }, 130)
       }}
       onBlur={(event) => {
@@ -203,7 +207,10 @@ function AccountMenu({ language, displayName, avatarId, newAvatarCount, onLogout
         onPointerEnter={hoverOtherOption}
         aria-controls="header-account-options"
         aria-label={`${displayName} · ${messages.accountMenu}${unreadLabel}${avatarUnreadLabel}`}
+        aria-describedby={preview.descriptionId}
+        {...preview.focus}
         onClick={() => {
+          preview.dismiss()
           if (open) closeAccount()
           else {
             setOpen(true)
@@ -212,12 +219,14 @@ function AccountMenu({ language, displayName, avatarId, newAvatarCount, onLogout
         }}
       >
         <span className="account-display-name">{displayName}</span>
-        <span className="relative shrink-0">
-          <img src={getAvatar(avatarId).image} alt="" width="36" height="36" />
+        <span className="relative shrink-0" {...preview.hover}>
+          <img src={avatar.image} alt="" width="36" height="36" />
           <NotificationBadge count={accountUnreadCount} className="absolute -top-1 -right-1.5 ring-2 ring-paper" />
         </span>
         <ChevronDown size={16} aria-hidden="true" />
       </button>
+      <AvatarPreviewButton language={language} onClick={preview.open} className="-bottom-1 end-7" />
+      {preview.content}
       <div className="account-dropdowns" hidden={!open && !showFriends}>
         <div className="account-options" id="header-account-options" hidden={!open}>
           <ul>
