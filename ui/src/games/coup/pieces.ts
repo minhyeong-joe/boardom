@@ -1,8 +1,5 @@
-export type CoupRole = 'duke' | 'assassin' | 'captain' | 'ambassador' | 'contessa'
-
-export type CoupInfluence =
-  | { kind: 'face-down' }
-  | { kind: 'active' | 'revealed'; role: CoupRole }
+import type { CoupAuthorizedChoice, CoupBlockRole, CoupRole, CoupTurnAction } from '../../../../shared/coup-game.mjs'
+export type { CoupBlockRole, CoupInfluence, CoupRole, CoupTurnAction } from '../../../../shared/coup-game.mjs'
 
 export const coupTurnActions = {
   income: { coins: 1 },
@@ -14,11 +11,12 @@ export const coupTurnActions = {
   exchange: { role: 'ambassador' },
 } as const satisfies Record<string, { coins?: number; role?: CoupRole }>
 
-export type CoupTurnAction = keyof typeof coupTurnActions
-export type CoupBlockRole = CoupRole & ('duke' | 'contessa' | 'captain' | 'ambassador')
-
 export type CoupPanelChoice =
   | { type: 'declare'; action: CoupTurnAction }
   | { type: 'challenge' }
   | { type: 'block'; role: CoupBlockRole }
   | { type: 'pass' }
+
+export function isChallengeInfluenceLoss(choice?: CoupAuthorizedChoice | null) {
+  return choice?.phase === 'influence-loss' && choice.reason === 'challenge'
+}

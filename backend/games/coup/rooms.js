@@ -1,4 +1,5 @@
 import { randomInt, randomUUID } from 'node:crypto'
+import { starterAvatarIds } from '../../../shared/avatars.mjs'
 import { CoupGameEvents } from '../../../shared/coup-game.mjs'
 import { COUP_FIRST_PLAYER_MODES, COUP_GAME_ID, COUP_PACES, COUP_PLAYER_COUNTS } from '../../../shared/coup-room.mjs'
 import { GAME_TIMER_EXPIRED, GAME_TIMER_EXPIRY_DELAY_MS } from '../../../shared/game-timer.mjs'
@@ -8,17 +9,21 @@ import { matchSeats, nextStartingSeat } from '../../realtime/rooms/seats.js'
 import { registerRoomSockets } from '../../realtime/rooms/sockets.js'
 import { createRoomStore, roomMembers } from '../../realtime/rooms/store.js'
 import { closeRoomVote } from '../../realtime/rooms/votes.js'
-import { applyCoupAction, applyCoupTimeout, coupGameView, createCoupGame, departCoupGame, lockCoupClock, stopCoupGame } from './game.js'
+import { chooseCoupBotAction, coupBotDelay } from './bots.js'
+import { advanceCoupFeedback, applyCoupAction, applyCoupTimeout, coupClockOwners, coupGameView, createCoupGame, departCoupGame, lockCoupClock, stopCoupGame } from './game.js'
 
 const limits = { minPlayers: COUP_PLAYER_COUNTS[0], maxPlayers: COUP_PLAYER_COUNTS.at(-1) }
 const matches = new WeakMap()
 const reviews = new WeakMap()
 const timers = new WeakMap()
+const botTimers = new WeakMap()
+const testBotsEnabled = () => process.env.NODE_ENV !== 'production' && process.env.COUP_TEST_BOTS === '1'
 
-function startIssue(room) {
+function startIssue(room, fillBots = false) {
   if (room.status !== 'waiting') return 'ROOM_UNAVAILABLE'
   if (!room.players.some(({ userId }) => userId === room.hostUserId)) return 'HOST_NOT_SEATED'
-  if (room.players.length < limits.minPlayers || room.players.length > room.maxPlayers) return 'INVALID_PLAYER_COUNT'
+  if (fillBots ? room.players.length >= room.maxPlayers
+    : room.players.length < limits.minPlayers || room.players.length > room.maxPlayers) return 'INVALID_PLAYER_COUNT'
   if (room.players.some(({ isConnected }) => !isConnected)) return 'PLAYERS_DISCONNECTED'
   if (room.players.some(({ userId, isReady }) => userId !== room.hostUserId && !isReady)) return 'PLAYERS_NOT_READY'
   return null
@@ -35,6 +40,8 @@ export const coupRooms = createRoomStore({
   detailSettings: (room) => ({
     startIssue: startIssue(room),
     reviewingUserIds: room.status === 'finished' ? reviewingPlayers(room) : [],
+    testBotsEnabled: testBotsEnabled(),
+    botStartIssue: testBotsEnabled() ? startIssue(room, true) : null,
   }),
 })
 
@@ -77,6 +84,7 @@ const handlers = createRoomHandlers(coupRooms, {
   handleGameDeparture(room, { deleted, wasPlayer, userId }) {
     if (deleted) {
       cancelTimer(room)
+      cancelBotTimers(room)
       matches.delete(room)
       reviews.delete(room)
       return
@@ -84,7 +92,10 @@ const handlers = createRoomHandlers(coupRooms, {
     reviews.get(room)?.delete(userId)
     if (room.status === 'finished') reopenRoom(room)
     const game = matches.get(room)?.game
-    if (!wasPlayer || room.status !== 'in-progress' || !departCoupGame(game, userId, Date.now())) return
+    if (!wasPlayer || room.status !== 'in-progress') return
+    const changed = departCoupGame(game, userId, Date.now())
+    if (!room.players.length && isBotMatch(game) && !game.result && game.seats.filter(seat => !seat.placement).length > 1) stopCoupGame(game)
+    else if (!changed) return
     logTransition('coup:departure', room, userId, game)
     return { notify: (io) => publishTransition(io, room, game) }
   },
@@ -103,8 +114,10 @@ export function registerCoupRooms(io, resolveIdentity, acquireMembership, roomNa
         return matches.get(room)?.game
       },
       canVote(room, userId) {
-        return room.status !== 'in-progress' ||
-          matches.get(room).game.seats.some((seat) => seat.userId === userId && !seat.placement)
+        if (room.status !== 'in-progress') return true
+        const { game } = matches.get(room)
+        const living = game.seats.filter((seat) => !seat.placement)
+        return living.length > 1 && (isBotMatch(game) || living.some((seat) => seat.userId === userId))
       },
       discardGame(namespace, room) {
         const { game } = matches.get(room)
@@ -114,7 +127,7 @@ export function registerCoupRooms(io, resolveIdentity, acquireMembership, roomNa
       },
     },
     onConnection(socket, restoreRoom) {
-      registerRequest(socket, CoupGameEvents.START, (room, _payload, now) => startMatch(io, socket, room, now))
+      registerRequest(socket, CoupGameEvents.START, (room, payload, now) => startMatch(io, socket, room, now, payload.fillBots))
       registerRequest(socket, CoupGameEvents.REQUEST_STATE, (room) => ({
         ok: true, roomId: room.id, state: memberView(socket, room),
       }), restoreRoom)
@@ -123,20 +136,31 @@ export function registerCoupRooms(io, resolveIdentity, acquireMembership, roomNa
   })
 }
 
-function startMatch(io, socket, room, now) {
+function isBotMatch(game) {
+  return game.seats.some(({ isBot }) => isBot)
+}
+
+function startMatch(io, socket, room, now, fillBots = false) {
   if (room.hostSocketId !== socket.id) return { ok: false, code: 'NOT_HOST' }
-  const issue = startIssue(room)
+  if (typeof fillBots !== 'boolean') return { ok: false, code: 'INVALID_PAYLOAD' }
+  if (fillBots && !testBotsEnabled()) return { ok: false, code: 'TEST_BOTS_DISABLED' }
+  const issue = startIssue(room, fillBots)
   if (issue) return { ok: false, code: issue }
   const { players } = coupRooms.toRoomDetail(room)
+  const bots = fillBots ? Array.from({ length: room.maxPlayers - players.length }, (_, index) => ({
+    userId: `bot:${randomUUID()}`, displayName: `Bot ${index + 1}`, avatarId: starterAvatarIds[index + 1], isBot: true,
+  })) : []
+  const roster = [...players, ...bots]
   const rotating = room.firstPlayerMode === 'rotating'
-  const randomStarter = rotating ? undefined : players[randomInt(players.length)]
-  const seats = matchSeats(players, room.seatOrder)
-  const startIndex = nextStartingSeat(room.lastRotatingStartIndex, seats.length)
+  const randomStarter = rotating ? undefined : roster[randomInt(roster.length)]
+  const seats = matchSeats(roster, room.seatOrder)
+  const rotationKey = fillBots ? 'lastBotRotatingStartIndex' : 'lastRotatingStartIndex'
+  const startIndex = nextStartingSeat(room[rotationKey], seats.length)
   const game = createCoupGame({
     roomId: room.id, matchId: randomUUID(), players: seats, pace: room.pace,
     firstPlayerId: (randomStarter ?? seats[startIndex]).userId, now, pickIndex: randomInt,
   })
-  if (rotating) room.lastRotatingStartIndex = startIndex
+  if (rotating) room[rotationKey] = startIndex
   reviews.delete(room)
   matches.set(room, { game, accepted: new Map() })
   closeRoomVote(io, room)
@@ -171,16 +195,21 @@ function applyCommand(io, socket, room, { matchId, decisionId, commandId, action
       ? { ok: true, revision: previous.revision }
       : { ok: false, code: 'COMMAND_ID_REUSED' }
   }
-  const placementsBefore = game.seats.filter(({ eliminationReason }) => eliminationReason).length
+  const code = commitChoice(io, room, game, userId, decisionId, action, now)
+  if (code) return { ok: false, code }
+  accepted.set(key, { decisionId, revision: game.revision })
+  return { ok: true, revision: game.revision }
+}
+
+function commitChoice(io, room, game, userId, decisionId, action, now) {
+  const eliminated = game.seats.filter(({ eliminationReason }) => eliminationReason).length
   const code = applyCoupAction(game, userId, decisionId, action, now)
   if (code) {
     if (code === 'TIME_EXPIRED') expireClock(io, room, game, now)
-    return { ok: false, code }
+    return code
   }
-  accepted.set(key, { decisionId, revision: game.revision })
-  if (game.seats.filter(({ eliminationReason }) => eliminationReason).length > placementsBefore) closeRoomVote(io, room)
+  if (!isBotMatch(game) && game.seats.filter(({ eliminationReason }) => eliminationReason).length > eliminated) closeRoomVote(io, room)
   publishTransition(io, room, game)
-  return { ok: true, revision: game.revision }
 }
 
 function reviewingPlayers(room) {
@@ -230,11 +259,48 @@ function publishRoom(io, room) {
 function publishTransition(io, room, game) {
   if (game.result) {
     cancelTimer(room)
+    cancelBotTimers(room)
     finishRoom(io, room, game)
   } else if (timers.get(room)?.decision !== game.decision) {
     armClock(io, room, game)
   }
+  if (!game.result && isBotMatch(game)) scheduleBotChoices(io, room, game)
   publishGame(io, room)
+}
+
+function cancelBotTimers(room) {
+  const turn = botTimers.get(room)
+  if (!turn) return
+  for (const handle of turn.handles) clearTimeout(handle)
+  botTimers.delete(room)
+}
+
+function scheduleBotChoices(io, room, game) {
+  const { decision, decisionId } = game
+  if (decision.expired || botTimers.get(room)?.decision === decision) return
+  cancelBotTimers(room)
+  const turn = { decision, handles: new Set() }
+  botTimers.set(room, turn)
+  const owners = coupClockOwners(game)
+  for (const { userId, isBot } of game.seats) {
+    if (!isBot || !owners.includes(userId)) continue
+    const delay = coupBotDelay(decision.phase, game.pace, randomInt)
+    if (Date.now() + delay >= decision.endsAt) continue
+    const handle = setTimeout(() => {
+      turn.handles.delete(handle)
+      if (botTimers.get(room) !== turn || coupRooms.getRoom(room.id) !== room || room.status !== 'in-progress' ||
+          matches.get(room)?.game !== game || game.decision !== decision) return
+      const now = Date.now()
+      if (now >= decision.endsAt) return
+      const view = coupGameView(game, userId)
+      if (!view.choice) return
+      const action = chooseCoupBotAction(view, userId, randomInt)
+      const code = commitChoice(io, room, game, userId, decisionId, action, now)
+      logTransition('coup:bot-action', room, userId, game, code)
+    }, delay)
+    handle.unref()
+    turn.handles.add(handle)
+  }
 }
 
 function cancelTimer(room) {
@@ -255,7 +321,13 @@ function schedule(room, game, delay, callback) {
 }
 
 function armClock(io, room, game) {
-  schedule(room, game, Math.max(0, game.decision.endsAt - Date.now()), () => {
+  const { id, phase, endsAt } = game.decision
+  schedule(room, game, Math.max(0, endsAt - Date.now()), () => {
+    if (phase === 'feedback') {
+      if (advanceCoupFeedback(game, id, Date.now())) publishTransition(io, room, game)
+      else armClock(io, room, game)
+      return
+    }
     if (!expireClock(io, room, game, Date.now())) armClock(io, room, game)
   })
 }
@@ -263,11 +335,12 @@ function armClock(io, room, game) {
 function expireClock(io, room, game, now) {
   const owners = lockCoupClock(game, now)
   if (!owners) return false
+  cancelBotTimers(room)
   const { decisionId } = game
   schedule(room, game, GAME_TIMER_EXPIRY_DELAY_MS, () => {
     const placementsBefore = game.seats.filter(({ eliminationReason }) => eliminationReason).length
     if (!applyCoupTimeout(game, decisionId, Date.now())) return
-    if (game.seats.filter(({ eliminationReason }) => eliminationReason).length > placementsBefore) closeRoomVote(io, room)
+    if (!isBotMatch(game) && game.seats.filter(({ eliminationReason }) => eliminationReason).length > placementsBefore) closeRoomVote(io, room)
     logTransition('coup:timeout', room, undefined, game)
     publishTransition(io, room, game)
   })

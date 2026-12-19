@@ -1,9 +1,10 @@
-import { COUP_ACTIONS, COUP_ROLES, COUP_TIME_SECONDS } from '../../../shared/coup-game.mjs'
+import { COUP_ACTIONS, COUP_FEEDBACK_MS, COUP_ROLES, COUP_TIME_SECONDS } from '../../../shared/coup-game.mjs'
 import { COUP_PLAYER_COUNTS } from '../../../shared/coup-room.mjs'
 
 const living = (game) => game.seats.filter((seat) => !seat.placement)
 const seatFor = (game, userId) => game.seats.find((seat) => seat.userId === userId)
 const activeSlots = (seat) => seat.hand.flatMap((card, slot) => card.revealed ? [] : [slot])
+const holdsRole = (seat, role) => seat.hand.some((card) => !card.revealed && card.role === role)
 
 function shuffle(cards, pickIndex) {
   for (let index = cards.length - 1; index > 0; index--) {
@@ -14,7 +15,7 @@ function shuffle(cards, pickIndex) {
   }
 }
 
-export function createCoupGame({ roomId, matchId, players, firstPlayerId, pace, now, pickIndex }) {
+export function createCoupGame({ roomId, matchId, players, firstPlayerId, pace, now, pickIndex, feedbackMs = COUP_FEEDBACK_MS }) {
   const count = players.length
   if (!COUP_PLAYER_COUNTS.includes(count) || new Set(players.map(({ userId }) => userId)).size !== count ||
       !players.some(({ userId }) => userId === firstPlayerId) || !Object.hasOwn(COUP_TIME_SECONDS, pace)) {
@@ -22,13 +23,14 @@ export function createCoupGame({ roomId, matchId, players, firstPlayerId, pace, 
   }
   const court = COUP_ROLES.flatMap((role) => Array.from({ length: 3 }, () => ({ role, revealed: false })))
   shuffle(court, pickIndex)
-  const seats = players.map(({ userId, displayName, avatarId }) => ({
-    userId, displayName, avatarId,
+  const seats = players.map(({ userId, displayName, avatarId, isBot }) => ({
+    userId, displayName, avatarId, ...(isBot && { isBot: true }),
     coins: count === 2 && userId === firstPlayerId ? 1 : 2,
     hand: [court.pop(), court.pop()],
+    stats: { challenged: 0, bluffs: 0, caughtBluffs: 0, challenges: 0, successfulChallenges: 0 },
   }))
   const game = {
-    roomId, matchId, seats, court, pickIndex, firstPlayerId, pace,
+    roomId, matchId, seats, court, pickIndex, firstPlayerId, pace, feedbackMs,
     turn: 1, turnOwnerId: firstPlayerId, revision: 0, decisionId: 0,
     pending: null, decision: null, history: [], result: null,
   }
@@ -37,7 +39,36 @@ export function createCoupGame({ roomId, matchId, players, firstPlayerId, pace, 
 }
 
 function record(game, event) {
-  game.history.push({ id: game.history.length + 1, turn: game.turn, ...event })
+  const id = game.history.length + 1
+  game.history.push({ id, turn: game.turn, ...event })
+  return id
+}
+
+function pause(game, now, kind, next, eventId = game.history.at(-1)?.id) {
+  if (!game.feedbackMs) return resumeFeedback(game, now, next)
+  game.decision = { phase: 'feedback', kind, next, eventId, id: ++game.decisionId, endsAt: now + game.feedbackMs }
+}
+
+function resumeFeedback(game, now, next) {
+  switch (next.step) {
+    case 'response': return openResponse(game, now, next.phase)
+    case 'block': return offerBlock(game, now)
+    case 'resolve': return resolveAction(game, now)
+    case 'exchange': return openDecision(game, now, { phase: 'exchange', userId: next.userId, draws: next.draws }, 'private')
+    case 'proof': return openDecision(game, now, { phase: 'proof', userId: next.userId }, 'private')
+    case 'loss': return beginLoss(game, now, next.userId, next.continuation, next.reason)
+    case 'after-loss': return finishLoss(game, now, next.continuation)
+    case 'complete-loss': return completeLoss(game, now, next.continuation)
+    case 'advance': return advance(game, now, next.outcome)
+  }
+}
+
+export function advanceCoupFeedback(game, decisionId, now) {
+  const decision = game.decision
+  if (decision?.phase !== 'feedback' || decision.id !== decisionId || now < decision.endsAt) return false
+  resumeFeedback(game, now, decision.next)
+  game.revision++
+  return true
 }
 
 function openDecision(game, now, decision, clockKind) {
@@ -74,7 +105,7 @@ function remainingResponders(game) {
 
 export function coupClockOwners(game) {
   const decision = game.decision
-  if (!decision || decision.expired) return []
+  if (!decision || decision.expired || decision.phase === 'feedback') return []
   return decision.passed ? remainingResponders(game) : [decision.userId]
 }
 
@@ -92,13 +123,18 @@ function finish(game, reason) {
     standings: game.seats.filter(({ placement }) => placement).map(({ userId, placement, eliminationReason }) => ({
       userId, placement, ...(eliminationReason && { reason: eliminationReason }),
     })).sort((left, right) => left.placement - right.placement),
+    players: game.seats.map(({ userId, coins, hand, stats }) => ({
+      userId, coins, influence: hand.map(({ role, revealed }) => ({ kind: revealed ? 'revealed' : 'active', role })),
+      stats: { ...stats },
+    })),
   }
   record(game, { type: 'finished', reason, winnerId: game.result.winnerId })
 }
 
 function returnDraws(game) {
-  if (game.decision.draws) {
-    game.court.push(...game.decision.draws)
+  const draws = game.decision?.draws ?? game.decision?.next?.draws
+  if (draws?.length) {
+    game.court.push(...draws)
     shuffle(game.court, game.pickIndex)
   }
 }
@@ -122,10 +158,10 @@ function advance(game, now, outcome) {
   openDecision(game, now, { phase: 'turn', userId: next.userId }, 'turn')
 }
 
-function changeCoins(game, seat, amount) {
+function changeCoins(game, seat, amount, fromUserId) {
   if (!amount) return
   seat.coins += amount
-  record(game, { type: 'coins', userId: seat.userId, amount })
+  return record(game, { type: 'coins', userId: seat.userId, amount, ...(fromUserId && { fromUserId }) })
 }
 
 function eliminate(game, seat, reason) {
@@ -141,26 +177,31 @@ function eliminate(game, seat, reason) {
 function reveal(game, seat, slot, reason) {
   const card = seat.hand[slot]
   card.revealed = true
-  record(game, { type: 'revealed', userId: seat.userId, slot, role: card.role, reason })
+  return record(game, { type: 'revealed', userId: seat.userId, slot, role: card.role, reason })
 }
 
 function resolveAction(game, now) {
   const { action, actorId, targetId } = game.pending
   const actor = seatFor(game, actorId)
   const target = seatFor(game, targetId)
-  if (COUP_ACTIONS[action].gain) changeCoins(game, actor, COUP_ACTIONS[action].gain)
+  if (COUP_ACTIONS[action].gain) {
+    changeCoins(game, actor, COUP_ACTIONS[action].gain)
+    return pause(game, now, 'effect', { step: 'advance', outcome: 'resolved' })
+  }
   if (action === 'steal') {
     const amount = Math.min(target.coins, 2)
     changeCoins(game, target, -amount)
-    changeCoins(game, actor, amount)
-    return advance(game, now, amount ? 'resolved' : 'no-target')
+    changeCoins(game, actor, amount, targetId)
+    return amount ? pause(game, now, 'effect', { step: 'advance', outcome: 'resolved' }) : advance(game, now, 'no-target')
   }
   if (action === 'coup' || action === 'assassinate') {
     if (target.placement) return advance(game, now, 'no-target')
     return openDecision(game, now, { phase: 'influence-loss', userId: targetId, continuation: 'resolve', reason: action }, 'private')
   }
   if (action === 'exchange' && living(game).length > 1) {
-    return openDecision(game, now, { phase: 'exchange', userId: actorId, draws: [game.court.pop(), game.court.pop()] }, 'private')
+    const draws = [game.court.pop(), game.court.pop()]
+    record(game, { type: 'exchange-drawn', userId: actorId })
+    return pause(game, now, 'effect', { step: 'exchange', userId: actorId, draws })
   }
   advance(game, now, 'resolved')
 }
@@ -181,18 +222,19 @@ function declare(game, now, { action, targetId }) {
   if (actor.coins < cost) return 'INSUFFICIENT_COINS'
   if (targeted ? !targetIds(game, action).includes(targetId) : targetId !== undefined) return 'INVALID_TARGET'
   game.pending = { action, actorId: actor.userId, targetId, role }
-  record(game, { type: 'declared', ...game.pending })
+  if (role && !holdsRole(actor, role)) actor.stats.bluffs++
+  const eventId = record(game, { type: 'declared', ...game.pending })
   changeCoins(game, actor, -cost)
-  if (role) openResponse(game, now, 'action-challenge')
-  else if (action === 'foreign-aid') offerBlock(game, now)
-  else resolveAction(game, now)
+  const next = role ? { step: 'response', phase: 'action-challenge' }
+    : { step: action === 'foreign-aid' ? 'block' : 'resolve' }
+  pause(game, now, 'declaration', next, eventId)
 }
 
 function closeResponse(game, now) {
   switch (game.decision.phase) {
     case 'action-challenge': return offerBlock(game, now)
     case 'block': return resolveAction(game, now)
-    case 'block-challenge': return advance(game, now, 'blocked')
+    case 'block-challenge': return pause(game, now, 'effect', { step: 'advance', outcome: 'blocked' })
   }
 }
 
@@ -209,19 +251,39 @@ function respond(game, now, userId, choice) {
     const { blocks } = COUP_ACTIONS[game.pending.action]
     if (choice.type !== 'block' || !blocks.includes(choice.role)) return 'INVALID_BLOCK'
     game.pending.block = { userId, role: choice.role }
+    const blocker = seatFor(game, userId)
+    if (!holdsRole(blocker, choice.role)) blocker.stats.bluffs++
     record(game, { type: 'blocked', userId, role: choice.role })
-    return openResponse(game, now, 'block-challenge')
+    return pause(game, now, 'block', { step: 'response', phase: 'block-challenge' })
   }
   if (choice.type !== 'challenge') return 'INVALID_ACTION'
   const { actorId, role, block } = game.pending
   const claim = phase === 'block-challenge' ? 'block' : 'action'
   const claimant = claim === 'block' ? block : { userId: actorId, role }
+  seatFor(game, userId).stats.challenges++
+  seatFor(game, claimant.userId).stats.challenged++
   game.pending.challenge = { claim, challengerId: userId, claimantId: claimant.userId, role: claimant.role }
   record(game, { type: 'challenged', ...game.pending.challenge })
-  openDecision(game, now, { phase: 'proof', userId: claimant.userId }, 'private')
+  pause(game, now, 'challenge', { step: 'proof', userId: claimant.userId })
 }
 
 function finishLoss(game, now, continuation) {
+  const { proof } = game.pending
+  if (proof) {
+    delete game.pending.proof
+    const claimant = seatFor(game, proof.userId)
+    if (!claimant.placement) {
+      game.court.push(claimant.hand[proof.slot])
+      shuffle(game.court, game.pickIndex)
+      claimant.hand[proof.slot] = game.court.pop()
+      const eventId = record(game, { type: 'proof-replaced', userId: proof.userId, slot: proof.slot })
+      return pause(game, now, 'effect', { step: 'complete-loss', continuation }, eventId)
+    }
+  }
+  return completeLoss(game, now, continuation)
+}
+
+function completeLoss(game, now, continuation) {
   delete game.pending.challenge
   switch (continuation) {
     case 'action-proven': return offerBlock(game, now)
@@ -229,6 +291,7 @@ function finishLoss(game, now, continuation) {
     case 'block-proven': return advance(game, now, 'blocked')
     case 'block-conceded': return resolveAction(game, now)
     case 'resolve': return advance(game, now, 'resolved')
+    case 'cancelled': return advance(game, now, 'cancelled')
   }
 }
 
@@ -236,28 +299,34 @@ function answerChallenge(game, now, seat, choice) {
   const { claim, challengerId, role } = game.pending.challenge
   const proving = choice.type === 'prove'
   if (!proving && choice.type !== 'concede') return 'INVALID_ACTION'
+  const challenger = seatFor(game, challengerId)
+  let eventId
   if (proving) {
     if (!activeSlots(seat).includes(choice.slot) || seat.hand[choice.slot].role !== role) return 'INVALID_PROOF'
-    game.court.push(seat.hand[choice.slot])
-    shuffle(game.court, game.pickIndex)
-    seat.hand[choice.slot] = game.court.pop()
-    record(game, { type: 'proved', userId: seat.userId, role })
+    eventId = record(game, { type: 'proved', userId: seat.userId, role, challengerId })
+    game.pending.proof = { userId: seat.userId, slot: choice.slot, role, eventId }
   } else {
-    record(game, { type: 'conceded', userId: seat.userId })
+    if (!holdsRole(seat, role)) seat.stats.caughtBluffs++
+    challenger.stats.successfulChallenges++
+    eventId = record(game, { type: 'conceded', userId: seat.userId, role, challengerId })
     if (claim === 'action' && game.pending.action === 'assassinate') changeCoins(game, seat, COUP_ACTIONS.assassinate.cost)
   }
-  const loser = proving ? seatFor(game, challengerId) : seat
+  const loser = proving ? challenger : seat
   const continuation = `${claim}-${proving ? 'proven' : 'conceded'}`
-  if (loser.placement) return finishLoss(game, now, continuation)
-  openDecision(game, now, { phase: 'influence-loss', userId: loser.userId, continuation, reason: 'challenge' }, 'private')
+  pause(game, now, 'challenge-result', { step: 'loss', userId: loser.userId, continuation, reason: 'challenge' }, eventId)
+}
+
+function beginLoss(game, now, userId, continuation, reason) {
+  if (seatFor(game, userId).placement) return finishLoss(game, now, continuation)
+  openDecision(game, now, { phase: 'influence-loss', userId, continuation, reason }, 'private')
 }
 
 function loseInfluence(game, now, seat, { type, slot }) {
   if (type !== 'reveal' || !activeSlots(seat).includes(slot)) return 'INVALID_INFLUENCE'
   const { reason, continuation } = game.decision
-  reveal(game, seat, slot, reason)
+  const eventId = reveal(game, seat, slot, reason)
   if (!activeSlots(seat).length) eliminate(game, seat, 'influence')
-  finishLoss(game, now, continuation)
+  pause(game, now, 'effect', { step: 'after-loss', continuation }, eventId)
 }
 
 function exchangePool(game, seat) {
@@ -283,13 +352,15 @@ function exchange(game, now, seat, { type, keep }) {
   }
   game.decision.draws = []
   shuffle(game.court, game.pickIndex)
-  advance(game, now, 'resolved')
+  record(game, { type: 'exchange-returned', userId: seat.userId })
+  pause(game, now, 'effect', { step: 'advance', outcome: 'resolved' })
 }
 
 export function applyCoupAction(game, userId, decisionId, choice, now) {
   const decision = game.decision
   if (!decision) return 'MATCH_FINISHED'
   if (decision.id !== decisionId) return 'STALE_DECISION'
+  if (decision.phase === 'feedback') return 'FEEDBACK_IN_PROGRESS'
   if (decision.expired || now >= decision.endsAt) return 'TIME_EXPIRED'
   const seat = seatFor(game, userId)
   if (!seat || seat.placement || (decision.userId && decision.userId !== userId)) return 'NOT_ELIGIBLE'
@@ -311,7 +382,7 @@ function applyChoice(game, now, seat, choice) {
 
 export function lockCoupClock(game, now) {
   const decision = game.decision
-  if (!decision || decision.expired || now < decision.endsAt) return null
+  if (!decision || decision.phase === 'feedback' || decision.expired || now < decision.endsAt) return null
   const owners = coupClockOwners(game)
   decision.expired = true
   game.revision++
@@ -350,19 +421,39 @@ export function applyCoupTimeout(game, decisionId, now) {
 export function departCoupGame(game, userId, now) {
   const seat = seatFor(game, userId)
   if (!game.decision || !seat || seat.placement) return false
+  // The sole survivor has already won while the final reveal is still on display.
+  if (living(game).length === 1) return false
   for (const slot of activeSlots(seat)) reveal(game, seat, slot, 'departure')
   eliminate(game, seat, 'departure')
   const { pending, decision } = game
-  if (game.turnOwnerId === userId || living(game).length === 1) {
-    advance(game, now, 'cancelled')
+  const next = decision.phase === 'feedback' ? decision.next : undefined
+  if (pending?.proof?.userId === userId) delete pending.proof
+  if (next?.step === 'advance') {
+    // The effect is committed. Let its feedback finish even if a participant leaves.
+    game.revision++
+    return true
+  }
+  if (game.turnOwnerId === userId) {
+    if (pending?.proof) pause(game, now, 'effect', { step: 'after-loss', continuation: 'cancelled' })
+    else if (next?.step === 'complete-loss') next.continuation = 'cancelled'
+    else advance(game, now, 'cancelled')
+  } else if (living(game).length === 1) {
+    if (next?.step === 'after-loss') finishLoss(game, now, next.continuation)
+    else if (next?.step === 'complete-loss') completeLoss(game, now, next.continuation)
+    else if (pending?.proof && next?.step === 'loss') pause(game, now, 'effect', { step: 'after-loss', continuation: next.continuation })
+    else if (pending?.proof && decision.phase === 'influence-loss') pause(game, now, 'effect', { step: 'after-loss', continuation: decision.continuation })
+    else advance(game, now, 'cancelled')
   } else if (pending?.block?.userId === userId) {
     record(game, { type: 'block-withdrawn', userId })
     delete pending.block
     if (decision.phase === 'influence-loss' && decision.userId !== userId) {
       decision.continuation = 'block-conceded'
+    } else if ((next?.step === 'loss' || next?.step === 'after-loss' || next?.step === 'complete-loss') &&
+      next.continuation === 'block-proven') {
+      next.continuation = 'block-conceded'
     } else {
       delete pending.challenge
-      resolveAction(game, now)
+      pause(game, now, 'effect', { step: 'resolve' })
     }
   } else if (decision.phase === 'influence-loss' && decision.userId === userId) {
     if (decision.continuation === 'resolve') advance(game, now, 'no-target')
@@ -391,7 +482,7 @@ function viewerDecision(game, seat) {
     case 'proof': return {
       phase, slots: activeSlots(seat).filter((slot) => seat.hand[slot].role === game.pending.challenge.role),
     }
-    case 'influence-loss': return { phase, slots: activeSlots(seat) }
+    case 'influence-loss': return { phase, slots: activeSlots(seat), reason: game.decision.reason }
     case 'exchange': return {
       phase, keepCount: activeSlots(seat).length,
       options: exchangePool(game, seat).map(({ card, slot }) => ({ role: card.role, ...(slot !== undefined && { slot }) })),
@@ -407,19 +498,21 @@ export function coupGameView(game, viewerId) {
   return {
     roomId, matchId, revision, decisionId, turn, turnOwnerId, firstPlayerId, pace,
     phase: decision?.phase ?? 'finished',
-    timer: decision && {
+    feedback: decision?.phase === 'feedback' ? { kind: decision.kind, eventId: decision.eventId, endsAt: decision.endsAt } : null,
+    timer: decision && decision.phase !== 'feedback' ? {
       id: decision.id, endsAt: decision.endsAt, durationMs: decision.durationMs, expired: decision.expired, ownsClock,
-    },
+    } : null,
     responderIds: decision?.passed ? remainingResponders(game) : decision?.userId ? [decision.userId] : [],
     hasPassed: decision?.passed?.has(viewerId) ?? false,
     pending: pending && {
       action: pending.action, actorId: pending.actorId, targetId: pending.targetId, role: pending.role,
       block: pending.block && { ...pending.block },
       challenge: pending.challenge && { ...pending.challenge },
+      proof: pending.proof && { ...pending.proof },
     },
     courtCount: game.court.length,
-    seats: game.seats.map(({ userId, displayName, avatarId, coins, hand, placement, eliminationReason }) => ({
-      userId, displayName, avatarId, coins, eliminated: !!eliminationReason, placement, eliminationReason,
+    seats: game.seats.map(({ userId, displayName, avatarId, isBot, coins, hand, placement, eliminationReason }) => ({
+      userId, displayName, avatarId, ...(isBot && { isBot: true }), coins, eliminated: !!eliminationReason, placement, eliminationReason,
       influence: hand.map((card) => {
         if (card.revealed) return { kind: 'revealed', role: card.role }
         if (userId === viewerId) return { kind: 'active', role: card.role }
@@ -428,6 +521,11 @@ export function coupGameView(game, viewerId) {
     })),
     choice: ownsClock ? viewerDecision(game, viewer) : null,
     history: game.history.map((event) => ({ ...event })),
-    result: result && { ...result, standings: result.standings.map((entry) => ({ ...entry })) },
+    result: result && {
+      ...result, standings: result.standings.map((entry) => ({ ...entry })),
+      players: result.players.map((entry) => ({
+        ...entry, stats: { ...entry.stats }, influence: entry.influence.map((card) => ({ ...card })),
+      })),
+    },
   }
 }

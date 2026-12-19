@@ -6,6 +6,7 @@ export const CoupGameEvents = Object.freeze({
 })
 
 export const COUP_ROLES = Object.freeze(['duke', 'assassin', 'captain', 'ambassador', 'contessa'])
+export const COUP_FEEDBACK_MS = 1400
 
 export const COUP_ACTIONS = Object.freeze({
   income: Object.freeze({ gain: 1 }),

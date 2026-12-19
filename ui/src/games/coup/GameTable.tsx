@@ -5,43 +5,48 @@ import { CoupCourtDeck, CoupTreasury } from './GamePieces'
 import { coupText } from './i18n'
 import { CoupPlayerArea, type CoupPlayerView } from './PlayerArea'
 
-type CoupBoardTimer = { timing: GameTimerTiming; sound?: GameTimerSound }
+export type CoupBoardTimer = { id?: number; timing: GameTimerTiming; sound?: GameTimerSound }
 
 export function CoupPhasePanel({ title, description, children }: {
   title: string
-  description?: string
+  description?: ReactNode
   children?: ReactNode
 }) {
   return (
     <div className="grid gap-1.5 p-1 text-ink">
-      <h2 className="m-0 text-lg font-semibold">{title}</h2>
-      {description && <p className="m-0 text-sm text-muted">{description}</p>}
+      <div className="grid gap-1.5" aria-live="polite" aria-atomic="true">
+        <h2 className="m-0 text-lg font-semibold">{title}</h2>
+        {description && <p className="m-0 text-sm text-muted">{description}</p>}
+      </div>
       {children}
     </div>
   )
 }
 
-export function CoupBoardArea({ language, courtCount, status, timer }: {
+export function CoupBoardArea({ language, courtCount, status, timer, exchangeEventId }: {
   language: Language
   courtCount: number
   status?: ReactNode
   timer?: CoupBoardTimer
+  exchangeEventId?: number
 }) {
   return (
     <div className="grid min-w-0 gap-3 rounded-xl border border-line bg-surface p-2.5">
       <div className="flex min-w-0 flex-wrap-reverse items-center gap-3">
         <div className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-2 rounded-lg border border-line bg-paper p-2.5">
-          <CoupCourtDeck count={courtCount} language={language} />
+          <div key={exchangeEventId} className={exchangeEventId ? 'coup-event' : undefined}>
+            <CoupCourtDeck count={courtCount} language={language} />
+          </div>
           <CoupTreasury language={language} />
         </div>
         {status != null && <div className="min-w-0 flex-[1_0_min(100%,14rem)]">{status}</div>}
       </div>
-      {timer && <GameTimer language={language} timing={timer.timing} sound={timer.sound} />}
+      {timer && <GameTimer key={timer.id ?? timer.timing.endsAt} language={language} timing={timer.timing} sound={timer.sound} />}
     </div>
   )
 }
 
-export function CoupTable({ language, opponents, localPlayer, courtCount, status, timer, actions }: {
+export function CoupTable({ language, opponents, localPlayer, courtCount, status, timer, actions, exchangeEventId }: {
   language: Language
   opponents: readonly CoupPlayerView[]
   localPlayer?: CoupPlayerView
@@ -49,6 +54,7 @@ export function CoupTable({ language, opponents, localPlayer, courtCount, status
   status?: ReactNode
   timer?: CoupBoardTimer
   actions?: ReactNode
+  exchangeEventId?: number
 }) {
   const text = coupText[language]
 
@@ -56,7 +62,7 @@ export function CoupTable({ language, opponents, localPlayer, courtCount, status
     <section aria-label={text.table} className="@container min-w-0">
       <div className="grid min-w-0 gap-3 rounded-2xl border border-line bg-paper p-2.5 @md:p-3.5">
         <div className="@3xl:order-2">
-          <CoupBoardArea language={language} courtCount={courtCount} status={status} timer={timer} />
+          <CoupBoardArea language={language} courtCount={courtCount} status={status} timer={timer} exchangeEventId={exchangeEventId} />
         </div>
         {(localPlayer || actions != null) && (
           <div className="flex min-w-0 flex-col gap-3 @2xl:flex-row @3xl:order-3">

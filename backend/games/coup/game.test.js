@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { COUP_ROLES } from '../../../shared/coup-game.mjs'
+import { COUP_FEEDBACK_MS, COUP_ROLES } from '../../../shared/coup-game.mjs'
 import {
-  applyCoupAction, applyCoupTimeout, coupGameView, createCoupGame, departCoupGame, lockCoupClock, stopCoupGame,
+  advanceCoupFeedback, applyCoupAction, applyCoupTimeout, coupGameView, createCoupGame, departCoupGame, lockCoupClock, stopCoupGame,
 } from './game.js'
 
-function match(count = 3, { firstPlayerId = 'a', pickIndex = (max) => max - 1 } = {}) {
+function match(count = 3, { firstPlayerId = 'a', pickIndex = (max) => max - 1, feedbackMs = 0 } = {}) {
   return createCoupGame({
-    roomId: 'room', matchId: 'match', firstPlayerId, now: 0, pace: 'slow', pickIndex,
+    roomId: 'room', matchId: 'match', firstPlayerId, now: 0, pace: 'slow', pickIndex, feedbackMs,
     players: Array.from({ length: count }, (_, index) => {
       const userId = String.fromCharCode(97 + index)
       return { userId, displayName: userId, avatarId: 'avatar_1' }
@@ -25,6 +25,133 @@ const concede = { type: 'concede' }
 const block = (role) => ({ type: 'block', role })
 const prove = (slot) => ({ type: 'prove', slot })
 const reveal = (slot) => ({ type: 'reveal', slot })
+
+test('challenge feedback plays before reveal prompts, with full clocks and final-only stats', () => {
+  const game = match(2, { feedbackMs: COUP_FEEDBACK_MS })
+  seat(game, 'a').hand[1].revealed = true
+  let now = 0
+  const action = (userId, choice) => applyCoupAction(game, userId, game.decisionId, choice, now)
+  function playFeedback(kind) {
+    const before = view(game)
+    assert.equal(before.phase, 'feedback')
+    assert.equal(before.feedback.kind, kind)
+    assert.equal(before.timer, null)
+    assert.equal(before.result, null)
+    assert.equal(advanceCoupFeedback(game, before.decisionId, before.feedback.endsAt - 1), false)
+    assert.equal(lockCoupClock(game, before.feedback.endsAt), null)
+    now = before.feedback.endsAt
+    assert.equal(advanceCoupFeedback(game, before.decisionId, now), true)
+    assert.equal(advanceCoupFeedback(game, before.decisionId, now), false)
+  }
+  assert.equal(action('a', declare('tax')), undefined)
+  assert.equal(action('b', challenge), 'FEEDBACK_IN_PROGRESS')
+  assert.equal(view(game).seats[0].stats, undefined)
+  playFeedback('declaration')
+  assert.equal(view(game, 'b').timer.endsAt, now + 12_000)
+  assert.equal(action('b', challenge), undefined)
+  playFeedback('challenge')
+  assert.equal(action('a', concede), undefined)
+  const outcome = view(game)
+  assert.equal(outcome.history.find(({ id }) => id === outcome.feedback.eventId).type, 'conceded')
+  assert.equal(outcome.seats[0].influence[0].kind, 'face-down')
+  playFeedback('challenge-result')
+  assert.equal(view(game, 'a').timer.endsAt, now + 20_000)
+  assert.deepEqual(view(game, 'a').choice, { phase: 'influence-loss', slots: [0], reason: 'challenge' })
+  assert.equal(view(game, 'b').choice, null)
+  assert.equal(action('a', reveal(0)), undefined)
+  assert.equal(view(game).seats[0].influence[0].kind, 'revealed')
+  playFeedback('effect')
+  const finished = view(game)
+  assert.equal(finished.result.winnerId, 'b')
+  assert.equal(finished.seats[1].influence[0].kind, 'face-down')
+  assert.ok(finished.result.players[1].influence.every(card => card.kind === 'active' && card.role))
+  assert.equal(finished.result.players[1].coins, 2)
+  assert.deepEqual(finished.result.players[0].stats, {
+    challenged: 1, bluffs: 1, caughtBluffs: 1, challenges: 0, successfulChallenges: 0,
+  })
+  assert.equal(finished.result.players[1].stats.successfulChallenges, 1)
+})
+
+test('conceding an honest claim wins the challenge without counting a caught bluff', () => {
+  const game = match(2)
+  swapWithCourt(game, 'a', 0, 'duke')
+  moves(game, ['a', declare('tax')], ['b', challenge], ['a', concede], ['a', reveal(0)])
+  stopCoupGame(game)
+  const [claimant, challenger] = view(game).result.players
+  assert.equal(claimant.stats.challenged, 1)
+  assert.equal(claimant.stats.bluffs, 0)
+  assert.equal(claimant.stats.caughtBluffs, 0)
+  assert.equal(challenger.stats.challenges, 1)
+  assert.equal(challenger.stats.successfulChallenges, 1)
+})
+
+test('the proved card stays face up until the challenger reveals, then the replacement stays private', () => {
+  const game = match(3, { feedbackMs: COUP_FEEDBACK_MS })
+  swapWithCourt(game, 'a', 0, 'duke')
+  const card = seat(game, 'a').hand[0]
+  const replacement = game.court.at(-1)
+  assert.notEqual(replacement.role, card.role)
+  let now = 0
+  const action = (userId, choice) => {
+    assert.equal(applyCoupAction(game, userId, game.decisionId, choice, now), undefined)
+    assertCards(game)
+  }
+  function proceed() {
+    now = game.decision.endsAt
+    assert.equal(advanceCoupFeedback(game, game.decisionId, now), true)
+    assertCards(game)
+  }
+  action('a', declare('tax'))
+  proceed()
+  action('b', challenge)
+  proceed()
+  action('a', prove(0))
+  const proof = view(game).pending.proof
+  assert.equal(proof.role, 'duke')
+  assert.equal(proof.slot, 0)
+  assert.equal(seat(game, 'a').hand[0], card)
+  assert.equal(card.revealed, false)
+  assert.equal(view(game).seats[0].influence[1].kind, 'face-down')
+  proceed()
+  assert.equal(view(game, 'b').choice.reason, 'challenge')
+  assert.deepEqual(view(game).pending.proof, proof)
+  action('b', reveal(0))
+  assert.equal(view(game).seats[1].influence[0].kind, 'revealed')
+  assert.equal(seat(game, 'a').hand[0], card)
+  let firstSwap = true
+  game.pickIndex = max => {
+    if (!firstSwap) return max - 1
+    firstSwap = false
+    return max - 2
+  }
+  proceed()
+  const dealing = view(game)
+  assert.equal(dealing.phase, 'feedback')
+  assert.equal(dealing.pending.proof, undefined)
+  assert.equal(dealing.seats[0].influence[0].kind, 'face-down')
+  assert.equal(view(game, 'a').seats[0].influence[0].role, replacement.role)
+  const replaced = dealing.history.at(-1)
+  assert.equal(replaced.type, 'proof-replaced')
+  assert.equal(Object.hasOwn(replaced, 'role'), false)
+  assert.ok(dealing.history.find(({ type }) => type === 'revealed').id < replaced.id)
+  proceed()
+  assert.equal(game.seats[0].coins, 5)
+})
+
+test('ending during the Exchange draw animation restores both cards and cancels the prompt', () => {
+  const game = match(2, { feedbackMs: COUP_FEEDBACK_MS })
+  const courtSize = game.court.length
+  moves(game, ['a', declare('exchange')])
+  assert.equal(advanceCoupFeedback(game, game.decisionId, COUP_FEEDBACK_MS), true)
+  assert.equal(applyCoupAction(game, 'b', game.decisionId, pass, COUP_FEEDBACK_MS), undefined)
+  const paused = view(game)
+  assert.equal(paused.phase, 'feedback')
+  assert.equal(paused.courtCount, courtSize - 2)
+  assert.equal(paused.choice, null)
+  stopCoupGame(game)
+  assert.equal(view(game).courtCount, courtSize)
+  assert.equal(advanceCoupFeedback(game, paused.decisionId, paused.feedback.endsAt), false)
+})
 
 function moves(game, ...steps) {
   for (const [userId, choice] of steps) {
@@ -86,7 +213,9 @@ test('declarations enforce targets, affordability and mandatory Coup while allow
   moves(game, ['b', declare('income')])
   assert.equal(send(game, 'c', declare('income')), 'COUP_REQUIRED')
   assert.deepEqual(view(game, 'c').choice.actions, [{ action: 'coup', targetIds: ['a', 'b'] }])
-  moves(game, ['c', declare('coup', 'a')], ['a', reveal(1)])
+  moves(game, ['c', declare('coup', 'a')])
+  assert.equal(view(game, 'a').choice.reason, 'coup')
+  moves(game, ['a', reveal(1)])
   assert.equal(seat(game, 'c').coins, 43)
   assert.equal(game.turnOwnerId, 'a')
 })
@@ -101,8 +230,11 @@ test('the first Foreign Aid block is the only attempt, and unchallenged and prov
     else {
       moves(game, ['a', challenge])
       assert.equal(send(game, 'b', prove(2)), 'INVALID_PROOF')
-      if (outcome === 'proven') moves(game, ['b', prove(0)], ['a', reveal(0)])
-      else moves(game, ['b', concede], ['b', reveal(0)])
+      if (outcome === 'proven') {
+        moves(game, ['b', prove(0)])
+        assert.equal(view(game, 'a').choice.reason, 'challenge')
+        moves(game, ['a', reveal(0)])
+      } else moves(game, ['b', concede], ['b', reveal(0)])
     }
     assert.equal(seat(game, 'a').coins, outcome === 'conceded' ? 4 : 2)
     assert.equal(game.turnOwnerId, 'b')
