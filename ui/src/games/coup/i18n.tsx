@@ -1,3 +1,4 @@
+import { COUP_FIRST_PLAYER_MODES } from '../../../../shared/coup-room.mjs'
 import type { Language } from '../../i18n/translations'
 import type { CoupRole, CoupTurnAction } from './pieces'
 
@@ -108,6 +109,66 @@ export const coupText = {
     stealAmount: '최대 +2',
   },
 } satisfies Record<Language, CoupText>
+
+export const coupRoomText = {
+  en: {
+    firstPlayerMode: 'First player',
+    firstPlayerModeHelp: 'How the first player is chosen',
+    firstPlayer: {
+      rotating: { label: 'Rotating', description: 'The starting seat advances by one each game.' },
+      randomized: { label: 'Random', description: 'A player is picked at random to go first each game.' },
+    },
+    paceHelp: {
+      label: 'Time limits by pace',
+      descriptions: {
+        slow: '45 seconds to choose an action, 12 to respond, and 20 to make a private choice.',
+        fast: '25 seconds to choose an action, 7 to respond, and 10 to make a private choice.',
+      },
+    },
+    placeholder: 'Match play is coming soon.',
+    errors: {
+      INVALID_PAYLOAD: 'Check the room settings and try again.',
+      WRONG_PASSWORD: 'The room password is incorrect.',
+      ROOM_NOT_FOUND: 'This room is no longer available.',
+      ROOM_FULL: 'The room is full.',
+      SPECTATING_DISABLED: 'This room does not allow spectators.',
+      default: 'Could not complete the room request. Please try again.',
+    },
+  },
+  ko: {
+    firstPlayerMode: '선 플레이어',
+    firstPlayerModeHelp: '선 플레이어를 정하는 방식',
+    firstPlayer: {
+      rotating: { label: '순환', description: '새 게임마다 시작 자리가 한 칸씩 이동합니다.' },
+      randomized: { label: '무작위', description: '새 게임마다 시작할 플레이어를 무작위로 정합니다.' },
+    },
+    paceHelp: {
+      label: '진행 속도별 제한 시간',
+      descriptions: {
+        slow: '행동 선택 45초, 응답 12초, 비공개 선택 20초입니다.',
+        fast: '행동 선택 25초, 응답 7초, 비공개 선택 10초입니다.',
+      },
+    },
+    placeholder: '게임 플레이는 준비 중입니다.',
+    errors: {
+      INVALID_PAYLOAD: '방 설정을 확인하고 다시 시도해 주세요.',
+      WRONG_PASSWORD: '방 비밀번호가 올바르지 않습니다.',
+      ROOM_NOT_FOUND: '더 이상 이용할 수 없는 방입니다.',
+      ROOM_FULL: '방이 가득 찼습니다.',
+      SPECTATING_DISABLED: '이 방에서는 관전할 수 없습니다.',
+      default: '방 요청을 완료할 수 없습니다. 다시 시도해 주세요.',
+    },
+  },
+}
+
+export function coupFirstPlayerOptions(language: Language) {
+  return COUP_FIRST_PLAYER_MODES.map(value => ({ value, ...coupRoomText[language].firstPlayer[value] }))
+}
+
+export function coupRoomError(language: Language, code: string) {
+  const errors: Record<string, string> = coupRoomText[language].errors
+  return (Object.hasOwn(errors, code) ? errors[code] : undefined) ?? errors.default
+}
 
 export const coupRulesText = {
   en: {

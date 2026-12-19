@@ -18,6 +18,7 @@ type GameLobbyHeader = {
   lobbyTitle: string
   banner?: string
   imagePosition?: string
+  bannerClassName?: string
 }
 
 export function GameResourceBar({ resource, closeLabel, loadingLabel, lobby, roomActions, dialogClassName = '' }: {
@@ -66,6 +67,7 @@ export function GameResourceBar({ resource, closeLabel, loadingLabel, lobby, roo
           heading={lobby.lobbyTitle}
           banner={lobby.banner}
           imagePosition={lobby.imagePosition}
+          className={lobby.bannerClassName}
         />
       )}
       {open && (

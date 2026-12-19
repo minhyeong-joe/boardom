@@ -1,7 +1,7 @@
 export const ROOM_PACES = ['chill', 'slow', 'fast', 'timed'] as const
 export type RoomPace = typeof ROOM_PACES[number]
 export const DEFAULT_ROOM_PACE = 'chill'
-export type RoomPaceOptions = readonly [typeof DEFAULT_ROOM_PACE, ...Exclude<RoomPace, typeof DEFAULT_ROOM_PACE>[]]
+export type RoomPaceOptions = readonly [RoomPace, ...RoomPace[]]
 
 export const roomPaceText = {
   en: {

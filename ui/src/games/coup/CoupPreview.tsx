@@ -4,6 +4,7 @@ import { Link } from 'react-router'
 import coupBanner from '../../assets/coup/banner.png'
 import { GameBanner } from '../../components/GameBanner'
 import { translations, type Language } from '../../i18n/translations'
+import { coupBannerLayout } from './assets'
 import { CoupActionPanel, type CoupActionPanelState } from './ActionPanel'
 import { CoupHowToPlayDialog } from './CoupHowToPlayDialog'
 import { CoupInfluenceCard } from './GamePieces'
@@ -72,7 +73,7 @@ export default function CoupPreview({ language, showCatalogLink }: { language: L
         </button>
       </nav>
       {showGuide && <CoupHowToPlayDialog language={language} onClose={() => setShowGuide(false)} />}
-      <GameBanner title={language === 'ko' ? '쿠' : 'Coup'} heading={text.title} banner={coupBanner} imagePosition="object-center" />
+      <GameBanner title={language === 'ko' ? '쿠' : 'Coup'} heading={text.title} banner={coupBanner} {...coupBannerLayout} />
 
       <div className="flex flex-wrap items-end gap-3 rounded-xl border border-line bg-paper p-3">
         <fieldset className="m-0 min-w-0 flex-1 border-0 p-0">

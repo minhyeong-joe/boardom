@@ -5,7 +5,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { DEFAULT_ROOM_SEAT_ORDER, ROOM_SEAT_ORDERS } from "../../../shared/room-seats.mjs";
 import type { roomSeatText } from "../i18n/roomLobbyText";
-import { DEFAULT_ROOM_PACE, ROOM_PACES, roomPaceText, type RoomPace, type RoomPaceOptions } from "../i18n/roomPaceText";
+import { ROOM_PACES, roomPaceText, type RoomPace, type RoomPaceOptions } from "../i18n/roomPaceText";
 import type { Language } from "../i18n/translations";
 import { MemberAvatar } from "./MemberAvatar";
 import { ModalDialog } from "./ModalDialog";
@@ -160,7 +160,7 @@ export function RoomSettingsDialog<FirstTurn extends string = Mode>({
 			wordLanguage: currentSettings?.wordLanguage ?? wordList?.options[0]?.value,
 			...(paceSettings && {
 				pace: currentSettings?.pace && paceSettings.options.includes(currentSettings.pace)
-					? currentSettings.pace : DEFAULT_ROOM_PACE,
+					? currentSettings.pace : paceSettings.options[0],
 			}),
 		},
 	});

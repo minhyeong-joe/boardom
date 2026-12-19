@@ -34,6 +34,7 @@ export type Game = {
   banner?: string
   cover?: string
   rulebook?: { url: string; phases?: LocalizedText[] }
+  betaTest?: boolean
 }
 
 export const games: readonly Game[] = [
@@ -138,6 +139,7 @@ export const games: readonly Game[] = [
     rulebook: { url: 'https://officialgamerules.org/wp-content/uploads/2025/02/Coup-Rulebook.pdf' },
     banner: coupBanner,
     cover: coupCover,
+    betaTest: true,
   },
   {
     id: 'exploding-kittens',

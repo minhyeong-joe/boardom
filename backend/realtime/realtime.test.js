@@ -27,6 +27,7 @@ import {
 } from "../../shared/avatars.mjs";
 import { recordRoomCreation } from "../auth/avatar-unlocks.js";
 import { SECRET_HITLER_GAME_ID } from "../../shared/secret-hitler-room.mjs";
+import { COUP_GAME_ID } from "../../shared/coup-room.mjs";
 import {
 	SECRET_HITLER_EXECUTIVE_FEEDBACK_MS,
 	SECRET_HITLER_ROUND_FEEDBACK_MS,
@@ -163,6 +164,66 @@ async function connect(socket) {
 function request(socket, event, payload) {
 	return socket.timeout(1_500).emitWithAck(event, payload);
 }
+
+test("Coup lobby creates and edits waiting rooms with private and spectator access", { timeout: 8_000 }, async (t) => {
+	const { newClient } = await startServer(t, {
+		resolveIdentity(socket) {
+			const userId = socket.handshake.auth.ticket;
+			return { userId, displayName: userId };
+		},
+	});
+	const [host, guest, spectator] = await Promise.all(
+		["coup-host", "coup-guest", "coup-spectator"].map(ticket =>
+			connect(newClient(`/${COUP_GAME_ID}`, { auth: { ticket } })),
+		),
+	);
+	const settings = { name: "Coup waiting room", maxPlayers: 2, password: "test-room", isPublic: false, allowSpectators: true };
+	for (const unsupported of [{ pace: "chill" }, { seatOrder: "fixed" }, { firstPlayerMode: "loser-first" }]) {
+		const result = await request(host, RoomEvents.CREATE, { ...settings, ...unsupported });
+		assert.equal(result.code, "INVALID_PAYLOAD");
+	}
+	const { roomDetail } = await request(host, RoomEvents.CREATE, settings);
+	const { id: roomId } = roomDetail;
+	assert.equal(roomDetail.status, "waiting");
+	assert.equal(roomDetail.pace, "slow");
+	assert.equal(roomDetail.seatOrder, "in-order");
+	assert.equal(roomDetail.firstPlayerMode, "rotating");
+	assert.equal(roomDetail.isPrivate, true);
+	assert.equal(Object.hasOwn(roomDetail, "password"), false);
+
+	const lobby = receive(guest, LobbyEvents.ROOMS);
+	guest.emit(LobbyEvents.GET_ROOMS);
+	const [listed] = await lobby;
+	assert.equal(listed.id, roomId);
+	assert.equal(listed.pace, "slow");
+	assert.equal(Object.hasOwn(listed, "password"), false);
+	assert.equal(Object.hasOwn(listed, "inviteToken"), false);
+	const send = (socket, event, payload = {}) => request(socket, event, { roomId, ...payload });
+	assert.equal((await send(guest, RoomEvents.JOIN, { password: "wrong" })).code, "WRONG_PASSWORD");
+	assert.equal((await send(guest, RoomEvents.JOIN, { password: settings.password })).ok, true);
+	const spectating = await send(spectator, RoomEvents.JOIN, { password: settings.password });
+	assert.deepEqual(spectating.roomDetail.spectators.map(member => member.userId), ["coup-spectator"]);
+	assert.equal((await send(spectator, RoomEvents.SET_ROLE, { role: "player" })).code, "ROOM_FULL");
+	assert.equal((await send(guest, RoomEvents.READY, { isReady: true })).ok, true);
+
+	assert.equal((await send(guest, RoomEvents.UPDATE, { pace: "fast" })).code, "NOT_HOST");
+	assert.equal((await send(host, RoomEvents.UPDATE, { pace: "timed" })).code, "INVALID_PAYLOAD");
+	assert.equal((await send(host, RoomEvents.UPDATE, { pace: "fast", seatOrder: "random", firstPlayerMode: "randomized" })).ok, true);
+	assert.equal((await send(host, RoomEvents.SHUFFLE_SEATS)).ok, true);
+	const resumed = await send(guest, RoomEvents.RESUME);
+	assert.equal(resumed.roomDetail.pace, "fast");
+	assert.equal(resumed.roomDetail.seatOrder, "random");
+	assert.equal(resumed.roomDetail.firstPlayerMode, "randomized");
+	assert.equal(resumed.roomDetail.hostUserId, "coup-host");
+	assert.equal(resumed.roomDetail.players.find(member => member.userId === "coup-guest").isReady, true);
+	assert.equal((await send(host, RoomEvents.UPDATE, { allowSpectators: false })).code, "CONFIRM_REMOVE_SPECTATORS");
+	const removal = receive(spectator, RoomEvents.SPECTATING_DISABLED);
+	assert.equal((await send(host, RoomEvents.UPDATE, { allowSpectators: false, confirmRemoveSpectators: true })).ok, true);
+	assert.equal((await removal).roomId, roomId);
+	assert.equal((await send(spectator, RoomEvents.RESUME)).code, "NOT_IN_ROOM");
+	assert.equal((await send(guest, RoomEvents.LEAVE)).ok, true);
+	assert.equal((await send(host, RoomEvents.LEAVE)).ok, true);
+});
 
 test(
 	"Secret Hitler sockets start, resume and finish a match with seat-specific views",

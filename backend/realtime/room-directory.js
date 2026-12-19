@@ -1,6 +1,8 @@
 import { CODENAMES_GAME_ID } from '../../shared/codenames-room.mjs'
+import { COUP_GAME_ID } from '../../shared/coup-room.mjs'
 import { SECRET_HITLER_GAME_ID } from '../../shared/secret-hitler-room.mjs'
 import { codenamesRooms } from '../games/codenames/rooms.js'
+import { coupRooms } from '../games/coup/rooms.js'
 import { secretHitlerRooms } from '../games/secret-hitler/rooms.js'
 import { SPLENDOR_GAME_ID } from '../games/splendor/results.js'
 import { splendorRooms } from '../games/splendor/rooms.js'
@@ -15,6 +17,7 @@ function roomStores() {
     [VALE_GAME_ID, valeRooms],
     [SPLENDOR_GAME_ID, splendorRooms],
     [CODENAMES_GAME_ID, codenamesRooms],
+    [COUP_GAME_ID, coupRooms],
     [SECRET_HITLER_GAME_ID, secretHitlerRooms],
   ])
 }

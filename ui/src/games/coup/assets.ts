@@ -21,3 +21,8 @@ export const coupRoleEmblems = {
   duke: dukeEmblem,
 } satisfies Record<CoupRole, string>
 export { cardBack, coin }
+
+export const coupBannerLayout = {
+  className: 'min-h-[clamp(9rem,19vw,14.25rem)]',
+  imagePosition: 'object-[center_28%]',
+}
