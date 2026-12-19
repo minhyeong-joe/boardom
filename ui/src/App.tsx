@@ -3,6 +3,7 @@ import { BrowserRouter, matchPath, Navigate, Outlet, Route, Routes, useLocation 
 import { CODENAMES_GAME_ID } from '../../shared/codenames-room.mjs'
 import { SECRET_HITLER_GAME_ID } from '../../shared/secret-hitler-room.mjs'
 import { CODENAMES_LOBBY_PATH, CODENAMES_ROOM_PATH } from './games/codenames/playContext'
+import { COUP_PREVIEW_PATH } from './games/coup/paths'
 import { SECRET_HITLER_LOBBY_PATH, SECRET_HITLER_ROOM_PATH } from './games/secret-hitler/paths'
 import { GameConnectionStatus } from './components/GameConnectionStatus'
 import { Toaster, toast } from 'sonner'
@@ -34,6 +35,7 @@ const CodenamesLobby = lazy(() => import('./games/codenames/CodenamesLobby'))
 const CodenamesWaitingRoom = lazy(() => import('./games/codenames/CodenamesWaitingRoom'))
 const SecretHitlerLobby = lazy(() => import('./games/secret-hitler/SecretHitlerLobby'))
 const SecretHitlerRoom = lazy(() => import('./games/secret-hitler/SecretHitlerRoom'))
+const CoupPreview = import.meta.env.DEV ? lazy(() => import('./games/coup/CoupPreview')) : null
 const MatchHistory = lazy(() => import('./pages/MatchHistory'))
 
 function App() {
@@ -92,6 +94,7 @@ function AppShell() {
   const accountId = displayName ? user?.id : undefined
   const roomChatSound = useRoomChatSound()
   const onCatalog = matchPath('/catalog', location.pathname) !== null
+  const onCoupPreview = CoupPreview !== null && matchPath(COUP_PREVIEW_PATH, location.pathname) !== null
   const vale = useRoomSession(VALE_GAME_ID, VALE_ROOM_PATH, accountId, location.pathname, roomChatSound, onCatalog, language)
   const splendor = useRoomSession(SPLENDOR_GAME_ID, SPLENDOR_ROOM_PATH, accountId, location.pathname, roomChatSound, onCatalog, language)
   const codenames = useRoomSession(CODENAMES_GAME_ID, CODENAMES_ROOM_PATH, accountId, location.pathname, roomChatSound, onCatalog, language)
@@ -227,7 +230,7 @@ function AppShell() {
         />
 
         <main className="page-content grid place-items-center p-4">
-          {user === undefined ? (
+          {user === undefined && !onCoupPreview ? (
             <div className="panel session-panel">
               {loadFailed ? (
                 <>
@@ -293,6 +296,11 @@ function AppShell() {
                 <Route path="lobby" element={<SecretHitlerLobby />} />
                 <Route path="game-room/:roomId" element={<SecretHitlerRoom accountPageOpen={accountPageOpen} chatActivity={secretHitler.chatActivity} />} />
               </Route>
+              {CoupPreview && <Route path={COUP_PREVIEW_PATH} element={
+                <Suspense fallback={<p role="status">{messages.loading}</p>}>
+                  <CoupPreview language={language} showCatalogLink={!!displayName} />
+                </Suspense>
+              } />}
               <Route path="*" element={<Navigate to={home} replace />} />
             </Routes>
           )}

@@ -9,6 +9,8 @@ import {
 import { Link } from "react-router";
 import { CODENAMES_GAME_ID } from "../../../shared/codenames-room.mjs";
 import { CODENAMES_LOBBY_PATH } from "../games/codenames/playContext";
+import { COUP_PREVIEW_PATH } from "../games/coup/paths";
+import { coupPreviewText } from "../games/coup/i18n";
 import { SECRET_HITLER_GAME_ID } from "../../../shared/secret-hitler-room.mjs";
 import { SECRET_HITLER_LOBBY_PATH } from "../games/secret-hitler/paths";
 import { CatalogFilter } from "../components/CatalogFilter";
@@ -40,6 +42,10 @@ const lobbyPaths: Partial<Record<string, string>> = {
 	[CODENAMES_GAME_ID]: CODENAMES_LOBBY_PATH,
 	[SECRET_HITLER_GAME_ID]: SECRET_HITLER_LOBBY_PATH,
 };
+
+function previewPath(gameId: string) {
+	return import.meta.env.DEV && gameId === "coup" ? COUP_PREVIEW_PATH : undefined;
+}
 
 function GameStatus({ gameId, count = 0, language, compact = false }: {
 	gameId: string;
@@ -135,7 +141,8 @@ function CatalogGameCard({ game, language, activeUsers, onInspect }: {
 	const titleId = useId();
 	const descriptionId = `${titleId}-description`;
 	const title = game.title[language];
-	const destination = lobbyPaths[game.id];
+	const preview = previewPath(game.id);
+	const destination = lobbyPaths[game.id] ?? preview;
 	const summary = (
 		<>
 			<div className="game-banner" aria-hidden="true">
@@ -145,6 +152,7 @@ function CatalogGameCard({ game, language, activeUsers, onInspect }: {
 				<div className="mb-3 grid justify-items-start gap-1">
 					<h2 id={titleId}>{title}</h2>
 					<GameStatus gameId={game.id} count={activeUsers} language={language} compact />
+				{preview && <span className="text-sm font-semibold text-info">{coupPreviewText[language].title}</span>}
 				</div>
 				<GameMetadata game={game} language={language} />
 			</div>
@@ -191,6 +199,7 @@ function CatalogGameDialog({ game, language, activeUsers, onClose }: {
 	onClose: () => void;
 }) {
 	const lobbyPath = lobbyPaths[game.id];
+	const preview = previewPath(game.id);
 	return (
 		<GamePieceDetailsDialog title={game.title[language]} closeLabel={translateRoom(language, "close")} onClose={onClose}>
 			<div className="mt-3">
@@ -201,6 +210,11 @@ function CatalogGameDialog({ game, language, activeUsers, onClose }: {
 				{lobbyPath && (
 					<Link className="game-action game-action-play mt-4 w-full" to={lobbyPath}>
 						<Play size={18} aria-hidden="true" />{translations[language].play}
+					</Link>
+				)}
+				{preview && (
+					<Link className="game-action game-action-play mt-4 w-full" to={preview}>
+						{coupPreviewText[language].title}
 					</Link>
 				)}
 			</div>
