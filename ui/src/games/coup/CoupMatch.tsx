@@ -100,11 +100,9 @@ export function CoupMatch({ game, userId, language, disabled, showPrivate, isSpe
   }))
   return (
     <div ref={tableRoot} className="room-ui mx-auto w-full max-w-7xl px-3 pt-3 pb-24 sm:px-5">
-      <CoupTable language={language} courtCount={game.courtCount} isSpectator={isSpectator}
+      <CoupTable language={language} courtCount={game.courtCount} seats={seats} localPlayerId={seat?.userId} showLocalArea
         timer={privateDecision && !inlineLoss ? undefined : timer}
         exchangeEventId={cue?.type === 'exchange-drawn' || cue?.type === 'exchange-returned' ? cue.id : undefined}
-        localPlayer={seat && seats.find(player => player.id === seat.userId)}
-        opponents={isSpectator ? seats : seats.filter(player => player.id !== userId)}
         status={<CoupPhasePanel title={title} description={description}>
           {game.phase !== 'finished' && <span className="text-xs text-muted">{text.turnNumber(game.turn)}</span>}
           {cue && cue.id !== game.feedback?.eventId && <p key={cue.id} className="coup-event m-0 text-sm font-medium text-ink">

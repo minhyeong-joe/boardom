@@ -257,7 +257,6 @@ export default function CoupRoom({ chatActivity, accountPageOpen }: {
     id: member.userId,
     name: member.displayName,
     avatarId: member.avatarId,
-    influence: [{ kind: 'face-down' }, { kind: 'face-down' }],
     seatStatus: !member.isConnected ? labels.reconnecting : room.reviewingUserIds.includes(member.userId) ? play.reviewing
       : member.userId === room.hostUserId ? labels.host : member.isReady ? labels.ready : labels.notReady,
     onOpenProfile: () => setProfileId(member.userId),
@@ -308,9 +307,8 @@ export default function CoupRoom({ chatActivity, accountPageOpen }: {
         disabled={busy || accountPageOpen} showPrivate={!accountPageOpen} timer={timer} cue={feedback.cue} onSelect={feedback.playSelection}
         onAction={choice => void submitGame(choice)} /> : room.status !== 'in-progress' && (
         <div className="room-ui mx-auto w-full max-w-7xl px-3 pt-3 pb-24 sm:px-5">
-          <CoupTable language={language} courtCount={COUP_ROLES.length * 3} isSpectator={isSpectator}
-            localPlayer={isSpectator ? undefined : waitingSeats.find(seat => seat.id === user.id)}
-            opponents={isSpectator ? waitingSeats : waitingSeats.filter(seat => seat.id !== user.id)}
+          <CoupTable language={language} courtCount={COUP_ROLES.length * 3}
+            seats={waitingSeats} localPlayerId={player?.userId}
             status={<CoupPhasePanel title={room.status === 'finished' ? play.reviewing : labels.waiting} />} />
         </div>
       )}

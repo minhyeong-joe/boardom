@@ -101,7 +101,7 @@ export default function CoupPreview({ language, showCatalogLink }: { language: L
         </label>
       </div>
 
-      <CoupTable language={language} courtCount={15 - 2 * playerCount} opponents={opponents} localPlayer={localPlayer}
+      <CoupTable language={language} courtCount={15 - 2 * playerCount} seats={[...opponents, localPlayer]} localPlayerId={localPlayer.id} showLocalArea
         timer={{ timing: { durationMs, endsAt: clockStartedAt + durationMs } }}
         status={
           <CoupPhasePanel title={text.scenarios[scenario]} description={text.claims[scenario]}>

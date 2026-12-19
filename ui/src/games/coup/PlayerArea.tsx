@@ -10,7 +10,7 @@ export type CoupPlayerView = {
   name: string
   avatarId?: string
   coins?: number
-  influence: readonly [CoupInfluence, CoupInfluence]
+  influence?: readonly [CoupInfluence, CoupInfluence]
   hideActiveInfluence?: boolean
   seatStatus?: string
   onOpenProfile?: () => void
@@ -26,10 +26,11 @@ export type CoupPlayerView = {
   highlightedRole?: CoupRole
 }
 
-export function CoupPlayerArea({ player, language, local = false }: {
+export function CoupPlayerArea({ player, language, local = false, tableSeat = true }: {
   player: CoupPlayerView
   language: Language
   local?: boolean
+  tableSeat?: boolean
 }) {
   const text = coupText[language]
   const eliminated = player.placement === undefined ? text.eliminated
@@ -43,7 +44,7 @@ export function CoupPlayerArea({ player, language, local = false }: {
 
   return (
     <section aria-label={local ? `${player.name} · ${text.you}` : player.name}
-      data-coup-seat={player.id}
+      data-coup-seat={tableSeat ? player.id : undefined}
       data-current={player.isTurn && !player.isEliminated ? 'true' : undefined}
       data-deciding={player.isResponding && !player.isEliminated ? 'true' : undefined}
       className={`@container/seat grid min-w-0 content-start gap-2 rounded-xl border p-2.5 ${player.isResponding && !player.isEliminated
@@ -70,19 +71,19 @@ export function CoupPlayerArea({ player, language, local = false }: {
           : status === text.turn ? 'border-info-line bg-info-surface text-ink' : 'border-line bg-surface text-ink'}`}>{status}</li>)}
       </ul>}
 
-      <div className={`mx-auto grid w-full grid-cols-2 items-start gap-2 ${local ? 'max-w-64' : 'max-w-44'}`}>
+      {player.influence && <div className={`mx-auto grid w-full grid-cols-2 items-start gap-2 ${local && !tableSeat ? 'max-w-64' : 'max-w-44'}`}>
         {player.influence.map((influence, slot) => {
           const proof = player.proof?.slot === slot ? player.proof : undefined
           const visibleInfluence = player.hideActiveInfluence && influence.kind === 'active' ? { kind: 'face-down' } as const : influence
           return (
             <div key={slot} data-coup-slot={slot} className={player.replacementSlot === slot ? 'coup-replacement-slot min-w-0' : 'min-w-0'}>
               <CoupInfluenceCard influence={proof ? { kind: 'active', role: proof.role } : visibleInfluence} language={language}
-                highlighted={local && influence.kind === 'active' && influence.role === player.highlightedRole}
+                highlighted={local && visibleInfluence.kind === 'active' && visibleInfluence.role === player.highlightedRole}
                 shownProof={!!proof} revealEventId={proof?.eventId ?? (player.reveal?.slot === slot ? player.reveal.eventId : undefined)} />
             </div>
           )
         })}
-      </div>
+      </div>}
     </section>
   )
 }

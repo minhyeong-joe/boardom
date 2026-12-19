@@ -11,7 +11,7 @@ type CoupText = {
 	generalActionHelp: Record<"income" | "foreign-aid" | "coup", string>;
 	actionPanel: string;
 	table: string;
-	otherPlayers: string;
+	playerSeats: string;
 	faceDown: string;
 	revealed: string;
 	shownProof: string;
@@ -68,7 +68,7 @@ export const coupText = {
 		},
 		actionPanel: "Actions",
 		table: "Coup table",
-		otherPlayers: "Other players",
+		playerSeats: "Player seats",
 		faceDown: "Face-down influence",
 		revealed: "Revealed",
 		shownProof: "Proved",
@@ -123,7 +123,7 @@ export const coupText = {
 		},
 		actionPanel: "행동",
 		table: "쿠 게임판",
-		otherPlayers: "다른 플레이어",
+		playerSeats: "플레이어 좌석",
 		faceDown: "뒤집힌 영향력 카드",
 		revealed: "공개",
 		shownProof: "증명",
