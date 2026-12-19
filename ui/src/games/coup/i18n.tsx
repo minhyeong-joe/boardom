@@ -109,6 +109,135 @@ export const coupText = {
   },
 } satisfies Record<Language, CoupText>
 
+export const coupRulesText = {
+  en: {
+    reference: 'Reference Card',
+    intro: 'Bluff, challenge, and block your way to becoming the last player with influence.',
+    topics: { setup: 'Setup', turn: 'Taking a turn', challenge: 'Challenges', block: 'Blocks', winning: 'Winning' },
+    setup: [
+      'Shuffle the 15 character cards and deal 2 face down to each of 2–6 players. The remaining cards form the Court deck. Look at your own cards and keep them private.',
+      'Everyone starts with 2 public coins. In a two-player game, the first player starts with 1. Room settings determine turn order.',
+    ],
+    turn: [
+      'Choose one action. When you choose Coup, Assassinate, or Steal, say who you’re targeting. If you start the turn with 10 or more coins, you must Coup.',
+      'You can take Income, Foreign Aid, or Coup without claiming a character. For a character action, you can bluff even if you don’t have that card. Income and Coup happen right away. Other players can block Foreign Aid.',
+    ],
+    challenge: [
+      'Any other player still in the game can challenge a character claim. If someone challenges an action, settle the challenge before anyone can block. You can challenge a block too.',
+      'To prove a claim, reveal a matching face-down card. Shuffle it back into the Court and privately draw a replacement. The challenger loses one influence. If you cannot or choose not to prove the claim, you lose one influence and the claim fails.',
+    ],
+    block: [
+      'Any opponent may claim Duke to block Foreign Aid. Only the target can claim Contessa to block Assassinate, or Captain or Ambassador to block Steal.',
+      'A successful block stops the action. If a Contessa blocks your assassination, you still spend 3 coins. If someone challenges your Assassin claim and wins, you get those coins back.',
+      'In Boardom, look for Challenge or Block in your action panel when you can respond. Choose Pass to skip that response.',
+    ],
+    doubleLoss: {
+      title: 'Example of losing two influence cards',
+      detail: 'You challenge an Assassin claim and the attacker proves it. You lose one influence. If the assassination then succeeds, you lose another. The same can happen if someone successfully challenges your Contessa block.',
+    },
+    winning: [
+      'When you lose influence, choose one of your face-down cards and leave it revealed in front of you. If you lose your last card, return your remaining coins to the Treasury and sit out the rest of the match.',
+      'The last player with at least one face-down card wins.',
+    ],
+    chooseOne: 'Choose one action. At 10 or more coins, you must Coup.',
+    columns: ['Character', 'Action', 'Effect', 'Counteraction'],
+    none: 'None',
+    effects: {
+      income: 'Gain 1 coin.',
+      'foreign-aid': 'Gain 2 coins.',
+      coup: 'Pay 7 coins. Your target loses one influence.',
+      tax: 'Gain 3 coins.',
+      assassinate: 'Pay 3 coins. If it succeeds, your target loses one influence.',
+      exchange: 'Draw 2 Court cards. Keep as many as you started with and return 2.',
+      steal: 'Take up to 2 coins from another player who has coins.',
+    },
+    blocksAction: (action: string) => `Blocks ${action}`,
+    example: {
+      title: 'Try a response',
+      opponent: 'Mint',
+      yourself: 'Your hand',
+      claim: 'Mint claims Captain and tries to steal from you. Challenge the claim, or choose Pass to see your block options.',
+      proved: 'Mint proves Captain and draws a replacement. In this example you reveal Contessa. You can still block Steal.',
+      block: 'Choose a role to block Steal, or pass. In this example Mint challenges either block.',
+      ambassador: 'You prove Ambassador and draw a replacement. Mint loses an influence and the block stops Steal.',
+      captain: 'You cannot prove Captain. You lose an influence and the block fails. Mint takes 2 coins.',
+      passed: 'Mint takes 2 of your coins.',
+      reset: 'Try again',
+    },
+  },
+  ko: {
+    reference: '요약 카드',
+    intro: '블러핑과 도전, 차단을 활용해 마지막까지 영향력을 지키세요.',
+    topics: { setup: '준비', turn: '차례 진행', challenge: '도전', block: '차단', winning: '승리' },
+    setup: [
+      '캐릭터 카드 15장을 섞고 2~6명의 플레이어에게 2장씩 뒷면으로 나눠 줍니다. 남은 카드는 궁정 덱이 됩니다. 내 카드만 확인하고 다른 플레이어에게는 숨깁니다.',
+      '각자 동전 2개로 시작하며 동전 수는 공개합니다. 2인 게임에서 먼저 시작하는 플레이어는 동전 1개로 시작합니다. 차례 순서는 방 설정에 따라 정해집니다.',
+    ],
+    turn: [
+      '행동을 하나 선택합니다. 쿠데타, 암살, 강탈을 선택할 때는 대상을 함께 지정합니다. 내 차례를 시작할 때 동전이 10개 이상이면 반드시 쿠데타를 해야 합니다.',
+      '수입, 해외 원조, 쿠데타는 캐릭터를 주장하지 않고 할 수 있습니다. 캐릭터 행동은 해당 카드가 없어도 블러핑할 수 있습니다. 수입과 쿠데타는 즉시 효과가 적용되고, 다른 플레이어는 해외 원조를 차단할 수 있습니다.',
+    ],
+    challenge: [
+      '탈락하지 않은 다른 플레이어라면 누구나 캐릭터 주장에 도전할 수 있습니다. 행동에 대한 도전이 있으면 그 결과를 확인한 뒤 차단할 수 있습니다. 차단 주장에도 도전할 수 있습니다.',
+      '주장을 증명하려면 해당 뒷면 카드를 공개합니다. 그 카드를 궁정 덱에 섞어 넣고 새 카드 1장을 비공개로 뽑습니다. 도전자는 영향력 1개를 잃습니다. 증명할 수 없거나 증명하지 않으면 주장한 사람이 영향력을 잃고 그 주장은 실패합니다.',
+    ],
+    block: [
+      '누구나 공작을 주장해 상대의 해외 원조를 차단할 수 있습니다. 암살 대상만 백작부인으로 차단할 수 있고, 강탈 대상만 사령관이나 대사로 차단할 수 있습니다.',
+      '차단이 성공하면 원래 행동이 취소됩니다. 백작부인이 암살을 막아도 동전 3개는 돌려받지 못합니다. 처음 암살자 주장에 대한 도전이 성공하면 암살은 실패하고 비용을 돌려받습니다.',
+      'Boardom에서 도전하거나 차단할 수 있을 때는 내 행동 패널에 해당 버튼이 표시됩니다. 응답하지 않으려면 넘기기를 선택하세요.',
+    ],
+    doubleLoss: {
+      title: '영향력 카드 2장을 잃는 예시',
+      detail: '내가 암살자 주장에 도전했는데 상대가 암살자를 증명하면 영향력 1개를 잃습니다. 이어서 암살이 성공하면 영향력 1개를 더 잃습니다. 내 백작부인 차단에 대한 도전이 성공해도 같은 일이 일어날 수 있습니다.',
+    },
+    winning: [
+      '영향력을 잃으면 내 뒷면 카드 중 1장을 골라 앞면으로 공개한 채 둡니다. 마지막 카드를 잃으면 남은 동전을 국고에 반납하고 탈락합니다.',
+      '뒷면 카드를 가진 마지막 플레이어가 승리합니다.',
+    ],
+    chooseOne: '행동을 하나 선택하세요. 동전이 10개 이상이면 쿠데타를 해야 합니다.',
+    columns: ['캐릭터', '행동', '효과', '차단 효과'],
+    none: '없음',
+    effects: {
+      income: '동전 1개를 받습니다.',
+      'foreign-aid': '동전 2개를 받습니다.',
+      coup: '동전 7개를 내고 대상의 영향력 1개를 제거합니다.',
+      tax: '동전 3개를 받습니다.',
+      assassinate: '동전 3개를 내고, 성공하면 대상의 영향력 1개를 제거합니다.',
+      exchange: '궁정 덱에서 2장을 뽑고 기존과 같은 수만큼 가진 뒤 2장을 돌려줍니다.',
+      steal: '동전을 가진 상대에게서 최대 2개를 가져옵니다.',
+    },
+    blocksAction: (action: string) => `${action} 차단`,
+    example: {
+      title: '응답 연습',
+      opponent: '민트',
+      yourself: '내 카드',
+      claim: '민트가 사령관을 주장하며 강탈하려고 합니다. 도전하거나, 차단할 수 있는 캐릭터를 보려면 넘기기를 선택하세요.',
+      proved: '민트가 사령관을 증명하고 새 카드를 뽑았습니다. 이 예시에서는 백작부인을 공개합니다. 여전히 강탈을 차단할 수 있습니다.',
+      block: '캐릭터를 선택해 강탈을 차단하거나 넘기세요. 이 예시에서는 민트가 모든 차단 주장에 도전합니다.',
+      ambassador: '대사를 증명하고 새 카드를 뽑았습니다. 민트가 영향력 1개를 잃고 강탈은 차단됩니다.',
+      captain: '사령관을 증명하지 못했습니다. 영향력 1개를 잃고 차단은 실패합니다. 민트가 동전 2개를 가져갑니다.',
+      passed: '강탈이 성공해 민트가 내 동전 2개를 가져갑니다.',
+      reset: '다시 시도',
+    },
+  },
+} satisfies Record<Language, {
+  reference: string
+  intro: string
+  topics: Record<'setup' | 'turn' | 'challenge' | 'block' | 'winning', string>
+  setup: readonly string[]
+  turn: readonly string[]
+  challenge: readonly string[]
+  block: readonly string[]
+  doubleLoss: { title: string; detail: string }
+  winning: readonly string[]
+  chooseOne: string
+  columns: readonly [string, string, string, string]
+  none: string
+  effects: Record<CoupTurnAction, string>
+  blocksAction: (action: string) => string
+  example: Record<'title' | 'opponent' | 'yourself' | 'claim' | 'proved' | 'block' | 'ambassador' | 'captain' | 'passed' | 'reset', string>
+}>
+
 export const coupPreviewText = {
   en: {
     title: 'Component preview',

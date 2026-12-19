@@ -1,9 +1,10 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
-import { BrowserRouter, matchPath, Navigate, Outlet, Route, Routes, useLocation } from 'react-router'
+import { BrowserRouter, matchPath, Navigate, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router'
 import { CODENAMES_GAME_ID } from '../../shared/codenames-room.mjs'
 import { SECRET_HITLER_GAME_ID } from '../../shared/secret-hitler-room.mjs'
 import { CODENAMES_LOBBY_PATH, CODENAMES_ROOM_PATH } from './games/codenames/playContext'
-import { COUP_PREVIEW_PATH } from './games/coup/paths'
+import { COUP_HOW_TO_PLAY_PATH, COUP_PATH, COUP_PREVIEW_PATH } from './games/coup/paths'
+import { CoupHowToPlayDialog } from './games/coup/CoupHowToPlayDialog'
 import { SECRET_HITLER_LOBBY_PATH, SECRET_HITLER_ROOM_PATH } from './games/secret-hitler/paths'
 import { GameConnectionStatus } from './components/GameConnectionStatus'
 import { Toaster, toast } from 'sonner'
@@ -51,6 +52,7 @@ function mergeAvatarProgress(current: SessionUser, updated: SessionUser) {
 
 function AppShell() {
   const location = useLocation()
+  const navigate = useNavigate()
   const [darkMode, setDarkMode] = useState(() => document.documentElement.dataset.theme === 'dark')
   const [language, setLanguage] = useState<Language>(() => (
     localStorage.getItem('boardom_language') === 'ko' ? 'ko' : 'en'
@@ -95,6 +97,7 @@ function AppShell() {
   const roomChatSound = useRoomChatSound()
   const onCatalog = matchPath('/catalog', location.pathname) !== null
   const onCoupPreview = CoupPreview !== null && matchPath(COUP_PREVIEW_PATH, location.pathname) !== null
+  const onCoupGuide = [COUP_PATH, COUP_HOW_TO_PLAY_PATH].some(path => matchPath(path, location.pathname) !== null)
   const vale = useRoomSession(VALE_GAME_ID, VALE_ROOM_PATH, accountId, location.pathname, roomChatSound, onCatalog, language)
   const splendor = useRoomSession(SPLENDOR_GAME_ID, SPLENDOR_ROOM_PATH, accountId, location.pathname, roomChatSound, onCatalog, language)
   const codenames = useRoomSession(CODENAMES_GAME_ID, CODENAMES_ROOM_PATH, accountId, location.pathname, roomChatSound, onCatalog, language)
@@ -108,6 +111,7 @@ function AppShell() {
   const currentRoom = vale.currentRoom ?? splendor.currentRoom ?? codenames.currentRoom ?? secretHitler.currentRoom
   const home = user ? (displayName ? '/catalog' : '/setup-display-name') : '/'
   const catalogRedirect = <Navigate to={home} replace />
+  const catalogScreen = displayName ? <GameCatalog language={language} activeUsersByGame={activeUsersByGame} /> : catalogRedirect
   const onProfilePage = matchPath('/profile', location.pathname) !== null
   const onAccountPage = onProfilePage || matchPath('/match-history', location.pathname) !== null
   const [lastRoomLocation, setLastRoomLocation] = useState<typeof location | null>(null)
@@ -230,7 +234,7 @@ function AppShell() {
         />
 
         <main className="page-content grid place-items-center p-4">
-          {user === undefined && !onCoupPreview ? (
+          {user === undefined && !onCoupPreview && !onCoupGuide ? (
             <div className="panel session-panel">
               {loadFailed ? (
                 <>
@@ -252,7 +256,7 @@ function AppShell() {
                 : signInScreen}
               />
               <Route path="/setup-display-name" element={displayNameScreen} />
-              <Route path="/catalog" element={displayName ? <GameCatalog language={language} activeUsersByGame={activeUsersByGame} /> : catalogRedirect} />
+              <Route path="/catalog" element={catalogScreen} />
               {accountRoutes}
               <Route path="/vale-of-eternity" element={user && displayName ? (
                 <Suspense fallback={<p role="status">{messages.loading}</p>}>
@@ -301,6 +305,11 @@ function AppShell() {
                   <CoupPreview language={language} showCatalogLink={!!displayName} />
                 </Suspense>
               } />}
+              <Route path={COUP_PATH} element={<Navigate to={COUP_HOW_TO_PLAY_PATH} replace />} />
+              <Route path={COUP_HOW_TO_PLAY_PATH} element={<>
+                {displayName ? catalogScreen : user ? displayNameScreen : signInScreen}
+                <CoupHowToPlayDialog language={language} onClose={() => navigate(home, { replace: true })} />
+              </>} />
               <Route path="*" element={<Navigate to={home} replace />} />
             </Routes>
           )}

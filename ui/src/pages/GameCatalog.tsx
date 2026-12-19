@@ -1,5 +1,6 @@
 import { useId, useState } from "react";
 import {
+	BookOpen,
 	Clock3,
 	Dices,
 	Gauge,
@@ -9,8 +10,7 @@ import {
 import { Link } from "react-router";
 import { CODENAMES_GAME_ID } from "../../../shared/codenames-room.mjs";
 import { CODENAMES_LOBBY_PATH } from "../games/codenames/playContext";
-import { COUP_PREVIEW_PATH } from "../games/coup/paths";
-import { coupPreviewText } from "../games/coup/i18n";
+import { CoupHowToPlayDialog } from "../games/coup/CoupHowToPlayDialog";
 import { SECRET_HITLER_GAME_ID } from "../../../shared/secret-hitler-room.mjs";
 import { SECRET_HITLER_LOBBY_PATH } from "../games/secret-hitler/paths";
 import { CatalogFilter } from "../components/CatalogFilter";
@@ -42,10 +42,6 @@ const lobbyPaths: Partial<Record<string, string>> = {
 	[CODENAMES_GAME_ID]: CODENAMES_LOBBY_PATH,
 	[SECRET_HITLER_GAME_ID]: SECRET_HITLER_LOBBY_PATH,
 };
-
-function previewPath(gameId: string) {
-	return import.meta.env.DEV && gameId === "coup" ? COUP_PREVIEW_PATH : undefined;
-}
 
 function GameStatus({ gameId, count = 0, language, compact = false }: {
 	gameId: string;
@@ -132,17 +128,24 @@ function CatalogGameDetails({ game, language, descriptionId }: { game: Game; lan
 	);
 }
 
-function CatalogGameCard({ game, language, activeUsers, onInspect }: {
+function CatalogGameCard({ game, language, activeUsers, onInspect, onOpenGuide }: {
 	game: Game;
 	language: Language;
 	activeUsers: number | undefined;
 	onInspect?: () => void;
+	onOpenGuide?: () => void;
 }) {
 	const titleId = useId();
 	const descriptionId = `${titleId}-description`;
 	const title = game.title[language];
-	const preview = previewPath(game.id);
-	const destination = lobbyPaths[game.id] ?? preview;
+	const destination = lobbyPaths[game.id];
+	const guideLabel = translations[language].howToPlay;
+	const guideFooter = onOpenGuide && (
+		<button type="button" aria-haspopup="dialog" aria-label={`${title} · ${guideLabel}`} onClick={onOpenGuide}
+			className="relative flex min-h-11 items-center justify-center gap-2 border-t border-line bg-info-surface px-4 text-sm font-semibold text-info hover:bg-raised focus-visible:outline-offset-[-3px]">
+			<BookOpen size={16} aria-hidden="true" />{guideLabel}
+		</button>
+	);
 	const summary = (
 		<>
 			<div className="game-banner" aria-hidden="true">
@@ -152,7 +155,6 @@ function CatalogGameCard({ game, language, activeUsers, onInspect }: {
 				<div className="mb-3 grid justify-items-start gap-1">
 					<h2 id={titleId}>{title}</h2>
 					<GameStatus gameId={game.id} count={activeUsers} language={language} compact />
-				{preview && <span className="text-sm font-semibold text-info">{coupPreviewText[language].title}</span>}
 				</div>
 				<GameMetadata game={game} language={language} />
 			</div>
@@ -164,6 +166,7 @@ function CatalogGameCard({ game, language, activeUsers, onInspect }: {
 			<li className="game-card">
 				{summary}
 				<button type="button" className="game-card-touch-target" aria-labelledby={titleId} aria-haspopup="dialog" onClick={onInspect} />
+				{guideFooter}
 			</li>
 		);
 	}
@@ -184,22 +187,24 @@ function CatalogGameCard({ game, language, activeUsers, onInspect }: {
 					{content}
 				</Link>
 			) : (
-				<div className="game-card-surface" role="group" tabIndex={0} aria-labelledby={titleId} aria-describedby={descriptionId}>
+				<div className={`game-card-surface ${onOpenGuide ? "relative" : ""}`} role="group" tabIndex={0}
+					aria-labelledby={titleId} aria-describedby={descriptionId}>
 					{content}
 				</div>
 			)}
+			{guideFooter}
 		</li>
 	);
 }
 
-function CatalogGameDialog({ game, language, activeUsers, onClose }: {
+function CatalogGameDialog({ game, language, activeUsers, onClose, onOpenGuide }: {
 	game: Game;
 	language: Language;
 	activeUsers: number | undefined;
 	onClose: () => void;
+	onOpenGuide?: () => void;
 }) {
 	const lobbyPath = lobbyPaths[game.id];
-	const preview = previewPath(game.id);
 	return (
 		<GamePieceDetailsDialog title={game.title[language]} closeLabel={translateRoom(language, "close")} onClose={onClose}>
 			<div className="mt-3">
@@ -212,10 +217,10 @@ function CatalogGameDialog({ game, language, activeUsers, onClose }: {
 						<Play size={18} aria-hidden="true" />{translations[language].play}
 					</Link>
 				)}
-				{preview && (
-					<Link className="game-action game-action-play mt-4 w-full" to={preview}>
-						{coupPreviewText[language].title}
-					</Link>
+				{onOpenGuide && (
+					<button type="button" aria-haspopup="dialog" className="game-action game-action-play mt-4 w-full" onClick={onOpenGuide}>
+						<BookOpen size={18} aria-hidden="true" />{translations[language].howToPlay}
+					</button>
 				)}
 			</div>
 		</GamePieceDetailsDialog>
@@ -242,6 +247,7 @@ export function GameCatalog({ language, activeUsersByGame }: {
 		Game["complexity"][]
 	>([]);
 	const [inspectedGame, setInspectedGame] = useState<Game>();
+	const [showCoupGuide, setShowCoupGuide] = useState(false);
 	const touchInspection = useTouchInspection();
 	const messages = translations[language];
 	const query = search.trim().toLowerCase();
@@ -320,7 +326,8 @@ export function GameCatalog({ language, activeUsersByGame }: {
 				<ul className="game-grid m-0 grid list-none gap-4 p-0">
 					{matchingGames.map((game) => (
 						<CatalogGameCard key={game.id} game={game} language={language} activeUsers={activeUsersByGame[game.id]}
-						onInspect={touchInspection ? () => setInspectedGame(game) : undefined} />
+							onInspect={touchInspection ? () => setInspectedGame(game) : undefined}
+							onOpenGuide={game.id === "coup" ? () => setShowCoupGuide(true) : undefined} />
 					))}
 				</ul>
 			) : (
@@ -328,8 +335,10 @@ export function GameCatalog({ language, activeUsersByGame }: {
 			)}
 			{inspectedGame && (
 				<CatalogGameDialog game={inspectedGame} language={language} activeUsers={activeUsersByGame[inspectedGame.id]}
-					onClose={() => setInspectedGame(undefined)} />
+					onClose={() => setInspectedGame(undefined)}
+					onOpenGuide={inspectedGame.id === "coup" ? () => setShowCoupGuide(true) : undefined} />
 			)}
+			{showCoupGuide && <CoupHowToPlayDialog language={language} onClose={() => setShowCoupGuide(false)} />}
 		</section>
 	);
 }

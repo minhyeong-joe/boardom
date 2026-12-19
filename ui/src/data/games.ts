@@ -135,6 +135,7 @@ export const games: readonly Game[] = [
     publishedAt: 2012,
     publisher: 'La Mame Games',
     designer: 'Rikki Tahta',
+    rulebook: { url: 'https://officialgamerules.org/wp-content/uploads/2025/02/Coup-Rulebook.pdf' },
     banner: coupBanner,
     cover: coupCover,
   },

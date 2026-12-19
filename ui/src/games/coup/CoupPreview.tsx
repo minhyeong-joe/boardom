@@ -1,10 +1,11 @@
-import { ArrowLeft } from 'lucide-react'
+import { ArrowLeft, BookOpen } from 'lucide-react'
 import { useId, useState } from 'react'
 import { Link } from 'react-router'
 import coupBanner from '../../assets/coup/banner.png'
 import { GameBanner } from '../../components/GameBanner'
 import { translations, type Language } from '../../i18n/translations'
 import { CoupActionPanel, type CoupActionPanelState } from './ActionPanel'
+import { CoupHowToPlayDialog } from './CoupHowToPlayDialog'
 import { CoupInfluenceCard } from './GamePieces'
 import { CoupPhasePanel, CoupTable } from './GameTable'
 import { coupPreviewText, coupText } from './i18n'
@@ -39,6 +40,7 @@ export default function CoupPreview({ language, showCatalogLink }: { language: L
   const [playerCount, setPlayerCount] = useState(4)
   const [choice, setChoice] = useState<CoupPanelChoice | null>(null)
   const [clockStartedAt, setClockStartedAt] = useState(() => Date.now())
+  const [showGuide, setShowGuide] = useState(false)
   const text = coupPreviewText[language]
   const messages = translations[language]
   const responding = scenario === 'challenge' || scenario === 'block'
@@ -61,11 +63,15 @@ export default function CoupPreview({ language, showCatalogLink }: { language: L
 
   return (
     <div className="grid w-full max-w-6xl min-w-0 gap-4">
-      {showCatalogLink && <nav>
-        <Link className="game-back-link" to="/catalog">
+      <nav className="flex flex-wrap items-center justify-between gap-2">
+        {showCatalogLink && <Link className="game-back-link" to="/catalog">
           <ArrowLeft size={18} aria-hidden="true" />{messages.backToCatalog}
-        </Link>
-      </nav>}
+        </Link>}
+        <button type="button" aria-haspopup="dialog" className="game-back-link ms-auto" onClick={() => setShowGuide(true)}>
+          <BookOpen size={18} aria-hidden="true" />{messages.howToPlay}
+        </button>
+      </nav>
+      {showGuide && <CoupHowToPlayDialog language={language} onClose={() => setShowGuide(false)} />}
       <GameBanner title={language === 'ko' ? '쿠' : 'Coup'} heading={text.title} banner={coupBanner} imagePosition="object-center" />
 
       <div className="flex flex-wrap items-end gap-3 rounded-xl border border-line bg-paper p-3">
