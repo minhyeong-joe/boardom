@@ -50,6 +50,7 @@ export default function CodenamesLobby() {
       firstPlayerOptions={CODENAMES_FIRST_TURNS.map((value) => ({ value, ...labels.firstTurns[value] }))}
       playerCounts={CODENAMES_PLAYER_COUNTS}
       playerCountDropdown
+      spectatorRolesLabel={labels.spectatorRoles}
       paceOptions={CODENAMES_PACES}
       paceHelp={codenamesPaceHelp[language]}
       wordList={{ label: labels.wordList, options: codenamesWordListOptions }}

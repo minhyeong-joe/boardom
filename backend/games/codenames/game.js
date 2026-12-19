@@ -218,11 +218,11 @@ export function resolveCodenamesTimeout(game, random = Math.random) {
   }
 }
 
-export function codenamesGameView(game, userId) {
+export function codenamesGameView(game, userId, { revealKey = false } = {}) {
   if (!game) return null
   const { canGuessAgain, pendingResult, tiles, timer, clueDraft, ...view } = game
   const spymaster = game.players.find((player) => player.userId === userId && player.role === 'spymaster')
-  const seeKey = game.phase === 'game-over' || !!spymaster
+  const seeKey = game.phase === 'game-over' || !!spymaster || revealKey
   return {
     ...view,
     ...(timer && { timer: { endsAt: timer.endsAt, durationMs: timer.durationMs, remainingMs: Math.max(0, timer.endsAt - Date.now()) } }),

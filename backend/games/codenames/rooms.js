@@ -40,12 +40,14 @@ export const codenamesRooms = createRoomStore({
   defaultFirstPlayerMode: 'randomized',
   defaultMaxPlayers: maxPlayers,
   hostReadyByDefault: false,
-  gameSettings: ({ wordLanguage, pace }, room) => ({
+  gameSettings: ({ wordLanguage, pace, spectatorCanSeeRoles }, room) => ({
     wordLanguage: wordLanguage ?? room?.wordLanguage ?? 'en', pace: pace ?? room?.pace ?? CODENAMES_PACES[0],
+    spectatorCanSeeRoles: spectatorCanSeeRoles ?? room?.spectatorCanSeeRoles ?? true,
   }),
   describeSettings: (room) => ({ wordLanguage: room.wordLanguage, pace: room.pace ?? CODENAMES_PACES[0] }),
   playerDetails,
   detailSettings: (room) => ({
+    spectatorCanSeeRoles: room.spectatorCanSeeRoles ?? true,
     duetTestEnabled: duetTestEnabled(),
     reviewingUserIds: [...(matchReviews.get(room)?.keys() ?? [])],
   }),
@@ -79,7 +81,7 @@ const handlers = createRoomHandlers(codenamesRooms, {
   },
   parseSettings(payload, room) {
     if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return null
-    const { name, firstPlayerMode, maxPlayers, allowSpectators, password, isPublic, isPrivate, confirmRemoveSpectators, wordLanguage, pace } = payload
+    const { name, firstPlayerMode, maxPlayers, allowSpectators, spectatorCanSeeRoles, password, isPublic, isPrivate, confirmRemoveSpectators, wordLanguage, pace } = payload
     if (name !== undefined && (typeof name !== 'string' || !name.trim())) return null
     if (firstPlayerMode !== undefined && !CODENAMES_FIRST_TURNS.includes(firstPlayerMode)) return null
     if (wordLanguage !== undefined && !CODENAMES_WORD_LANGUAGES.includes(wordLanguage)) return null
@@ -89,6 +91,7 @@ const handlers = createRoomHandlers(codenamesRooms, {
       room.players.filter((player) => playerDetails(player).team === team).length > codenamesTeamCapacity(maxPlayers)
     )) return null
     if (allowSpectators !== undefined && typeof allowSpectators !== 'boolean') return null
+    if (spectatorCanSeeRoles !== undefined && typeof spectatorCanSeeRoles !== 'boolean') return null
     if (isPrivate !== undefined && typeof isPrivate !== 'boolean') return null
     if (isPublic !== undefined && typeof isPublic !== 'boolean') return null
     if (isPublic !== undefined && isPublic === isPrivate) return null
@@ -98,7 +101,7 @@ const handlers = createRoomHandlers(codenamesRooms, {
     const privateRoom = privacy ?? room?.isPrivate ?? false
     if (privateRoom && !(password ?? room?.password)?.trim()) return null
     return {
-      name, firstPlayerMode, maxPlayers, allowSpectators, isPrivate: privacy, confirmRemoveSpectators, wordLanguage, pace,
+      name, firstPlayerMode, maxPlayers, allowSpectators, spectatorCanSeeRoles, isPrivate: privacy, confirmRemoveSpectators, wordLanguage, pace,
       password: privateRoom ? password : null,
     }
   },
@@ -111,7 +114,8 @@ export function registerCodenamesRooms(io, resolveIdentity, acquireMembership, s
     roomNamespaces,
     store: codenamesRooms, handlers, resolveIdentity, acquireMembership, saveMatch,
     onRoomResume: sendGameState,
-    canSendRoomChat: (room, member) => !room.players.includes(member) || !activeSpymasterChat(room)?.senders.has(member.userId),
+    canSendRoomChat: (room, member) => room.status !== 'in-progress' ||
+      (room.players.includes(member) && !activeSpymasterChat(room)?.senders.has(member.userId)),
     voteOptions: {
       getGame: (roomId) => {
         const game = games.get(codenamesRooms.getRoom(roomId))
@@ -318,7 +322,9 @@ function returnToWaiting(io, socket, room, matchId) {
 function viewForMember(room, userId) {
   const review = matchReviews.get(room)?.get(userId)
   const game = review ?? (room.status === 'in-progress' ? games.get(room) : undefined)
-  return codenamesGameView(game, userId)
+  const revealKey = room.allowSpectators && room.spectatorCanSeeRoles !== false &&
+    room.spectators.some((spectator) => spectator.userId === userId)
+  return codenamesGameView(game, userId, { revealKey })
 }
 
 function sendGameState(socket, room) {

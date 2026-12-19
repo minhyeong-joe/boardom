@@ -1650,6 +1650,7 @@ test(
 			password: "private room",
 		});
 		assert.equal(created.ok, true);
+		assert.equal(created.roomDetail.spectatorCanSeeRoles, true);
 		const { id: roomId } = created.roomDetail;
 		const info = await listed;
 		assert.equal(info.maxPlayers, 7);
@@ -1680,6 +1681,10 @@ test(
 			"INVALID_PAYLOAD",
 		);
 		assert.equal(
+			(await request(host, RoomEvents.UPDATE, { roomId, spectatorCanSeeRoles: "false" })).code,
+			"INVALID_PAYLOAD",
+		);
+		assert.equal(
 			(
 				await request(host, RoomEvents.UPDATE, {
 					roomId,
@@ -1687,6 +1692,7 @@ test(
 					firstPlayerMode: "red-first",
 					wordLanguage: "ko",
 					pace: "timed",
+					spectatorCanSeeRoles: false,
 				})
 			).ok,
 			true,
@@ -1696,16 +1702,15 @@ test(
 		assert.equal(roomDetail.firstPlayerMode, "red-first");
 		assert.equal(roomDetail.wordLanguage, "ko");
 		assert.equal(roomDetail.pace, "timed");
+		assert.equal(roomDetail.spectatorCanSeeRoles, false);
 		assert.equal(
 			(await request(host, RoomEvents.UPDATE, { roomId, name: "Renamed room" }))
 				.ok,
 			true,
 		);
-		assert.equal(
-			(await request(guest, RoomEvents.RESUME, { roomId })).roomDetail
-				.wordLanguage,
-			"ko",
-		);
+		const resumed = await request(guest, RoomEvents.RESUME, { roomId });
+		assert.equal(resumed.roomDetail.wordLanguage, "ko");
+		assert.equal(resumed.roomDetail.spectatorCanSeeRoles, false);
 		await request(guest, RoomEvents.LEAVE, { roomId });
 		await request(host, RoomEvents.LEAVE, { roomId });
 	},
@@ -1734,6 +1739,7 @@ test(
 			name: "Teams",
 			maxPlayers: 5,
 			allowSpectators: true,
+			spectatorCanSeeRoles: false,
 		});
 		const roomId = roomDetail.id;
 		const action = (socket, action, data) =>
@@ -1854,6 +1860,10 @@ test(
 		assert.equal(
 			observer.tiles.some((tile) => "identity" in tile),
 			false,
+		);
+		assert.equal(
+			(await request(extra, ChatEvents.SEND, { roomId, text: "Blocked", requestId: "blocked" })).code,
+			"CHAT_READ_ONLY",
 		);
 		const sockets = {
 			"team-host": host,
@@ -2047,7 +2057,7 @@ test(
 );
 
 test(
-	"Codenames keeps spymaster chat private and closes it when the match ends",
+	"Codenames shares the key with spectators by default and enforces active chat permissions",
 	{ timeout: 8_000 },
 	async (t) => {
 		const { newClient } = await startServer(t, {
@@ -2106,10 +2116,17 @@ test(
 		}
 
 		assert.equal((await general(redSpy, "Before the match")).ok, true);
+		assert.equal((await general(spectator, "Spectator before the match")).ok, true);
+		const spectatorState = receiveCodenamesPhase(spectator, "clue-giving");
 		assert.equal((await waiting(redSpy, "start")).ok, true);
-		const {
-			state: { matchId },
-		} = await request(redSpy, CodenamesGameEvents.REQUEST_STATE, { roomId });
+		const read = async (socket) =>
+			(await request(socket, CodenamesGameEvents.REQUEST_STATE, { roomId })).state;
+		const { matchId, tiles } = await read(redSpy);
+		assert.equal(tiles.length, 25);
+		assert.ok(tiles.every(({ identity }) => identity));
+		assert.deepEqual((await spectatorState).tiles, tiles);
+		assert.deepEqual((await read(spectator)).tiles, tiles);
+		assert.ok((await read(redOperative)).tiles.every((tile) => !("identity" in tile)));
 		const privateHistory = (socket, id = matchId) =>
 			request(socket, CodenamesSpymasterChatEvents.HISTORY, {
 				roomId,
@@ -2129,7 +2146,7 @@ test(
 				leaked.push(entry),
 			);
 
-		for (const socket of [redSpy, blueSpy])
+		for (const socket of [redSpy, blueSpy, spectator])
 			assert.equal((await general(socket, "Blocked")).code, "CHAT_READ_ONLY");
 		const publicEntry = receive(redSpy, ChatEvents.ENTRY);
 		assert.equal((await general(redOperative, "Public message")).ok, true);
@@ -2200,6 +2217,7 @@ test(
 			"CHAT_UNAVAILABLE",
 		);
 		assert.equal((await general(redSpy, "After the match")).ok, true);
+		assert.equal((await general(spectator, "Spectator after the match")).ok, true);
 	},
 );
 

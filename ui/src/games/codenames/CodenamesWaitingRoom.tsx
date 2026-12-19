@@ -195,6 +195,7 @@ export default function CodenamesWaitingRoom({ chatActivity, accountPageOpen }: 
   const pace = room.pace ?? CODENAMES_PACES[0]
   const isHost = room.hostUserId === user.id
   const isSpectator = room.spectators.some(({ userId }) => userId === user.id)
+  const spectatorChatReadOnly = isSpectator && room.status === 'in-progress'
   const player = room.players.find(({ userId }) => userId === user.id)
   const reviewing = room.reviewingUserIds?.includes(user.id) ?? false
   const waiting = !reviewing && room.status !== 'in-progress'
@@ -309,7 +310,8 @@ export default function CodenamesWaitingRoom({ chatActivity, accountPageOpen }: 
           profileMemberIds={profileMemberIds}
           onOpenProfile={setProfileMemberId}
           endEarlyPassedMessage={codenamesMatchText[language].endEarlyPassed}
-          readOnlyReason={spymasterMatchId ? waitingLabels.spymasterRoomChatReadOnly : undefined}
+          readOnlyReason={spectatorChatReadOnly ? waitingLabels.spectatorChatReadOnly
+            : spymasterMatchId ? waitingLabels.spymasterRoomChatReadOnly : undefined}
         />
         {spymasterMatchId && <RoomChat key={spymasterMatchId} socket={socket} language={language} roomId={room.id} userId={user.id}
           open={panel === 'spymaster-chat'} pin={pin} chatActivity={chatActivity} onToggle={() => togglePanel('spymaster-chat')}
@@ -340,9 +342,11 @@ export default function CodenamesWaitingRoom({ chatActivity, accountPageOpen }: 
       {!accountPageOpen && activeDialog === 'settings' && isHost && <RoomSettingsDialog
         t={(key) => key === 'cancel' ? messages.cancel : labels[key]}
         minimumPlayersLabel={labels.minimumRoomPlayers}
+        spectatorRolesLabel={labels.spectatorRoles}
         currentSettings={{
           name: room.name, maxPlayers: room.maxPlayers, firstPlayerMode: firstTurn, pace,
           allowSpectators: room.allowSpectators ?? false, wordLanguage: room.wordLanguage,
+          spectatorCanSeeRoles: room.spectatorCanSeeRoles,
         }}
         firstPlayerOptions={CODENAMES_FIRST_TURNS.map((value) => ({ value, ...labels.firstTurns[value] }))}
         playerCounts={CODENAMES_PLAYER_COUNTS}

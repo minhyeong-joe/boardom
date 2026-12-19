@@ -22,6 +22,7 @@ export type CodenamesRoomDetail = LobbyRoom<CodenamesFirstTurn> & {
   inviteToken?: string
   duetTestEnabled?: boolean
   wordLanguage?: CodenamesWordLanguage
+  spectatorCanSeeRoles?: boolean
   reviewingUserIds?: string[]
   players: CodenamesRoomPlayer[]
   spectators: (RoomMemberIdentity & { isIdle?: boolean })[]

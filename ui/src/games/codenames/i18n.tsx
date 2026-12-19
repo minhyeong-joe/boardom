@@ -73,6 +73,7 @@ export const codenamesLobbyText = {
 	en: {
 		firstPlayerMode: "First turn",
 		wordList: "Word list",
+		spectatorRoles: "Allow spectators to see hidden agents",
 		firstPlayerModeHelp: "How the starting team is chosen",
 		firstTurns: {
 			"red-first": {
@@ -117,6 +118,7 @@ export const codenamesLobbyText = {
 	ko: {
 		firstPlayerMode: "선공 팀",
 		wordList: "단어 목록",
+		spectatorRoles: "관전자가 숨겨진 요원의 정체를 볼 수 있도록 허용",
 		firstPlayerModeHelp: "선공 팀을 정하는 방법",
 		firstTurns: {
 			"red-first": {
@@ -162,6 +164,7 @@ export const codenamesLobbyText = {
 	{
 		firstPlayerMode: string;
 		wordList: string;
+		spectatorRoles: string;
 		firstPlayerModeHelp: string;
 		firstTurns: Record<
 			CodenamesFirstTurn,
@@ -207,6 +210,7 @@ export const codenamesWaitingText = {
 		gameHistory: "Game History",
 		spymasterChat: "Spymaster chat",
 		spymasterChatVisibility: "Visible to spymasters only",
+		spectatorChatReadOnly: "Spectators can read chat during the match and send messages once it ends.",
 		spymasterRoomChatReadOnly:
 			"Room chat is read-only for spymasters during the game.",
 		noHistory: "No game history yet.",
@@ -239,6 +243,7 @@ export const codenamesWaitingText = {
 		gameHistory: "게임 기록",
 		spymasterChat: "팀장 채팅",
 		spymasterChatVisibility: "팀장만 볼 수 있습니다",
+		spectatorChatReadOnly: "관전자는 게임 중 채팅을 읽을 수 있으며, 게임이 끝나면 메시지를 보낼 수 있습니다.",
 		spymasterRoomChatReadOnly:
 			"게임 중 팀장은 방 채팅을 읽기만 할 수 있습니다.",
 		noHistory: "아직 게임 기록이 없습니다.",
@@ -358,7 +363,7 @@ export const codenamesRules = {
 		setupText: [
 			"Join Red or Blue. You’ll need 4–8 players, with at least two on each team. Volunteer if you’d like to be spymaster. Each team’s spymaster is chosen at random from its volunteers, or from the whole team if no one volunteers. Everyone else plays as an operative.",
 			"You’ll see 25 word cards in a 5 × 5 grid. The room’s first-turn setting decides which team starts. The starting team has 9 agents to find and the other team has 8. The remaining cards hide 7 bystanders and 1 assassin.",
-			"If you’re a spymaster, you can see who’s behind every word. If you’re an operative or spectator, you’ll learn a card’s identity when it’s revealed.",
+			"Spymasters can see who’s behind every word. Operatives learn each card’s identity when it’s revealed. The host can allow spectators to see all identities during the match.",
 		],
 		clues: "Give a clue",
 		clueText:
@@ -422,7 +427,7 @@ export const codenamesRules = {
 		setupText: [
 			"4~8명이 빨간 팀과 파란 팀으로 나뉩니다. 각 팀에는 최소 2명이 필요합니다. 팀장을 맡고 싶다면 지원하세요. 각 팀의 팀장은 지원자 중 무작위로 정해지며, 지원자가 없으면 팀 전체에서 한 명을 뽑습니다. 나머지는 팀원으로 플레이합니다.",
 			"보드에는 단어 카드 25장이 5 × 5로 놓여 있습니다. 방 설정에 따라 선공 팀이 정해집니다. 선공 팀은 요원 9명, 상대 팀은 요원 8명을 찾아야 합니다. 나머지 카드에는 행인 7명과 암살자 1명이 숨어 있습니다.",
-			"팀장은 모든 단어 카드의 정체를 볼 수 있습니다. 팀원과 관전자는 카드가 공개될 때 정체를 알 수 있습니다.",
+			"팀장은 모든 단어 카드의 정체를 볼 수 있습니다. 팀원은 카드가 공개될 때 정체를 알 수 있습니다. 방장은 관전자가 게임 중 모든 카드의 정체를 볼 수 있도록 허용할 수 있습니다.",
 		],
 		clues: "힌트 주기",
 		clueText:
