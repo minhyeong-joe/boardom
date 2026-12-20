@@ -6,6 +6,11 @@ import { SECRET_HITLER_GAME_ID } from '../../shared/secret-hitler-room.mjs'
 import { CODENAMES_LOBBY_PATH, CODENAMES_ROOM_PATH } from './games/codenames/playContext'
 import { COUP_HOW_TO_PLAY_PATH, COUP_LOBBY_PATH, COUP_PATH, COUP_PREVIEW_PATH, COUP_ROOM_PATH } from './games/coup/paths'
 import { CoupHowToPlayDialog } from './games/coup/CoupHowToPlayDialog'
+import { EXPLODING_KITTENS_GAME_ID } from '../../shared/exploding-kittens-room.mjs'
+import {
+  EXPLODING_KITTENS_CARDS_PATH, EXPLODING_KITTENS_LOBBY_PATH, EXPLODING_KITTENS_PATH, EXPLODING_KITTENS_ROOM_PATH,
+  EXPLODING_KITTENS_RULES_PATH,
+} from './games/exploding-kittens/paths'
 import { SECRET_HITLER_LOBBY_PATH, SECRET_HITLER_ROOM_PATH } from './games/secret-hitler/paths'
 import { GameConnectionStatus } from './components/GameConnectionStatus'
 import { Toaster, toast } from 'sonner'
@@ -40,6 +45,9 @@ const SecretHitlerRoom = lazy(() => import('./games/secret-hitler/SecretHitlerRo
 const CoupLobby = lazy(() => import('./games/coup/CoupLobby'))
 const CoupRoom = lazy(() => import('./games/coup/CoupRoom'))
 const CoupPreview = import.meta.env.DEV ? lazy(() => import('./games/coup/CoupPreview')) : null
+const ExplodingKittensLobby = lazy(() => import('./games/exploding-kittens/Lobby'))
+const ExplodingKittensRoom = lazy(() => import('./games/exploding-kittens/Room'))
+const ExplodingKittensResourcePage = lazy(() => import('./games/exploding-kittens/Resources'))
 const MatchHistory = lazy(() => import('./pages/MatchHistory'))
 
 function App() {
@@ -100,20 +108,24 @@ function AppShell() {
   const roomChatSound = useRoomChatSound()
   const onCatalog = matchPath('/catalog', location.pathname) !== null
   const onCoupPreview = CoupPreview !== null && matchPath(COUP_PREVIEW_PATH, location.pathname) !== null
+  const onExplodingKittensResource = [EXPLODING_KITTENS_RULES_PATH, EXPLODING_KITTENS_CARDS_PATH]
+    .some(path => matchPath(path, location.pathname) !== null)
   const onCoupGuide = matchPath(COUP_HOW_TO_PLAY_PATH, location.pathname) !== null
   const vale = useRoomSession(VALE_GAME_ID, VALE_ROOM_PATH, accountId, location.pathname, roomChatSound, onCatalog, language)
   const splendor = useRoomSession(SPLENDOR_GAME_ID, SPLENDOR_ROOM_PATH, accountId, location.pathname, roomChatSound, onCatalog, language)
   const codenames = useRoomSession(CODENAMES_GAME_ID, CODENAMES_ROOM_PATH, accountId, location.pathname, roomChatSound, onCatalog, language)
   const coup = useRoomSession(COUP_GAME_ID, COUP_ROOM_PATH, accountId, location.pathname, roomChatSound, onCatalog, language)
+  const kittens = useRoomSession(EXPLODING_KITTENS_GAME_ID, EXPLODING_KITTENS_ROOM_PATH, accountId, location.pathname, roomChatSound, onCatalog, language)
   const secretHitler = useRoomSession(SECRET_HITLER_GAME_ID, SECRET_HITLER_ROOM_PATH, accountId, location.pathname, roomChatSound, onCatalog, language)
   const activeUsersByGame = {
     [VALE_GAME_ID]: vale.activeUsers,
     [SPLENDOR_GAME_ID]: splendor.activeUsers,
     [CODENAMES_GAME_ID]: codenames.activeUsers,
     [COUP_GAME_ID]: coup.activeUsers,
+    [EXPLODING_KITTENS_GAME_ID]: kittens.activeUsers,
     [SECRET_HITLER_GAME_ID]: secretHitler.activeUsers,
   }
-  const currentRoom = vale.currentRoom ?? splendor.currentRoom ?? codenames.currentRoom ?? secretHitler.currentRoom ?? coup.currentRoom
+  const currentRoom = vale.currentRoom ?? splendor.currentRoom ?? codenames.currentRoom ?? secretHitler.currentRoom ?? coup.currentRoom ?? kittens.currentRoom
   const home = user ? (displayName ? '/catalog' : '/setup-display-name') : '/'
   const catalogRedirect = <Navigate to={home} replace />
   const catalogScreen = displayName ? <GameCatalog language={language} activeUsersByGame={activeUsersByGame} /> : catalogRedirect
@@ -121,7 +133,7 @@ function AppShell() {
   const onAccountPage = onProfilePage || matchPath('/match-history', location.pathname) !== null
   const [lastRoomLocation, setLastRoomLocation] = useState<typeof location | null>(null)
   // Keep the room route mounted underneath the account page until we leave either view.
-  const onRoomPage = [VALE_ROOM_PATH, SPLENDOR_ROOM_PATH, CODENAMES_ROOM_PATH, SECRET_HITLER_ROOM_PATH, COUP_ROOM_PATH].some((path) =>
+  const onRoomPage = [VALE_ROOM_PATH, SPLENDOR_ROOM_PATH, CODENAMES_ROOM_PATH, SECRET_HITLER_ROOM_PATH, COUP_ROOM_PATH, EXPLODING_KITTENS_ROOM_PATH].some((path) =>
     matchPath(`${path}/:roomId`, location.pathname) !== null)
   const roomLocation = !displayName ? null
     : onRoomPage ? location
@@ -212,7 +224,7 @@ function AppShell() {
       loggingOut={loggingOut} logoutError={logoutError}
     />
   ) : catalogRedirect
-  const lobbyPaths = [VALE_LOBBY_PATH, SPLENDOR_LOBBY_PATH, CODENAMES_LOBBY_PATH, SECRET_HITLER_LOBBY_PATH, COUP_LOBBY_PATH]
+  const lobbyPaths = [VALE_LOBBY_PATH, SPLENDOR_LOBBY_PATH, CODENAMES_LOBBY_PATH, SECRET_HITLER_LOBBY_PATH, COUP_LOBBY_PATH, EXPLODING_KITTENS_LOBBY_PATH]
   const followingInvite = lobbyPaths.some((path) =>
     matchPath(path, location.pathname) !== null) && !!readRoomInvite(location.hash)
   const gameRouteFallback = followingInvite ? (user ? displayNameScreen : signInScreen) : catalogRedirect
@@ -239,7 +251,7 @@ function AppShell() {
         />
 
         <main className="page-content grid place-items-center p-4">
-          {user === undefined && !onCoupPreview && !onCoupGuide ? (
+          {user === undefined && !onCoupPreview && !onCoupGuide && !onExplodingKittensResource ? (
             <div className="panel session-panel">
               {loadFailed ? (
                 <>
@@ -310,6 +322,24 @@ function AppShell() {
                   <CoupPreview language={language} showCatalogLink={!!displayName} />
                 </Suspense>
               } />}
+              <Route path={EXPLODING_KITTENS_PATH} element={user && displayName ? (
+                <section className={onRoomPage || accountPageOpen ? 'exploding-kittens-room-shell w-full min-w-0' : 'game-detail min-w-0'} hidden={accountPageOpen}>
+                  <GameConnectionStatus connection={kittens.game.connection} language={language} onRetry={kittens.game.retryConnection} />
+                  <Suspense fallback={<p role="status">{messages.loading}</p>}>
+                    <Outlet context={{ socket: kittens.game.socket, connection: kittens.game.connection, language, user }} />
+                  </Suspense>
+                </section>
+              ) : gameRouteFallback}>
+                <Route index element={<Navigate to="lobby" replace />} />
+                <Route path="lobby" element={<ExplodingKittensLobby />} />
+                <Route path="game-room/:roomId" element={<ExplodingKittensRoom accountPageOpen={accountPageOpen} chatActivity={kittens.chatActivity} />} />
+              </Route>
+              <Route path={EXPLODING_KITTENS_RULES_PATH} element={<Suspense fallback={<p role="status">{messages.loading}</p>}>
+                <ExplodingKittensResourcePage language={language} resource="rules" signedIn={!!displayName} />
+              </Suspense>} />
+              <Route path={EXPLODING_KITTENS_CARDS_PATH} element={<Suspense fallback={<p role="status">{messages.loading}</p>}>
+                <ExplodingKittensResourcePage language={language} resource="cards" signedIn={!!displayName} />
+              </Suspense>} />
               <Route path={COUP_PATH} element={user && displayName ? (
                 <section className={onRoomPage || accountPageOpen ? 'coup-room-shell w-full min-w-0' : 'game-detail min-w-0'} hidden={accountPageOpen}>
                   <GameConnectionStatus connection={coup.game.connection} language={language} onRetry={coup.game.retryConnection} />

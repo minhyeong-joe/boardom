@@ -25,6 +25,8 @@ import {
 	VALE_LOBBY_PATH,
 } from "../games/vale-of-eternity/playContext";
 import { BetaTestBadge } from "../components/BetaTestBadge";
+import { EXPLODING_KITTENS_GAME_ID } from "../../../shared/exploding-kittens-room.mjs";
+import { EXPLODING_KITTENS_LOBBY_PATH } from "../games/exploding-kittens/paths";
 
 function range(min: number, max: number) {
 	return min === max ? String(min) : `${min}–${max}`;
@@ -38,6 +40,7 @@ const lobbyPaths: Partial<Record<string, string>> = {
 	[CODENAMES_GAME_ID]: CODENAMES_LOBBY_PATH,
 	[COUP_GAME_ID]: COUP_LOBBY_PATH,
 	[SECRET_HITLER_GAME_ID]: SECRET_HITLER_LOBBY_PATH,
+	[EXPLODING_KITTENS_GAME_ID]: EXPLODING_KITTENS_LOBBY_PATH,
 };
 
 function GameStatus({

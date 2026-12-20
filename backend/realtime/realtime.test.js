@@ -29,6 +29,8 @@ import { recordRoomCreation } from "../auth/avatar-unlocks.js";
 import { SECRET_HITLER_GAME_ID } from "../../shared/secret-hitler-room.mjs";
 import { COUP_GAME_ID } from "../../shared/coup-room.mjs";
 import { COUP_FEEDBACK_MS, CoupGameEvents } from "../../shared/coup-game.mjs";
+import { EXPLODING_KITTENS_GAME_ID } from "../../shared/exploding-kittens-room.mjs";
+import { EXPLODING_KITTENS_FEEDBACK, ExplodingKittensGameEvents } from "../../shared/exploding-kittens-game.mjs";
 import { GAME_TIMER_EXPIRED, GAME_TIMER_EXPIRY_DELAY_MS } from "../../shared/game-timer.mjs";
 import {
 	SECRET_HITLER_EXECUTIVE_FEEDBACK_MS,
@@ -142,6 +144,17 @@ function receiveCoupPhase(socket, phase) {
 	});
 }
 
+function receiveExplodingKittensPhase(socket, phase) {
+	return new Promise((resolve) => {
+		const listener = ({ state }) => {
+			if (state?.phase !== phase) return;
+			socket.off(ExplodingKittensGameEvents.STATE, listener);
+			resolve(state);
+		};
+		socket.on(ExplodingKittensGameEvents.STATE, listener);
+	});
+}
+
 function receiveCodenamesPhase(socket, phase) {
 	return new Promise((resolve) => {
 		const listener = ({ state }) => {
@@ -177,6 +190,173 @@ async function connect(socket) {
 function request(socket, event, payload) {
 	return socket.timeout(1_500).emitWithAck(event, payload);
 }
+
+test("Exploding Kittens sockets deal private views, support reconnect and rotate a rematch", { timeout: 8_000 }, async (t) => {
+	const { newClient } = await startServer(t, {
+		resolveIdentity(socket) {
+			const userId = socket.handshake.auth.ticket;
+			return { userId, displayName: userId };
+		},
+	});
+	const open = ticket => connect(newClient(`/${EXPLODING_KITTENS_GAME_ID}`, { auth: { ticket } }));
+	const [host, initialGuest, watcher] = await Promise.all(["ek-host", "ek-guest", "ek-watcher"].map(open));
+	const create = await request(host, RoomEvents.CREATE, {
+		name: "Party Pack", maxPlayers: 10, allowSpectators: true, pace: "chill",
+	});
+	assert.equal(create.ok, true);
+	const roomId = create.roomDetail.id;
+	const send = (socket, event, payload = {}) => request(socket, event, { roomId, ...payload });
+	const read = async socket => (await send(socket, ExplodingKittensGameEvents.REQUEST_STATE)).state;
+	const act = (socket, state, action, commandId = randomUUID()) =>
+		send(socket, ExplodingKittensGameEvents.ACTION, { matchId: state.matchId, decisionId: state.decisionId, commandId, action });
+	assert.equal((await send(initialGuest, RoomEvents.JOIN)).roomDetail.deckBracket, "paw");
+	assert.equal((await send(initialGuest, ExplodingKittensGameEvents.START)).code, "NOT_HOST");
+	assert.equal((await send(host, ExplodingKittensGameEvents.START)).code, "PLAYERS_NOT_READY");
+	assert.equal((await send(initialGuest, RoomEvents.READY, { isReady: true })).ok, true);
+	const firstTurn = receiveExplodingKittensPhase(host, "turn");
+	assert.equal((await send(host, ExplodingKittensGameEvents.START)).ok, true);
+	assert.equal((await send(watcher, RoomEvents.JOIN)).roomDetail.spectators[0].userId, "ek-watcher");
+	await firstTurn;
+	const [active, other, publicView] = await Promise.all([read(host), read(initialGuest), read(watcher)]);
+	assert.equal(active.activePlayerId, "ek-host");
+	assert.equal(active.drawCount, 29);
+	assert.equal(active.timer, null);
+	assert.equal(active.hand.length, 8);
+	assert.equal(other.hand.length, 8);
+	assert.equal(other.choice, null);
+	assert.deepEqual(publicView.hand, []);
+	assert.equal(publicView.choice, null);
+	assert.ok(!active.hand.some(card => JSON.stringify(publicView).includes(card.id)));
+	assert.ok(!other.hand.some(card => JSON.stringify(active).includes(card.id)));
+	const watch = (socket, userId) => send(socket, ExplodingKittensGameEvents.WATCH_PLAYER, { matchId: active.matchId, userId });
+	assert.equal((await watch(host, "ek-guest")).code, "NOT_A_SPECTATOR");
+	assert.equal((await watch(watcher, "missing-player")).code, "INVALID_PLAYER");
+	assert.equal((await watch(watcher, "ek-host")).ok, true);
+	const hostPerspective = await read(watcher);
+	assert.deepEqual(hostPerspective.watching, { userId: "ek-host", hand: active.hand, choice: active.choice });
+	assert.deepEqual(hostPerspective.hand, []);
+	assert.equal(hostPerspective.choice, null);
+	assert.equal((await watch(watcher, "ek-guest")).ok, true);
+	const guestPerspective = await read(watcher);
+	assert.deepEqual(guestPerspective.watching.hand, other.hand);
+	assert.ok(!active.hand.some(card => JSON.stringify(guestPerspective).includes(card.id)));
+	assert.equal((await watch(watcher, null)).ok, true);
+	assert.equal((await read(watcher)).watching, null);
+	assert.equal((await act(watcher, active, { type: "draw" })).code, "NOT_A_PLAYER");
+	assert.equal((await act(initialGuest, active, { type: "draw" })).code, "NOT_YOUR_DECISION");
+	const drew = await act(host, active, { type: "draw" }, "first-draw");
+	assert.equal(drew.ok, true);
+	assert.deepEqual(await act(host, active, { type: "draw" }, "first-draw"), drew);
+	assert.equal((await act(host, active, { type: "pass" }, "first-draw")).code, "COMMAND_ID_REUSED");
+	assert.equal((await read(watcher)).drawCount, 28);
+	const disconnected = receive(host, RoomEvents.PLAYER_RECONNECTING);
+	initialGuest.disconnect();
+	await disconnected;
+	const guest = await open("ek-guest");
+	assert.equal((await send(guest, RoomEvents.RESUME)).ok, true);
+	assert.deepEqual((await read(guest)).hand, other.hand);
+	assert.equal((await send(guest, RoomEvents.LEAVE)).ok, true);
+	const finished = await read(host);
+	assert.equal(finished.result.winnerId, "ek-host");
+	assert.equal(finished.result.placements[1].reason, "forfeit");
+	assert.equal((await act(host, finished, { type: "return-to-waiting" })).ok, true);
+	const rematchGuest = await open("ek-rematch-guest");
+	assert.equal((await send(rematchGuest, RoomEvents.JOIN)).ok, true);
+	assert.equal((await send(rematchGuest, RoomEvents.READY, { isReady: true })).ok, true);
+	const nextTurn = receiveExplodingKittensPhase(host, "turn");
+	const rematch = await send(host, ExplodingKittensGameEvents.START);
+	assert.equal(rematch.ok, true);
+	assert.notEqual(rematch.matchId, active.matchId);
+	assert.equal((await nextTurn).activePlayerId, "ek-rematch-guest");
+	assert.equal((await read(watcher)).matchId, rematch.matchId);
+	assert.equal((await act(host, active, { type: "draw" })).code, "STALE_MATCH");
+});
+
+test("Exploding Kittens local practice adds playable bots without adding room members", { timeout: 12_000 }, async (t) => {
+	const oldFlag = process.env.EXPLODING_KITTENS_TEST_BOTS;
+	const oldMode = process.env.NODE_ENV;
+	t.after(() => {
+		if (oldFlag === undefined) delete process.env.EXPLODING_KITTENS_TEST_BOTS;
+		else process.env.EXPLODING_KITTENS_TEST_BOTS = oldFlag;
+		if (oldMode === undefined) delete process.env.NODE_ENV;
+		else process.env.NODE_ENV = oldMode;
+	});
+	process.env.NODE_ENV = "production";
+	process.env.EXPLODING_KITTENS_TEST_BOTS = "1";
+	const { newClient } = await startServer(t, {
+		resolveIdentity: () => ({ userId: "ek-practice-host", displayName: "Practice host" }),
+	});
+	const host = await connect(newClient("/exploding-kittens"));
+	const { roomDetail } = await request(host, RoomEvents.CREATE, { name: "Local practice", maxPlayers: 2 });
+	assert.equal(roomDetail.testBotsEnabled, false);
+	const send = (event, body = {}) => request(host, event, { roomId: roomDetail.id, ...body });
+	assert.equal((await send(ExplodingKittensGameEvents.START, { fillBots: true })).code, "TEST_BOTS_DISABLED");
+	process.env.NODE_ENV = "test";
+	const initial = receiveExplodingKittensPhase(host, "turn");
+	assert.equal((await send(ExplodingKittensGameEvents.START, { fillBots: true })).ok, true);
+	const setup = await initial;
+	assert.equal(setup.drawCount, 29);
+	assert.equal(setup.seats.filter(seat => seat.isBot).length, 1);
+	assert.equal(setup.activePlayerId, "ek-practice-host");
+	const act = (state, action) => send(ExplodingKittensGameEvents.ACTION, {
+		matchId: state.matchId, decisionId: state.decisionId, commandId: randomUUID(), action,
+	});
+	assert.equal((await act(setup, { type: "draw" })).ok, true);
+	let state = (await send(ExplodingKittensGameEvents.REQUEST_STATE)).state;
+	if (state.feedback?.beat === "reveal") {
+		state = await receiveExplodingKittensPhase(host, "insert");
+		assert.equal((await act(state, { type: "insert", position: state.choice.positions })).ok, true);
+		state = await receiveExplodingKittensPhase(host, "turn");
+	}
+	const botId = setup.seats.find(seat => seat.isBot).userId;
+	assert.equal(state.activePlayerId, botId);
+	const stepped = receive(host, ExplodingKittensGameEvents.STATE);
+	assert.ok((await stepped).state.revision > state.revision);
+	const seats = (await send(RoomEvents.RESUME)).roomDetail.players;
+	assert.deepEqual(seats.map(seat => seat.userId), ["ek-practice-host"]);
+	assert.equal((await send(RoomEvents.VOTE_START, { kind: "end-early" })).ok, true);
+	assert.equal((await send(ExplodingKittensGameEvents.REQUEST_STATE)).state.result.reason, "end-early");
+});
+
+test("Exploding Kittens clocks cue only the owner, lock late actions, and cancel pending work on End Early", { timeout: 8_000 }, async (t) => {
+	const { newClient } = await startServer(t, {
+		resolveIdentity(socket) {
+			const userId = socket.handshake.auth.ticket;
+			return { userId, displayName: userId };
+		},
+	});
+	const open = ticket => connect(newClient(`/${EXPLODING_KITTENS_GAME_ID}`, { auth: { ticket } }));
+	const [host, guest] = await Promise.all(["ek-clock-host", "ek-clock-guest"].map(open));
+	const { roomDetail: { id: roomId } } = await request(host, RoomEvents.CREATE, { name: "Fast Party Pack", maxPlayers: 2, pace: "fast" });
+	const send = (socket, event, payload = {}) => request(socket, event, { roomId, ...payload });
+	const read = async socket => (await send(socket, ExplodingKittensGameEvents.REQUEST_STATE)).state;
+	assert.equal((await send(guest, RoomEvents.JOIN)).ok, true);
+	assert.equal((await send(guest, RoomEvents.READY, { isReady: true })).ok, true);
+	t.mock.timers.enable({ apis: ["Date", "setTimeout"], now: Date.now() });
+	assert.equal((await send(host, ExplodingKittensGameEvents.START)).ok, true);
+	t.mock.timers.tick(EXPLODING_KITTENS_FEEDBACK.deal);
+	const turn = await read(host);
+	const { matchId, decisionId, drawCount } = turn;
+	assert.equal(turn.timer.durationMs, 30_000);
+	const expiration = receive(host, GAME_TIMER_EXPIRED);
+	let otherCues = 0;
+	guest.on(GAME_TIMER_EXPIRED, () => otherCues++);
+	t.mock.timers.tick(turn.timer.durationMs);
+	assert.equal((await expiration).decisionId, decisionId);
+	assert.equal(otherCues, 0);
+	assert.equal((await read(guest)).timer.expired, true);
+	const late = await send(host, ExplodingKittensGameEvents.ACTION, { matchId, decisionId, commandId: "late", action: { type: "draw" } });
+	assert.equal(late.code, "TIME_EXPIRED");
+	assert.equal((await read(host)).drawCount, drawCount);
+	const vote = receive(guest, RoomEvents.VOTE_STATE);
+	assert.equal((await send(host, RoomEvents.VOTE_START, { kind: "end-early" })).ok, true);
+	const { vote: voteState } = await vote;
+	assert.equal((await send(guest, RoomEvents.VOTE_CAST, { voteId: voteState.id, yes: true })).ok, true);
+	t.mock.timers.tick(GAME_TIMER_EXPIRY_DELAY_MS + EXPLODING_KITTENS_FEEDBACK.reveal);
+	const ended = await read(host);
+	assert.equal(ended.result.reason, "end-early");
+	assert.equal(ended.drawCount, drawCount);
+});
 
 test("Coup lobby creates and edits waiting rooms with private and spectator access", { timeout: 8_000 }, async (t) => {
 	const { newClient } = await startServer(t, {

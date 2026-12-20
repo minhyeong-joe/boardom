@@ -8,8 +8,8 @@ import codenamesBanner from '../assets/codenames/banner.jpg'
 import codenamesCover from '../assets/codenames/cover.jpg'
 import coupBanner from '../assets/coup/banner.png'
 import coupCover from '../assets/coup/cover.jfif'
-import explodingKittensBanner from '../assets/exploding-kittens/banner.jpg'
-import explodingKittensCover from '../assets/exploding-kittens/cover.webp'
+import explodingKittensBanner from '../assets/exploding-kittens/original2.webp'
+import explodingKittensCover from '../assets/exploding-kittens/original2.webp'
 import secretHitlerCover from '../assets/secret-hitler/cover.webp'
 import { secretHitlerTitle } from '../games/secret-hitler/i18n'
 import { SECRET_HITLER_GAME_ID, SECRET_HITLER_PLAYER_COUNTS } from '../../../shared/secret-hitler-room.mjs'
@@ -143,19 +143,21 @@ export const games: readonly Game[] = [
   },
   {
     id: 'exploding-kittens',
-    title: { en: 'Exploding Kittens', ko: '익스플로딩 키튼' },
+    title: { en: 'Exploding Kittens: Party Pack', ko: '익스플로딩 키튼: 파티팩' },
     description: {
       en: 'Draw cards and use tricks to avoid an Exploding Kitten. Save a Defuse for when you need it and try to outlast everyone else.',
       ko: '카드를 뽑고 여러 효과를 이용해 폭발하는 고양이를 피하세요. 위기에 대비해 해체 카드를 아껴 두고 최후까지 살아남으세요.',
     },
-    players: { min: 2, max: 5 },
+    players: { min: 2, max: 10 },
     playTime: { min: 15, max: 15, category: 'short' },
     complexity: 'casual',
-    publishedAt: 2015,
+    publishedAt: 2017,
     publisher: 'Exploding Kittens',
     designer: 'Matthew Inman, Elan Lee, Shane Small',
     artist: 'Matthew Inman',
+    rulebook: { url: 'https://dumekj556jp75.cloudfront.net/ek-party-pack/EK_Party_Pack-Rules_wAttack.pdf' },
     banner: explodingKittensBanner,
     cover: explodingKittensCover,
+    betaTest: true,
   },
 ]
