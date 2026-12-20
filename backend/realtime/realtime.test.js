@@ -228,6 +228,20 @@ test("Exploding Kittens sockets deal private views, support reconnect and rotate
 	assert.equal(publicView.choice, null);
 	assert.ok(!active.hand.some(card => JSON.stringify(publicView).includes(card.id)));
 	assert.ok(!other.hand.some(card => JSON.stringify(active).includes(card.id)));
+	const watch = (socket, userId) => send(socket, ExplodingKittensGameEvents.WATCH_PLAYER, { matchId: active.matchId, userId });
+	assert.equal((await watch(host, "ek-guest")).code, "NOT_A_SPECTATOR");
+	assert.equal((await watch(watcher, "missing-player")).code, "INVALID_PLAYER");
+	assert.equal((await watch(watcher, "ek-host")).ok, true);
+	const hostPerspective = await read(watcher);
+	assert.deepEqual(hostPerspective.watching, { userId: "ek-host", hand: active.hand, choice: active.choice });
+	assert.deepEqual(hostPerspective.hand, []);
+	assert.equal(hostPerspective.choice, null);
+	assert.equal((await watch(watcher, "ek-guest")).ok, true);
+	const guestPerspective = await read(watcher);
+	assert.deepEqual(guestPerspective.watching.hand, other.hand);
+	assert.ok(!active.hand.some(card => JSON.stringify(guestPerspective).includes(card.id)));
+	assert.equal((await watch(watcher, null)).ok, true);
+	assert.equal((await read(watcher)).watching, null);
 	assert.equal((await act(watcher, active, { type: "draw" })).code, "NOT_A_PLAYER");
 	assert.equal((await act(initialGuest, active, { type: "draw" })).code, "NOT_YOUR_DECISION");
 	const drew = await act(host, active, { type: "draw" }, "first-draw");
@@ -256,6 +270,52 @@ test("Exploding Kittens sockets deal private views, support reconnect and rotate
 	assert.equal((await nextTurn).activePlayerId, "ek-rematch-guest");
 	assert.equal((await read(watcher)).matchId, rematch.matchId);
 	assert.equal((await act(host, active, { type: "draw" })).code, "STALE_MATCH");
+});
+
+test("Exploding Kittens local practice adds playable bots without adding room members", { timeout: 12_000 }, async (t) => {
+	const oldFlag = process.env.EXPLODING_KITTENS_TEST_BOTS;
+	const oldMode = process.env.NODE_ENV;
+	t.after(() => {
+		if (oldFlag === undefined) delete process.env.EXPLODING_KITTENS_TEST_BOTS;
+		else process.env.EXPLODING_KITTENS_TEST_BOTS = oldFlag;
+		if (oldMode === undefined) delete process.env.NODE_ENV;
+		else process.env.NODE_ENV = oldMode;
+	});
+	process.env.NODE_ENV = "production";
+	process.env.EXPLODING_KITTENS_TEST_BOTS = "1";
+	const { newClient } = await startServer(t, {
+		resolveIdentity: () => ({ userId: "ek-practice-host", displayName: "Practice host" }),
+	});
+	const host = await connect(newClient("/exploding-kittens"));
+	const { roomDetail } = await request(host, RoomEvents.CREATE, { name: "Local practice", maxPlayers: 2 });
+	assert.equal(roomDetail.testBotsEnabled, false);
+	const send = (event, body = {}) => request(host, event, { roomId: roomDetail.id, ...body });
+	assert.equal((await send(ExplodingKittensGameEvents.START, { fillBots: true })).code, "TEST_BOTS_DISABLED");
+	process.env.NODE_ENV = "test";
+	const initial = receiveExplodingKittensPhase(host, "turn");
+	assert.equal((await send(ExplodingKittensGameEvents.START, { fillBots: true })).ok, true);
+	const setup = await initial;
+	assert.equal(setup.drawCount, 29);
+	assert.equal(setup.seats.filter(seat => seat.isBot).length, 1);
+	assert.equal(setup.activePlayerId, "ek-practice-host");
+	const act = (state, action) => send(ExplodingKittensGameEvents.ACTION, {
+		matchId: state.matchId, decisionId: state.decisionId, commandId: randomUUID(), action,
+	});
+	assert.equal((await act(setup, { type: "draw" })).ok, true);
+	let state = (await send(ExplodingKittensGameEvents.REQUEST_STATE)).state;
+	if (state.feedback?.beat === "reveal") {
+		state = await receiveExplodingKittensPhase(host, "insert");
+		assert.equal((await act(state, { type: "insert", position: state.choice.positions })).ok, true);
+		state = await receiveExplodingKittensPhase(host, "turn");
+	}
+	const botId = setup.seats.find(seat => seat.isBot).userId;
+	assert.equal(state.activePlayerId, botId);
+	const stepped = receive(host, ExplodingKittensGameEvents.STATE);
+	assert.ok((await stepped).state.revision > state.revision);
+	const seats = (await send(RoomEvents.RESUME)).roomDetail.players;
+	assert.deepEqual(seats.map(seat => seat.userId), ["ek-practice-host"]);
+	assert.equal((await send(RoomEvents.VOTE_START, { kind: "end-early" })).ok, true);
+	assert.equal((await send(ExplodingKittensGameEvents.REQUEST_STATE)).state.result.reason, "end-early");
 });
 
 test("Exploding Kittens clocks cue only the owner, lock late actions, and cancel pending work on End Early", { timeout: 8_000 }, async (t) => {

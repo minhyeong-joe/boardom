@@ -12,6 +12,10 @@ type RoomMember = RoomMemberIdentity & { isIdle?: boolean }
 export type KittensRoomDetail = LobbyRoom<ExplodingKittensFirstPlayerMode> & {
   pace: ExplodingKittensPace
   inviteToken?: string
+  startIssue: string | null
+  botStartIssue: string | null
+  testBotsEnabled: boolean
+  reviewingUserIds: string[]
   players: (RoomMember & { isConnected: boolean; isReady: boolean })[]
   spectators: RoomMember[]
 }

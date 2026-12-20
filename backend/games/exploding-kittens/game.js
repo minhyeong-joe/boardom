@@ -17,8 +17,8 @@ export function createExplodingKittensGame({
   const { hands, draw } = dealPartyPack(players.length, { pickIndex, makeId })
   const game = {
     roomId, matchId, pace, pickIndex, draw, discard: [], removed: [], pendingKitten: null,
-    seats: players.map(({ userId, displayName, avatarId }, index) => ({
-      userId, displayName, avatarId, hand: hands[index], placement: null,
+    seats: players.map(({ userId, displayName, avatarId, isBot }, index) => ({
+      userId, displayName, avatarId, isBot: isBot === true, hand: hands[index], placement: null,
     })),
     actorId: firstPlayerId, turn: 0, owed: 1, attacked: false, remainingMs: null, reaction: null,
     decisionId: 0, decision: null, revision: 1, history: [], eventId: 0, privateEvents: new Map(), result: null,
@@ -62,8 +62,8 @@ function decision(game, phase, chooserId, now, delay, fields = {}) {
   }
 }
 
-function feedback(game, beat, now) {
-  decision(game, 'feedback', null, now, EXPLODING_KITTENS_FEEDBACK[beat], { beat })
+function feedback(game, beat, now, duration = EXPLODING_KITTENS_FEEDBACK[beat]) {
+  decision(game, 'feedback', null, now, duration, { beat })
 }
 
 function resumeTurn(game, now) {
@@ -160,7 +160,7 @@ function makePlay(game, seat, command) {
       : wanted !== undefined) return
   }
   const needsTarget = ['targeted', 'favor', 'pair', 'triple'].includes(kind)
-  if (needsTarget ? !livingSeat(game, targetId) || (kind !== 'targeted' && targetId === seat.userId) : targetId !== undefined) return
+  if (needsTarget ? targetId === seat.userId || !livingSeat(game, targetId) : targetId !== undefined) return
   return { kind, actorId: seat.userId, cards, targetId, wanted, feralAs }
 }
 
@@ -178,8 +178,8 @@ function transfer(game, giver, receiver, card) {
   if (!card) return
   giver.hand.splice(giver.hand.indexOf(card), 1)
   receiver.hand.push(card)
-  recordPrivate(game, giver.userId, eventId, { card })
-  recordPrivate(game, receiver.userId, eventId, { card })
+  recordPrivate(game, giver.userId, eventId, { card, transfer: true })
+  recordPrivate(game, receiver.userId, eventId, { card, transfer: true })
 }
 
 function revealKitten(game, card, source, now) {
@@ -264,7 +264,9 @@ function putKittenBack(game, position, now) {
 
 function eliminate(game, seat, reason) {
   seat.placement = { userId: seat.userId, place: living(game).length, reason }
-  game.privateEvents.delete(seat.userId)
+  const transfers = game.privateEvents.get(seat.userId)?.filter(event => event.transfer)
+  if (transfers?.length) game.privateEvents.set(seat.userId, transfers)
+  else game.privateEvents.delete(seat.userId)
 }
 
 export function advanceExplodingKittensFeedback(game, id, now) {
@@ -297,7 +299,8 @@ export function advanceExplodingKittensFeedback(game, id, now) {
         eliminate(game, seat, 'exploded')
         game.owed = 0
         record(game, 'explode', { actorId: seat.userId, cards })
-        feedback(game, 'explode', now)
+        feedback(game, 'explode', now, living(game).length === 1
+          ? EXPLODING_KITTENS_FEEDBACK.finalExplosion : EXPLODING_KITTENS_FEEDBACK.explode)
       }
       break
     }
@@ -462,12 +465,13 @@ function removeKittenForForfeit(game, wasActor) {
 export function departExplodingKittensGame(game, userId, now) {
   const seat = !game.result && livingSeat(game, userId)
   if (!seat) return false
+  const current = game.decision
   if (living(game).length === 1) {
+    if (current?.beat === 'explode') return false
     finish(game, 'winner')
     game.revision++
     return true
   }
-  const current = game.decision
   const wasActor = game.actorId === userId
   eliminate(game, seat, 'forfeit')
   game.removed.push(...seat.hand)
@@ -531,32 +535,36 @@ function choiceView(game, seat) {
   }
 }
 
-export function explodingKittensView(game, userId, roomPlayers = []) {
+export function explodingKittensView(game, userId, roomPlayers = [], watchedUserId) {
   if (!game) return null
   const seat = !game.result && livingSeat(game, userId)
+  const watched = !userId && !game.result && livingSeat(game, watchedUserId)
   const { decision: current, reaction, result } = game
+  const clockOwners = current && !current.expired ? explodingKittensClockOwners(game) : []
   const members = new Map(roomPlayers.map(player => [player.userId, player]))
+  const privateEvents = game.privateEvents.get(userId) ?? []
   return {
     roomId: game.roomId, matchId: game.matchId, revision: game.revision, decisionId: game.decisionId,
     pace: game.pace, phase: current?.phase ?? 'finished', activePlayerId: game.actorId, turn: game.turn, owedTurns: game.owed,
     drawCount: game.draw.length, discard: [...game.discard], revealedKitten: game.pendingKitten?.card ?? null,
     chooserId: current?.chooserId ?? null,
-    seats: game.seats.map(({ userId, displayName, avatarId, hand, placement }) => {
+    seats: game.seats.map(({ userId, displayName, avatarId, isBot, hand, placement }) => {
       const member = members.get(userId)
       return {
         userId, displayName: member?.displayName ?? displayName, avatarId: member?.avatarId ?? avatarId,
-        isConnected: member?.isConnected ?? false, handCount: hand.length, placement,
+        isConnected: isBot || (member?.isConnected ?? false), isBot, handCount: hand.length, placement,
       }
     }),
     hand: seat ? [...seat.hand] : [], choice: choiceView(game, seat),
+    watching: watched ? { userId: watched.userId, hand: [...watched.hand], choice: choiceView(game, watched) } : null,
     timer: current && current.phase !== 'feedback' && current.endsAt !== null ? {
       endsAt: current.endsAt, durationMs: current.durationMs, expired: current.expired,
-      isOwner: !current.expired && Boolean(seat) && explodingKittensClockOwners(game).includes(userId),
+      isOwner: Boolean(seat) && clockOwners.includes(userId),
     } : null,
     feedback: current?.phase === 'feedback' ? { beat: current.beat, endsAt: current.endsAt } : null,
-    reaction: reaction ? { ...reaction, lastActorId: current.lastActorId } : null,
+    reaction: reaction ? { ...reaction, lastActorId: current.lastActorId, pendingUserIds: clockOwners } : null,
     history: [...game.history],
-    privateEvents: seat ? [...(game.privateEvents.get(userId) ?? [])] : [],
+    privateEvents: seat ? [...privateEvents] : privateEvents.filter(event => event.transfer),
     result,
   }
 }

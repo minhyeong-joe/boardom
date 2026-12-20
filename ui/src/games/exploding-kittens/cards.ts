@@ -1,4 +1,6 @@
-export const cats = ['beard', 'cattermelon', 'potato', 'rainbow', 'taco'] as const
+import type { ExplodingKittensCard, ExplodingKittensGameState, NamedCat } from '../../../../shared/exploding-kittens-game.mjs'
+
+export const cats = ['beard', 'cattermelon', 'potato', 'rainbow', 'taco'] as const satisfies readonly NamedCat[]
 export const cardKinds = [
   'kitten', 'defuse', 'attack', 'targeted', 'skip', 'see', 'alter',
   'shuffle', 'bottom', 'favor', 'nope', ...cats, 'feral',
@@ -23,3 +25,12 @@ export const cardArtwork = Object.fromEntries(cardKinds.map(kind => [
 ])) as Record<CardKind, string[]>
 
 export const representativeCards = cardKinds.map(kind => ({ id: kind, kind, image: cardArtwork[kind][0] }))
+
+export function cardFace(card: ExplodingKittensCard): Card {
+  return { id: card.id, kind: card.kind, image: cardArtwork[card.kind][card.variantIndex] ?? cardArtwork[card.kind][0] }
+}
+
+export function privateEventCard(game: ExplodingKittensGameState, eventId: number) {
+  const item = game.privateEvents.find(event => event.eventId === eventId)
+  return item && 'card' in item ? item.card : undefined
+}

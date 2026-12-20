@@ -24,6 +24,8 @@ export function useCardMotion(root: RefObject<HTMLElement | null>, steps: CardMo
   const serial = useRef(0)
   const sounds = useRef(new Set<HTMLAudioElement>())
   const soundEnabled = useRef(sound)
+  const lastDiscard = useRef(topDiscard)
+  useLayoutEffect(() => { lastDiscard.current = topDiscard }, [topDiscard])
 
   useLayoutEffect(() => {
     soundEnabled.current = sound
@@ -42,7 +44,7 @@ export function useCardMotion(root: RefObject<HTMLElement | null>, steps: CardMo
       const step = steps[index]
       if (!step || !board) {
         setFlight(undefined)
-        setDisplayedDiscard(topDiscard)
+        setDisplayedDiscard(lastDiscard.current)
         setSettled(steps)
         return
       }
@@ -56,7 +58,7 @@ export function useCardMotion(root: RefObject<HTMLElement | null>, steps: CardMo
           '--ek-flight-y': `${end.y - start.y}px`, '--ek-flight-duration': `${duration}ms`,
         } as CSSProperties,
       })
-      if (soundEnabled.current) {
+      if (soundEnabled.current && (step.cue !== 'deal' || index === 0)) {
         const clip = new Audio(cardSound)
         clip.volume = .42
         sounds.current.add(clip)
@@ -74,7 +76,7 @@ export function useCardMotion(root: RefObject<HTMLElement | null>, steps: CardMo
       cancelAnimationFrame(frame)
       window.clearTimeout(timeout)
     }
-  }, [root, steps, topDiscard])
+  }, [root, steps])
 
   const busy = steps.length > 0 && settled !== steps
   return { flight: busy ? flight : undefined, busy, displayedDiscard: busy ? displayedDiscard : topDiscard }

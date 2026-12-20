@@ -2,6 +2,7 @@ export const ExplodingKittensGameEvents = Object.freeze({
   START: 'exploding-kittens:start',
   REQUEST_STATE: 'exploding-kittens:requestState',
   ACTION: 'exploding-kittens:action',
+  WATCH_PLAYER: 'exploding-kittens:watchPlayer',
   STATE: 'exploding-kittens:state',
 })
 
@@ -35,4 +36,4 @@ export const EXPLODING_KITTENS_TIMING = Object.freeze({
   fast: Object.freeze({ turnMs: 30_000, reactionMs: 6_000, choiceMs: 12_000 }),
 })
 
-export const EXPLODING_KITTENS_FEEDBACK = Object.freeze({ deal: 900, reveal: 650, defuse: 300, insert: 400, explode: 750 })
+export const EXPLODING_KITTENS_FEEDBACK = Object.freeze({ deal: 900, reveal: 650, defuse: 300, insert: 400, explode: 750, finalExplosion: 1000 })

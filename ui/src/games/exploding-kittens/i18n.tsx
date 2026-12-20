@@ -1,5 +1,6 @@
-import type { CardKind } from "./cards";
+import { privateEventCard, type CardKind } from "./cards";
 import { EXPLODING_KITTENS_FIRST_PLAYER_MODES } from "../../../../shared/exploding-kittens-room.mjs";
+import type { ExplodingKittensGameState, ExplodingKittensHistoryEvent } from "../../../../shared/exploding-kittens-game.mjs";
 import type { Language } from "../../i18n/translations";
 
 const enCards = {
@@ -60,7 +61,7 @@ const enEffects: Record<CardKind, string> = {
 	attack:
 		"End your turn and give the next player two turns. Pass on any turns you still owe.",
 	targeted:
-		"End your turn and give your target two turns. Pass on any turns you still owe.",
+		"End your turn and give another player two turns. Pass on any turns you still owe.",
 	skip: "End one turn immediately without drawing.",
 	see: "Privately look at the top three cards of the draw pile.",
 	alter: "Privately rearrange the top three cards of the draw pile.",
@@ -83,7 +84,7 @@ const koEffects: Record<CardKind, string> = {
 	attack:
 		"내 차례를 끝내고 다음 플레이어에게 차례 두 번과 내가 남긴 차례를 넘깁니다.",
 	targeted:
-		"내 차례를 끝내고 지목한 플레이어에게 차례 두 번과 내가 남긴 차례를 넘깁니다.",
+		"내 차례를 끝내고 다른 플레이어를 지목해 차례 두 번과 내가 남긴 차례를 넘깁니다.",
 	skip: "카드를 뽑지 않고 차례 한 번을 끝냅니다.",
 	see: "뽑을 카드 더미 맨 위 카드 세 장을 몰래 확인합니다.",
 	alter: "뽑을 카드 더미 맨 위 카드 세 장의 순서를 몰래 바꿉니다.",
@@ -234,7 +235,7 @@ export const guideText = {
 				id: "attack",
 				title: "Taking extra turns",
 				paragraphs: [
-					"Attack sends two turns to the next player. Targeted Attack lets you choose who takes them. Play continues clockwise from that player once they finish their turns.",
+					"Attack sends two turns to the next player. Targeted Attack lets you choose another player to take them. Play continues clockwise from that player once they finish their turns.",
 					"While you’re taking extra turns, a Skip, a draw, or a Defuse finishes one turn at a time.",
 				],
 			},
@@ -328,7 +329,7 @@ export const guideText = {
 				id: "attack",
 				title: "차례를 여러 번 해야 할 때",
 				paragraphs: [
-					"공격을 내면 다음 플레이어가 두 차례를 합니다. 지목 공격은 차례를 넘길 사람을 고를 수 있습니다. 그 사람이 모든 차례를 마치면 시계 방향으로 계속 진행합니다.",
+					"공격을 내면 다음 플레이어가 두 차례를 합니다. 지목 공격은 차례를 넘길 다른 플레이어를 고를 수 있습니다. 그 사람이 모든 차례를 마치면 시계 방향으로 계속 진행합니다.",
 					"추가 차례 중에 건너뛰거나 카드를 뽑거나 해체하면 차례 한 번만 끝납니다.",
 				],
 			},
@@ -435,4 +436,158 @@ export function kittensFirstPlayerOptions(language: Language) {
 export function kittensRoomError(language: Language, code: string) {
 	const errors: Record<string, string> = kittensRoomText[language].errors;
 	return Object.hasOwn(errors, code) ? errors[code] : errors.default;
+}
+
+export const matchText = {
+  en: {
+    table: 'Exploding Kittens table', hand: 'Your hand', draw: 'Draw', discard: 'Discard Pile', empty: 'Empty',
+    play: 'Play selected cards', chooseTarget: 'Choose a target from the table.', chooseCat: 'Choose which Cat your Feral Cats match.',
+    invalidCards: 'Choose an action card or a valid Cat combo.', pair: 'Two of a kind', triple: 'Three of a kind',
+    retrieve: 'Five different Cats', done: 'Done', pass: 'Pass', stack: 'Stack matching cards', expand: 'Expand hand',
+    watching: (name: string) => `Watching ${name}`, watchHint: 'Select a player at the table to see their hand.',
+    readOnly: 'You’re watching this player’s choices.', sound: 'Game sounds', history: 'Game history',
+    bots: 'Play with Bots', practice: 'Bot practice', bot: 'Bot', you: 'You', noAction: 'Wait for your turn.',
+    waitRoom: 'Waiting for players to get ready.', choose: 'Choose a card to give', return: 'Return to waiting room',
+    phases: {
+      turn: 'Taking a turn', reaction: 'Waiting for Nope', peek: 'Looking at the Draw Pile', reorder: 'Altering the Future',
+      favor: 'Choosing a card for Favor', retrieve: 'Taking a card from the Discard Pile', insert: 'Putting the Kitten back',
+      feedback: 'Resolving the play', finished: 'Game finished',
+    },
+    beats: { reveal: 'Exploding Kitten!', defuse: 'Defuse used', insert: 'Kitten returned', explode: 'A player exploded' },
+    owed: (count: number) => `${count} turns left`, turn: (name: string) => `${name}’s turn`,
+    passed: 'You passed.', react: 'Play a Nope or pass.', noNope: 'You do not have any Nope card.',
+    nopePending: 'Deciding', waitingFor: 'Waiting for', resolvingReaction: 'Resolving the play…',
+    inserted: (position: string) => `You placed the Exploding Kitten ${position} from the top.`,
+    winner: (name: string) => `${name} wins!`, ended: 'The game ended early.',
+    standings: 'Final standings', rank: (place: number) => `Place ${place}`, winnerBadge: 'Winner',
+    exploded: 'Exploded', forfeit: 'Left the game', spectatorChat: 'Spectators can read chat during the game.',
+    rejected: 'That play is no longer available. Try again.',
+    startIssues: {
+      INVALID_PLAYER_COUNT: 'At least two players are needed. Bot practice needs an open seat.',
+      PLAYERS_DISCONNECTED: 'Wait for everyone to reconnect.', PLAYERS_NOT_READY: 'Wait for everyone to get ready.',
+      HOST_NOT_SEATED: 'Take a seat before starting.', TEST_BOTS_DISABLED: 'Bot practice is unavailable.',
+    },
+    events: {
+      skip: 'skipped a turn', peek: 'looked at the top of the draw pile', reorder: 'altered the future',
+      shuffle: 'shuffled the draw pile', kitten: 'revealed an Exploding Kitten', defuse: 'used a Defuse',
+      insert: 'put the Exploding Kitten back in the draw pile', explode: 'exploded', forfeit: 'left the game',
+    },
+  },
+  ko: {
+    table: '익스플로딩 키튼 테이블', hand: '내 카드', draw: '카드 뽑기', discard: '버린 카드 더미', empty: '비어 있음',
+    play: '선택한 카드 내기', chooseTarget: '테이블에서 대상을 선택하세요.', chooseCat: '야생 고양이가 대신할 고양이를 고르세요.',
+    invalidCards: '행동 카드 한 장이나 유효한 고양이 조합을 고르세요.', pair: '같은 고양이 2장', triple: '같은 고양이 3장',
+    retrieve: '서로 다른 고양이 5장', done: '완료', pass: '패스', stack: '같은 카드 모으기', expand: '카드 펼치기',
+    watching: (name: string) => `${name}의 시점`, watchHint: '테이블에서 플레이어를 선택하면 손에 든 카드를 볼 수 있습니다.',
+    readOnly: '이 플레이어의 선택을 관전 중입니다.', sound: '게임 효과음', history: '게임 기록',
+    bots: '봇과 플레이', practice: '봇 연습 게임', bot: '봇', you: '나', noAction: '내 차례를 기다리세요.',
+    waitRoom: '플레이어들이 준비할 때까지 기다리는 중입니다.', choose: '줄 카드 고르기', return: '대기실로 돌아가기',
+    phases: {
+      turn: '차례 진행 중', reaction: '안 돼를 기다리는 중', peek: '뽑을 카드 확인 중', reorder: '미래를 바꾸는 중',
+      favor: '부탁으로 줄 카드를 고르는 중', retrieve: '버린 카드 더미에서 고르는 중', insert: '고양이를 다시 넣는 중',
+      feedback: '카드 효과 적용 중', finished: '게임 종료',
+    },
+    beats: { reveal: '폭발하는 고양이!', defuse: '해체 카드 사용', insert: '고양이를 다시 넣었습니다', explode: '플레이어 폭발' },
+    owed: (count: number) => `남은 차례 ${count}번`, turn: (name: string) => `${name}의 차례`,
+    passed: '패스했습니다.', react: '안 돼 카드를 내거나 패스하세요.', noNope: '안 돼 카드가 없습니다.',
+    nopePending: '결정 중', waitingFor: '응답을 기다리는 중', resolvingReaction: '카드 효과 적용 중…',
+    inserted: (position: string) => `폭발하는 고양이를 맨 위에서 ${position}에 넣었습니다.`,
+    winner: (name: string) => `${name} 승리!`, ended: '게임이 일찍 끝났습니다.',
+    standings: '최종 순위', rank: (place: number) => `${place}위`, winnerBadge: '우승',
+    exploded: '폭발', forfeit: '게임에서 나감', spectatorChat: '관전자는 게임 중 채팅을 읽을 수 있습니다.',
+    rejected: '지금은 이 행동을 할 수 없습니다. 다시 시도해 주세요.',
+    startIssues: {
+      INVALID_PLAYER_COUNT: '플레이어가 최소 두 명 필요합니다. 봇 연습에는 빈자리가 필요합니다.',
+      PLAYERS_DISCONNECTED: '모두 다시 연결될 때까지 기다리세요.', PLAYERS_NOT_READY: '모두 준비할 때까지 기다리세요.',
+      HOST_NOT_SEATED: '게임을 시작하려면 자리에 앉으세요.', TEST_BOTS_DISABLED: '봇 연습을 이용할 수 없습니다.',
+    },
+    events: {
+      skip: '차례를 건너뜀', peek: '뽑을 카드 더미 맨 위의 카드를 확인함', reorder: '미래를 바꿈',
+      shuffle: '뽑을 카드 더미를 섞음', kitten: '폭발하는 고양이를 공개함', defuse: '해체 카드를 사용함',
+      insert: '폭발하는 고양이를 뽑을 카드 더미에 다시 넣음', explode: '폭발함', forfeit: '게임에서 나감',
+    },
+  },
+}
+
+export function eventDetails(language: Language, game: ExplodingKittensGameState, event: ExplodingKittensHistoryEvent) {
+  const text = matchText[language]
+  const play = event.play
+  const titles = cardText[language].cards
+  const ko = language === 'ko'
+  const actor = game.seats.find(seat => seat.userId === (event.actorId ?? play?.actorId))
+  const target = game.seats.find(seat => seat.userId === (event.targetId ?? play?.targetId))
+  const player = (name?: string) => <span className="font-semibold text-focus-blue">{name}</span>
+  const subject = ko ? <>{player(actor?.displayName)} 님이</> : player(actor?.displayName)
+  const other = player(target?.displayName)
+  const action = (label: string) => <strong>{label}</strong>
+  const privateCard = event.type === 'transfer' || event.type === 'draw' ? privateEventCard(game, event.id) : undefined
+  const shownCard = event.card ?? privateCard
+  const cards = play?.cards ?? event.cards ?? (shownCard ? [shownCard] : [])
+  const effect = play?.kind === 'pair' || play?.kind === 'triple' || play?.kind === 'retrieve' ? text[play.kind]
+    : play ? titles[play.kind] : undefined
+  const wanted = play?.wanted && titles[play.wanted]
+  let sentence
+  switch (event.type) {
+    case 'deal':
+    case 'turn':
+      sentence = ko ? <>{player(actor?.displayName)} 님의 <strong>차례</strong></>
+        : <>{player(actor?.displayName)}’s <strong>turn</strong></>
+      break
+    case 'play':
+      sentence = ko ? <>{subject} {target && <>{other}에게 </>}{wanted && <>{wanted} 카드를 요청하는 </>}
+        {action(`${effect}${play && ['pair', 'triple', 'retrieve'].includes(play.kind) ? ' 조합을' : ' 카드를'} 사용함`)}</>
+        : <>{subject} <strong>used {effect}</strong>{target && <> on {other}</>}
+        {wanted && <> and asked for {action(wanted)}</>}.</>
+      break
+    case 'nope':
+    case 'yup': {
+      const name = event.type === 'nope' ? titles.nope : cardText[language].yup
+      sentence = ko ? <>{subject} {action(`${name} 카드를 냄`)}</> : <>{subject} <strong>played {name}</strong>.</>
+      break
+    }
+    case 'canceled':
+      sentence = ko ? <>{player(actor?.displayName)} 님의 {effect} {action('효과가 막힘')}</>
+        : <>{player(actor?.displayName)}’s {effect} <strong>was stopped</strong>.</>
+      break
+    case 'draw': {
+      const bottom = event.source === 'bottom'
+      const name = privateCard && titles[privateCard.kind]
+      sentence = name ? ko ? <>{bottom && '더미 맨 아래에서 '}{action(`${name} 카드`)}를 뽑았습니다.</>
+        : <>You drew {action(name)}{bottom && ' from the bottom of the deck'}.</>
+        : <>{subject} {action(ko ? bottom ? '더미 맨 아래에서 카드를 뽑음' : '카드를 뽑음'
+          : bottom ? 'drew a card from the bottom of the deck' : 'drew a card')}{!ko && '.'}</>
+      break
+    }
+    case 'attack':
+      sentence = ko ? <>{other} 님이 {action(`차례를 ${event.owed}번 진행하게 됨`)}</>
+        : <>{other} <strong>must take {event.owed} turns</strong>.</>
+      break
+    case 'transfer': {
+      const card = privateCard && titles[privateCard.kind]
+      sentence = ko ? <>{subject} {other}에게서 {action(event.transferred
+        ? `${card ? `${card} 카드` : '카드'}를 가져옴` : '카드를 가져오지 못함')}</>
+        : <>{subject} {action(event.transferred ? card ? `took the ${card} card` : 'took a card' : 'didn’t take a card')} from {other}.</>
+      break
+    }
+    case 'retrieve': {
+      const card = event.card && titles[event.card.kind]
+      sentence = ko ? <>{subject} 버린 카드 더미에서 {action(`${card} 카드를 가져옴`)}</>
+        : <>{subject} {action(`took ${card}`)} from the discard pile.</>
+      break
+    }
+    case 'finish':
+      sentence = actor ? <>{subject} {action(ko ? '승리함' : 'won the game.')}</> : action(text.ended)
+      break
+    default:
+      sentence = <>{subject} {action(text.events[event.type])}{!ko && '.'}</>
+  }
+  return { actor: event.type === 'attack' ? target : actor, sentence, cards }
+}
+
+export function matchProgress(language: Language, game: ExplodingKittensGameState) {
+  const text = matchText[language]
+  const actor = game.seats.find(seat => seat.userId === game.activePlayerId)
+  const phase = game.feedback ? game.feedback.beat === 'deal' ? undefined : text.beats[game.feedback.beat] : text.phases[game.phase]
+  return [actor && text.turn(actor.displayName), game.owedTurns > 1 && text.owed(game.owedTurns),
+    game.phase !== 'turn' && phase].filter(Boolean).join(' · ')
 }

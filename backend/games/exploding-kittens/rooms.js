@@ -1,4 +1,5 @@
-import { randomInt } from 'node:crypto'
+import { randomInt, randomUUID } from 'node:crypto'
+import { starterAvatarIds } from '../../../shared/avatars.mjs'
 import { ExplodingKittensGameEvents } from '../../../shared/exploding-kittens-game.mjs'
 import {
   EXPLODING_KITTENS_FIRST_PLAYER_MODES, EXPLODING_KITTENS_GAME_ID, EXPLODING_KITTENS_PACES, EXPLODING_KITTENS_PLAYER_COUNTS,
@@ -14,16 +15,22 @@ import {
   advanceExplodingKittensFeedback, applyExplodingKittensAction, createExplodingKittensGame, departExplodingKittensGame,
   expireExplodingKittensChoice, explodingKittensView, lockExplodingKittensClock, stopExplodingKittensGame,
 } from './game.js'
+import { chooseKittensBotAction } from './bots.js'
 
 const limits = { minPlayers: EXPLODING_KITTENS_PLAYER_COUNTS[0], maxPlayers: EXPLODING_KITTENS_PLAYER_COUNTS.at(-1) }
 const matches = new WeakMap()
 const reviews = new WeakMap()
 const timers = new WeakMap()
+const botTimers = new WeakMap()
+const watchedSeats = new WeakMap()
+const testBotsEnabled = () => process.env.NODE_ENV !== 'production' &&
+  (process.env.NODE_ENV === 'development' || process.env.EXPLODING_KITTENS_TEST_BOTS === '1')
 
-function startIssue(room) {
+function startIssue(room, fillBots = false) {
   if (room.status !== 'waiting') return 'ROOM_UNAVAILABLE'
   if (!room.players.some(({ userId }) => userId === room.hostUserId)) return 'HOST_NOT_SEATED'
-  if (room.players.length < limits.minPlayers || room.players.length > room.maxPlayers) return 'INVALID_PLAYER_COUNT'
+  if (fillBots ? room.players.length >= room.maxPlayers
+    : room.players.length < limits.minPlayers || room.players.length > room.maxPlayers) return 'INVALID_PLAYER_COUNT'
   if (room.players.some(({ isConnected }) => !isConnected)) return 'PLAYERS_DISCONNECTED'
   if (room.players.some(({ userId, isReady }) => userId !== room.hostUserId && !isReady)) return 'PLAYERS_NOT_READY'
   return null
@@ -47,6 +54,8 @@ export const explodingKittensRooms = createRoomStore({
   },
   detailSettings: (room) => ({
     startIssue: startIssue(room),
+    testBotsEnabled: testBotsEnabled(),
+    botStartIssue: testBotsEnabled() ? startIssue(room, true) : null,
     reviewingUserIds: room.status === 'finished' ? reviewingPlayers(room) : [],
   }),
 })
@@ -98,14 +107,21 @@ const handlers = createRoomHandlers(explodingKittensRooms, {
   handleGameDeparture(room, { deleted, wasPlayer, userId }) {
     if (deleted) {
       cancelTimer(room)
+      cancelBotTimers(room)
       matches.delete(room)
       reviews.delete(room)
+      watchedSeats.delete(room)
       return
     }
+    watchedSeats.get(room)?.delete(userId)
     reviews.get(room)?.delete(userId)
     if (room.status === 'finished') reopenRoom(room)
     const game = matches.get(room)?.game
-    if (!wasPlayer || room.status !== 'in-progress' || !departExplodingKittensGame(game, userId, Date.now())) return
+    if (!wasPlayer || room.status !== 'in-progress') return
+    const changed = departExplodingKittensGame(game, userId, Date.now())
+    const finalExplosion = game.decision?.beat === 'explode' && game.seats.filter(seat => !seat.placement).length === 1
+    if (!room.players.length && game.seats.some(seat => seat.isBot) && !game.result && !finalExplosion) stopExplodingKittensGame(game)
+    else if (!changed) return
     logTransition('exploding-kittens:departure', room, userId, game)
     return { notify: io => publishTransition(io, room, game) }
   },
@@ -128,7 +144,7 @@ export function registerExplodingKittensRooms(io, resolveIdentity, acquireMember
         if (room.status !== 'in-progress') return true
         const { game } = matches.get(room)
         const living = game.seats.filter(seat => !seat.placement)
-        return living.length > 1 && living.some(seat => seat.userId === userId)
+        return living.length > 1 && (game.seats.some(seat => seat.isBot) || living.some(seat => seat.userId === userId))
       },
       discardGame(namespace, room) {
         const { game } = matches.get(room)
@@ -138,29 +154,39 @@ export function registerExplodingKittensRooms(io, resolveIdentity, acquireMember
       },
     },
     onConnection(socket, restoreRoom) {
-      registerRequest(socket, ExplodingKittensGameEvents.START, (room, _payload, now) => startMatch(io, socket, room, now))
+      registerRequest(socket, ExplodingKittensGameEvents.START, (room, payload, now) => startMatch(io, socket, room, now, payload.fillBots))
       registerRequest(socket, ExplodingKittensGameEvents.REQUEST_STATE, room => ({
         ok: true, roomId: room.id, state: memberView(socket, room),
       }), restoreRoom)
       registerRequest(socket, ExplodingKittensGameEvents.ACTION, (room, payload, now) => applyCommand(io, socket, room, payload, now))
+      registerRequest(socket, ExplodingKittensGameEvents.WATCH_PLAYER, (room, payload) => watchPlayer(socket, room, payload))
     },
   })
 }
 
-function startMatch(io, socket, room, now) {
+function startMatch(io, socket, room, now, fillBots = false) {
   if (room.hostSocketId !== socket.id) return { ok: false, code: 'NOT_HOST' }
-  const issue = startIssue(room)
+  if (typeof fillBots !== 'boolean') return { ok: false, code: 'INVALID_PAYLOAD' }
+  if (fillBots && !testBotsEnabled()) return { ok: false, code: 'TEST_BOTS_DISABLED' }
+  const issue = startIssue(room, fillBots)
   if (issue) return { ok: false, code: issue }
   const { players } = explodingKittensRooms.toRoomDetail(room)
+  const bots = fillBots ? Array.from({ length: room.maxPlayers - players.length }, (_, index) => ({
+    userId: `bot:${randomUUID()}`, displayName: `Bot ${index + 1}`,
+    avatarId: starterAvatarIds[(index + 1) % starterAvatarIds.length], isBot: true,
+  })) : []
+  const roster = [...players, ...bots]
   const rotating = room.firstPlayerMode === 'rotating'
-  const randomStarter = rotating ? undefined : players[randomInt(players.length)]
-  const seats = matchSeats(players, room.seatOrder)
-  const startIndex = nextStartingSeat(room.lastRotatingStartIndex, seats.length)
+  const randomStarter = rotating ? undefined : roster[randomInt(roster.length)]
+  const seats = matchSeats(roster, room.seatOrder)
+  const rotationKey = fillBots ? 'lastBotRotatingStartIndex' : 'lastRotatingStartIndex'
+  const startIndex = nextStartingSeat(room[rotationKey], seats.length)
   const game = createExplodingKittensGame({
     roomId: room.id, players: seats, firstPlayerId: (randomStarter ?? seats[startIndex]).userId, pace: room.pace, now,
   })
-  if (rotating) room.lastRotatingStartIndex = startIndex
+  if (rotating) room[rotationKey] = startIndex
   reviews.delete(room)
+  watchedSeats.delete(room)
   matches.set(room, { game, accepted: new Map() })
   closeRoomVote(io, room)
   room.status = 'in-progress'
@@ -221,9 +247,29 @@ function memberView(socket, room) {
   const { userId } = socket.data
   const game = reviews.get(room)?.get(userId) ?? (room.status === 'in-progress' ? matches.get(room)?.game : null)
   const seated = room.players.some(player => player.socketId === socket.id && player.userId === userId)
+  const watched = room.spectators.some(member => member.socketId === socket.id && member.userId === userId)
+    ? watchedSeats.get(room)?.get(userId) : undefined
   return explodingKittensView(game, seated ? userId : undefined, room.players.map(player => ({
     userId: player.userId, displayName: player.username, avatarId: player.avatarId, isConnected: player.isConnected,
-  })))
+  })), watched?.matchId === game?.matchId ? watched?.userId : undefined)
+}
+
+function watchPlayer(socket, room, { matchId, userId: targetId }) {
+  const { userId } = socket.data
+  if (!room.spectators.some(member => member.socketId === socket.id && member.userId === userId)) {
+    return { ok: false, code: 'NOT_A_SPECTATOR' }
+  }
+  const game = matches.get(room)?.game
+  if (!game || game.matchId !== matchId || game.result) return { ok: false, code: 'STALE_MATCH' }
+  if (targetId !== null && !game.seats.some(seat => seat.userId === targetId && !seat.placement)) {
+    return { ok: false, code: 'INVALID_PLAYER' }
+  }
+  const watchers = watchedSeats.get(room) ?? new Map()
+  if (targetId === null) watchers.delete(userId)
+  else watchers.set(userId, { matchId, userId: targetId })
+  watchedSeats.set(room, watchers)
+  sendState(socket, room)
+  return { ok: true }
 }
 
 function sendState(socket, room) {
@@ -252,6 +298,8 @@ function publishRoom(io, room) {
 function publishTransition(io, room, game) {
   if (game.result) {
     cancelTimer(room)
+    cancelBotTimers(room)
+    watchedSeats.delete(room)
     closeRoomVote(io, room)
     reviews.set(room, new Map(roomMembers(room).map(({ userId }) => [userId, game])))
     for (const player of room.players) player.isReady = player.userId === room.hostUserId
@@ -261,8 +309,46 @@ function publishTransition(io, room, game) {
   } else {
     if (game.decision.beat === 'explode') closeRoomVote(io, room)
     if (timers.get(room)?.decision !== game.decision) armClock(io, room, game)
+    if (game.seats.some(seat => seat.isBot)) scheduleBots(io, room, game)
   }
   publishGame(io, room)
+}
+
+function cancelBotTimers(room) {
+  const batch = botTimers.get(room)
+  if (!batch) return
+  for (const handle of batch.handles) clearTimeout(handle)
+  botTimers.delete(room)
+}
+
+function scheduleBots(io, room, game) {
+  const { decision } = game
+  if (decision.expired || botTimers.get(room)?.decision === decision) return
+  cancelBotTimers(room)
+  const batch = { decision, handles: new Set() }
+  botTimers.set(room, batch)
+  for (const seat of game.seats) {
+    if (!seat.isBot || seat.placement) continue
+    const view = explodingKittensView(game, seat.userId)
+    if (!view.choice || (view.choice.type === 'reaction' && view.choice.passed)) continue
+    const delay = 650 + randomInt(751)
+    if (decision.endsAt !== null && Date.now() + delay >= decision.endsAt) continue
+    const handle = setTimeout(() => {
+      batch.handles.delete(handle)
+      if (botTimers.get(room) !== batch || explodingKittensRooms.getRoom(room.id) !== room ||
+          matches.get(room)?.game !== game || room.status !== 'in-progress' || game.decision !== decision) return
+      const latest = explodingKittensView(game, seat.userId)
+      const action = chooseKittensBotAction(latest, seat.userId, randomInt)
+      if (!action) return
+      const now = Date.now()
+      const issue = applyExplodingKittensAction(game, seat.userId, decision.id, action, now)
+      logTransition('exploding-kittens:bot-action', room, seat.userId, game, issue)
+      if (!issue) publishTransition(io, room, game)
+      else if (issue === 'TIME_EXPIRED') expireClock(io, room, game, now)
+    }, delay)
+    handle.unref()
+    batch.handles.add(handle)
+  }
 }
 
 function cancelTimer(room) {
@@ -297,6 +383,7 @@ function armClock(io, room, game) {
 function expireClock(io, room, game, now) {
   const owners = lockExplodingKittensClock(game, now)
   if (!owners) return false
+  cancelBotTimers(room)
   const { decisionId } = game
   schedule(room, game, GAME_TIMER_EXPIRY_DELAY_MS, () => {
     if (!expireExplodingKittensChoice(game, decisionId, Date.now())) return

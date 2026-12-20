@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, GripVertical, Search, Target } from 'lucide-react'
+import { ArrowDown, ArrowUp, GripVertical, Hourglass, Search, Target } from 'lucide-react'
 import { useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import back from '../../assets/exploding-kittens/cards/card-back.png'
 import { GameAssetDetails } from '../../components/GameAssetDetails'
@@ -14,17 +14,22 @@ export function CardFace({ card, lazy = false }: { card?: Card; lazy?: boolean }
   return <img className="ek-face" src={card?.image ?? back} alt="" draggable={false} loading={lazy ? 'lazy' : undefined} />
 }
 
-export function InspectableCard({ card, text, selected, onSelect, lazy, count = 1, selectedCount = 0, reaction, faceOnly, inspectOnMouse = true }: {
+export function InspectableCard({ card, text, selected, onSelect, lazy, count = 1, selectedCount = 0, reaction, drawn, faceOnly, inspectOnMouse = true }: {
   card: Card; text: CardText; selected?: boolean; onSelect?: () => void; lazy?: boolean
-  count?: number; selectedCount?: number; reaction?: string; faceOnly?: boolean; inspectOnMouse?: boolean
+  count?: number; selectedCount?: number; reaction?: string; drawn?: boolean; faceOnly?: boolean; inspectOnMouse?: boolean
 }) {
   const language = useContext(LanguageContext)
   const touchInspection = useTouchInspection()
   const pointer = useRef<string>(undefined)
+  const face = useRef<HTMLSpanElement>(null)
   const [open, setOpen] = useState(false)
   const name = text.cards[card.kind]
   const label = count > 1 ? `${name} · ${text.selected(selectedCount, count)}` : name
   const details = <span className="ek-card-details"><CardFace card={card} /><span>{text.effects[card.kind]}</span></span>
+
+  useEffect(() => {
+    if (drawn && !document.hidden) face.current?.closest('.ek-card')?.scrollIntoView({ block: 'nearest' })
+  }, [drawn])
 
   function activate() {
     const usingTouch = pointer.current === undefined ? touchInspection : pointer.current === 'touch'
@@ -39,11 +44,12 @@ export function InspectableCard({ card, text, selected, onSelect, lazy, count = 
         wrapperClassName={faceOnly ? 'ek-face-inspector' : 'ek-card'}
         wrapperAttributes={{
           'data-selected': selected ? 'true' : undefined, 'data-reacting': reaction ? 'true' : undefined,
+          'data-newly-drawn': drawn ? 'true' : undefined,
           onPointerDown: event => { pointer.current = event.pointerType },
           onPointerCancel: () => { pointer.current = undefined },
         }}
         onActivate={activate} activationAttributes={{ 'aria-pressed': selected }}>
-        <span className="ek-card-content">
+        <span className="ek-card-content" ref={face}>
           <CardFace card={card} lazy={lazy} />
           {count > 1 && <span className="ek-card-count" aria-hidden="true">×{count}</span>}
           {!faceOnly && <span>{name}</span>}
@@ -76,11 +82,14 @@ export function NamedCardPicker({ text, selected, onSelect }: {
   </div>
 }
 
-export function PlayerSeat({ name, avatar, count, active, detail, selected, onSelect, onOpenProfile, text, seat }: {
+export function PlayerSeat({ name, avatar, count, active, detail, pending, selected, onSelect, onOpenProfile, text, seat }: {
   name: string; avatar: string; count?: number; active?: boolean; detail?: string; seat: number
-  selected?: boolean; onSelect?: () => void; onOpenProfile?: () => void; text: CardText
+  pending?: string; selected?: boolean; onSelect?: () => void; onOpenProfile?: () => void; text: CardText
 }) {
   const status = detail ?? (count === undefined ? undefined : text.cardCount(count))
+  const marker = pending && <span className="ek-seat-pending">
+    <Hourglass size={12} aria-hidden="true" />{pending}
+  </span>
   return (
     <div className="ek-seat" data-card-location={`seat-${seat}`} data-active={active} data-targeting={!!onSelect} data-selected={selected}>
       {onSelect ? (
@@ -88,6 +97,7 @@ export function PlayerSeat({ name, avatar, count, active, detail, selected, onSe
           <MemberAvatar avatarId={avatar} size={56} previewName={name} hoverOnly />
           <span className="ek-seat-name">{name}</span>
           {status && <span className="ek-seat-count">{status}</span>}
+          {marker}
           <Target size={15} aria-hidden="true" />
         </button>
       ) : <>
@@ -96,15 +106,21 @@ export function PlayerSeat({ name, avatar, count, active, detail, selected, onSe
           ? <button type="button" className="ek-seat-name cursor-pointer rounded-sm hover:underline" onClick={onOpenProfile}>{name}</button>
           : <span className="ek-seat-name">{name}</span>}
         {status && <span className="ek-seat-count">{status}</span>}
+        {marker}
       </>}
     </div>
   )
 }
 
 export function ChoiceArea({ title, children, focus = true }: { title: string; children: ReactNode; focus?: boolean }) {
+  const area = useRef<HTMLElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
-  useEffect(() => { if (focus) heading.current?.focus() }, [focus])
-  return <section className="ek-choice" aria-label={title}>
+  useEffect(() => {
+    if (!focus) return
+    heading.current?.focus()
+    area.current?.scrollIntoView({ block: 'nearest' })
+  }, [focus])
+  return <section ref={area} className="ek-choice scroll-mb-20" aria-label={title}>
     <h2 ref={heading} tabIndex={-1}>{title}</h2>
     {children}
   </section>
@@ -162,7 +178,7 @@ export function ReinsertKitten({ card, count, text, onChoose }: {
         </div>
       </div>
     </div>
-    <button className="primary-button" type="button" disabled={!valid} onClick={() => onChoose(position - 1)}>{text.insert}</button>
+    <button className="primary-button" type="button" disabled={!valid} onClick={() => onChoose(position)}>{text.insert}</button>
   </ChoiceArea>
 }
 
