@@ -25,6 +25,7 @@ import {
 	VALE_LOBBY_PATH,
 } from "../games/vale-of-eternity/playContext";
 import { BetaTestBadge } from "../components/BetaTestBadge";
+import { EXPLODING_KITTENS_ID, EXPLODING_KITTENS_PREVIEW_PATH } from "../games/exploding-kittens/paths";
 
 function range(min: number, max: number) {
 	return min === max ? String(min) : `${min}–${max}`;
@@ -52,6 +53,9 @@ function GameStatus({
 	compact?: boolean;
 }) {
 	const messages = translations[language];
+	if (gameId === EXPLODING_KITTENS_ID) {
+		return <span className="text-sm font-semibold text-muted">{language === "ko" ? "게임 미리보기" : "Gameplay preview"}</span>;
+	}
 	if (!lobbyPaths[gameId]) {
 		return (
 			<span className="text-sm font-semibold text-muted">
@@ -209,7 +213,7 @@ function CatalogGameCard({
 	const titleId = useId();
 	const descriptionId = `${titleId}-description`;
 	const title = game.title[language];
-	const destination = lobbyPaths[game.id];
+	const destination = game.id === EXPLODING_KITTENS_ID ? EXPLODING_KITTENS_PREVIEW_PATH : lobbyPaths[game.id];
 	const cardRef = useRef<HTMLLIElement>(null);
 	const previewRef = useRef<HTMLDivElement>(null);
 	const pointer = useRef({ x: 0, y: 0 });
@@ -520,7 +524,7 @@ export function GameCatalog({
 							language={language}
 							activeUsers={activeUsersByGame[game.id]}
 							onInspect={
-								touchInspection ? () => setInspectedGame(game) : undefined
+								touchInspection && game.id !== EXPLODING_KITTENS_ID ? () => setInspectedGame(game) : undefined
 							}
 						/>
 					))}
