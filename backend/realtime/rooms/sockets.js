@@ -18,6 +18,7 @@ export function registerRoomSockets(io, {
 	updateGamePlayerSocketId,
 	onConnection,
 	onRoomResume,
+	onRoomPresenceChange,
 	canSendRoomChat,
 	roomNamespaces = new Map(),
 }) {
@@ -277,6 +278,7 @@ export function registerRoomSockets(io, {
 			} else if (idleSpectator) {
 				io.to(roomId).emit(RoomEvents.UPDATED, { roomDetail: toRoomDetail(room) });
 			}
+			onRoomPresenceChange?.(io, room);
 
 			scheduleDisconnect(userId, roomId, socketId, () => {
 				const currentRoom = getRoomBySocketId(socketId);
@@ -324,7 +326,10 @@ export function registerRoomSockets(io, {
 		}
 		socket.leave("lobby");
 		socket.join(room.id);
-		if (changingSocket) socket.emit(RoomEvents.SESSION, toRoomInfo(room));
+		if (changingSocket) {
+			socket.emit(RoomEvents.SESSION, toRoomInfo(room));
+			onRoomPresenceChange?.(io, room);
+		}
 		return room;
 	}
 }
