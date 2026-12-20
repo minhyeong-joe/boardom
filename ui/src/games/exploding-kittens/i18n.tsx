@@ -1,5 +1,5 @@
 import type { CardKind } from "./cards";
-import type { Action, Note, Scenario } from "./previewState";
+import { EXPLODING_KITTENS_FIRST_PLAYER_MODES } from "../../../../shared/exploding-kittens-room.mjs";
 import type { Language } from "../../i18n/translations";
 
 const enCards = {
@@ -53,9 +53,10 @@ const enEffects: Record<CardKind, string> = {
 	taco: enCatEffect,
 	feral:
 		"Substitute for a named Cat in a combo. A set of five different Cats can include one Feral Cat.",
-	kitten: "Reveal immediately. Use a Defuse or explode and leave the game.",
+	kitten:
+		"Show it as soon as you draw it. If you have no Defuse, you explode and are out.",
 	defuse:
-		"Survive an Exploding Kitten and secretly put it anywhere in the draw pile.",
+		"Save yourself from an Exploding Kitten. Put the Kitten back anywhere in the Draw Pile without showing anyone where.",
 	attack:
 		"End your turn and give the next player two turns. Pass on any turns you still owe.",
 	targeted:
@@ -66,7 +67,7 @@ const enEffects: Record<CardKind, string> = {
 	shuffle: "Shuffle the draw pile.",
 	bottom: "End your turn by drawing the bottom card.",
 	favor: "Choose another player. They give you one card of their choice.",
-	nope: "Cancel a pending action or counter the latest Nope. Exploding Kittens and Defuse resolve without a reaction window.",
+	nope: "Stop another player’s card or combo before it takes effect. Play a Nope on another Nope to make it a Yup. You can’t Nope an Exploding Kitten or a Defuse.",
 };
 const koEffects: Record<CardKind, string> = {
 	beard: koCatEffect,
@@ -90,7 +91,7 @@ const koEffects: Record<CardKind, string> = {
 	bottom: "더미의 맨 아래 카드 한 장을 뽑아 차례를 끝냅니다.",
 	favor:
 		"다른 플레이어를 지목합니다. 그 플레이어가 직접 고른 카드 한 장을 받습니다.",
-	nope: '진행 중인 행동이나 직전 "안 돼"을 취소합니다. 폭발하는 고양이와 해체에는 사용할 수 없습니다.',
+	nope: "다른 플레이어의 카드나 조합이 효과를 내기 전에 막습니다. ‘안 돼’에 ‘안 돼’를 내면 ‘어쩔~’이 되어 처음 효과가 적용됩니다. 폭발하는 고양이와 해체에는 사용할 수 없습니다.",
 };
 
 function ordinal(value: number) {
@@ -102,300 +103,336 @@ function ordinal(value: number) {
 	return `${value}${suffix}`;
 }
 
-type ScenarioText = Record<Scenario, [label: string, instruction: string]>;
-const enScenarios: ScenarioText = {
-	insert: [
-		"Defuse & reinsert",
-		"Draw the top card. A Defuse is used automatically. Choose the Kitten’s position from the top.",
-	],
-	retrieve: [
-		"Retrieve a discard",
-		"Play four different Cats and a Feral. After the Nope window, search the discard pile and take a card.",
-	],
-	alter: [
-		"Alter the Future",
-		"Play Alter the Future, rearrange the three cards, then draw to check your new top card.",
-	],
-	nope: [
-		"Nope / Yup",
-		"Start a simulated Attack. Play Nope, wait for the opponent to counter, then counter again or pass.",
-	],
-	pair: [
-		"Two of a kind",
-		"Play the two Tacocats and pick a player. A random card moves from their hand to yours.",
-	],
-	triple: [
-		"Three of a kind",
-		"Play the two Beard Cats and Feral, select a player and name a card. Try asking Mina for Defuse.",
-	],
-	attack: [
-		"Targeted Attack",
-		"Play Targeted Attack and choose a player from the table. After their two turns, watch play continue clockwise.",
-	],
-};
-const koScenarios: ScenarioText = {
-	insert: [
-		"해체 후 다시 넣기",
-		"맨 위 카드를 뽑으면 해체 카드가 자동으로 사용됩니다. 위에서부터 고양이를 넣을 위치를 고르세요.",
-	],
-	retrieve: [
-		"버린 카드 가져오기",
-		"서로 다른 고양이 4장과 야생 고양이를 내세요. 반응 시간이 끝나면 버린 카드 더미에서 한 장을 고르세요.",
-	],
-	alter: [
-		"미래 바꾸기",
-		"미래 바꾸기를 내고 세 장의 순서를 바꾼 뒤 카드를 뽑아 확인하세요.",
-	],
-	nope: [
-		"안 돼 / 어쩔~",
-		'모의 공격을 시작하고 "안 돼"를 내세요. 상대가 반격하면 다시 반격하거나 패스하세요.',
-	],
-	pair: [
-		"같은 카드 2장",
-		"타코 고양이 2장을 내고 상대를 고르세요. 상대의 카드 한 장을 무작위로 가져옵니다.",
-	],
-	triple: [
-		"같은 카드 3장",
-		"수염 고양이 2장과 야생 고양이를 내고 상대와 카드 이름을 고르세요. 미나에게 해체를 요청해 보세요.",
-	],
-	attack: [
-		"지목 공격",
-		"지목 공격을 내고 테이블에서 상대를 고르세요. 상대의 두 차례가 끝나면 시계 방향으로 계속 진행합니다.",
-	],
-};
-
-export const previewText = {
+export const cardText = {
 	en: {
-		title: "Exploding Kittens: Party Pack",
-		preview: "Gameplay preview",
-		scenario: "Scenario",
-		players: "Players",
-		restart: "Reset scenario",
-		sound: "Game sound",
-		you: "You",
-		yourTurn: "Your turn",
-		waiting: "Waiting for reactions",
-		deck: "Draw pile",
-		discard: "Discard pile",
-		draw: "Draw card",
-		empty: "Empty",
-		hand: "Your hand",
-		startAttack: "Start simulated attack",
-		play: "Play selected",
-		pick: "Select cards from your hand",
-		chooseTarget: "Choose a target from the table.",
-		request: "Card to request",
-		choose: "Choose a card",
-		confirm: "Confirm",
-		requestNote:
-			"This list shows the card types you can request. Your target’s hand is hidden.",
-		cancel: "Cancel",
-		resolve: "Keep this order",
-		search: "Search discards",
-		noMatches: "No matching cards",
-		recentFirst: "Most recent first",
-		take: "Take selected card",
+		cards: enCards,
+		effects: enEffects,
 		top: "Top",
 		bottom: "Bottom",
+		yup: "Yup",
+		cardCount: (count: number) => (count === 1 ? "1 card" : `${count} cards`),
+		selected: (count: number, total: number) => `${count} of ${total} selected`,
+		select: "Select",
+		discard: "Discard Pile",
 		position: "Order from top",
 		insert: "Insert Kitten",
 		insertHint:
-			"Choose where to put the Exploding Kitten back in the draw pile.",
-		pass: "Pass",
-		counter: "Play Nope",
-		yup: "Play Yup",
-		react: "Select a highlighted Nope card or pass.",
-		stack: "Stack matching cards",
-		expand: "Expand hand",
-		selected: (count: number, total: number) => `${count} of ${total} selected`,
-		eliminated: "Exploded",
-		active: "Taking a turn",
-		drag: "Drag to reorder",
+			"Choose where to put the Exploding Kitten back in the Draw Pile.",
+		request: "Card to request",
+		requestNote:
+			"These are the cards you can ask for. Your target’s hand stays secret.",
+		recentFirst: "Most recent first",
+		search: "Search discards",
+		noMatches: "No matching cards",
+		take: "Take selected card",
 		ordinal,
-		history: "Game history",
-		finished: "You exploded",
-		select: "Select",
-		target: "Target",
+		resolve: "Keep this order",
+		drag: "Drag to reorder",
 		up: "Move toward top",
 		down: "Move toward bottom",
-		names: [
-			"Mina",
-			"Theo",
-			"Jules",
-			"Sora",
-			"Kai",
-			"Luna",
-			"Robin",
-			"Nico",
-			"Hazel",
-		],
-		cardCount: (count: number) => (count === 1 ? "1 card" : `${count} cards`),
-		turnCount: (count: number) =>
-			count === 1 ? "1 turn owed" : `${count} turns owed`,
-		cards: enCards,
-		effects: enEffects,
-		scenarios: enScenarios,
-		actions: {
-			alter: "Alter the Future",
-			retrieve: "Five different Cats",
-			pair: "Two of a kind",
-			triple: "Three of a kind",
-			attack: "Targeted Attack",
-		},
 	},
 	ko: {
-		title: "익스플로딩 키튼: 파티팩",
-		preview: "게임 미리보기",
-		scenario: "시나리오",
-		players: "인원",
-		restart: "시나리오 다시 시작",
-		sound: "게임 소리",
-		you: "나",
-		yourTurn: "내 차례",
-		waiting: "반응을 기다리는 중",
-		deck: "뽑을 카드 더미",
-		discard: "버린 카드 더미",
-		draw: "카드 뽑기",
-		empty: "비어 있음",
-		hand: "내 카드",
-		startAttack: "모의 공격 시작",
-		play: "선택한 카드 내기",
-		pick: "손에서 카드를 고르세요",
-		chooseTarget: "테이블에서 대상을 선택하세요.",
-		request: "요청할 카드",
-		choose: "카드 선택",
-		confirm: "확인",
-		requestNote:
-			"요청할 수 있는 카드 종류를 보여 줍니다. 대상 플레이어의 손은 공개되지 않습니다.",
-		cancel: "취소",
-		resolve: "이 순서로 확정",
-		search: "버린 카드 검색",
-		noMatches: "검색 결과 없음",
-		recentFirst: "최신순",
-		take: "선택한 카드 가져오기",
+		cards: koCards,
+		effects: koEffects,
 		top: "맨 위",
 		bottom: "맨 아래",
+		yup: "어쩔~",
+		cardCount: (count: number) => `카드 ${count}장`,
+		selected: (count: number, total: number) => `${total}장 중 ${count}장 선택`,
+		select: "선택",
+		discard: "버린 카드 더미",
 		position: "맨 위에서부터 순서",
 		insert: "고양이 넣기",
 		insertHint: "뽑을 카드 더미에서 폭발하는 고양이를 넣을 위치를 선택하세요.",
-		pass: "패스",
-		counter: '"안 돼" 내기',
-		yup: '"어쩔~" 내기',
-		react: '강조된 "안 돼" 카드를 선택하거나 패스하세요.',
-		stack: "같은 카드 겹치기",
-		expand: "카드 펼치기",
-		selected: (count: number, total: number) => `${total}장 중 ${count}장 선택`,
-		eliminated: "폭발",
-		active: "차례 진행 중",
-		drag: "끌어서 순서 바꾸기",
+		request: "요청할 카드",
+		requestNote:
+			"요청할 수 있는 카드입니다. 대상 플레이어의 손은 비공개입니다.",
+		recentFirst: "최신순",
+		search: "버린 카드 검색",
+		noMatches: "검색 결과 없음",
+		take: "선택한 카드 가져오기",
 		ordinal: (value: number) => `${value}번째`,
-		history: "게임 기록",
-		finished: "폭발했습니다",
-		select: "선택",
-		target: "대상",
+		resolve: "이 순서로 확정",
+		drag: "끌어서 순서 바꾸기",
 		up: "위로 이동",
 		down: "아래로 이동",
-		names: [
-			"미나",
-			"테오",
-			"줄스",
-			"소라",
-			"카이",
-			"루나",
-			"로빈",
-			"니코",
-			"헤이즐",
+	},
+};
+export type CardText = typeof cardText.en;
+
+export const guideText = {
+	en: {
+		cards: "Card Library",
+		search: "Search cards",
+		empty: "No cards match your search.",
+		artwork: "Card artwork",
+		variant: (number: number) => `Artwork ${number}`,
+		artworkCount: (count: number) =>
+			count === 1 ? "1 illustration" : `${count} illustrations`,
+		sameEffect: "Different artwork. Same effect.",
+		cardTitle: "Card",
+		deckCounts: "Cards by player count",
+		deckNote:
+			"These counts include the cards dealt into players’ hands. There is one fewer Exploding Kitten than players.",
+		ranges: ["2–3 players", "4–7 players", "8–10 players"],
+		goal: "Stay in the game. The last player who hasn’t exploded wins.",
+		openingHand:
+			"You start with eight cards, including a Defuse. Keep your hand secret.",
+		turn: {
+			title: "On your turn",
+			choose: "Play or pass",
+			play: "Play",
+			playText:
+				"Put a card face up on the Discard Pile and follow its effect. You can keep playing cards.",
+			pass: "Pass",
+			passText:
+				"If you’re done playing cards or have none you want to play, go straight to drawing.",
+			draw: "Draw to end your turn",
+			drawText:
+				"Take the top card of the Draw Pile. Play normally continues clockwise. The room’s first-player setting decides who goes first.",
+		},
+		drawPile: "Draw Pile",
+		reminder: "Remember",
+		drawReminder:
+			"Drawing usually ends your turn. If a Skip or an Attack ends your turn first, skip the draw.",
+		example: {
+			title: "Example turn",
+			intro: "You think the top card might be an Exploding Kitten.",
+			steps: [
+				{
+					title: "Peek at the top",
+					body: "Play See the Future. You spot an Exploding Kitten at the top of the Draw Pile.",
+				},
+				{
+					title: "Try an Attack",
+					body: "You try to end your turn and make the next player take two turns.",
+				},
+				{
+					title: "Another player says Nope",
+					body: "Your Attack is stopped. It’s still your turn, so that Kitten is still your problem.",
+				},
+				{
+					title: "Shuffle, then draw",
+					body: "Play Shuffle to mix the Draw Pile. Now draw its top card to finish your turn.",
+				},
+			],
+		},
+		attackReminder:
+			"If you still owe two turns, an Attack passes four to its target. If you’ve finished one, it passes three.",
+		nopeReminder:
+			"Cards already played stay in the Discard Pile. You can’t Nope a regular draw, an Exploding Kitten, or a Defuse.",
+		topics: [
+			{
+				id: "defuse",
+				title: "Draw an Exploding Kitten?",
+				paragraphs: [
+					"Show it to everyone. If you have a Defuse, it will be played from your hand. Choose where to put the Kitten back in the Draw Pile. You can put it anywhere, and the other players won’t see where.",
+					"If you have no Defuse, you explode. Discard your hand and you’re out of the game.",
+				],
+			},
+			{
+				id: "attack",
+				title: "Taking extra turns",
+				paragraphs: [
+					"Attack sends two turns to the next player. Targeted Attack lets you choose who takes them. Play continues clockwise from that player once they finish their turns.",
+					"While you’re taking extra turns, a Skip, a draw, or a Defuse finishes one turn at a time.",
+				],
+			},
+			{
+				id: "nope",
+				title: "Nope and Yup",
+				paragraphs: [
+					"Use a Nope to stop another player’s card or Cat combo before it takes effect, even when it isn’t your turn. A Nope on a Nope is a Yup and lets the original play go through. Another Nope can stop it again.",
+				],
+			},
+			{
+				id: "cats",
+				title: "Cat combos",
+				paragraphs: [
+					"Two of a kind. Play two matching Cats and take a random card from another player’s hand.",
+					"Three of a kind. Play three matching Cats, choose another player, and name a card, such as Defuse. If they have one, take it. Otherwise you get nothing.",
+					"Five different Cats. Play all five different Cats, or four different Cats and one Feral Cat, to take any card from the Discard Pile. If you take an Exploding Kitten, show it immediately and Defuse it or explode.",
+					"A Feral Cat can stand in for a Cat in a combo. You can play a Nope on any of these combos.",
+				],
+			},
 		],
-		cardCount: (count: number) => `카드 ${count}장`,
-		turnCount: (count: number) => `남은 차례 ${count}번`,
-		cards: koCards,
-		effects: koEffects,
-		scenarios: koScenarios,
-		actions: {
-			alter: "미래 바꾸기",
-			retrieve: "서로 다른 고양이 5장",
-			pair: "같은 카드 2장",
-			triple: "같은 카드 3장",
-			attack: "지목 공격",
+	},
+	ko: {
+		cards: "카드 모음",
+		search: "카드 검색",
+		empty: "검색 결과가 없습니다.",
+		artwork: "카드 그림",
+		variant: (number: number) => `그림 ${number}`,
+		artworkCount: (count: number) => `그림 ${count}종`,
+		sameEffect: "그림이 달라도 카드 효과는 같습니다.",
+		cardTitle: "카드",
+		deckCounts: "인원별 카드 수",
+		deckNote:
+			"처음 손에 받는 카드도 이 수에 포함됩니다. 폭발하는 고양이는 플레이어보다 한 장 적습니다.",
+		ranges: ["2~3명", "4~7명", "8~10명"],
+		goal: "폭발하지 않고 끝까지 살아남은 마지막 플레이어가 이깁니다.",
+		openingHand:
+			"해체 카드를 포함한 카드 8장으로 시작합니다. 손에 든 카드는 비공개입니다.",
+		turn: {
+			title: "내 차례에 할 일",
+			choose: "카드 내기 또는 패스",
+			play: "카드 내기",
+			playText:
+				"카드 한 장을 앞면으로 버린 카드 더미에 놓고 효과를 적용하세요. 원하면 계속 카드를 낼 수 있습니다.",
+			pass: "패스",
+			passText: "더 낼 카드가 없거나 내고 싶지 않다면 바로 카드를 뽑으세요.",
+			draw: "카드를 뽑고 차례 끝내기",
+			drawText:
+				"뽑을 카드 더미 맨 위에서 한 장을 뽑습니다. 보통 다음 차례는 시계 방향으로 넘어갑니다. 첫 차례는 방 설정에 따라 정합니다.",
+		},
+		drawPile: "뽑을 카드 더미",
+		reminder: "기억하세요",
+		drawReminder:
+			"보통 카드를 뽑으면 차례가 끝납니다. 건너뛰기나 공격으로 차례를 먼저 끝내면 카드를 뽑지 않습니다.",
+		example: {
+			title: "차례 예시",
+			intro: "더미 맨 위에 폭발하는 고양이가 있는 것 같아요.",
+			steps: [
+				{
+					title: "맨 위 카드 확인하기",
+					body: "미래 보기를 냅니다. 뽑을 카드 더미 맨 위에서 폭발하는 고양이를 발견합니다.",
+				},
+				{
+					title: "공격 내기",
+					body: "공격으로 내 차례를 끝내고 다음 플레이어에게 두 차례를 넘기려 합니다.",
+				},
+				{
+					title: "다른 플레이어가 안 돼!",
+					body: "공격이 막힙니다. 여전히 내 차례이고, 폭발하는 고양이도 그대로 있습니다.",
+				},
+				{
+					title: "섞은 뒤 카드 뽑기",
+					body: "섞기를 내서 더미를 섞습니다. 이제 맨 위 카드를 뽑고 차례를 마칩니다.",
+				},
+			],
+		},
+		attackReminder:
+			"두 차례가 남았을 때 공격을 내면 새 대상이 네 차례를 합니다. 이미 한 차례를 끝냈다면 세 차례를 넘깁니다.",
+		nopeReminder:
+			"이미 낸 카드는 버린 카드 더미에 남습니다. 일반 카드 뽑기, 폭발하는 고양이, 해체에는 안 돼를 낼 수 없습니다.",
+		topics: [
+			{
+				id: "defuse",
+				title: "폭발하는 고양이를 뽑았다면?",
+				paragraphs: [
+					"카드를 모두에게 보여 주세요. 해체 카드가 있으면 자동으로 사용됩니다. 폭발하는 고양이를 뽑을 카드 더미의 원하는 위치에 몰래 넣으세요.",
+					"해체 카드가 없으면 폭발합니다. 손에 든 카드를 모두 버리고 게임에서 탈락합니다.",
+				],
+			},
+			{
+				id: "attack",
+				title: "차례를 여러 번 해야 할 때",
+				paragraphs: [
+					"공격을 내면 다음 플레이어가 두 차례를 합니다. 지목 공격은 차례를 넘길 사람을 고를 수 있습니다. 그 사람이 모든 차례를 마치면 시계 방향으로 계속 진행합니다.",
+					"추가 차례 중에 건너뛰거나 카드를 뽑거나 해체하면 차례 한 번만 끝납니다.",
+				],
+			},
+			{
+				id: "nope",
+				title: "안 돼와 어쩔~",
+				paragraphs: [
+					"다른 플레이어가 낸 카드나 고양이 조합의 효과가 시작되기 전에 ‘안 돼’를 낼 수 있습니다. 내 차례가 아니어도 됩니다. ‘안 돼’에 ‘안 돼’를 다시 내면 ‘어쩔~’이 되어 처음 효과가 적용됩니다.",
+				],
+			},
+			{
+				id: "cats",
+				title: "고양이 조합",
+				paragraphs: [
+					"같은 고양이 2장. 다른 플레이어의 손에서 무작위로 카드 한 장을 가져옵니다.",
+					"같은 고양이 3장. 다른 플레이어를 고르고 해체처럼 원하는 카드의 이름을 말합니다. 상대에게 그 카드가 있으면 한 장을 가져옵니다.",
+					"서로 다른 고양이 5장. 서로 다른 고양이 다섯 장이나 서로 다른 고양이 네 장과 야생 고양이 한 장을 내고, 버린 카드 더미에서 카드 한 장을 고릅니다. 폭발하는 고양이를 가져오면 바로 공개하고 해체하거나 폭발합니다.",
+					"야생 고양이는 조합에 필요한 고양이 한 장을 대신합니다. 이 조합들에도 안 돼를 낼 수 있습니다.",
+				],
+			},
+		],
+	},
+};
+
+export const kittensRoomText = {
+	en: {
+		firstPlayerModeHelp: "How the first player is chosen",
+		firstPlayer: {
+			rotating: {
+				label: "Rotating",
+				description: "The starting seat moves one seat clockwise each game.",
+			},
+			randomized: {
+				label: "Random",
+				description: "A player is picked at random to go first each game.",
+			},
+		},
+		paceHelp: {
+			label: "Time by pace",
+			descriptions: {
+				chill:
+					"10 seconds to play a Nope. Take your time on your turn and with other choices.",
+				slow: "45 seconds for your turn, 8 to play a Nope, and 20 for other choices.",
+				fast: "30 seconds for your turn, 6 to play a Nope, and 12 for other choices.",
+			},
+		},
+		waiting: "Waiting Room",
+		coming:
+			"You can take a seat and get ready while the game table is being prepared.",
+		tableUnavailable: "The game table isn’t available here yet.",
+		errors: {
+			WRONG_PASSWORD: "The room password is incorrect.",
+			INVALID_PAYLOAD: "Check the room settings and try again.",
+			ROOM_NOT_FOUND: "This room is no longer available.",
+			ROOM_FULL: "The room is full.",
+			GAME_IN_PROGRESS: "The game has already started.",
+			SPECTATING_DISABLED: "This room doesn’t allow spectators.",
+			default: "Couldn’t complete the room request. Please try again.",
 		},
 	},
-} satisfies Record<
-	Language,
-	{
-		cards: Record<CardKind, string>;
-		actions: Record<Action, string>;
-		scenarios: ScenarioText;
-	} & Record<string, unknown>
->;
+	ko: {
+		firstPlayerModeHelp: "선 플레이어를 정하는 방식",
+		firstPlayer: {
+			rotating: {
+				label: "순환",
+				description: "새 게임마다 시작 자리가 시계 방향으로 한 칸 이동합니다.",
+			},
+			randomized: {
+				label: "무작위",
+				description: "새 게임마다 첫 플레이어를 무작위로 정합니다.",
+			},
+		},
+		paceHelp: {
+			label: "진행 속도별 제한 시간",
+			descriptions: {
+				chill:
+					"안 돼를 낼 시간은 10초입니다. 내 차례와 다른 선택은 시간 제한이 없습니다.",
+				slow: "내 차례는 45초, 안 돼는 8초, 다른 선택은 20초입니다.",
+				fast: "내 차례는 30초, 안 돼는 6초, 다른 선택은 12초입니다.",
+			},
+		},
+		waiting: "대기실",
+		coming: "게임 테이블이 준비되는 동안 자리에 앉아 준비할 수 있습니다.",
+		tableUnavailable: "이곳에서는 아직 게임 테이블을 이용할 수 없습니다.",
+		errors: {
+			WRONG_PASSWORD: "방 비밀번호가 올바르지 않습니다.",
+			INVALID_PAYLOAD: "방 설정을 확인하고 다시 시도해 주세요.",
+			ROOM_NOT_FOUND: "더 이상 이용할 수 없는 방입니다.",
+			ROOM_FULL: "방이 가득 찼습니다.",
+			GAME_IN_PROGRESS: "게임이 이미 시작되었습니다.",
+			SPECTATING_DISABLED: "이 방에서는 관전할 수 없습니다.",
+			default: "방 요청을 완료할 수 없습니다. 다시 시도해 주세요.",
+		},
+	},
+};
 
-export type PreviewText = typeof previewText.en | typeof previewText.ko;
+export function kittensFirstPlayerOptions(language: Language) {
+	return EXPLODING_KITTENS_FIRST_PLAYER_MODES.map((value) => ({
+		value,
+		...kittensRoomText[language].firstPlayer[value],
+	}));
+}
 
-export function describeNote(language: Language, note: Note): string {
-	const text = previewText[language];
-	const player = note.seat === undefined ? text.you : text.names[note.seat];
-	const title = note.card ? text.cards[note.card] : "";
-	const action = note.action ? text.actions[note.action] : "";
-	const ko = language === "ko";
-	switch (note.key) {
-		case "ready":
-			return text.yourTurn;
-		case "kitten":
-			return ko
-				? `${player} · 폭발하는 고양이를 뽑았습니다!`
-				: `${player} drew an Exploding Kitten!`;
-		case "defused":
-			return note.seat === undefined
-				? ko
-					? "해체 성공."
-					: "Defuse used."
-				: ko
-					? `${player} · 해체 성공`
-					: `${player} used a Defuse.`;
-		case "placed":
-			return ko
-				? `폭발하는 고양이를 위에서 ${text.ordinal(note.count ?? 1)}에 넣었습니다.`
-				: `You placed the Exploding Kitten ${text.ordinal(note.count ?? 1)} from the top.`;
-		case "order":
-			return ko
-				? "맨 위 카드 순서를 바꿨습니다."
-				: "The top cards are in your new order.";
-		case "retrieved":
-			return ko
-				? `버린 카드 더미에서 ${title} 카드를 가져왔습니다.`
-				: `You retrieved ${title} from the discard pile.`;
-		case "steal":
-			return ko
-				? `${player}의 ${title} 카드를 가져왔습니다.`
-				: `You took ${title} from ${player}.`;
-		case "miss":
-			return ko
-				? `${player}에게 가져올 카드가 없습니다.`
-				: `${player} has no ${title || "cards to take"}.`;
-		case "played":
-			return ko ? `${player} · ${action}` : `${player} played ${action}.`;
-		case "nope":
-			return ko ? `${player} · 안 돼!` : `${player} played Nope!`;
-		case "yup":
-			return ko ? `${player} · 어쩔~` : `${player} countered with Yup!`;
-		case "canceled":
-			return ko ? `${action} 취소됨` : `${action} was canceled.`;
-		case "attack":
-			return ko ? `${player} · 차례 2번` : `${player} must take two turns.`;
-		case "drawn":
-			return ko ? `${title} 카드를 뽑았습니다.` : `You drew ${title}.`;
-		case "opponentDraw":
-			return ko
-				? `${player} · 카드 뽑기${note.count ? " · 남은 차례 1번" : ""}`
-				: `${player} drew a card.${note.count ? " One turn remains." : ""}`;
-		case "turn":
-			return text.yourTurn;
-		case "explode":
-			return ko
-				? "해체 카드가 없어 폭발했습니다!"
-				: "You had no Defuse and exploded!";
-		case "opponentExplode":
-			return ko
-				? `${player} · 해체 카드가 없어 폭발했습니다!`
-				: `${player} had no Defuse and exploded!`;
-	}
+export function kittensRoomError(language: Language, code: string) {
+	const errors: Record<string, string> = kittensRoomText[language].errors;
+	return Object.hasOwn(errors, code) ? errors[code] : errors.default;
 }

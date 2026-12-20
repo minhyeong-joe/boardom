@@ -1,18 +1,14 @@
-.ek-preview {
+.ek-surface {
   --ek-red: #ad342a;
   --ek-coral: #f48a72;
   --ek-charcoal: #31221d;
   --ek-cream: #fff4d9;
-  width: min(100%, 86rem);
   min-width: 0;
-  display: grid;
-  gap: 1rem;
 }
 
-.ek-preview :is(h1, h2, p) { margin: 0; }
-.ek-preview > .game-back-link { justify-self: start; }
-.ek-preview :is(button, select, input):focus-visible { outline: 2px solid var(--focus-blue, #3761ae); outline-offset: 3px; }
-.ek-preview :is(select, input:not([type="range"])) {
+.ek-surface :is(h1, h2, p) { margin: 0; }
+.ek-surface :is(button, select, input):focus-visible { outline: 2px solid var(--focus-blue, #3761ae); outline-offset: 3px; }
+.ek-surface .ek-choice :is(select, input:not([type="range"])) {
   min-height: 2.6rem;
   min-width: 0;
   padding: .5rem .7rem;
@@ -21,21 +17,7 @@
   background: var(--surface);
   color: var(--ink);
 }
-.ek-preview :is(.primary-button, .secondary-button) { display: inline-flex; align-items: center; justify-content: center; gap: .45rem; }
-.ek-preview .primary-button { background: var(--ek-red); color: white; }
-.ek-preview .primary-button:enabled:hover { background: #8d281e; }
-.ek-preview button:disabled { cursor: not-allowed; opacity: .55; }
-.ek-heading {
-  display: flex;
-  align-items: end;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: .8rem 1.5rem;
-  border-bottom: 1px solid var(--line);
-  padding: 0 0 .95rem;
-}
-.ek-heading p { font-size: .83rem; font-weight: 650; color: var(--muted); }
-.ek-heading h1 { font-size: clamp(1.7rem, 4vw, 2.7rem); line-height: 1.08; letter-spacing: -.045em; }
+.ek-surface .ek-choice button:disabled { cursor: not-allowed; opacity: .55; }
 .ek-row { display: flex; align-items: center; flex-wrap: wrap; gap: .6rem; }
 .ek-icon {
   display: grid;
@@ -49,9 +31,7 @@
   cursor: pointer;
 }
 .ek-icon[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--ek-coral); }
-.ek-layout { display: grid; grid-template-columns: minmax(11rem, 15rem) minmax(0, 1fr); align-items: start; gap: 1rem; }
-.ek-side, .ek-game { min-width: 0; display: grid; gap: .85rem; align-content: start; }
-.ek-scenarios, .ek-history, .ek-hand-panel, .ek-choice {
+.ek-hand-panel, .ek-choice {
   min-width: 0;
   padding: .85rem;
   border: 1px solid var(--line);
@@ -59,26 +39,7 @@
   background: var(--paper);
   color: var(--ink);
 }
-.ek-scenarios label, .ek-history h2, .ek-choice h2, .ek-hand-header h2 { font-size: 1rem; font-weight: 750; }
-.ek-scenarios select { display: none; }
-.ek-scenario-list { display: grid; gap: .2rem; margin: .55rem 0 .7rem; }
-.ek-scenario-list button {
-  text-align: start;
-  min-height: 2.35rem;
-  padding: .4rem .6rem;
-  border: 1px solid transparent;
-  border-radius: .5rem;
-  font-size: .9rem;
-  font-weight: 650;
-  cursor: pointer;
-}
-.ek-scenario-list button:hover { background: var(--surface); }
-.ek-scenario-list button[aria-pressed="true"] { background: #f9dfd4; color: #852c21; border-color: #edb6a6; }
-.ek-history ol { margin: .5rem 0 0; padding: 0; list-style: none; max-height: 17rem; overflow: auto; }
-.ek-history li + li { border-top: 1px solid var(--line); }
-.ek-history li { padding: .42rem 0; }
-.ek-history li:first-child { font-weight: 650; color: var(--ink); }
-.ek-history li, .ek-scenarios p { font-size: .85rem; line-height: 1.45; color: var(--muted); }
+.ek-choice h2, .ek-hand-header h2 { font-size: 1rem; font-weight: 750; }
 .ek-table {
   display: grid;
   gap: .95rem;
@@ -265,17 +226,6 @@
 @keyframes ek-card-arrive {
   from { transform: translateY(-.3rem) rotate(-3deg); opacity: .72; }
   to { transform: none; opacity: 1; }
-}
-
-@media (max-width: 52rem) {
-  .ek-layout { display: flex; flex-direction: column; }
-  .ek-side { display: contents; }
-  .ek-scenarios, .ek-game, .ek-history { width: 100%; }
-  .ek-scenarios { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: .5rem; }
-  .ek-scenario-list { display: none; }
-  .ek-scenarios select { display: block; }
-  .ek-scenarios p { grid-column: 1 / -1; }
-  .ek-history { order: 1; }
 }
 
 @media (any-pointer: fine) {

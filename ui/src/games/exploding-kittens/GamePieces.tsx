@@ -8,14 +8,14 @@ import { useTouchInspection } from '../../components/useTouchInspection'
 import { LanguageContext } from '../../i18n/languageContext'
 import { translateRoom } from '../../i18n/roomText'
 import { representativeCards, type Card, type CardKind } from './cards'
-import type { PreviewText } from './i18n'
+import type { CardText } from './i18n'
 
 export function CardFace({ card, lazy = false }: { card?: Card; lazy?: boolean }) {
   return <img className="ek-face" src={card?.image ?? back} alt="" draggable={false} loading={lazy ? 'lazy' : undefined} />
 }
 
 export function InspectableCard({ card, text, selected, onSelect, lazy, count = 1, selectedCount = 0, reaction, faceOnly, inspectOnMouse = true }: {
-  card: Card; text: PreviewText; selected?: boolean; onSelect?: () => void; lazy?: boolean
+  card: Card; text: CardText; selected?: boolean; onSelect?: () => void; lazy?: boolean
   count?: number; selectedCount?: number; reaction?: string; faceOnly?: boolean; inspectOnMouse?: boolean
 }) {
   const language = useContext(LanguageContext)
@@ -63,7 +63,7 @@ export function InspectableCard({ card, text, selected, onSelect, lazy, count = 
 }
 
 export function NamedCardPicker({ text, selected, onSelect }: {
-  text: PreviewText; selected?: CardKind; onSelect: (kind: CardKind) => void
+  text: CardText; selected?: CardKind; onSelect: (kind: CardKind) => void
 }) {
   return <div className="ek-named-cards">
     <strong>{text.request}</strong>
@@ -76,25 +76,26 @@ export function NamedCardPicker({ text, selected, onSelect }: {
   </div>
 }
 
-export function PlayerSeat({ name, avatar, count, active, detail, selected, onSelect, text, seat }: {
-  name: string; avatar: string; count: number; active?: boolean; detail?: string; seat: number
-  selected?: boolean; onSelect?: () => void; text: PreviewText
+export function PlayerSeat({ name, avatar, count, active, detail, selected, onSelect, onOpenProfile, text, seat }: {
+  name: string; avatar: string; count?: number; active?: boolean; detail?: string; seat: number
+  selected?: boolean; onSelect?: () => void; onOpenProfile?: () => void; text: CardText
 }) {
-  const label = <>
-    <span className="ek-seat-name">{name}</span>
-    <span className="ek-seat-count">{detail ?? text.cardCount(count)}</span>
-  </>
+  const status = detail ?? (count === undefined ? undefined : text.cardCount(count))
   return (
     <div className="ek-seat" data-card-location={`seat-${seat}`} data-active={active} data-targeting={!!onSelect} data-selected={selected}>
       {onSelect ? (
         <button type="button" className="ek-target" aria-pressed={selected} onClick={onSelect}>
           <MemberAvatar avatarId={avatar} size={56} previewName={name} hoverOnly />
-          {label}
+          <span className="ek-seat-name">{name}</span>
+          {status && <span className="ek-seat-count">{status}</span>}
           <Target size={15} aria-hidden="true" />
         </button>
       ) : <>
         <MemberAvatar avatarId={avatar} size={56} previewName={name} />
-        {label}
+        {onOpenProfile
+          ? <button type="button" className="ek-seat-name cursor-pointer rounded-sm hover:underline" onClick={onOpenProfile}>{name}</button>
+          : <span className="ek-seat-name">{name}</span>}
+        {status && <span className="ek-seat-count">{status}</span>}
       </>}
     </div>
   )
@@ -110,7 +111,7 @@ export function ChoiceArea({ title, children, focus = true }: { title: string; c
 }
 
 export function DiscardPicker({ cards, text, onChoose }: {
-  cards: Card[]; text: PreviewText; onChoose: (id: string) => void
+  cards: Card[]; text: CardText; onChoose: (id: string) => void
 }) {
   const [query, setQuery] = useState('')
   const [selected, setSelected] = useState('')
@@ -135,7 +136,7 @@ export function DiscardPicker({ cards, text, onChoose }: {
 }
 
 export function ReinsertKitten({ card, count, text, onChoose }: {
-  card: Card; count: number; text: PreviewText; onChoose: (slot: number) => void
+  card: Card; count: number; text: CardText; onChoose: (slot: number) => void
 }) {
   const [depth, setDepth] = useState('1')
   const position = Number(depth)
@@ -166,7 +167,7 @@ export function ReinsertKitten({ card, count, text, onChoose }: {
 }
 
 export function FutureOrder({ cards, text, onConfirm }: {
-  cards: Card[]; text: PreviewText; onConfirm: (cards: Card[]) => void
+  cards: Card[]; text: CardText; onConfirm: (cards: Card[]) => void
 }) {
   const [order, setOrder] = useState(cards)
   const dragged = useRef<number | null>(null)

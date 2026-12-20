@@ -25,7 +25,8 @@ import {
 	VALE_LOBBY_PATH,
 } from "../games/vale-of-eternity/playContext";
 import { BetaTestBadge } from "../components/BetaTestBadge";
-import { EXPLODING_KITTENS_ID, EXPLODING_KITTENS_PREVIEW_PATH } from "../games/exploding-kittens/paths";
+import { EXPLODING_KITTENS_GAME_ID } from "../../../shared/exploding-kittens-room.mjs";
+import { EXPLODING_KITTENS_LOBBY_PATH } from "../games/exploding-kittens/paths";
 
 function range(min: number, max: number) {
 	return min === max ? String(min) : `${min}–${max}`;
@@ -39,6 +40,7 @@ const lobbyPaths: Partial<Record<string, string>> = {
 	[CODENAMES_GAME_ID]: CODENAMES_LOBBY_PATH,
 	[COUP_GAME_ID]: COUP_LOBBY_PATH,
 	[SECRET_HITLER_GAME_ID]: SECRET_HITLER_LOBBY_PATH,
+	[EXPLODING_KITTENS_GAME_ID]: EXPLODING_KITTENS_LOBBY_PATH,
 };
 
 function GameStatus({
@@ -53,9 +55,6 @@ function GameStatus({
 	compact?: boolean;
 }) {
 	const messages = translations[language];
-	if (gameId === EXPLODING_KITTENS_ID) {
-		return <span className="text-sm font-semibold text-muted">{language === "ko" ? "게임 미리보기" : "Gameplay preview"}</span>;
-	}
 	if (!lobbyPaths[gameId]) {
 		return (
 			<span className="text-sm font-semibold text-muted">
@@ -213,7 +212,7 @@ function CatalogGameCard({
 	const titleId = useId();
 	const descriptionId = `${titleId}-description`;
 	const title = game.title[language];
-	const destination = game.id === EXPLODING_KITTENS_ID ? EXPLODING_KITTENS_PREVIEW_PATH : lobbyPaths[game.id];
+	const destination = lobbyPaths[game.id];
 	const cardRef = useRef<HTMLLIElement>(null);
 	const previewRef = useRef<HTMLDivElement>(null);
 	const pointer = useRef({ x: 0, y: 0 });
@@ -524,7 +523,7 @@ export function GameCatalog({
 							language={language}
 							activeUsers={activeUsersByGame[game.id]}
 							onInspect={
-								touchInspection && game.id !== EXPLODING_KITTENS_ID ? () => setInspectedGame(game) : undefined
+								touchInspection ? () => setInspectedGame(game) : undefined
 							}
 						/>
 					))}

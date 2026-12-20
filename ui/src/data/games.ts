@@ -155,6 +155,7 @@ export const games: readonly Game[] = [
     publisher: 'Exploding Kittens',
     designer: 'Matthew Inman, Elan Lee, Shane Small',
     artist: 'Matthew Inman',
+    rulebook: { url: 'https://dumekj556jp75.cloudfront.net/ek-party-pack/EK_Party_Pack-Rules_wAttack.pdf' },
     banner: explodingKittensBanner,
     cover: explodingKittensCover,
     betaTest: true,

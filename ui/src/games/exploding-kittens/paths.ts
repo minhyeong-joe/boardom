@@ -1,2 +1,7 @@
-export const EXPLODING_KITTENS_ID = 'exploding-kittens'
-export const EXPLODING_KITTENS_PREVIEW_PATH = '/exploding-kittens/preview'
+import { EXPLODING_KITTENS_GAME_ID } from '../../../../shared/exploding-kittens-room.mjs'
+
+export const EXPLODING_KITTENS_PATH = `/${EXPLODING_KITTENS_GAME_ID}`
+export const EXPLODING_KITTENS_LOBBY_PATH = `${EXPLODING_KITTENS_PATH}/lobby`
+export const EXPLODING_KITTENS_ROOM_PATH = `${EXPLODING_KITTENS_PATH}/game-room`
+export const EXPLODING_KITTENS_RULES_PATH = `${EXPLODING_KITTENS_PATH}/how-to-play`
+export const EXPLODING_KITTENS_CARDS_PATH = `${EXPLODING_KITTENS_PATH}/cards`
