@@ -178,13 +178,14 @@ function allPassed(game) {
   return living(game).every(seat => seat.userId === lastActorId || passed.has(seat.userId))
 }
 
-function transfer(game, giver, receiver, card) {
+function transfer(game, giver, receiver, card, now) {
   const eventId = record(game, 'transfer', { actorId: receiver.userId, targetId: giver.userId, transferred: Boolean(card) })
-  if (!card) return
+  if (!card) return resumeTurn(game, now)
   giver.hand.splice(giver.hand.indexOf(card), 1)
   receiver.hand.push(card)
   recordPrivate(game, giver.userId, eventId, { card, transfer: true })
   recordPrivate(game, receiver.userId, eventId, { card, transfer: true })
+  feedback(game, 'transfer', now)
 }
 
 function revealKitten(game, card, source, now) {
@@ -247,13 +248,11 @@ function finishReaction(game, now) {
       return decision(game, 'retrieve', seat.userId, now, choiceMs)
     case 'favor':
       if (target.hand.length) return decision(game, 'favor', target.userId, now, choiceMs)
-      transfer(game, target, seat)
-      return resumeTurn(game, now)
+      return transfer(game, target, seat, undefined, now)
     case 'pair':
     case 'triple': {
       const cards = play.kind === 'pair' ? target.hand : target.hand.filter(card => card.kind === play.wanted)
-      transfer(game, target, seat, cards.length ? cards[game.pickIndex(cards.length)] : undefined)
-      return resumeTurn(game, now)
+      return transfer(game, target, seat, cards.length ? cards[game.pickIndex(cards.length)] : undefined, now)
     }
   }
 }
@@ -288,8 +287,10 @@ export function advanceExplodingKittensFeedback(game, id, now) {
     case 'deal':
       startTurn(game, now, actor(game))
       break
+    case 'transfer':
     case 'retrieve':
-      resumeTurn(game, now)
+      if (actor(game)) resumeTurn(game, now)
+      else endTurn(game, now)
       break
     case 'insert':
     case 'explode':
@@ -394,8 +395,7 @@ function applyChoice(game, seat, command, now) {
       if (command.type !== 'give-favor') return 'INVALID_ACTION'
       const card = seat.hand.find(card => card.id === command.cardId)
       if (!card) return 'INVALID_CARD'
-      transfer(game, seat, actor(game), card)
-      resumeTurn(game, now)
+      transfer(game, seat, actor(game), card, now)
       return
     }
     default:
@@ -459,8 +459,8 @@ export function expireExplodingKittensChoice(game, id, now) {
       break
     case 'favor': {
       const giver = livingSeat(game, current.chooserId)
-      if (giver) transfer(game, giver, actor(game), giver.hand.length ? giver.hand[game.pickIndex(giver.hand.length)] : undefined)
-      resumeTurn(game, now)
+      if (giver) transfer(game, giver, actor(game), giver.hand.length ? giver.hand[game.pickIndex(giver.hand.length)] : undefined, now)
+      else resumeTurn(game, now)
       break
     }
   }
@@ -499,7 +499,7 @@ export function departExplodingKittensGame(game, userId, now) {
   record(game, 'forfeit', { actorId: userId })
 
   if (living(game).length <= 1) finish(game, 'winner')
-  else if (wasActor) {
+  else if (wasActor && current.beat !== 'transfer' && current.beat !== 'retrieve') {
     if (game.reaction) record(game, 'canceled', { play: game.reaction.play })
     game.reaction = null
     startTurn(game, now, nextLivingSeat(game, userId))

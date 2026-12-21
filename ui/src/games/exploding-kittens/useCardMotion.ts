@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from 'react'
+import { EXPLODING_KITTENS_CARD_REVEAL_HOLD_MS } from '../../../../shared/exploding-kittens-game.mjs'
 import cardSound from '../../assets/audio/card.mp3'
 import explosionSound from '../../assets/audio/explosion.wav'
 import type { Card } from './cards'
@@ -20,7 +21,10 @@ function location(root: HTMLElement, name: CardLocation, handCount = false) {
   }
 }
 
-export function useCardMotion(root: RefObject<HTMLElement | null>, batch: CardMotion[] | undefined, finishBatch: (batch: CardMotion[]) => void, topDiscard: Card | undefined, sound: boolean) {
+export function useCardMotion(root: RefObject<HTMLElement | null>, batch: CardMotion[] | undefined,
+  finishBatch: (batch: CardMotion[]) => void, sound: boolean, discard?: { top: Card | undefined; ready: boolean }) {
+  const topDiscard = discard?.top
+  const discardReady = discard?.ready
   const [active, setActive] = useState<{ batch: CardMotion[]; flights: Flight[] }>()
   const [displayedDiscard, setDisplayedDiscard] = useState(topDiscard)
   const serial = useRef(0)
@@ -29,10 +33,10 @@ export function useCardMotion(root: RefObject<HTMLElement | null>, batch: CardMo
   const latestDiscard = useRef(topDiscard)
   useLayoutEffect(() => {
     latestDiscard.current = topDiscard
-    if (batch) return
+    if (batch || !discardReady) return
     const frame = requestAnimationFrame(() => setDisplayedDiscard(topDiscard))
     return () => cancelAnimationFrame(frame)
-  }, [batch, topDiscard])
+  }, [batch, discardReady, topDiscard])
 
   useLayoutEffect(() => {
     soundEnabled.current = sound
@@ -47,20 +51,23 @@ export function useCardMotion(root: RefObject<HTMLElement | null>, batch: CardMo
     const board = root.current
     const first = batch?.[0]
     if (!batch || !first || !board) return
-    const timers: number[] = []
+    let timeout: number | undefined
     const frame = requestAnimationFrame(() => {
       const table = location(board, 'reveal')
+      const discardWidth = board.querySelector<HTMLElement>('[data-card-location="discard"]')?.offsetWidth
       // Keep the reveal in view when the player has scrolled down to their hand.
       const center = { x: table.x, y: Math.max(window.innerHeight * .36, Math.min(table.y, window.innerHeight * .52)) }
       const flights = batch.map(step => {
-        const start = step.from === 'reveal' ? center : location(board, step.from)
-        const end = step.to === 'reveal' ? center : location(board, step.to, step.cue === 'transfer' || step.cue === 'retrieve')
+        const start = step.from === 'reveal' ? center : location(board, step.from, step.cue === 'public-transfer')
+        const end = step.to === 'reveal' ? center : location(board, step.to,
+          step.cue === 'transfer' || step.cue === 'retrieve' || step.cue === 'public-transfer')
         const peakY = step.cue === 'transfer' && step.from === 'hand'
           ? Math.max(window.innerHeight * .36, Math.min(start.y - 100, center.y)) : center.y
         return {
           key: ++serial.current, step,
           position: {
             left: start.x, top: start.y,
+            width: step.to === 'discard' ? discardWidth : undefined,
             '--ek-flight-x': `${end.x - start.x}px`, '--ek-flight-y': `${end.y - start.y}px`,
             '--ek-flight-duration': `${motionDuration(step)}ms`,
             '--ek-flight-delay': `${step.delayMs ?? 0}ms`,
@@ -82,27 +89,31 @@ export function useCardMotion(root: RefObject<HTMLElement | null>, batch: CardMo
         void clip.play().catch(forget)
       }
       const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-      const holdsFace = first.cue === 'retrieve' || first.cue === 'transfer' || first.cue === 'kitten'
-      if (reducedMotion && !holdsFace) {
-        const last = batch.at(-1)
-        timers.push(window.setTimeout(() => {
-          if (last?.to === 'discard' && last.card) setDisplayedDiscard(last.card)
-          finishBatch(batch)
-        }, 120))
-      } else {
-        for (const move of batch) {
-          if (move.to === 'discard' && move.card) {
-            timers.push(window.setTimeout(() => setDisplayedDiscard(move.card), motionDuration(move) + (move.delayMs ?? 0)))
-          }
-        }
-        timers.push(window.setTimeout(() => finishBatch(batch), motionBatchDuration(batch)))
-      }
+      const holdsFace = first.cue === 'retrieve' || first.cue === 'transfer' || first.cue === 'receive'
+      const last = batch.at(-1)
+      const duration = reducedMotion && first.cue !== 'kitten'
+        ? holdsFace ? EXPLODING_KITTENS_CARD_REVEAL_HOLD_MS : 120
+        : motionBatchDuration(batch) + (last?.to === 'discard' ? 250 : 0)
+      // A discard normally lands on animationend. The timeout also handles disabled or canceled animations.
+      timeout = window.setTimeout(() => {
+        if (last?.to === 'discard' && last.card) setDisplayedDiscard(last.card)
+        finishBatch(batch)
+      }, duration)
     })
     return () => {
       cancelAnimationFrame(frame)
-      timers.forEach(timer => window.clearTimeout(timer))
+      window.clearTimeout(timeout)
     }
   }, [root, batch, finishBatch])
 
-  return { flights: active?.batch === batch ? active?.flights : undefined, displayedDiscard: batch ? displayedDiscard : topDiscard }
+  function landDiscard(flight: Flight) {
+    if (!batch || active?.batch !== batch || flight.step.to !== 'discard') return
+    if (flight.step.card) setDisplayedDiscard(flight.step.card)
+    setActive(current => current?.batch === batch
+      ? { ...current, flights: current.flights.filter(move => move.key !== flight.key) }
+      : current)
+    if (flight.step === batch.at(-1)) finishBatch(batch)
+  }
+
+  return { flights: active?.batch === batch ? active?.flights : undefined, displayedDiscard, landDiscard }
 }

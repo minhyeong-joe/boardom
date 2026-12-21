@@ -20,10 +20,14 @@ function motionsFor(event: ExplodingKittensHistoryEvent, game: ExplodingKittensG
       return [{ from: 'draw', to: from, card: card ? cardFace(card) : undefined, cue: card ? 'drawn' : undefined }]
     }
     case 'transfer': {
-      if (!event.transferred || !userId || (event.targetId !== userId && event.actorId !== userId)) return []
-      const card = privateEventCard(game, event.id)
-      const other = game.seats.find(seat => seat.userId === (event.targetId === userId ? event.actorId : event.targetId))
-      return card && other ? [{ from: seat(event.targetId), to: from, card: cardFace(card), cue: 'transfer', playerName: other.displayName }] : []
+      if (!event.transferred) return []
+      const involved = userId && (event.targetId === userId || event.actorId === userId)
+      const card = involved ? privateEventCard(game, event.id) : undefined
+      const other = involved && game.seats.find(seat => seat.userId === (event.targetId === userId ? event.actorId : event.targetId))
+      if (!card || !other) return [{ from: seat(event.targetId), to: from, cue: 'public-transfer' }]
+      return userId === event.targetId
+        ? [{ from: 'hand', to: from, card: cardFace(card), cue: 'transfer', playerName: other.displayName }]
+        : [{ from: 'reveal', to: 'hand', card: cardFace(card), cue: 'receive', playerName: other.displayName }]
     }
     case 'nope':
     case 'yup': return [{ from, to: 'discard', card: art }]
@@ -42,15 +46,31 @@ function motionsFor(event: ExplodingKittensHistoryEvent, game: ExplodingKittensG
   }
 }
 
+function feedbackCursor(game: ExplodingKittensGameState, latestId: number) {
+  const beat = game.feedback?.beat
+  if (beat === 'deal') return 0
+  if (beat !== 'transfer' && beat !== 'retrieve' && beat !== 'reveal') return latestId
+  const type = beat === 'reveal' ? 'kitten' : beat
+  const event = game.history.findLast(event => event.type === type)
+  return event ? event.id - 1 : latestId
+}
+
+function isHandReveal(move: CardMotion) {
+  return move.cue === 'transfer' || move.cue === 'receive' || (move.cue === 'retrieve' && move.to === 'hand')
+}
+
+function isTransferBatch([move]: CardMotion[]) {
+  return move.cue === 'transfer' || move.cue === 'receive' || move.cue === 'public-transfer'
+}
+
 export function useMatchEvents(game: ExplodingKittensGameState, userId: string | undefined, stream: string | undefined, sound: boolean) {
   const initial = game.history.at(-1)?.id ?? 0
-  const beat = game.feedback?.beat
-  const cursor = useRef({ stream, userId, id: beat === 'deal' ? 0 : beat === 'retrieve' || beat === 'reveal' ? initial - 1 : initial })
-  const [queue, setQueue] = useState<{ stream: string; userId?: string; batches: CardMotion[][] }>()
+  const cursor = useRef({ stream, userId, id: feedbackCursor(game, initial) })
+  const [queue, setQueue] = useState<{ stream: string; userId?: string; through: number; batches: CardMotion[][] }>()
   const [drawHighlight, setDrawHighlight] = useState<{ stream: string; cardId: string }>()
   const highlightTimer = useRef<number>(undefined)
   const finishBatch = useCallback((batch: CardMotion[]) => {
-    setQueue(current => current?.batches[0] === batch ? { ...current, batches: current.batches.slice(1) } : current)
+    setQueue(current => current && { ...current, batches: current.batches.filter(pending => pending !== batch) })
     const card = batch.find(move => move.cue === 'drawn')?.card
     if (stream && card) {
       setDrawHighlight({ stream, cardId: card.id })
@@ -81,20 +101,30 @@ export function useMatchEvents(game: ExplodingKittensGameState, userId: string |
 
   useEffect(() => {
     const frame = requestAnimationFrame(() => {
-      if (!stream || cursor.current.stream !== stream || cursor.current.userId !== userId) {
+      const reset = cursor.current.stream !== stream || cursor.current.userId !== userId
+      if (!stream) {
         cursor.current = { stream, userId, id: initial }
         setQueue(undefined)
         setDrawHighlight(undefined)
         return
       }
-      const fresh = game.history.filter(item => item.id > cursor.current.id)
-      cursor.current.id = initial
+      const after = reset ? feedbackCursor(game, initial) : cursor.current.id
+      const fresh = game.history.filter(item => item.id > after)
+      cursor.current = { stream, userId, id: initial }
       const next = fresh.map(item => motionsFor(item, game, userId)).filter(moves => moves.length)
-      if (next.length) setQueue(current => ({ stream, userId, batches: [...(current?.batches ?? []), ...next] }))
+      if (reset) setDrawHighlight(undefined)
+      setQueue(current => ({
+        stream, userId, through: initial,
+        batches: [...(reset ? [] : current?.batches ?? []), ...next],
+      }))
     })
     return () => cancelAnimationFrame(frame)
   }, [game, initial, stream, userId])
 
-  const batch = stream && queue?.stream === stream && queue.userId === userId ? queue.batches[0] : undefined
-  return { batch, finishBatch, drawnCardId: drawHighlight?.stream === stream ? drawHighlight?.cardId : undefined }
+  const current = stream && queue?.stream === stream && queue.userId === userId ? queue : undefined
+  const batch = current?.batches.find(moves => !isTransferBatch(moves))
+  const transferBatch = current?.batches.find(isTransferBatch)
+  const handReveal = current?.batches.flat().find(isHandReveal)
+  const discardReady = !stream || current?.through === initial
+  return { batch, transferBatch, handReveal, discardReady, finishBatch, drawnCardId: drawHighlight?.stream === stream ? drawHighlight?.cardId : undefined }
 }

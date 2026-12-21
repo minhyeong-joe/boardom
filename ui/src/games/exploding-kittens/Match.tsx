@@ -51,7 +51,7 @@ function handGroups(cards: Card[], stacked: boolean, drawnCardId?: string) {
   return drawnCard ? [...groups.values(), [drawnCard]] : [...groups.values()]
 }
 
-export function KittensMatch({ game, language, userId, spectator, disabled, stream, sound, timerSound, onAction, onWatch }: {
+export function KittensMatch({ game, language, userId, spectator, disabled: connectionDisabled, stream, sound, timerSound, onAction: sendAction, onWatch }: {
   game: Game; language: Language; userId: string; spectator: boolean; disabled: boolean; stream?: string; sound: boolean
   timerSound?: GameTimerSound
   onAction: (action: Action) => void; onWatch: (userId: string | null) => void
@@ -61,20 +61,25 @@ export function KittensMatch({ game, language, userId, spectator, disabled, stre
   const [draftState, setDraft] = useState<{ id: number; draft: Draft }>()
   const [stacked, setStacked] = useState(false)
   const board = useRef<HTMLDivElement>(null)
-  const { batch, finishBatch, drawnCardId } = useMatchEvents(game, spectator ? undefined : userId, stream, sound)
+  const { batch, transferBatch, handReveal, discardReady, finishBatch, drawnCardId } =
+    useMatchEvents(game, spectator ? undefined : userId, stream, sound)
+  const disabled = connectionDisabled || Boolean(handReveal)
+  const arrivingCardId = handReveal?.to === 'hand' ? handReveal.card?.id : undefined
   const highlightedCard = spectator ? undefined : drawnCardId
   const topCard = game.discard[0]
   const topDiscard = useMemo(() => topCard && cardFace(topCard), [topCard])
-  const { flights, displayedDiscard } = useCardMotion(board, batch, finishBatch, topDiscard, sound)
+  const { flights, displayedDiscard, landDiscard } = useCardMotion(board, batch, finishBatch, sound, { top: topDiscard, ready: discardReady })
+  const { flights: transfers } = useCardMotion(board, transferBatch, finishBatch, sound)
   const move = flights?.[0]?.step
-  const announcement = move?.cue === 'retrieve' ? text.cardRetrieved(names.cards[move.card.kind], move.playerName)
-    : !spectator && move?.cue === 'transfer'
-      ? (move.from === 'hand' ? text.cardTaken : text.cardReceived)(names.cards[move.card.kind], move.playerName)
-      : undefined
+  const transfer = transfers?.[0]?.step
+  const announcement = move?.cue === 'retrieve' ? text.cardRetrieved(names.cards[move.card.kind], move.playerName) : undefined
+  const transferAnnouncement = transfer?.cue === 'transfer' ? text.cardTaken(names.cards[transfer.card.kind], transfer.playerName)
+    : transfer?.cue === 'receive' ? text.cardReceived(names.cards[transfer.card.kind], transfer.playerName)
+    : undefined
   const draft = draftState?.id === game.decisionId ? draftState.draft : emptyDraft
   const update = (next: Draft) => setDraft({ id: game.decisionId, draft: next })
   const watch = spectator ? game.watching : null
-  const hand = (spectator ? watch?.hand ?? [] : game.hand).map(cardFace)
+  const hand = (spectator ? watch?.hand ?? [] : game.hand).filter(card => card.id !== arrivingCardId).map(cardFace)
   const choice = spectator ? watch?.choice : game.choice
   const turn = !spectator && choice?.type === 'turn' ? choice : undefined
   const reaction = choice?.type === 'reaction' ? choice : undefined
@@ -90,6 +95,10 @@ export function KittensMatch({ game, language, userId, spectator, disabled, stre
   const validTargets = play?.kind === 'single' && play.card.kind === 'targeted' ? [userId, ...opponents] : opponents
   const playLabel = play?.kind === 'single' ? names.cards[play.card.kind] : play ? text[play.kind] : text.play
 
+  function onAction(action: Action) {
+    if (!disabled) sendAction(action)
+  }
+
   function submit(selection: Selection) {
     if (selection.kind === 'single') onAction({ type: 'play-card', cardId: selection.card.id, targetId: draft.target })
     else onAction({
@@ -104,7 +113,8 @@ export function KittensMatch({ game, language, userId, spectator, disabled, stre
   }
 
   return <div ref={board} className="grid gap-4">
-    <CardMotionLayer flights={flights} announcement={announcement} />
+    <CardMotionLayer flights={flights} announcement={announcement} onDiscardLanded={landDiscard} />
+    <CardMotionLayer flights={transfers} announcement={transferAnnouncement} />
     <section aria-label={text.table} className="ek-table ek-match-table">
       {game.seats.map((seat, index) => {
         const [column, row] = tableSeats[Math.round(index * tableSeats.length / game.seats.length)]
@@ -146,7 +156,7 @@ export function KittensMatch({ game, language, userId, spectator, disabled, stre
       {insertion ? text.inserted(names.ordinal(insertion)) : latest ? eventDetails(language, game, latest).sentence : matchProgress(language, game)}
     </div>
     <div className="ek-action-panel grid min-w-0 gap-3">
-      {game.timer && !game.timer.expired && <GameTimer language={language} timing={game.timer} sound={timerSound} />}
+      {game.timer && !game.timer.expired && !handReveal && <GameTimer language={language} timing={game.timer} sound={timerSound} />}
       <AttackStack game={game} language={language} />
       {game.reaction && <ReactionPanel key={game.decisionId} game={game} choice={reaction} hand={hand}
         language={language} spectator={spectator} disabled={disabled} onAction={onAction} />}

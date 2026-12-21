@@ -136,7 +136,7 @@
   border-radius: .4rem;
   box-shadow: 3px 3px 0 #e4c093, 3px 3px 0 1px #5e4133, 6px 6px 0 #9b745a;
 }
-.ek-stack:not(.ek-empty) { animation: ek-card-arrive .22s ease-out; }
+.ek-draw-stack:not(.ek-empty) { animation: ek-card-arrive .22s ease-out; }
 .ek-draw-stack:enabled { cursor: pointer; }
 .ek-draw-stack:enabled:hover { outline: 2px solid var(--ek-red); outline-offset: 3px; }
 .ek-draw-stack:disabled { opacity: 1; }
@@ -315,18 +315,25 @@
 }
 .ek-flight[data-staggered] { opacity: 0; animation-fill-mode: forwards; }
 .ek-flight .ek-face { box-shadow: 0 .45rem 1.2rem #30211955; }
+.ek-flight[data-motion-to="discard"] { animation-name: ek-flight-discard; }
+.ek-flight[data-cue="public-transfer"] {
+  z-index: 30;
+  animation-name: ek-flight-public-transfer;
+  animation-timing-function: ease-in-out;
+}
 .ek-flight[data-cue="kitten"] {
   width: clamp(5rem, 10vw, 7rem);
   animation-name: ek-flight-reveal;
 }
 .ek-flight[data-cue="kitten"] .ek-face { outline: 3px solid #f48a72; }
-.ek-flight:is([data-cue="transfer"], [data-cue="retrieve"]) {
+.ek-flight:is([data-cue="transfer"], [data-cue="receive"], [data-cue="retrieve"]) {
   width: clamp(2.5rem, 10vh, 4.75rem);
   z-index: 30;
   animation-name: ek-flight-hold;
   animation-timing-function: ease-in-out;
 }
-.ek-flight:is([data-cue="transfer"], [data-cue="retrieve"]) .ek-face {
+.ek-flight[data-cue="receive"] { animation-name: ek-flight-receive; }
+.ek-flight:is([data-cue="transfer"], [data-cue="receive"], [data-cue="retrieve"]) .ek-face {
   outline: 2px solid #ffc371;
   box-shadow: 0 0 1.1rem #f48a7288, 0 .45rem 1.2rem #30211988;
 }
@@ -348,22 +355,46 @@
   transform: translate(calc(-50% + var(--ek-peak-x)), calc(var(--ek-peak-y) + clamp(4.25rem, 17vh, 8.1rem)));
   animation: ek-flight-caption var(--ek-flight-duration) linear both;
 }
+.ek-flight-caption[data-cue="receive"] { animation-name: ek-flight-receive-caption; }
 
+/* 600 ms into view, 2000 ms to read, and 600 ms to the destination. */
 @keyframes ek-flight-hold {
   0% { transform: translate(-50%, -50%) scale(.9); }
-  26%, 77% { transform: translate(calc(-50% + var(--ek-peak-x)), calc(-50% + var(--ek-peak-y))) scale(2.2); opacity: 1; }
+  18.75%, 81.25% { transform: translate(calc(-50% + var(--ek-peak-x)), calc(-50% + var(--ek-peak-y))) scale(2.2); opacity: 1; }
   100% { transform: translate(calc(-50% + var(--ek-flight-x)), calc(-50% + var(--ek-flight-y))) scale(.45); opacity: 0; }
 }
 
+/* Start face-up for 2000 ms, then slide into the recipient's hand over 500 ms. */
+@keyframes ek-flight-receive {
+  0%, 80% { transform: translate(-50%, -50%) scale(2.2); opacity: 1; }
+  100% { transform: translate(calc(-50% + var(--ek-flight-x)), calc(-50% + var(--ek-flight-y))) scale(.86); opacity: 0; }
+}
+
 @keyframes ek-flight-caption {
-  0%, 12%, 81%, 100% { opacity: 0; }
-  26%, 76% { opacity: 1; }
+  0%, 12%, 88%, 100% { opacity: 0; }
+  18.75%, 81.25% { opacity: 1; }
+}
+
+@keyframes ek-flight-receive-caption {
+  0%, 80% { opacity: 1; }
+  88%, 100% { opacity: 0; }
 }
 
 @keyframes ek-flight {
   0% { transform: translate(-50%, -50%) scale(.85); opacity: .85; }
   82% { transform: translate(calc(-50% + var(--ek-flight-x)), calc(-50% + var(--ek-flight-y))) scale(1.04); opacity: 1; }
   100% { transform: translate(calc(-50% + var(--ek-flight-x)), calc(-50% + var(--ek-flight-y))) scale(.86); opacity: 0; }
+}
+
+@keyframes ek-flight-discard {
+  from { transform: translate(-50%, -50%) scale(.65); opacity: 1; }
+  to { transform: translate(calc(-50% + var(--ek-flight-x)), calc(-50% + var(--ek-flight-y))); opacity: 1; }
+}
+
+@keyframes ek-flight-public-transfer {
+  0% { transform: translate(-50%, -50%) scale(.75); opacity: .7; }
+  15%, 85% { opacity: 1; }
+  100% { transform: translate(calc(-50% + var(--ek-flight-x)), calc(-50% + var(--ek-flight-y))) scale(.75); opacity: .7; }
 }
 
 @keyframes ek-flight-reveal {
@@ -393,7 +424,7 @@
   .ek-stack:not(.ek-empty) { animation: none; }
   .ek-card[data-newly-drawn="true"] { animation: none; }
   .ek-flight { display: none; }
-  .ek-flight:is([data-cue="transfer"], [data-cue="retrieve"], [data-cue="kitten"]) {
+  .ek-flight:is([data-cue="transfer"], [data-cue="receive"], [data-cue="retrieve"], [data-cue="kitten"]) {
     display: block;
     animation: none;
     transform: translate(calc(-50% + var(--ek-peak-x)), calc(-50% + var(--ek-peak-y))) scale(2.2);
