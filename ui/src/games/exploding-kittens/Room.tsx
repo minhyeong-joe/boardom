@@ -12,6 +12,7 @@ import { LeaveRoomDialog } from "../../components/LeaveRoomDialog";
 import { PlayerProfileDialog } from "../../components/PlayerProfileDialog";
 import { RoomChat } from "../../components/RoomChat";
 import { RoomSettingsDialog } from "../../components/RoomSettingsDialog";
+import { RoomSeatReadiness } from "../../components/RoomSeatReadiness";
 import { StandardRoomHeader } from "../../components/StandardRoomHeader";
 import { useGameRoomDock } from "../../components/useGameRoomDock";
 import { useRoomEndEarly } from "../../components/useRoomEndEarly";
@@ -232,6 +233,7 @@ export default function ExplodingKittensRoom({
 	);
 	const isHost = room.hostUserId === user.id;
 	const waiting = room.status === "waiting";
+	const canStartGame = room.startIssue === null && !game;
 	const firstPlayer =
 		room.firstPlayerMode ?? EXPLODING_KITTENS_FIRST_PLAYER_MODES[0];
 	const seatOrder = room.seatOrder ?? DEFAULT_ROOM_SEAT_ORDER;
@@ -266,7 +268,7 @@ export default function ExplodingKittensRoom({
 					pace: room.pace,
 				}}
 				canPlay={room.currentPlayers < room.maxPlayers}
-				canStartGame={room.startIssue === null && !game}
+				canStartGame={canStartGame}
 				startDisabledHint={room.startIssue ? startIssues[room.startIssue] : undefined}
 				onStartGame={waiting && !game ? () => { if (!disabled) match.start(false); } : undefined}
 				amIReady={player?.isReady}
@@ -354,8 +356,8 @@ export default function ExplodingKittensRoom({
 									? labels.gameOver
 									: labels.inProgress}
 						</h1>
-						<p className="text-sm leading-relaxed">
-							{play.waitRoom}
+						<p role="status" className="text-sm leading-relaxed">
+							{waiting && canStartGame ? play.waitForHost : play.waitRoom}
 						</p>
 					</div>
 					<div className="ek-opponents">
@@ -372,9 +374,7 @@ export default function ExplodingKittensRoom({
 										? labels.reconnecting
 										: member.userId === room.hostUserId
 											? labels.host
-											: member.isReady
-												? labels.ready
-												: labels.notReady
+											: <RoomSeatReadiness isReady={member.isReady} language={language} />
 								}
 							/>
 						))}

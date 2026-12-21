@@ -83,7 +83,7 @@ export function NamedCardPicker({ text, selected, onSelect }: {
 }
 
 export function PlayerSeat({ name, avatar, count, active, detail, pending, selected, onSelect, onOpenProfile, text, seat }: {
-  name: string; avatar: string; count?: number; active?: boolean; detail?: string; seat: number
+  name: string; avatar: string; count?: number; active?: boolean; detail?: ReactNode; seat: number
   pending?: string; selected?: boolean; onSelect?: () => void; onOpenProfile?: () => void; text: CardText
 }) {
   const status = detail ?? (count === undefined ? undefined : text.cardCount(count))

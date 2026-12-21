@@ -132,8 +132,6 @@ test('Attack stacks outstanding turns, Skip pays one, and clockwise play starts 
   const f = fixture()
   const [targeted] = f.hand('a', 'targeted')
   const [skip, counter] = f.hand('c', 'skip', 'attack')
-  assert.equal(f.action('a', { type: 'play-card', cardId: targeted.id, targetId: 'a' }), 'INVALID_PLAY')
-  assert.deepEqual(f.view('a').hand, [targeted])
   playCard(f, 'a', targeted, 'c')
   f.pass('b', 'c', 'd')
   assert.deepEqual([f.game.actorId, f.game.owed], ['c', 2])
@@ -150,6 +148,22 @@ test('Attack stacks outstanding turns, Skip pays one, and clockwise play starts 
   }
   assert.equal(f.action('d', { type: 'draw' }), null)
   assert.equal(f.game.actorId, 'a')
+})
+
+test('Targeted Attack can target its actor and stacks remaining turns', () => {
+  const f = fixture()
+  const [targeted, counter, favor] = f.hand('a', 'targeted', 'targeted', 'favor')
+  f.game.draw = Array.from({ length: 4 }, () => f.card('skip'))
+  assert.equal(f.action('a', { type: 'play-card', cardId: favor.id, targetId: 'a' }), 'INVALID_PLAY')
+  playCard(f, 'a', targeted, 'a')
+  f.pass('b', 'c', 'd')
+  assert.deepEqual([f.game.actorId, f.game.owed, f.game.draw.length], ['a', 2, 4])
+  assert.equal(f.action('a', { type: 'draw' }), null)
+  playCard(f, 'a', counter, 'a')
+  f.pass('b', 'c', 'd')
+  assert.deepEqual([f.game.actorId, f.game.owed, f.game.draw.length], ['a', 3, 3])
+  for (let turn = 0; turn < 3; turn++) assert.equal(f.action('a', { type: 'draw' }), null)
+  assert.deepEqual([f.game.actorId, f.game.owed], ['b', 1])
 })
 
 test('Kitten reveal, automatic Defuse, and secret one-based reinsertion end only one owed turn', () => {

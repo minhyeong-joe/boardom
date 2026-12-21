@@ -16,11 +16,12 @@ export default function CardLibrary({ language }: { language: Language }) {
     cardText.en.cards[kind].toLowerCase().includes(term))
 
   return <div className="grid gap-4">
-    <label className="inline-flex w-full max-w-sm items-center gap-2 rounded-lg border border-line bg-surface px-3 text-muted focus-within:border-focus-blue">
-      <Search size={18} aria-hidden="true" />
+    <div className="relative w-full min-w-0 max-w-sm">
+      <Search size={16} aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted" />
       <input type="search" value={query} onChange={event => setQuery(event.target.value)}
-        placeholder={text.search} aria-label={text.search} className="min-h-11 w-full min-w-0 bg-transparent text-ink outline-none" />
-    </label>
+        placeholder={text.search} aria-label={text.search}
+        className="box-border min-h-11 w-full appearance-none rounded-lg border border-field-line bg-field py-2 pr-3 pl-9 text-sm text-ink placeholder:text-muted" />
+    </div>
     {visible.length ? <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(min(100%,7.5rem),1fr))] gap-3 p-0 sm:gap-4">
       {visible.map(kind => <li key={kind} className="min-w-0">
         <button type="button" aria-haspopup="dialog" aria-label={cards[kind]} onClick={() => setSelected(kind)}

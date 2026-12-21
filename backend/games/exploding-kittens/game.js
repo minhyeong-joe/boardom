@@ -160,7 +160,7 @@ function makePlay(game, seat, command) {
       : wanted !== undefined) return
   }
   const needsTarget = ['targeted', 'favor', 'pair', 'triple'].includes(kind)
-  if (needsTarget ? targetId === seat.userId || !livingSeat(game, targetId) : targetId !== undefined) return
+  if (needsTarget ? !livingSeat(game, targetId) || (targetId === seat.userId && kind !== 'targeted') : targetId !== undefined) return
   return { kind, actorId: seat.userId, cards, targetId, wanted, feralAs }
 }
 

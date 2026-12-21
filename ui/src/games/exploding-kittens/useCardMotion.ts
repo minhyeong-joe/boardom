@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from 'react'
 import cardSound from '../../assets/audio/card.mp3'
+import explosionSound from '../../assets/audio/explosion.wav'
 import type { Card } from './cards'
 import { motionDuration, type CardLocation, type CardMotion } from './cardMotion'
 
@@ -59,7 +60,7 @@ export function useCardMotion(root: RefObject<HTMLElement | null>, steps: CardMo
         } as CSSProperties,
       })
       if (soundEnabled.current && (step.cue !== 'deal' || index === 0)) {
-        const clip = new Audio(cardSound)
+        const clip = new Audio(step.cue === 'exploded' ? explosionSound : cardSound)
         clip.volume = .42
         sounds.current.add(clip)
         const forget = () => sounds.current.delete(clip)

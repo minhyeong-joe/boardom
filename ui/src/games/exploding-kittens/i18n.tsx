@@ -61,7 +61,7 @@ const enEffects: Record<CardKind, string> = {
 	attack:
 		"End your turn and give the next player two turns. Pass on any turns you still owe.",
 	targeted:
-		"End your turn and give another player two turns. Pass on any turns you still owe.",
+		"End your turn and give any player, including yourself, two turns plus any turns you still owe.",
 	skip: "End one turn immediately without drawing.",
 	see: "Privately look at the top three cards of the draw pile.",
 	alter: "Privately rearrange the top three cards of the draw pile.",
@@ -84,7 +84,7 @@ const koEffects: Record<CardKind, string> = {
 	attack:
 		"내 차례를 끝내고 다음 플레이어에게 차례 두 번과 내가 남긴 차례를 넘깁니다.",
 	targeted:
-		"내 차례를 끝내고 다른 플레이어를 지목해 차례 두 번과 내가 남긴 차례를 넘깁니다.",
+		"내 차례를 끝내고 나 자신을 포함한 플레이어 한 명에게 차례 두 번과 내가 남긴 차례를 넘깁니다.",
 	skip: "카드를 뽑지 않고 차례 한 번을 끝냅니다.",
 	see: "뽑을 카드 더미 맨 위 카드 세 장을 몰래 확인합니다.",
 	alter: "뽑을 카드 더미 맨 위 카드 세 장의 순서를 몰래 바꿉니다.",
@@ -235,7 +235,7 @@ export const guideText = {
 				id: "attack",
 				title: "Taking extra turns",
 				paragraphs: [
-					"Attack sends two turns to the next player. Targeted Attack lets you choose another player to take them. Play continues clockwise from that player once they finish their turns.",
+					"Attack sends two turns to the next player. Targeted Attack lets you choose any player, including yourself. Play continues clockwise from that player once they finish their turns.",
 					"While you’re taking extra turns, a Skip, a draw, or a Defuse finishes one turn at a time.",
 				],
 			},
@@ -329,7 +329,7 @@ export const guideText = {
 				id: "attack",
 				title: "차례를 여러 번 해야 할 때",
 				paragraphs: [
-					"공격을 내면 다음 플레이어가 두 차례를 합니다. 지목 공격은 차례를 넘길 다른 플레이어를 고를 수 있습니다. 그 사람이 모든 차례를 마치면 시계 방향으로 계속 진행합니다.",
+					"공격을 내면 다음 플레이어가 두 차례를 합니다. 지목 공격은 나 자신을 포함해 차례를 넘길 플레이어를 고를 수 있습니다. 그 사람이 모든 차례를 마치면 시계 방향으로 계속 진행합니다.",
 					"추가 차례 중에 건너뛰거나 카드를 뽑거나 해체하면 차례 한 번만 끝납니다.",
 				],
 			},
@@ -448,6 +448,7 @@ export const matchText = {
     readOnly: 'You’re watching this player’s choices.', sound: 'Game sounds', history: 'Game history',
     bots: 'Play with Bots', practice: 'Bot practice', bot: 'Bot', you: 'You', noAction: 'Wait for your turn.',
     waitRoom: 'Waiting for players to get ready.', choose: 'Choose a card to give', return: 'Return to waiting room',
+    waitForHost: 'Waiting for host to start the game.',
     phases: {
       turn: 'Taking a turn', reaction: 'Waiting for Nope', peek: 'Looking at the Draw Pile', reorder: 'Altering the Future',
       favor: 'Choosing a card for Favor', retrieve: 'Taking a card from the Discard Pile', insert: 'Putting the Kitten back',
@@ -482,6 +483,7 @@ export const matchText = {
     readOnly: '이 플레이어의 선택을 관전 중입니다.', sound: '게임 효과음', history: '게임 기록',
     bots: '봇과 플레이', practice: '봇 연습 게임', bot: '봇', you: '나', noAction: '내 차례를 기다리세요.',
     waitRoom: '플레이어들이 준비할 때까지 기다리는 중입니다.', choose: '줄 카드 고르기', return: '대기실로 돌아가기',
+    waitForHost: '방장이 게임을 시작하기를 기다리는 중입니다.',
     phases: {
       turn: '차례 진행 중', reaction: '안 돼를 기다리는 중', peek: '뽑을 카드 확인 중', reorder: '미래를 바꾸는 중',
       favor: '부탁으로 줄 카드를 고르는 중', retrieve: '버린 카드 더미에서 고르는 중', insert: '고양이를 다시 넣는 중',
@@ -504,7 +506,7 @@ export const matchText = {
     events: {
       skip: '차례를 건너뜀', peek: '뽑을 카드 더미 맨 위의 카드를 확인함', reorder: '미래를 바꿈',
       shuffle: '뽑을 카드 더미를 섞음', kitten: '폭발하는 고양이를 공개함', defuse: '해체 카드를 사용함',
-      insert: '폭발하는 고양이를 뽑을 카드 더미에 다시 넣음', explode: '폭발함', forfeit: '게임에서 나감',
+      insert: '폭발하는 고양이를 뽑을 카드 더미에 다시 넣음', explode: '폭발했습니다', forfeit: '게임에서 나감',
     },
   },
 }
@@ -575,6 +577,9 @@ export function eventDetails(language: Language, game: ExplodingKittensGameState
         : <>{subject} {action(`took ${card}`)} from the discard pile.</>
       break
     }
+    case 'explode':
+      sentence = <>{subject} {action(`${text.events.explode}!`)}</>
+      break
     case 'finish':
       sentence = actor ? <>{subject} {action(ko ? '승리함' : 'won the game.')}</> : action(text.ended)
       break

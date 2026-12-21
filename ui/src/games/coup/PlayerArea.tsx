@@ -1,4 +1,5 @@
 import { MemberAvatar } from '../../components/MemberAvatar'
+import { RoomSeatReadiness } from '../../components/RoomSeatReadiness'
 import { formatMatchOutcome } from '../../i18n/formatMatchOutcome'
 import type { Language } from '../../i18n/translations'
 import { CoupCoinCount, CoupInfluenceCard } from './GamePieces'
@@ -13,6 +14,7 @@ export type CoupPlayerView = {
   influence?: readonly [CoupInfluence, CoupInfluence]
   hideActiveInfluence?: boolean
   seatStatus?: string
+  isReady?: boolean
   onOpenProfile?: () => void
   isTurn?: boolean
   isTarget?: boolean
@@ -65,7 +67,8 @@ export function CoupPlayerArea({ player, language, local = false, tableSeat = tr
         </span>}
       </header>
 
-      {statuses.length > 0 && <ul className="m-0 flex list-none flex-wrap gap-1 p-0">
+      {(statuses.length > 0 || player.isReady !== undefined) && <ul className="m-0 flex list-none flex-wrap gap-1 p-0">
+        {player.isReady !== undefined && <li><RoomSeatReadiness isReady={player.isReady} language={language} /></li>}
         {statuses.map(status => <li key={status} className={`rounded-full border px-2 py-0.5 text-xs ${status === text.responding
           ? 'border-warning-line bg-warning-surface font-semibold text-ink'
           : status === text.turn ? 'border-info-line bg-info-surface text-ink' : 'border-line bg-surface text-ink'}`}>{status}</li>)}

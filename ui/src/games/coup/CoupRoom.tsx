@@ -258,14 +258,15 @@ export default function CoupRoom({ chatActivity, accountPageOpen }: {
   const showBotStart = room.testBotsEnabled && isHost && room.status === 'waiting' && openSeats > 0
   const botStartHint = room.botStartIssue ? (play.startIssues as Record<string, string>)[room.botStartIssue] : play.fillBotSeats(openSeats)
   const botCount = game?.seats.filter(({ isBot }) => isBot).length ?? 0
-  const waitingSeats = room.players.map((member): CoupPlayerView => ({
-    id: member.userId,
-    name: member.displayName,
-    avatarId: member.avatarId,
-    seatStatus: !member.isConnected ? labels.reconnecting : room.reviewingUserIds.includes(member.userId) ? play.reviewing
-      : member.userId === room.hostUserId ? labels.host : member.isReady ? labels.ready : labels.notReady,
-    onOpenProfile: () => setProfileId(member.userId),
-  }))
+  const waitingSeats = room.players.map((member): CoupPlayerView => {
+    const seatStatus = !member.isConnected ? labels.reconnecting : room.reviewingUserIds.includes(member.userId) ? play.reviewing
+      : member.userId === room.hostUserId ? labels.host : undefined
+    return {
+      id: member.userId, name: member.displayName, avatarId: member.avatarId, seatStatus,
+      isReady: seatStatus === undefined ? member.isReady : undefined,
+      onOpenProfile: () => setProfileId(member.userId),
+    }
+  })
   const timer = matchReady && game?.timer ? {
     id: game.timer.id,
     timing: game.timer,

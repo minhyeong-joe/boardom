@@ -79,7 +79,8 @@ export function KittensMatch({ game, language, userId, spectator, disabled, stre
   const oldPrivate = game.privateEvents.at(-1)
   const insertion = oldPrivate && 'position' in oldPrivate && game.history.at(-1)?.id === oldPrivate.eventId ? oldPrivate.position : undefined
   const latest = game.history.findLast(event => event.type !== 'turn' && event.type !== 'deal')
-  const validTargets = play?.needsTarget ? turn?.opponentIds ?? [] : []
+  const opponents = play?.needsTarget ? turn?.opponentIds ?? [] : []
+  const validTargets = play?.kind === 'single' && play.card.kind === 'targeted' ? [userId, ...opponents] : opponents
   const playLabel = play?.kind === 'single' ? names.cards[play.card.kind] : play ? text[play.kind] : text.play
 
   function submit(selection: Selection) {
@@ -100,12 +101,14 @@ export function KittensMatch({ game, language, userId, spectator, disabled, stre
     <section aria-label={text.table} className="ek-table ek-match-table">
       {game.seats.map((seat, index) => {
         const [column, row] = tableSeats[Math.round(index * tableSeats.length / game.seats.length)]
+        const exploded = seat.placement?.reason === 'exploded'
         const selectable = !disabled && !seat.placement && (spectator || (draft.picking && validTargets.includes(seat.userId)))
-        return <div className="ek-match-seat" key={seat.userId} style={{ gridColumn: column, gridRow: row }}>
+        return <div className="ek-match-seat" key={seat.userId} data-exploded={exploded || undefined}
+          style={{ gridColumn: column, gridRow: row }}>
           <PlayerSeat name={seat.displayName} avatar={seat.avatarId ?? 'avatar_1'} seat={index} text={names} count={seat.handCount}
             active={seat.userId === game.activePlayerId} selected={seat.userId === (spectator ? watch?.userId : draft.target ?? declaredTarget)}
             pending={game.reaction?.pendingUserIds.includes(seat.userId) ? text.nopePending : undefined}
-            detail={seat.placement?.reason === 'exploded' ? text.exploded : seat.placement?.reason === 'forfeit' ? text.forfeit
+            detail={exploded ? text.exploded : seat.placement?.reason === 'forfeit' ? text.forfeit
               : seat.isBot ? `${text.bot} · ${names.cardCount(seat.handCount)}` : !seat.isConnected ? translateRoom(language, 'memberIdle') : undefined}
             onSelect={selectable ? () => spectator ? onWatch(seat.userId === watch?.userId ? null : seat.userId)
               : update({ ...draft, target: seat.userId }) : undefined} />
@@ -303,7 +306,9 @@ export function KittensResult({ game, language, disabled, onReturn }: {
           won ? 'border-warning-line bg-warning-surface' : 'border-line bg-surface'}`}>
           <span className={placement ? 'grid h-10 w-12 place-content-center justify-items-center rounded-lg bg-paper font-bold tabular-nums' : undefined}>
             {won ? <Trophy size={17} className="text-warning" aria-hidden="true" />
-              : placement && placement.place <= 3 ? <Medal size={15} className="text-muted" aria-hidden="true" /> : null}
+              : placement && placement.place <= 3
+                ? <Medal size={15} className={placement.place === 3 ? 'text-[#a96d3e]' : 'text-muted'} aria-hidden="true" />
+                : null}
             {placement && <><span aria-hidden="true">{placement.place}</span><span className="sr-only">{text.rank(placement.place)}</span></>}
           </span>
           <MemberAvatar avatarId={seat.avatarId ?? 'avatar_1'} size={40} previewName={seat.displayName} />
