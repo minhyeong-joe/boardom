@@ -252,7 +252,7 @@ function PrivateDecision({ seat, choice, language, disabled, timer, inline, onAc
       {content}
     </section>
   ) : (
-    <ModalDialog titleId={titleId} className={dialogClass} dismissible={false} onClose={keepDialogOpen} initialFocus="[data-choice-focus]">
+    <ModalDialog preserveChatFocus titleId={titleId} className={dialogClass} dismissible={false} onClose={keepDialogOpen} initialFocus="[data-choice-focus]">
       {content}
     </ModalDialog>
   )
@@ -268,7 +268,7 @@ export function CoupMatchResult({ game, language, disabled, onReturn }: {
   const placementById = new Map(result.standings.map(standing => [standing.userId, standing]))
   const players = [...result.players].sort((a, b) => (placementById.get(a.userId)?.placement ?? 0) - (placementById.get(b.userId)?.placement ?? 0))
   return (
-    <ModalDialog titleId={titleId} className={`${dialogClass} sm:w-[min(48rem,calc(100%-1.5rem))]`} onClose={onReturn} dismissible={!disabled}>
+    <ModalDialog preserveChatFocus titleId={titleId} className={`${dialogClass} sm:w-[min(48rem,calc(100%-1.5rem))]`} onClose={onReturn} dismissible={!disabled}>
       <h2 id={titleId} className="m-0 text-xl font-bold">{text.result}</h2>
       <p className="mt-1 mb-3 text-sm text-muted">{result.winnerId ? text.won(playerName(game, result.winnerId)) : text.aborted}</p>
       <ol className="m-0 mb-4 grid list-none gap-2 p-0 sm:grid-cols-2">

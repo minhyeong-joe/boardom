@@ -4,6 +4,7 @@ import back from '../../assets/exploding-kittens/cards/card-back.png'
 import { GameAssetDetails } from '../../components/GameAssetDetails'
 import { GamePieceDetailsDialog } from '../../components/GamePieceDetailsDialog'
 import { MemberAvatar } from '../../components/MemberAvatar'
+import { isRoomChatFocused } from '../../components/roomChatFocus'
 import { useTouchInspection } from '../../components/useTouchInspection'
 import { LanguageContext } from '../../i18n/languageContext'
 import { translateRoom } from '../../i18n/roomText'
@@ -116,7 +117,7 @@ export function ChoiceArea({ title, children, focus = true }: { title: string; c
   const area = useRef<HTMLElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   useEffect(() => {
-    if (!focus) return
+    if (!focus || isRoomChatFocused()) return
     heading.current?.focus()
     area.current?.scrollIntoView({ block: 'nearest' })
   }, [focus])

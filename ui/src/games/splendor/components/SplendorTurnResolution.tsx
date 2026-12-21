@@ -89,6 +89,7 @@ export function SplendorTurnResolution({ game, choice, language, suspended, time
 
   return (
     <ModalDialog
+      preserveChatFocus
       titleId={titleId}
       className="m-auto max-h-[calc(100dvh-2rem)] w-md max-w-[calc(100%-2rem)] overflow-y-auto rounded-xl border border-line bg-surface p-4 text-ink shadow-xl backdrop:bg-black/50 sm:p-5"
       dismissible={false}
