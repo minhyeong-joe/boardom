@@ -535,7 +535,7 @@ function choiceView(game, seat) {
   }
 }
 
-export function explodingKittensView(game, userId, roomPlayers = [], watchedUserId) {
+export function explodingKittensView(game, userId, roomPlayers = [], watchedUserId, now = Date.now()) {
   if (!game) return null
   const seat = !game.result && livingSeat(game, userId)
   const watched = !userId && !game.result && livingSeat(game, watchedUserId)
@@ -558,7 +558,9 @@ export function explodingKittensView(game, userId, roomPlayers = [], watchedUser
     hand: seat ? [...seat.hand] : [], choice: choiceView(game, seat),
     watching: watched ? { userId: watched.userId, hand: [...watched.hand], choice: choiceView(game, watched) } : null,
     timer: current && current.phase !== 'feedback' && current.endsAt !== null ? {
-      endsAt: current.endsAt, durationMs: current.durationMs, expired: current.expired,
+      endsAt: current.endsAt, durationMs: current.durationMs,
+      remainingMs: current.expired ? 0 : Math.max(0, Math.min(current.durationMs, current.endsAt - now)),
+      expired: current.expired,
       isOwner: Boolean(seat) && clockOwners.includes(userId),
     } : null,
     feedback: current?.phase === 'feedback' ? { beat: current.beat, endsAt: current.endsAt } : null,

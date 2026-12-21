@@ -55,7 +55,7 @@ export type ExplodingKittensGameState = {
     placement: ExplodingKittensPlacement | null }>
   hand: ExplodingKittensCard[]; choice: ExplodingKittensChoice | null
   watching: { userId: string; hand: ExplodingKittensCard[]; choice: ExplodingKittensChoice | null } | null
-  timer: { endsAt: number; durationMs: number; expired: boolean; isOwner: boolean } | null
+  timer: { endsAt: number; durationMs: number; remainingMs: number; expired: boolean; isOwner: boolean } | null
   feedback: { beat: 'deal' | 'reveal' | 'defuse' | 'insert' | 'explode'; endsAt: number } | null
   reaction: { play: ExplodingKittensPlay; lastActorId: string; nopeCount: number; pendingUserIds: string[] } | null
   history: ExplodingKittensHistoryEvent[]

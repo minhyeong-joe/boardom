@@ -396,8 +396,14 @@ test('deadline is exclusive and automatic choices follow turn, proof, loss, and 
   const a = seat(game, 'a')
   const expire = (owners) => {
     const { id, endsAt } = game.decision
+    for (const viewerId of [...owners, undefined]) {
+      const { timer } = view(game, viewerId, { now: endsAt - 1 })
+      assert.equal(timer.endsAt, endsAt)
+      assert.equal(timer.remainingMs, 1)
+    }
     assert.equal(lockCoupClock(game, endsAt - 1), null)
     assert.deepEqual(lockCoupClock(game, endsAt), owners)
+    assert.equal(view(game, undefined, { now: endsAt }).timer.remainingMs, 0)
     assert.equal(lockCoupClock(game, endsAt), null)
     assert.equal(applyCoupTimeout(game, id, endsAt + 1600), true)
     assertCards(game)

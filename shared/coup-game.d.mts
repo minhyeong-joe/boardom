@@ -90,7 +90,7 @@ export type CoupGameState = {
   pace: CoupPace
   phase: CoupAuthorizedChoice['phase'] | 'feedback' | 'finished'
   feedback: { kind: 'declaration' | 'block' | 'challenge' | 'challenge-result' | 'effect'; eventId?: number; endsAt: number } | null
-  timer: { id: number; endsAt: number; durationMs: number; expired: boolean; ownsClock: boolean } | null
+  timer: { id: number; endsAt: number; durationMs: number; remainingMs: number; expired: boolean; ownsClock: boolean } | null
   responderIds: string[]
   hasPassed: boolean
   pending: (Claim & {

@@ -79,10 +79,15 @@ export default function CoupRoom({ chatActivity, accountPageOpen }: {
 
   const receiveGame = useCallback((payload: CoupStatePayload, socketId: string) => {
     if (payload.roomId !== roomId) return
+    const { state } = payload
+    const timer = state?.timer
+    const localTimer = timer && typeof timer.remainingMs === 'number'
+      ? { ...timer, endsAt: Date.now() + timer.remainingMs }
+      : timer
     setMatchSnapshot(previous => {
       const current = previous?.socketId === socketId && previous.roomId === payload.roomId ? previous.state : null
-      if (payload.state && current?.matchId === payload.state.matchId && current.revision >= payload.state.revision) return previous
-      return { ...payload, socketId }
+      if (state && current?.matchId === state.matchId && current.revision >= state.revision) return previous
+      return { ...payload, state: state && { ...state, timer: localTimer ?? null }, socketId }
     })
   }, [roomId])
 
@@ -162,7 +167,7 @@ export default function CoupRoom({ chatActivity, accountPageOpen }: {
     const starting = command === 'start' || command === 'start-with-bots'
     if (!roomId || !socketId || !socket.connected || pending.current || accountPageOpen) return
     if (starting ? !ready || room?.status !== 'waiting' || game : !matchReady || !game) return
-    if (typeof command !== 'string' && (!game?.choice || !game.timer || Date.now() >= game.timer.endsAt)) return
+    if (typeof command !== 'string' && !game?.choice) return
     pending.current = true
     setBusy(true)
     const report = (message: string) => {

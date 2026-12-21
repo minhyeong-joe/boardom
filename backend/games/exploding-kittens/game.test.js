@@ -28,7 +28,7 @@ function fixture(pace = 'chill') {
       return seat.hand
     },
     card(kind) { return { id: makeId(), kind, variantIndex: 0 } },
-    view: (id) => explodingKittensView(game, id, players),
+    view: (id) => explodingKittensView(game, id, players, undefined, now),
     action(id, command, decisionId = game.decision.id) {
       return applyExplodingKittensAction(game, id, decisionId, command, now)
     },
@@ -82,6 +82,7 @@ test('Nope is decision-scoped, restores a countered play, and preserves the norm
   const [nope] = f.hand('b', 'nope')
   const [yup] = f.hand('c', 'nope')
   f.spendTime(5000)
+  assert.equal(f.view('a').timer.remainingMs, 40_000)
   playCard(f, 'a', shuffle)
   const first = f.game.decision.id
   assert.equal(f.view().timer.durationMs, EXPLODING_KITTENS_TIMING.slow.reactionMs)
@@ -99,6 +100,7 @@ test('Nope is decision-scoped, restores a countered play, and preserves the norm
   f.pass('a', 'b', 'd')
   assert.equal(f.game.decision.phase, 'turn')
   assert.equal(f.game.remainingMs, 40_000)
+  assert.equal(f.view().timer.remainingMs, 40_000)
   assert.deepEqual(f.game.discard.map(card => card.kind), ['nope', 'nope', 'shuffle'])
   assert.equal(f.game.history.at(-1).type, 'shuffle')
 })
@@ -107,11 +109,16 @@ test('a Nope cancels all five Cats at the Chill deadline and resolves exactly on
   const f = fixture()
   const cats = f.hand('a', 'beard', 'cattermelon', 'potato', 'rainbow', 'taco')
   const [nope] = f.hand('b', 'nope')
+  assert.equal(f.view().timer, null)
   assert.equal(playCats(f, 'a', 'retrieve', cats), null)
   assert.equal(f.view().timer.durationMs, 10_000)
+  f.spendTime(1000)
+  assert.equal(f.view().timer.remainingMs, 9000)
+  assert.equal(f.view('b').timer.remainingMs, 9000)
   assert.equal(f.action('b', { type: 'nope', cardId: nope.id }), null)
   f.pass('c')
   assert.deepEqual(f.lock(), ['a', 'd'])
+  assert.equal(f.view().timer.remainingMs, 0)
   assert.deepEqual(f.view().reaction.pendingUserIds, [])
   assert.equal(f.action('a', { type: 'pass' }), 'TIME_EXPIRED')
   assert.equal(f.expire(), true)

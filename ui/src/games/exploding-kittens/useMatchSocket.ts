@@ -25,10 +25,15 @@ export function useMatchSocket(socket: Socket, roomId: string | undefined, conne
 
   const receive = useCallback((packet: Packet, socketId: string) => {
     if (packet.roomId !== roomId) return
+    const { state } = packet
+    const timer = state?.timer
+    const localTimer = timer && typeof timer.remainingMs === 'number'
+      ? { ...timer, endsAt: Date.now() + timer.remainingMs }
+      : timer
     setSnapshot(previous => {
-      if (previous?.socketId === socketId && previous.state && packet.state &&
-          previous.state.matchId === packet.state.matchId && previous.state.revision > packet.state.revision) return previous
-      return { ...packet, socketId }
+      if (previous?.socketId === socketId && previous.state && state &&
+          previous.state.matchId === state.matchId && previous.state.revision > state.revision) return previous
+      return { ...packet, state: state && { ...state, timer: localTimer ?? null }, socketId }
     })
     setFailed(false)
   }, [roomId])

@@ -490,7 +490,7 @@ function viewerDecision(game, seat) {
   }
 }
 
-export function coupGameView(game, viewerId, { revealInfluence = false } = {}) {
+export function coupGameView(game, viewerId, { revealInfluence = false, now = Date.now() } = {}) {
   if (!game) return null
   const { roomId, matchId, revision, decisionId, turn, turnOwnerId, firstPlayerId, pace, decision, pending, result } = game
   const viewer = seatFor(game, viewerId)
@@ -500,7 +500,9 @@ export function coupGameView(game, viewerId, { revealInfluence = false } = {}) {
     phase: decision?.phase ?? 'finished',
     feedback: decision?.phase === 'feedback' ? { kind: decision.kind, eventId: decision.eventId, endsAt: decision.endsAt } : null,
     timer: decision && decision.phase !== 'feedback' ? {
-      id: decision.id, endsAt: decision.endsAt, durationMs: decision.durationMs, expired: decision.expired, ownsClock,
+      id: decision.id, endsAt: decision.endsAt, durationMs: decision.durationMs,
+      remainingMs: decision.expired ? 0 : Math.max(0, Math.min(decision.durationMs, decision.endsAt - now)),
+      expired: decision.expired, ownsClock,
     } : null,
     responderIds: decision?.passed ? remainingResponders(game) : decision?.userId ? [decision.userId] : [],
     hasPassed: decision?.passed?.has(viewerId) ?? false,
