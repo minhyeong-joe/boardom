@@ -10,23 +10,28 @@ export type Flight = {
   position: CSSProperties
 }
 
-function location(root: HTMLElement, name: CardLocation, inset: number) {
-  const area = root.querySelector(`[data-card-location="${name}"]`)?.getBoundingClientRect()
+function location(root: HTMLElement, name: CardLocation, handCount = false) {
+  const anchor = root.querySelector(`[data-card-location="${name}"]`)
+  const area = ((handCount && anchor?.querySelector('.ek-seat-count')) || anchor)?.getBoundingClientRect()
+  const inset = 45
   return {
     x: Math.max(inset, Math.min(window.innerWidth - inset, area ? area.left + area.width / 2 : window.innerWidth / 2)),
     y: Math.max(inset, Math.min(window.innerHeight - inset, area ? area.top + area.height / 2 : window.innerHeight / 2)),
   }
 }
 
-export function useCardMotion(root: RefObject<HTMLElement | null>, steps: CardMotion[], topDiscard: Card | undefined, sound: boolean) {
+export function useCardMotion(root: RefObject<HTMLElement | null>, step: CardMotion | undefined, finishStep: (step: CardMotion) => void, topDiscard: Card | undefined, sound: boolean) {
   const [flight, setFlight] = useState<Flight>()
-  const [settled, setSettled] = useState(steps)
   const [displayedDiscard, setDisplayedDiscard] = useState(topDiscard)
   const serial = useRef(0)
+  const lastCue = useRef<CardMotion['cue']>(undefined)
   const sounds = useRef(new Set<HTMLAudioElement>())
   const soundEnabled = useRef(sound)
-  const lastDiscard = useRef(topDiscard)
-  useLayoutEffect(() => { lastDiscard.current = topDiscard }, [topDiscard])
+  useLayoutEffect(() => {
+    if (step) return
+    const frame = requestAnimationFrame(() => setDisplayedDiscard(topDiscard))
+    return () => cancelAnimationFrame(frame)
+  }, [step, topDiscard])
 
   useLayoutEffect(() => {
     soundEnabled.current = sound
@@ -39,27 +44,24 @@ export function useCardMotion(root: RefObject<HTMLElement | null>, steps: CardMo
 
   useLayoutEffect(() => {
     const board = root.current
-    if (!steps.length || !board) return
+    if (!step || !board) return
     let timeout: number
-    function advance(index: number) {
-      const step = steps[index]
-      if (!step || !board) {
-        setFlight(undefined)
-        setDisplayedDiscard(lastDiscard.current)
-        setSettled(steps)
-        return
-      }
+    const frame = requestAnimationFrame(() => {
       const duration = motionDuration(step)
-      const start = location(board, step.from, 45)
-      const end = location(board, step.to, 45)
+      const start = location(board, step.from)
+      const end = location(board, step.to, step.cue === 'taken')
+      const peakX = window.innerWidth / 2
+      const peakY = Math.max(window.innerHeight * .37, Math.min(start.y - 100, window.innerHeight * .47))
       setFlight({
         key: ++serial.current, step,
         position: {
-          left: start.x, top: start.y, '--ek-flight-x': `${end.x - start.x}px`,
-          '--ek-flight-y': `${end.y - start.y}px`, '--ek-flight-duration': `${duration}ms`,
+          left: start.x, top: start.y,
+          '--ek-flight-x': `${end.x - start.x}px`, '--ek-flight-y': `${end.y - start.y}px`,
+          '--ek-flight-duration': `${duration}ms`,
+          '--ek-peak-x': `${peakX - start.x}px`, '--ek-peak-y': `${peakY - start.y}px`,
         } as CSSProperties,
       })
-      if (soundEnabled.current && (step.cue !== 'deal' || index === 0)) {
+      if (soundEnabled.current && (step.cue !== 'deal' || lastCue.current !== 'deal')) {
         const clip = new Audio(step.cue === 'exploded' ? explosionSound : cardSound)
         clip.volume = .42
         sounds.current.add(clip)
@@ -67,18 +69,17 @@ export function useCardMotion(root: RefObject<HTMLElement | null>, steps: CardMo
         clip.addEventListener('ended', forget, { once: true })
         void clip.play().catch(forget)
       }
+      lastCue.current = step.cue
       timeout = window.setTimeout(() => {
         if (step.to === 'discard' && step.card) setDisplayedDiscard(step.card)
-        advance(index + 1)
+        finishStep(step)
       }, duration)
-    }
-    const frame = requestAnimationFrame(() => advance(0))
+    })
     return () => {
       cancelAnimationFrame(frame)
       window.clearTimeout(timeout)
     }
-  }, [root, steps])
+  }, [root, step, finishStep])
 
-  const busy = steps.length > 0 && settled !== steps
-  return { flight: busy ? flight : undefined, busy, displayedDiscard: busy ? displayedDiscard : topDiscard }
+  return { flight: step && flight?.step === step ? flight : undefined, displayedDiscard: step ? displayedDiscard : topDiscard }
 }

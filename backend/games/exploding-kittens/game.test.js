@@ -84,6 +84,7 @@ test('Nope is decision-scoped, restores a countered play, and preserves the norm
   f.spendTime(5000)
   assert.equal(f.view('a').timer.remainingMs, 40_000)
   playCard(f, 'a', shuffle)
+  const playId = f.view().reaction.playId
   const first = f.game.decision.id
   assert.equal(f.view().timer.durationMs, EXPLODING_KITTENS_TIMING.slow.reactionMs)
   assert.deepEqual(f.view('d').choice.nopeCardIds, [])
@@ -94,8 +95,12 @@ test('Nope is decision-scoped, restores a countered play, and preserves the norm
   assert.deepEqual(f.view().reaction.pendingUserIds, ['b', 'c'])
   assert.equal(f.action('b', { type: 'nope', cardId: nope.id }), null)
   assert.deepEqual(f.view().reaction.pendingUserIds, ['a', 'c', 'd'])
+  assert.equal(f.view().history.at(-1).reactionTo, playId)
+  const nopeId = f.view().history.at(-1).id
   assert.equal(f.action('c', { type: 'nope', cardId: yup.id }, first), 'STALE_DECISION')
   assert.equal(f.action('c', { type: 'nope', cardId: yup.id }), null)
+  assert.deepEqual(f.view().reaction.responses.map(({ actorId, type }) => [actorId, type]), [['b', 'nope'], ['c', 'yup']])
+  assert.equal(f.view().history.at(-1).reactionTo, nopeId)
   assert.equal(f.view('d').choice.passed, false)
   f.pass('a', 'b', 'd')
   assert.equal(f.game.decision.phase, 'turn')
@@ -133,21 +138,28 @@ test('Attack stacks outstanding turns, Skip pays one, and clockwise play starts 
   const [targeted] = f.hand('a', 'targeted')
   const [skip, counter] = f.hand('c', 'skip', 'attack')
   playCard(f, 'a', targeted, 'c')
+  assert.deepEqual(f.view().reaction.attack, { targetId: 'c', owedTurns: 2 })
+  assert.deepEqual(f.view().attackStack, [])
   f.pass('b', 'c', 'd')
   assert.deepEqual([f.game.actorId, f.game.owed], ['c', 2])
   playCard(f, 'c', skip)
   f.pass('a', 'b', 'd')
   assert.deepEqual([f.game.actorId, f.game.owed], ['c', 1])
   playCard(f, 'c', counter)
+  assert.deepEqual(f.view().reaction.attack, { targetId: 'd', owedTurns: 3 })
+  assert.deepEqual(f.view().attackStack.map(attack => [attack.card.id, attack.remainingTurns]), [[targeted.id, 1]])
   f.pass('a', 'b', 'd')
   assert.deepEqual([f.game.actorId, f.game.owed], ['d', 3])
+  assert.deepEqual(f.view().attackStack.map(attack => [attack.card.id, attack.remainingTurns]), [[targeted.id, 1], [counter.id, 2]])
   f.game.draw = [f.card('skip'), f.card('defuse'), f.card('favor')]
   for (const outstanding of [2, 1]) {
     assert.equal(f.action('d', { type: 'draw' }), null)
     assert.deepEqual([f.game.actorId, f.game.owed], ['d', outstanding])
+    assert.deepEqual(f.view().attackStack.map(attack => [attack.card.id, attack.remainingTurns]), [[counter.id, outstanding]])
   }
   assert.equal(f.action('d', { type: 'draw' }), null)
   assert.equal(f.game.actorId, 'a')
+  assert.deepEqual(f.view().attackStack, [])
 })
 
 test('Targeted Attack can target its actor and stacks remaining turns', () => {

@@ -1,5 +1,5 @@
 import { GalleryHorizontal, Hourglass, Layers, Medal, Trophy } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import type {
   ExplodingKittensAction as Action, ExplodingKittensChoice as Choice,
   ExplodingKittensGameState as Game, NamedCat,
@@ -12,7 +12,8 @@ import { MemberAvatar } from '../../components/MemberAvatar'
 import { CardMotionLayer } from './CardMotionLayer'
 import { CardFace, ChoiceArea, DiscardPicker, FutureOrder, InspectableCard, NamedCardPicker, PlayerSeat, ReinsertKitten } from './GamePieces'
 import { cardFace, cats, type Card, type CardKind } from './cards'
-import { cardText, eventDetails, guideText, matchProgress, matchText } from './i18n'
+import { cardText, eventDetails, guideText, matchProgress, matchText, playName } from './i18n'
+import { AttackStack, ReactionSequence } from './PlaySequence'
 import { useCardMotion } from './useCardMotion'
 import { useMatchEvents } from './useMatchEvents'
 
@@ -60,10 +61,12 @@ export function KittensMatch({ game, language, userId, spectator, disabled, stre
   const [draftState, setDraft] = useState<{ id: number; draft: Draft }>()
   const [stacked, setStacked] = useState(false)
   const board = useRef<HTMLDivElement>(null)
-  const { steps, drawnCardId } = useMatchEvents(game, userId, stream, sound)
+  const { step, finishStep, drawnCardId } = useMatchEvents(game, spectator ? undefined : userId, stream, sound)
   const highlightedCard = spectator ? undefined : drawnCardId
-  const topDiscard = game.discard[0] && cardFace(game.discard[0])
-  const { flight, displayedDiscard } = useCardMotion(board, steps, topDiscard, sound)
+  const topCard = game.discard[0]
+  const topDiscard = useMemo(() => topCard && cardFace(topCard), [topCard])
+  const { flight, displayedDiscard } = useCardMotion(board, step, finishStep, topDiscard, sound)
+  const taken = !spectator && flight?.step.cue === 'taken' ? flight.step : undefined
   const draft = draftState?.id === game.decisionId ? draftState.draft : emptyDraft
   const update = (next: Draft) => setDraft({ id: game.decisionId, draft: next })
   const watch = spectator ? game.watching : null
@@ -73,7 +76,7 @@ export function KittensMatch({ game, language, userId, spectator, disabled, stre
   const reaction = choice?.type === 'reaction' ? choice : undefined
   const selected = hand.filter(card => draft.ids.includes(card.id))
   const play = turn ? choosePlay(selected, turn) : undefined
-  const declaredTarget = game.reaction?.play.targetId
+  const declaredTarget = game.reaction?.attack?.targetId ?? game.reaction?.play.targetId
   const me = game.seats.find(seat => seat.userId === userId)
   const watchedSeat = game.seats.find(seat => seat.userId === watch?.userId)
   const oldPrivate = game.privateEvents.at(-1)
@@ -97,7 +100,7 @@ export function KittensMatch({ game, language, userId, spectator, disabled, stre
   }
 
   return <div ref={board} className="grid gap-4">
-    <CardMotionLayer flight={flight} />
+    <CardMotionLayer flight={flight} announcement={taken && text.cardTaken(names.cards[taken.card.kind], taken.recipientName)} />
     <section aria-label={text.table} className="ek-table ek-match-table">
       {game.seats.map((seat, index) => {
         const [column, row] = tableSeats[Math.round(index * tableSeats.length / game.seats.length)]
@@ -106,7 +109,9 @@ export function KittensMatch({ game, language, userId, spectator, disabled, stre
         return <div className="ek-match-seat" key={seat.userId} data-exploded={exploded || undefined}
           style={{ gridColumn: column, gridRow: row }}>
           <PlayerSeat name={seat.displayName} avatar={seat.avatarId ?? 'avatar_1'} seat={index} text={names} count={seat.handCount}
-            active={seat.userId === game.activePlayerId} selected={seat.userId === (spectator ? watch?.userId : draft.target ?? declaredTarget)}
+            active={seat.userId === game.activePlayerId}
+            selected={seat.userId === (spectator ? watch?.userId : draft.target)}
+            targeted={seat.userId === declaredTarget}
             pending={game.reaction?.pendingUserIds.includes(seat.userId) ? text.nopePending : undefined}
             detail={exploded ? text.exploded : seat.placement?.reason === 'forfeit' ? text.forfeit
               : seat.isBot ? `${text.bot} · ${names.cardCount(seat.handCount)}` : !seat.isConnected ? translateRoom(language, 'memberIdle') : undefined}
@@ -138,6 +143,7 @@ export function KittensMatch({ game, language, userId, spectator, disabled, stre
     </div>
     <div className="ek-action-panel grid min-w-0 gap-3">
       {game.timer && !game.timer.expired && <GameTimer language={language} timing={game.timer} sound={timerSound} />}
+      <AttackStack game={game} language={language} />
       {game.reaction && <ReactionPanel key={game.decisionId} game={game} choice={reaction} hand={hand}
         language={language} spectator={spectator} disabled={disabled} onAction={onAction} />}
       {!spectator && choice && choice.type !== 'turn' && choice.type !== 'reaction' &&
@@ -213,8 +219,11 @@ function ReactionPanel({ game, choice, hand, language, spectator, disabled, onAc
   const canRespond = choice && !choice.passed
   const nopeCards = canRespond ? hand.filter(card => choice.nopeCardIds.includes(card.id)) : []
   const action = reaction.nopeCount % 2 ? names.yup : names.cards.nope
+  const lastReply = reaction.responses?.at(-1)
+  const against = lastReply ? lastReply.type === 'nope' ? names.cards.nope : names.yup : playName(language, reaction.play)
 
   return <ChoiceArea title={text.phases.reaction} focus={!spectator && Boolean(canRespond)}>
+    <ReactionSequence game={game} language={language} />
     <div className="ek-row text-sm" role="status">
       <Hourglass size={17} aria-hidden="true" />
       {pending.length > 0 ? <><span>{text.waitingFor}</span>
@@ -226,7 +235,7 @@ function ReactionPanel({ game, choice, hand, language, spectator, disabled, onAc
     </div>
     {choice?.passed && !spectator && <p className="text-sm text-muted">{text.passed}</p>}
     {canRespond && <>
-      {!spectator && <p className="text-sm">{nopeCards.length ? text.react : text.noNope}</p>}
+      {!spectator && <p className="text-sm">{nopeCards.length ? text.playReaction(action, against) : text.noNope}</p>}
       {nopeCards.length > 0 && <div className="ek-hand" aria-label={action}>
         {nopeCards.map(card => <InspectableCard key={card.id} card={card} text={names}
           reaction={spectator ? undefined : action} onSelect={!spectator && !disabled

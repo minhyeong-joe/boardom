@@ -35,11 +35,15 @@ export type ExplodingKittensPlay = {
   targetId?: string; wanted?: Exclude<ExplodingKittensCardKind, 'kitten'>; feralAs?: NamedCat
   cards: ExplodingKittensCard[]
 }
+export type ExplodingKittensReactionStep = {
+  id: number; type: 'nope' | 'yup'; actorId: string; card: ExplodingKittensCard
+}
 export type ExplodingKittensHistoryEvent = {
   id: number; type: 'deal' | 'turn' | 'play' | 'nope' | 'yup' | 'canceled' | 'draw' | 'attack' | 'skip' |
     'peek' | 'reorder' | 'shuffle' | 'transfer' | 'retrieve' | 'kitten' | 'defuse' | 'insert' | 'explode' | 'forfeit' | 'finish'
   actorId?: string; targetId?: string; card?: ExplodingKittensCard; cards?: ExplodingKittensCard[]
   play?: ExplodingKittensPlay; source?: 'top' | 'bottom' | 'discard'; transferred?: boolean; owed?: number
+  reactionTo?: number; playId?: number
 }
 export type ExplodingKittensChoice =
   | { type: 'turn'; canDraw: boolean; playableCardIds: string[]; opponentIds: string[] }
@@ -57,7 +61,11 @@ export type ExplodingKittensGameState = {
   watching: { userId: string; hand: ExplodingKittensCard[]; choice: ExplodingKittensChoice | null } | null
   timer: { endsAt: number; durationMs: number; remainingMs: number; expired: boolean; isOwner: boolean } | null
   feedback: { beat: 'deal' | 'reveal' | 'defuse' | 'insert' | 'explode'; endsAt: number } | null
-  reaction: { play: ExplodingKittensPlay; lastActorId: string; nopeCount: number; pendingUserIds: string[] } | null
+  attackStack: Array<{ id: number; actorId: string; card: ExplodingKittensCard; remainingTurns: number }>
+  reaction: {
+    play: ExplodingKittensPlay; playId: number; lastActorId: string; nopeCount: number; pendingUserIds: string[]
+    attack: { targetId: string; owedTurns: number } | null; responses: ExplodingKittensReactionStep[]
+  } | null
   history: ExplodingKittensHistoryEvent[]
   privateEvents: Array<{ eventId: number; card: ExplodingKittensCard; transfer?: true } | { eventId: number; position: number }>
   result: { reason: 'winner' | 'end-early'; winnerId: string | null; placements: ExplodingKittensPlacement[] } | null

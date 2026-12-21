@@ -83,16 +83,17 @@ export function NamedCardPicker({ text, selected, onSelect }: {
   </div>
 }
 
-export function PlayerSeat({ name, avatar, count, active, detail, pending, selected, onSelect, onOpenProfile, text, seat }: {
+export function PlayerSeat({ name, avatar, count, active, detail, pending, selected, targeted, onSelect, onOpenProfile, text, seat }: {
   name: string; avatar: string; count?: number; active?: boolean; detail?: ReactNode; seat: number
-  pending?: string; selected?: boolean; onSelect?: () => void; onOpenProfile?: () => void; text: CardText
+  pending?: string; selected?: boolean; targeted?: boolean; onSelect?: () => void; onOpenProfile?: () => void; text: CardText
 }) {
   const status = detail ?? (count === undefined ? undefined : text.cardCount(count))
   const marker = pending && <span className="ek-seat-pending">
     <Hourglass size={12} aria-hidden="true" />{pending}
   </span>
   return (
-    <div className="ek-seat" data-card-location={`seat-${seat}`} data-active={active} data-targeting={!!onSelect} data-selected={selected}>
+    <div className="ek-seat" data-card-location={`seat-${seat}`} data-active={active} data-targeting={!!onSelect}
+      data-selected={selected} data-targeted={targeted || undefined}>
       {onSelect ? (
         <button type="button" className="ek-target" aria-pressed={selected} onClick={onSelect}>
           <MemberAvatar avatarId={avatar} size={56} previewName={name} hoverOnly />

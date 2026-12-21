@@ -456,7 +456,17 @@ export const matchText = {
     },
     beats: { reveal: 'Exploding Kitten!', defuse: 'Defuse used', insert: 'Kitten returned', explode: 'A player exploded' },
     owed: (count: number) => `${count} turns left`, turn: (name: string) => `${name}’s turn`,
-    passed: 'You passed.', react: 'Play a Nope or pass.', noNope: 'You do not have any Nope card.',
+    attacksQueued: (count: number) => `${count} ${count === 1 ? 'attack' : 'attacks'} stacked`,
+    attackTarget: 'Current attack target', target: 'Target',
+    turnsLeft: (count: number) => `${count} ${count === 1 ? 'turn' : 'turns'} left`,
+    attackIfResolved: (count: number) => `${count} turns if the attack goes through`,
+    playGoesThrough: 'Goes through if nobody Nopes',
+    playIsBlocked: 'Blocked unless someone plays a Yup',
+    blocks: (action: string) => `Blocks ${action}`,
+    counters: (action: string) => `Counters ${action}, restoring the original play`,
+    playReaction: (action: string, against: string) => `Play ${action} against ${against}, or pass.`,
+    cardTaken: (card: string, name: string) => `${card} went to ${name}`,
+    passed: 'You passed.', noNope: 'You do not have any Nope card.',
     nopePending: 'Deciding', waitingFor: 'Waiting for', resolvingReaction: 'Resolving the play…',
     inserted: (position: string) => `You placed the Exploding Kitten ${position} from the top.`,
     winner: (name: string) => `${name} wins!`, ended: 'The game ended early.',
@@ -491,7 +501,17 @@ export const matchText = {
     },
     beats: { reveal: '폭발하는 고양이!', defuse: '해체 카드 사용', insert: '고양이를 다시 넣었습니다', explode: '플레이어 폭발' },
     owed: (count: number) => `남은 차례 ${count}번`, turn: (name: string) => `${name}의 차례`,
-    passed: '패스했습니다.', react: '안 돼 카드를 내거나 패스하세요.', noNope: '안 돼 카드가 없습니다.',
+    attacksQueued: (count: number) => `쌓인 공격 ${count}개`,
+    attackTarget: '현재 공격 대상', target: '대상',
+    turnsLeft: (count: number) => `남은 차례 ${count}번`,
+    attackIfResolved: (count: number) => `공격이 적용되면 차례 ${count}번`,
+    playGoesThrough: '안 돼 카드가 나오지 않으면 효과가 적용됩니다',
+    playIsBlocked: '돼 카드가 나오기 전까지 효과가 막힙니다',
+    blocks: (action: string) => `${action} 효과를 막음`,
+    counters: (action: string) => `${action} 효과를 막아 처음 효과를 되살림`,
+    playReaction: (action: string, against: string) => `${against}에 대응해 ${action} 카드를 내거나 패스하세요.`,
+    cardTaken: (card: string, name: string) => `${card} 카드가 ${name} 님에게 넘어갔습니다`,
+    passed: '패스했습니다.', noNope: '안 돼 카드가 없습니다.',
     nopePending: '결정 중', waitingFor: '응답을 기다리는 중', resolvingReaction: '카드 효과 적용 중…',
     inserted: (position: string) => `폭발하는 고양이를 맨 위에서 ${position}에 넣었습니다.`,
     winner: (name: string) => `${name} 승리!`, ended: '게임이 일찍 끝났습니다.',
@@ -511,6 +531,11 @@ export const matchText = {
   },
 }
 
+export function playName(language: Language, play: NonNullable<ExplodingKittensHistoryEvent['play']>) {
+  return play.kind === 'pair' || play.kind === 'triple' || play.kind === 'retrieve' ? matchText[language][play.kind]
+    : cardText[language].cards[play.kind]
+}
+
 export function eventDetails(language: Language, game: ExplodingKittensGameState, event: ExplodingKittensHistoryEvent) {
   const text = matchText[language]
   const play = event.play
@@ -525,8 +550,7 @@ export function eventDetails(language: Language, game: ExplodingKittensGameState
   const privateCard = event.type === 'transfer' || event.type === 'draw' ? privateEventCard(game, event.id) : undefined
   const shownCard = event.card ?? privateCard
   const cards = play?.cards ?? event.cards ?? (shownCard ? [shownCard] : [])
-  const effect = play?.kind === 'pair' || play?.kind === 'triple' || play?.kind === 'retrieve' ? text[play.kind]
-    : play ? titles[play.kind] : undefined
+  const effect = play && playName(language, play)
   const wanted = play?.wanted && titles[play.wanted]
   let sentence
   switch (event.type) {
@@ -544,7 +568,12 @@ export function eventDetails(language: Language, game: ExplodingKittensGameState
     case 'nope':
     case 'yup': {
       const name = event.type === 'nope' ? titles.nope : cardText[language].yup
+      const original = game.history.find(item => item.id === event.playId)?.play
+      const previous = game.history.find(item => item.id === event.reactionTo)
+      const against = previous?.type === 'nope' ? titles.nope : previous?.type === 'yup' ? cardText[language].yup
+        : original && playName(language, original)
       sentence = ko ? <>{subject} {action(`${name} 카드를 냄`)}</> : <>{subject} <strong>played {name}</strong>.</>
+      if (against) sentence = <>{sentence} <span>{event.type === 'nope' ? text.blocks(against) : text.counters(against)}</span></>
       break
     }
     case 'canceled':

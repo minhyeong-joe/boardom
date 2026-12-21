@@ -20,7 +20,7 @@ export function createExplodingKittensGame({
     seats: players.map(({ userId, displayName, avatarId, isBot }, index) => ({
       userId, displayName, avatarId, isBot: isBot === true, hand: hands[index], placement: null,
     })),
-    actorId: firstPlayerId, turn: 0, owed: 1, attacked: false, remainingMs: null, reaction: null,
+    actorId: firstPlayerId, turn: 0, owed: 1, attackStack: [], remainingMs: null, reaction: null,
     decisionId: 0, decision: null, revision: 1, history: [], eventId: 0, privateEvents: new Map(), result: null,
   }
   record(game, 'deal', { actorId: firstPlayerId })
@@ -70,13 +70,13 @@ function resumeTurn(game, now) {
   decision(game, 'turn', game.actorId, now, game.remainingMs, { durationMs: paceTiming(game).turnMs })
 }
 
-function startTurn(game, now, seat, owed = 1, attacked = false) {
+function startTurn(game, now, seat, attackStack = []) {
   game.actorId = seat.userId
   game.turn++
-  game.owed = owed
-  game.attacked = attacked
+  game.attackStack = attackStack
+  game.owed = attackStack.reduce((total, attack) => total + attack.remainingTurns, 0) || 1
   game.remainingMs = paceTiming(game).turnMs
-  record(game, 'turn', { actorId: game.actorId, owed })
+  record(game, 'turn', { actorId: game.actorId, owed: game.owed })
   resumeTurn(game, now)
 }
 
@@ -88,6 +88,7 @@ function finish(game, reason) {
   game.reaction = null
   game.actorId = null
   game.owed = 0
+  game.attackStack = []
   game.decision = null
   game.decisionId++
   game.result = {
@@ -100,7 +101,11 @@ function finish(game, reason) {
 function endTurn(game, now) {
   if (living(game).length <= 1) return finish(game, 'winner')
   const seat = actor(game)
-  if (seat && game.owed > 1) return startTurn(game, now, seat, game.owed - 1, game.attacked)
+  if (seat && game.owed > 1) {
+    const [first, ...rest] = game.attackStack
+    const remaining = first.remainingTurns > 1 ? [{ ...first, remainingTurns: first.remainingTurns - 1 }, ...rest] : rest
+    return startTurn(game, now, seat, remaining)
+  }
   startTurn(game, now, nextLivingSeat(game, game.actorId))
 }
 
@@ -199,6 +204,12 @@ function drawCard(game, source, now) {
   endTurn(game, now)
 }
 
+function attackPreview(game, play) {
+  if (play.kind !== 'attack' && play.kind !== 'targeted') return null
+  const target = play.kind === 'attack' ? nextLivingSeat(game, play.actorId) : livingSeat(game, play.targetId)
+  return target ? { targetId: target.userId, owedTurns: 2 + (game.attackStack.length ? game.owed : 0) } : null
+}
+
 function finishReaction(game, now) {
   const { play, nopeCount } = game.reaction
   game.reaction = null
@@ -212,10 +223,11 @@ function finishReaction(game, now) {
   switch (play.kind) {
     case 'attack':
     case 'targeted': {
-      const victim = target ?? nextLivingSeat(game, seat.userId)
-      const owed = 2 + (game.attacked ? game.owed : 0)
-      record(game, 'attack', { actorId: seat.userId, targetId: victim.userId, owed })
-      return startTurn(game, now, victim, owed, true)
+      const { targetId, owedTurns } = attackPreview(game, play)
+      const id = record(game, 'attack', { actorId: seat.userId, targetId, owed: owedTurns })
+      return startTurn(game, now, livingSeat(game, targetId), [
+        ...game.attackStack, { id, actorId: seat.userId, card: play.cards[0], remainingTurns: 2 },
+      ])
     }
     case 'skip':
       record(game, 'skip', { actorId: seat.userId })
@@ -319,8 +331,8 @@ function applyTurnAction(game, seat, command, now) {
   if (!play) return 'INVALID_PLAY'
   saveTurnTime(game, now)
   spend(game, seat, play.cards)
-  game.reaction = { play, nopeCount: 0 }
-  record(game, 'play', { play })
+  const playId = record(game, 'play', { play })
+  game.reaction = { play, playId, nopeCount: 0, responses: [] }
   openReaction(game, seat.userId, now)
 }
 
@@ -338,7 +350,11 @@ function applyReaction(game, seat, command, now) {
   spend(game, seat, [card])
   const { reaction } = game
   reaction.nopeCount++
-  record(game, reaction.nopeCount % 2 ? 'nope' : 'yup', { actorId: seat.userId, card })
+  const type = reaction.nopeCount % 2 ? 'nope' : 'yup'
+  const { play, playId, responses } = reaction
+  const reactionTo = responses.at(-1)?.id ?? playId
+  const id = record(game, type, { actorId: seat.userId, card, reactionTo, playId })
+  reaction.responses = [...responses, { id, type, actorId: seat.userId, card }]
   openReaction(game, seat.userId, now)
 }
 
@@ -564,7 +580,10 @@ export function explodingKittensView(game, userId, roomPlayers = [], watchedUser
       isOwner: Boolean(seat) && clockOwners.includes(userId),
     } : null,
     feedback: current?.phase === 'feedback' ? { beat: current.beat, endsAt: current.endsAt } : null,
-    reaction: reaction ? { ...reaction, lastActorId: current.lastActorId, pendingUserIds: clockOwners } : null,
+    attackStack: [...game.attackStack],
+    reaction: reaction ? {
+      ...reaction, attack: attackPreview(game, reaction.play), lastActorId: current.lastActorId, pendingUserIds: clockOwners,
+    } : null,
     history: [...game.history],
     privateEvents: seat ? [...privateEvents] : privateEvents.filter(event => event.transfer),
     result,
