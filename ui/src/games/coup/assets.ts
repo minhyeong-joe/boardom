@@ -24,5 +24,5 @@ export { cardBack, coin }
 
 export const coupBannerLayout = {
   className: 'min-h-[clamp(9rem,19vw,14.25rem)]',
-  imagePosition: 'object-[center_28%]',
+  imagePosition: 'object-[center_56%]',
 }
