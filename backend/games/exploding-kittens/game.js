@@ -263,7 +263,7 @@ function retrieveCard(game, card, now) {
   record(game, 'retrieve', { actorId: game.actorId, card, source: 'discard' })
   if (card.kind === 'kitten') return revealKitten(game, card, 'discard', now)
   actor(game).hand.push(card)
-  resumeTurn(game, now)
+  feedback(game, 'retrieve', now)
 }
 
 function putKittenBack(game, position, now) {
@@ -287,6 +287,9 @@ export function advanceExplodingKittensFeedback(game, id, now) {
   switch (current.beat) {
     case 'deal':
       startTurn(game, now, actor(game))
+      break
+    case 'retrieve':
+      resumeTurn(game, now)
       break
     case 'insert':
     case 'explode':

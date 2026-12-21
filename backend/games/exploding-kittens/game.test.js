@@ -316,6 +316,25 @@ test('five Cats allow any discard only after Nope resolves, including a used car
   assert.equal(f.view('a').choice.type, 'insert')
 })
 
+test('a retrieved discard is public during feedback and resumes the same turn clock', () => {
+  const f = fixture('fast')
+  const cats = f.hand('a', 'beard', 'cattermelon', 'potato', 'rainbow', 'taco')
+  const retrieved = f.card('skip')
+  f.game.discard = [retrieved]
+  f.spendTime(4000)
+  assert.equal(playCats(f, 'a', 'retrieve', cats), null)
+  f.pass('b', 'c', 'd')
+  assert.equal(f.action('a', { type: 'take-discard', cardId: retrieved.id }), null)
+  assert.equal(f.view('b').feedback.beat, 'retrieve')
+  assert.deepEqual(f.view().history.at(-1).card, retrieved)
+  assert.deepEqual(f.view('a').hand, [retrieved])
+  assert.equal(f.view('a').choice, null)
+  assert.equal(f.game.decision.durationMs, EXPLODING_KITTENS_FEEDBACK.retrieve)
+  f.feedback()
+  assert.equal(f.view('a').choice.type, 'turn')
+  assert.equal(f.view('a').timer.remainingMs, 26_000)
+})
+
 test('Favor lets the target give a card, then timed defaults handle Favor, insertion, and a top draw', () => {
   const f = fixture('fast')
   const [favor, secondFavor, defuse] = f.hand('a', 'favor', 'favor', 'defuse')

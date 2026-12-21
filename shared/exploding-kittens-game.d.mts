@@ -15,7 +15,7 @@ export const EXPLODING_KITTENS_CATS: readonly NamedCat[]
 export const EXPLODING_KITTENS_TIMING: Readonly<Record<ExplodingKittensPace, Readonly<{
   turnMs: number | null; reactionMs: number; choiceMs: number | null
 }>>>
-export const EXPLODING_KITTENS_FEEDBACK: Readonly<Record<'deal' | 'reveal' | 'defuse' | 'insert' | 'explode' | 'finalExplosion', number>>
+export const EXPLODING_KITTENS_FEEDBACK: Readonly<Record<'deal' | 'reveal' | 'retrieve' | 'defuse' | 'insert' | 'explode' | 'finalExplosion', number>>
 
 export type ExplodingKittensCard = Readonly<{ id: string; kind: ExplodingKittensCardKind; variantIndex: number }>
 export type ExplodingKittensAction =
@@ -60,7 +60,7 @@ export type ExplodingKittensGameState = {
   hand: ExplodingKittensCard[]; choice: ExplodingKittensChoice | null
   watching: { userId: string; hand: ExplodingKittensCard[]; choice: ExplodingKittensChoice | null } | null
   timer: { endsAt: number; durationMs: number; remainingMs: number; expired: boolean; isOwner: boolean } | null
-  feedback: { beat: 'deal' | 'reveal' | 'defuse' | 'insert' | 'explode'; endsAt: number } | null
+  feedback: { beat: 'deal' | 'reveal' | 'retrieve' | 'defuse' | 'insert' | 'explode'; endsAt: number } | null
   attackStack: Array<{ id: number; actorId: string; card: ExplodingKittensCard; remainingTurns: number }>
   reaction: {
     play: ExplodingKittensPlay; playId: number; lastActorId: string; nopeCount: number; pendingUserIds: string[]

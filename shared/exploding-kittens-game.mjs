@@ -36,4 +36,6 @@ export const EXPLODING_KITTENS_TIMING = Object.freeze({
   fast: Object.freeze({ turnMs: 30_000, reactionMs: 6_000, choiceMs: 12_000 }),
 })
 
-export const EXPLODING_KITTENS_FEEDBACK = Object.freeze({ deal: 900, reveal: 650, defuse: 300, insert: 400, explode: 750, finalExplosion: 1000 })
+export const EXPLODING_KITTENS_FEEDBACK = Object.freeze({
+  deal: 900, reveal: 1200, retrieve: 1450, defuse: 640, insert: 680, explode: 900, finalExplosion: 1000,
+})

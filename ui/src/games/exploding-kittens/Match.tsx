@@ -61,12 +61,16 @@ export function KittensMatch({ game, language, userId, spectator, disabled, stre
   const [draftState, setDraft] = useState<{ id: number; draft: Draft }>()
   const [stacked, setStacked] = useState(false)
   const board = useRef<HTMLDivElement>(null)
-  const { step, finishStep, drawnCardId } = useMatchEvents(game, spectator ? undefined : userId, stream, sound)
+  const { batch, finishBatch, drawnCardId } = useMatchEvents(game, spectator ? undefined : userId, stream, sound)
   const highlightedCard = spectator ? undefined : drawnCardId
   const topCard = game.discard[0]
   const topDiscard = useMemo(() => topCard && cardFace(topCard), [topCard])
-  const { flight, displayedDiscard } = useCardMotion(board, step, finishStep, topDiscard, sound)
-  const taken = !spectator && flight?.step.cue === 'taken' ? flight.step : undefined
+  const { flights, displayedDiscard } = useCardMotion(board, batch, finishBatch, topDiscard, sound)
+  const move = flights?.[0]?.step
+  const announcement = move?.cue === 'retrieve' ? text.cardRetrieved(names.cards[move.card.kind], move.playerName)
+    : !spectator && move?.cue === 'transfer'
+      ? (move.from === 'hand' ? text.cardTaken : text.cardReceived)(names.cards[move.card.kind], move.playerName)
+      : undefined
   const draft = draftState?.id === game.decisionId ? draftState.draft : emptyDraft
   const update = (next: Draft) => setDraft({ id: game.decisionId, draft: next })
   const watch = spectator ? game.watching : null
@@ -100,7 +104,7 @@ export function KittensMatch({ game, language, userId, spectator, disabled, stre
   }
 
   return <div ref={board} className="grid gap-4">
-    <CardMotionLayer flight={flight} announcement={taken && text.cardTaken(names.cards[taken.card.kind], taken.recipientName)} />
+    <CardMotionLayer flights={flights} announcement={announcement} />
     <section aria-label={text.table} className="ek-table ek-match-table">
       {game.seats.map((seat, index) => {
         const [column, row] = tableSeats[Math.round(index * tableSeats.length / game.seats.length)]
