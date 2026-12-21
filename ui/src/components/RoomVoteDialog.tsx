@@ -1,5 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { showRoomDialog } from "./roomChatFocus";
 
 export function RoomVoteDialog({ title, description, blocked, onDismiss, children }: {
 	title: string;
@@ -18,7 +19,7 @@ export function RoomVoteDialog({ title, description, blocked, onDismiss, childre
 			const otherModal = Array.from(document.querySelectorAll('dialog[open], [role="dialog"][aria-modal="true"]'))
 				.some((other) => other !== element);
 			if (otherModal && element.open) element.close();
-			if (!otherModal && !element.open) element.showModal();
+			if (!otherModal && !element.open) showRoomDialog(element, true);
 		};
 		const observer = new MutationObserver(sync);
 		observer.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["open", "aria-modal"] });
@@ -37,8 +38,14 @@ export function RoomVoteDialog({ title, description, blocked, onDismiss, childre
 			ref={dialog}
 			aria-labelledby={titleId}
 			aria-describedby={descriptionId}
+			onKeyDown={(event) => {
+				if (event.key !== "Escape" || event.currentTarget.matches(":modal")) return;
+				event.preventDefault();
+				event.stopPropagation();
+				onDismiss();
+			}}
 			onCancel={(event) => { event.preventDefault(); onDismiss(); }}
-			className="room-ui m-auto w-sm max-w-[calc(100%-2rem)] rounded-xl border border-line bg-surface p-5 text-ink shadow-xl backdrop:bg-black/65"
+			className="room-ui room-chat-compatible-dialog m-auto w-sm max-w-[calc(100%-2rem)] rounded-xl border border-line bg-surface p-5 text-ink shadow-xl backdrop:bg-black/65"
 		>
 			<h2 id={titleId} className="text-base font-semibold text-ink">{title}</h2>
 			<p id={descriptionId} className="mt-2 text-sm text-muted">{description}</p>

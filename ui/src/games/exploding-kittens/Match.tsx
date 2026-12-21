@@ -295,7 +295,7 @@ export function KittensResult({ game, language, disabled, onReturn }: {
   const winner = game.seats.find(seat => seat.userId === result.winnerId)
   const unranked = game.seats.length + 1
   const standings = [...game.seats].sort((a, b) => (a.placement?.place ?? unranked) - (b.placement?.place ?? unranked))
-  return <GamePieceDetailsDialog title={winner ? text.winner(winner.displayName) : text.ended} closeLabel={text.return} onClose={() => {
+  return <GamePieceDetailsDialog preserveChatFocus title={winner ? text.winner(winner.displayName) : text.ended} closeLabel={text.return} onClose={() => {
     if (!disabled) onReturn()
   }}>
     <ol aria-label={text.standings} className="my-3 grid list-none gap-2 p-0">

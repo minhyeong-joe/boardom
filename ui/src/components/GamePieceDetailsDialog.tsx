@@ -2,13 +2,14 @@ import { X } from 'lucide-react'
 import { useId, type ReactNode, type RefObject } from 'react'
 import { ModalDialog } from './ModalDialog'
 
-export function GamePieceDetailsDialog({ title, closeLabel, onClose, children, container, hideTitle = false }: {
+export function GamePieceDetailsDialog({ title, closeLabel, onClose, children, container, hideTitle = false, preserveChatFocus }: {
   title: string
   closeLabel: string
   onClose: () => void
   children?: ReactNode
   container?: RefObject<HTMLElement | null>
   hideTitle?: boolean
+  preserveChatFocus?: boolean
 }) {
   const titleId = useId()
   return (
@@ -17,6 +18,7 @@ export function GamePieceDetailsDialog({ title, closeLabel, onClose, children, c
       onClose={onClose}
       initialFocus="[data-close-details]"
       container={container}
+      preserveChatFocus={preserveChatFocus}
       className="room-ui m-auto w-[min(24rem,calc(100%-2rem))] overflow-y-auto rounded-xl border border-line bg-paper p-4 text-ink shadow-2xl backdrop:bg-black/70"
     >
       <div className="flex items-center justify-between gap-2">

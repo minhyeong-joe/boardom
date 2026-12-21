@@ -219,7 +219,7 @@ export function SplendorResultsDialog({ ending, language, onClose }: {
   if (!ending.standings) return null
 
   return (
-    <ModalDialog titleId={titleId} onClose={onClose} initialFocus="[data-results-title]"
+    <ModalDialog preserveChatFocus titleId={titleId} onClose={onClose} initialFocus="[data-results-title]"
       className="m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-2xl overflow-y-auto rounded-xl border border-line bg-surface p-0 text-ink shadow-2xl backdrop:bg-black/60">
       <div className={ACHIEVEMENT_RESULT_TOASTER_ID}>
         <Toaster id={ACHIEVEMENT_RESULT_TOASTER_ID} position="top-left" richColors

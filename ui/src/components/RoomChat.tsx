@@ -426,6 +426,7 @@ export function RoomChat({
 								<input
 									type="text"
 									autoFocus
+									data-room-chat-input
 									aria-label={t("chatMessage")}
 									placeholder={t("chatMessage")}
 									value={draft}
