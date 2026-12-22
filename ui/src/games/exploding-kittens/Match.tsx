@@ -1,4 +1,4 @@
-import { GalleryHorizontal, Hourglass, Layers, Medal, Trophy } from 'lucide-react'
+import { GalleryHorizontal, Layers, List, Medal, Trophy } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
 import type {
   ExplodingKittensAction as Action, ExplodingKittensChoice as Choice,
@@ -10,7 +10,7 @@ import { GamePieceDetailsDialog } from '../../components/GamePieceDetailsDialog'
 import { GameTimer, type GameTimerSound } from '../../components/GameTimer'
 import { MemberAvatar } from '../../components/MemberAvatar'
 import { CardMotionLayer } from './CardMotionLayer'
-import { CardFace, ChoiceArea, DiscardPicker, FutureOrder, InspectableCard, NamedCardPicker, PlayerSeat, ReinsertKitten } from './GamePieces'
+import { CardFace, DiscardPicker, FutureOrder, InspectableCard, NamedCardPicker, PlayerSeat, ReinsertKitten } from './GamePieces'
 import { cardFace, cats, type Card, type CardKind } from './cards'
 import { cardText, eventDetails, guideText, matchProgress, matchText, playName } from './i18n'
 import { AttackStack, ReactionSequence } from './PlaySequence'
@@ -59,9 +59,12 @@ export function KittensMatch({ game, language, userId, spectator, disabled: conn
   const text = matchText[language]
   const names = cardText[language]
   const [draftState, setDraft] = useState<{ id: number; draft: Draft }>()
+  const [detailDecision, setDetailDecision] = useState<number>()
+  const [privateDialog, setPrivateDialog] = useState<{ decisionId: number; open: boolean }>()
   const [stacked, setStacked] = useState(false)
   const board = useRef<HTMLDivElement>(null)
-  const { batch, transferBatch, handReveal, discardReady, finishBatch, drawnCardId } =
+  const table = useRef<HTMLElement>(null)
+  const { batch, transferBatch, handReveal, discardReady, finishBatch, drawnCardId, recentTargetId } =
     useMatchEvents(game, spectator ? undefined : userId, stream, sound)
   const disabled = connectionDisabled || Boolean(handReveal)
   const arrivingCardId = handReveal?.to === 'hand' ? handReveal.card?.id : undefined
@@ -76,16 +79,29 @@ export function KittensMatch({ game, language, userId, spectator, disabled: conn
   const transferAnnouncement = transfer?.cue === 'transfer' ? text.cardTaken(names.cards[transfer.card.kind], transfer.playerName)
     : transfer?.cue === 'receive' ? text.cardReceived(names.cards[transfer.card.kind], transfer.playerName)
     : undefined
-  const draft = draftState?.id === game.decisionId ? draftState.draft : emptyDraft
+  const draft = draftState && draftState.id === game.decisionId ? draftState.draft : emptyDraft
   const update = (next: Draft) => setDraft({ id: game.decisionId, draft: next })
   const watch = spectator ? game.watching : null
   const hand = (spectator ? watch?.hand ?? [] : game.hand).filter(card => card.id !== arrivingCardId).map(cardFace)
   const choice = spectator ? watch?.choice : game.choice
   const turn = !spectator && choice?.type === 'turn' ? choice : undefined
   const reaction = choice?.type === 'reaction' ? choice : undefined
+  const favor = !spectator && choice?.type === 'favor' ? choice : undefined
+  const privateChoiceLabel = choice && (choice.type === 'peek' || choice.type === 'reorder' ||
+    (!spectator && (choice.type === 'retrieve' || choice.type === 'insert'))) ? text.privateActions[choice.type] : undefined
+  const privateDialogOpen = privateDialog?.decisionId === game.decisionId ? privateDialog.open : !spectator
+  const setPrivateDialogOpen = (open: boolean) => setPrivateDialog({ decisionId: game.decisionId, open })
+  const nopeIds = !spectator && game.reaction && reaction && !reaction.passed ? reaction.nopeCardIds : []
+  const giveIds = favor?.cards.map(card => card.id) ?? []
+  const selectableIds = favor ? giveIds : nopeIds
   const selected = hand.filter(card => draft.ids.includes(card.id))
+  const selectedNope = selected.find(card => nopeIds.includes(card.id))
+  const giveCard = selected.find(card => giveIds.includes(card.id))
   const play = turn ? choosePlay(selected, turn) : undefined
-  const declaredTarget = game.reaction?.attack?.targetId ?? game.reaction?.play.targetId
+  const favorTarget = game.phase === 'favor' ? game.chooserId : undefined
+  const transferTarget = game.feedback?.beat === 'transfer'
+    ? game.history.findLast(event => event.type === 'transfer')?.targetId : undefined
+  const declaredTarget = game.reaction?.attack?.targetId ?? game.reaction?.play.targetId ?? favorTarget ?? transferTarget ?? recentTargetId
   const me = game.seats.find(seat => seat.userId === userId)
   const watchedSeat = game.seats.find(seat => seat.userId === watch?.userId)
   const oldPrivate = game.privateEvents.at(-1)
@@ -93,7 +109,10 @@ export function KittensMatch({ game, language, userId, spectator, disabled: conn
   const latest = game.history.findLast(event => event.type !== 'turn' && event.type !== 'deal')
   const opponents = play?.needsTarget ? turn?.opponentIds ?? [] : []
   const validTargets = play?.kind === 'single' && play.card.kind === 'targeted' ? [userId, ...opponents] : opponents
-  const playLabel = play?.kind === 'single' ? names.cards[play.card.kind] : play ? text[play.kind] : text.play
+  const target = game.seats.find(seat => seat.userId === draft.target && validTargets.includes(seat.userId))
+  const playLabel = play?.kind === 'single' ? names.cards[play.card.kind] : play ? text[play.kind] : text.selectValidCards
+  const close = translateRoom(language, 'close')
+  const cancel = translateRoom(language, 'cancel')
 
   function onAction(action: Action) {
     if (!disabled) sendAction(action)
@@ -112,10 +131,34 @@ export function KittensMatch({ game, language, userId, spectator, disabled: conn
     update({ ids: next ? [...draft.ids, next.id] : draft.ids.filter(id => !cards.some(card => card.id === id)) })
   }
 
+  function beginPlay() {
+    if (disabled || !play) return
+    if (!play.needsTarget) return submit(play)
+    update({ ...draft, picking: true })
+    table.current?.focus({ preventScroll: true })
+    table.current?.scrollIntoView({ block: 'nearest' })
+  }
+
+  function selectHand(group: Card[]) {
+    if (turn) {
+      pickCard(group)
+      return
+    }
+    const card = group.find(item => selectableIds.includes(item.id))
+    if (card) update({ ids: draft.ids.includes(card.id) ? [] : [card.id] })
+  }
+
+  const status = favor ? text.choose : turn && draft.picking ? text.chooseTarget :
+    turn && selected.length > 0 && !play ? text.invalidCards :
+    insertion ? text.inserted(names.ordinal(insertion)) : latest ? eventDetails(language, game, latest).sentence : matchProgress(language, game)
+
   return <div ref={board} className="grid gap-4">
     <CardMotionLayer flights={flights} announcement={announcement} onDiscardLanded={landDiscard} />
     <CardMotionLayer flights={transfers} announcement={transferAnnouncement} />
-    <section aria-label={text.table} className="ek-table ek-match-table">
+    <div className="ek-timer-slot">
+      {game.timer && !game.timer.expired && !handReveal && <GameTimer language={language} timing={game.timer} sound={timerSound} />}
+    </div>
+    <section ref={table} tabIndex={-1} aria-label={draft.picking ? text.chooseTarget : text.table} className="ek-table ek-match-table">
       {game.seats.map((seat, index) => {
         const [column, row] = tableSeats[Math.round(index * tableSeats.length / game.seats.length)]
         const exploded = seat.placement?.reason === 'exploded'
@@ -125,12 +168,12 @@ export function KittensMatch({ game, language, userId, spectator, disabled: conn
           <PlayerSeat name={seat.displayName} avatar={seat.avatarId ?? 'avatar_1'} seat={index} text={names} count={seat.handCount}
             active={seat.userId === game.activePlayerId}
             selected={seat.userId === (spectator ? watch?.userId : draft.target)}
-            targeted={seat.userId === declaredTarget}
+            targeted={!game.result && !seat.placement && seat.userId === (target?.userId ?? declaredTarget)}
             pending={game.reaction?.pendingUserIds.includes(seat.userId) ? text.nopePending : undefined}
             detail={exploded ? text.exploded : seat.placement?.reason === 'forfeit' ? text.forfeit
               : seat.isBot ? `${text.bot} · ${names.cardCount(seat.handCount)}` : !seat.isConnected ? translateRoom(language, 'memberIdle') : undefined}
             onSelect={selectable ? () => spectator ? onWatch(seat.userId === watch?.userId ? null : seat.userId)
-              : update({ ...draft, target: seat.userId }) : undefined} />
+              : update({ ...draft, target: seat.userId, wanted: undefined }) : undefined} />
         </div>
       })}
       <div className="ek-center ek-match-center">
@@ -148,117 +191,117 @@ export function KittensMatch({ game, language, userId, spectator, disabled: conn
             </div>
             <strong>{text.discard}</strong><span>{names.cardCount(game.discard.length)}</span>
           </div>
+          <ReactionControls game={game} language={language} choice={spectator ? undefined : reaction}
+            selectedId={selectedNope?.id} disabled={disabled} onAction={onAction} />
         </div>
         <span className="ek-reveal-anchor" data-card-location="reveal" aria-hidden="true" />
       </div>
+      <footer className="ek-match-status rounded-lg px-3 text-sm">
+        <div className="min-w-0 max-h-full overflow-y-auto wrap-anywhere" role="status">{status}</div>
+        <div className="size-10">
+          {(game.reaction || game.attackStack.length > 0) && <button type="button" className="ek-icon" aria-label={text.tableDetails}
+            title={text.tableDetails} aria-haspopup="dialog" onClick={() => setDetailDecision(game.decisionId)}>
+            <List size={18} aria-hidden="true" />
+          </button>}
+        </div>
+      </footer>
     </section>
-    <div className="rounded-lg border border-line bg-paper px-3 py-2 text-sm" role="status">
-      {insertion ? text.inserted(names.ordinal(insertion)) : latest ? eventDetails(language, game, latest).sentence : matchProgress(language, game)}
-    </div>
-    <div className="ek-action-panel grid min-w-0 gap-3">
-      {game.timer && !game.timer.expired && !handReveal && <GameTimer language={language} timing={game.timer} sound={timerSound} />}
-      <AttackStack game={game} language={language} />
-      {game.reaction && <ReactionPanel key={game.decisionId} game={game} choice={reaction} hand={hand}
-        language={language} spectator={spectator} disabled={disabled} onAction={onAction} />}
-      {!spectator && choice && choice.type !== 'turn' && choice.type !== 'reaction' &&
-        <fieldset key={game.decisionId} disabled={disabled} className="m-0 min-w-0 border-0 p-0">
-          <PrivateChoice game={game} choice={choice} language={language} onAction={onAction} />
-        </fieldset>}
-      {spectator && choice && 'cards' in choice && choice.type !== 'retrieve' &&
-        <ReadCards title={text.phases[choice.type]} cards={choice.cards.map(cardFace)} language={language} />}
-      {turn && draft.picking && play && <ChoiceArea title={playLabel}>
-        {play.needsTarget && <p>{draft.target ? game.seats.find(seat => seat.userId === draft.target)?.displayName : text.chooseTarget}</p>}
-        {play.kind !== 'single' && play.needsFeral && <label className="grid w-fit gap-1">
+    {spectator && !watch && <p className="px-1 text-sm text-muted">{text.watchHint}</p>}
+    {((!spectator && me && !me.placement) || (watch && watchedSeat)) && <section className="ek-hand-panel"
+      aria-label={watchedSeat ? text.watching(watchedSeat.displayName) : text.hand}>
+      <div className="ek-hand-header">
+        <h2>{watchedSeat ? text.watching(watchedSeat.displayName) : text.hand} <span>· {names.cardCount(hand.length)}</span></h2>
+        <button type="button" className="ek-icon" aria-pressed={stacked} aria-label={text.stack}
+          title={stacked ? text.expand : text.stack} onClick={() => setStacked(!stacked)}>
+          {stacked ? <GalleryHorizontal size={19} aria-hidden="true" /> : <Layers size={19} aria-hidden="true" />}
+        </button>
+      </div>
+      <div className="ek-hand-actions">
+        {privateChoiceLabel ? <button type="button" className="primary-button" aria-haspopup="dialog"
+          disabled={!spectator && disabled} onClick={() => setPrivateDialogOpen(true)}>{privateChoiceLabel}</button>
+        : spectator ? <p className="text-sm text-muted">{text.readOnly} {choice && text.phases[choice.type]}</p>
+        : favor ? <button type="button" className="primary-button" disabled={disabled || !giveCard}
+          onClick={() => giveCard && onAction({ type: 'give-favor', cardId: giveCard.id })}>{text.give}</button>
+        : draft.picking ? <button type="button" className="secondary-button" onClick={() => update({ ids: draft.ids })}>{cancel}</button>
+        : <button type="button" className="primary-button" disabled={disabled || !turn || !play} onClick={beginPlay}>{playLabel}</button>}
+      </div>
+      <div className="ek-hand" data-card-location="hand">
+        {handGroups(hand, stacked, highlightedCard).map(group => {
+          const card = group[0]
+          const drawn = card.id === highlightedCard
+          const count = group.filter(item => draft.ids.includes(item.id)).length
+          const selectable = !disabled && ((turn && !draft.picking) || group.some(item => selectableIds.includes(item.id)))
+          return <InspectableCard key={stacked && !drawn ? card.kind : card.id} card={card} text={names}
+            count={group.length} selectedCount={count} selected={count > 0} drawn={drawn}
+            selectOnTouch={Boolean(favor || nopeIds.length)} onSelect={selectable ? () => selectHand(group) : undefined} />
+        })}
+      </div>
+    </section>}
+    {draft.picking && target && play && <GamePieceDetailsDialog size={play.kind === 'triple' ? 'wide' : 'regular'}
+      title={play.kind === 'triple' ? text.chooseAgainst(target.displayName)
+      : text.confirmTarget(target.displayName)} closeLabel={close} onClose={() => update({ ...draft, target: undefined })}>
+      <fieldset disabled={disabled} className="ek-surface grid min-w-0 gap-3">
+        {play.kind !== 'single' && play.needsFeral && <label className="grid gap-1">
           {text.chooseCat}
-          <select disabled={disabled} value={draft.feralAs ?? ''} onChange={event => update({
+          <select className="rounded-lg border border-line bg-surface p-2" value={draft.feralAs ?? ''} onChange={event => update({
             ...draft, feralAs: cats.find(cat => cat === event.target.value),
           })}>
             <option value="">{names.select}</option>
             {cats.map(cat => <option key={cat} value={cat}>{names.cards[cat]}</option>)}
           </select>
         </label>}
-        {play.kind === 'triple' && draft.target && <fieldset disabled={disabled} className="min-w-0">
-          <NamedCardPicker text={names} selected={draft.wanted} onSelect={wanted => update({ ...draft, wanted })} />
-        </fieldset>}
+        {play.kind === 'triple' && <NamedCardPicker text={names} selected={draft.wanted} onSelect={wanted => update({ ...draft, wanted })} />}
         <div className="ek-row">
-          <button type="button" className="primary-button" disabled={disabled || (play.needsTarget && !validTargets.includes(draft.target ?? '')) ||
+          <button type="button" className="primary-button" disabled={disabled ||
             (play.kind !== 'single' && play.needsFeral && !draft.feralAs) || (play.kind === 'triple' && !draft.wanted)}
-            onClick={() => submit(play)}>{text.play}</button>
-          <button type="button" className="secondary-button" onClick={() => update({ ids: draft.ids })}>{translateRoom(language, 'cancel')}</button>
+            onClick={() => submit(play)}>{playLabel}</button>
+          <button type="button" className="secondary-button" onClick={() => update({ ...draft, target: undefined })}>{cancel}</button>
         </div>
-      </ChoiceArea>}
-      {spectator && !watch && <p className="px-1 text-sm text-muted">{text.watchHint}</p>}
-      {((!spectator && me && !me.placement) || (watch && watchedSeat)) && <section className="ek-hand-panel"
-        aria-label={watchedSeat ? text.watching(watchedSeat.displayName) : text.hand}>
-        <div className="ek-hand-header">
-          <h2>{watchedSeat ? text.watching(watchedSeat.displayName) : text.hand} <span>· {names.cardCount(hand.length)}</span></h2>
-          <button type="button" className="ek-icon" aria-pressed={stacked} aria-label={text.stack}
-            title={stacked ? text.expand : text.stack} onClick={() => setStacked(!stacked)}>
-            {stacked ? <GalleryHorizontal size={19} aria-hidden="true" /> : <Layers size={19} aria-hidden="true" />}
-          </button>
+      </fieldset>
+    </GamePieceDetailsDialog>}
+    {choice && privateChoiceLabel && privateDialogOpen && <GamePieceDetailsDialog key={game.decisionId} preserveChatFocus size="wide" title={privateChoiceLabel}
+      closeLabel={close} onClose={() => setPrivateDialogOpen(false)}>
+      <div className="ek-surface">
+        {spectator && 'cards' in choice ? <ReadCards cards={choice.cards.map(cardFace)} language={language} />
+          : <fieldset disabled={disabled} className="m-0 min-w-0 border-0 p-0">
+            <PrivateChoice game={game} choice={choice} language={language} onAction={onAction} />
+          </fieldset>}
+      </div>
+    </GamePieceDetailsDialog>}
+    {detailDecision === game.decisionId && (game.reaction || game.attackStack.length > 0) &&
+      <GamePieceDetailsDialog size="wide" title={text.tableDetails} closeLabel={close} onClose={() => setDetailDecision(undefined)}>
+        <div className="ek-surface grid gap-2">
+          <ReactionSequence game={game} language={language} />
+          <AttackStack game={game} language={language} />
         </div>
-        {spectator && <p className="text-sm text-muted">{text.readOnly} {choice && text.phases[choice.type]}</p>}
-        <div className="ek-hand" data-card-location="hand">
-          {handGroups(hand, stacked, highlightedCard).map(group => {
-            const card = group[0]
-            const drawn = card.id === highlightedCard
-            const count = group.filter(item => draft.ids.includes(item.id)).length
-            return <InspectableCard key={stacked && !drawn ? card.kind : card.id} card={card} text={names}
-              count={group.length} selectedCount={count} selected={count > 0} drawn={drawn}
-              onSelect={!disabled && turn && !draft.picking ? () => pickCard(group) : undefined} />
-          })}
-        </div>
-        {turn && !draft.picking && <div className="ek-row">
-          <button type="button" className="primary-button" disabled={disabled || !play}
-            onClick={() => play && (play.needsTarget || (play.kind !== 'single' && play.needsFeral)
-              ? update({ ...draft, picking: true }) : submit(play))}>{playLabel}</button>
-          <button type="button" className="secondary-button" disabled={disabled || !turn.canDraw} onClick={() => onAction({ type: 'draw' })}>{text.draw}</button>
-          {selected.length > 0 && !play && <span className="text-sm text-muted">{text.invalidCards}</span>}
-        </div>}
-        {!spectator && !choice && !game.reaction && game.activePlayerId !== userId && <p className="text-sm text-muted">{text.noAction}</p>}
-      </section>}
-    </div>
+      </GamePieceDetailsDialog>}
   </div>
 }
 
-function ReactionPanel({ game, choice, hand, language, spectator, disabled, onAction }: {
-  game: Game; choice?: Extract<Choice, { type: 'reaction' }>; hand: Card[]; language: Language
-  spectator: boolean; disabled: boolean; onAction: (action: Action) => void
+function ReactionControls({ game, choice, selectedId, language, disabled, onAction }: {
+  game: Game; choice?: Extract<Choice, { type: 'reaction' }>; selectedId?: string; language: Language
+  disabled: boolean; onAction: (action: Action) => void
 }) {
   const reaction = game.reaction
-  if (!reaction) return null
   const text = matchText[language]
   const names = cardText[language]
-  const pending = game.seats.filter(seat => reaction.pendingUserIds.includes(seat.userId))
-  const canRespond = choice && !choice.passed
-  const nopeCards = canRespond ? hand.filter(card => choice.nopeCardIds.includes(card.id)) : []
-  const action = reaction.nopeCount % 2 ? names.yup : names.cards.nope
-  const lastReply = reaction.responses?.at(-1)
-  const against = lastReply ? lastReply.type === 'nope' ? names.cards.nope : names.yup : playName(language, reaction.play)
-
-  return <ChoiceArea title={text.phases.reaction} focus={!spectator && Boolean(canRespond)}>
-    <ReactionSequence game={game} language={language} />
-    <div className="ek-row text-sm" role="status">
-      <Hourglass size={17} aria-hidden="true" />
-      {pending.length > 0 ? <><span>{text.waitingFor}</span>
-        <ul className="m-0 flex list-none flex-wrap gap-1 p-0">
-          {pending.map(seat => <li key={seat.userId} className="rounded-full border border-line bg-surface px-2 py-0.5 font-semibold">
-            {seat.displayName}
-          </li>)}
-        </ul></> : text.resolvingReaction}
-    </div>
-    {choice?.passed && !spectator && <p className="text-sm text-muted">{text.passed}</p>}
-    {canRespond && <>
-      {!spectator && <p className="text-sm">{nopeCards.length ? text.playReaction(action, against) : text.noNope}</p>}
-      {nopeCards.length > 0 && <div className="ek-hand" aria-label={action}>
-        {nopeCards.map(card => <InspectableCard key={card.id} card={card} text={names}
-          reaction={spectator ? undefined : action} onSelect={!spectator && !disabled
-            ? () => onAction({ type: 'nope', cardId: card.id }) : undefined} />)}
-      </div>}
-      {!spectator && <button type="button" className="secondary-button w-fit" disabled={disabled}
-        onClick={() => onAction({ type: 'pass' })}>{text.pass}</button>}
-    </>}
-  </ChoiceArea>
+  const cardId = selectedId ?? choice?.nopeCardIds[0]
+  const isYup = Boolean(reaction && reaction.nopeCount % 2)
+  const action = isYup ? names.yup : names.cards.nope
+  const lastReply = reaction?.responses?.at(-1)
+  const against = lastReply ? lastReply.type === 'nope' ? names.cards.nope : names.yup : reaction && playName(language, reaction.play)
+  const hint = !reaction ? undefined : choice?.passed ? text.passed :
+    choice ? cardId && against ? text.playReaction(action, against) : text.noNope :
+    reaction.pendingUserIds.length ? text.phases.reaction : text.resolvingReaction
+  return <div className="ek-table-reaction">
+    <span className="sr-only" role="status">{hint}</span>
+    {reaction && choice && !choice.passed ? <>
+      <button type="button" className="primary-button" data-reaction={isYup ? 'yup' : 'nope'} disabled={disabled || !cardId}
+        title={hint} onClick={() => cardId && onAction({ type: 'nope', cardId })}>{action} ({choice.nopeCardIds.length})</button>
+      <button type="button" className="secondary-button" disabled={disabled}
+        onClick={() => onAction({ type: 'pass' })}>{text.pass}</button>
+    </> : reaction && <span className="ek-table-reaction-hint" aria-hidden="true">{hint}</span>}
+  </div>
 }
 
 export function KittensHistory({ game, language }: { game: Game; language: Language }) {
@@ -279,10 +322,15 @@ export function KittensHistory({ game, language }: { game: Game; language: Langu
   </ol>
 }
 
-function ReadCards({ cards, language, title }: { cards: Card[]; language: Language; title: string }) {
-  return <ChoiceArea title={title} focus={false}>
-    <div className="ek-hand">{cards.map(card => <InspectableCard key={card.id} card={card} text={cardText[language]} />)}</div>
-  </ChoiceArea>
+function ReadCards({ cards, language }: { cards: Card[]; language: Language }) {
+  const names = cardText[language]
+  return <ol className="ek-future-cards">
+    {cards.map((card, index) => <li key={card.id}>
+      <strong>{index === 0 ? names.top : index === cards.length - 1 ? names.bottom : '\u00a0'}</strong>
+      <InspectableCard card={card} text={names} faceOnly />
+      <span>{names.cards[card.kind]}</span>
+    </li>)}
+  </ol>
 }
 
 function PrivateChoice({ game, choice, language, onAction }: {
@@ -291,18 +339,14 @@ function PrivateChoice({ game, choice, language, onAction }: {
   const text = matchText[language]
   const names = cardText[language]
   switch (choice.type) {
-    case 'peek': return <ChoiceArea title={names.cards.see}>
-      <div className="ek-hand">{choice.cards.map(card => <InspectableCard key={card.id} card={cardFace(card)} text={names} />)}</div>
+    case 'peek': return <div className="grid gap-2">
+      <ReadCards cards={choice.cards.map(cardFace)} language={language} />
       <button type="button" className="primary-button w-fit" onClick={() => onAction({ type: 'done-peek' })}>{text.done}</button>
-    </ChoiceArea>
+    </div>
     case 'reorder': return <FutureOrder cards={choice.cards.map(cardFace)} text={names}
       onConfirm={cards => onAction({ type: 'reorder', cardIds: cards.map(card => card.id) })} />
     case 'retrieve': return <DiscardPicker cards={choice.cards.map(cardFace)} text={names}
       onChoose={cardId => onAction({ type: 'take-discard', cardId })} />
-    case 'favor': return <ChoiceArea title={text.choose}>
-      <div className="ek-hand">{choice.cards.map(card => <InspectableCard key={card.id} card={cardFace(card)} text={names}
-        onSelect={() => onAction({ type: 'give-favor', cardId: card.id })} />)}</div>
-    </ChoiceArea>
     case 'insert': return game.revealedKitten && <ReinsertKitten card={cardFace(game.revealedKitten)} count={choice.positions - 1}
       text={names} onChoose={position => onAction({ type: 'insert', position })} />
     default: return null

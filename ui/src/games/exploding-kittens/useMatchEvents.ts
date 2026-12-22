@@ -68,7 +68,9 @@ export function useMatchEvents(game: ExplodingKittensGameState, userId: string |
   const cursor = useRef({ stream, userId, id: feedbackCursor(game, initial) })
   const [queue, setQueue] = useState<{ stream: string; userId?: string; through: number; batches: CardMotion[][] }>()
   const [drawHighlight, setDrawHighlight] = useState<{ stream: string; cardId: string }>()
+  const [recentTarget, setRecentTarget] = useState<{ stream: string; userId: string }>()
   const highlightTimer = useRef<number>(undefined)
+  const targetTimer = useRef<number>(undefined)
   const finishBatch = useCallback((batch: CardMotion[]) => {
     setQueue(current => current && { ...current, batches: current.batches.filter(pending => pending !== batch) })
     const card = batch.find(move => move.cue === 'drawn')?.card
@@ -83,6 +85,7 @@ export function useMatchEvents(game: ExplodingKittensGameState, userId: string |
   const endClip = useRef<HTMLAudioElement>(null)
 
   useEffect(() => () => window.clearTimeout(highlightTimer.current), [stream])
+  useEffect(() => () => window.clearTimeout(targetTimer.current), [stream])
 
   useEffect(() => () => {
     endClip.current?.pause()
@@ -106,6 +109,7 @@ export function useMatchEvents(game: ExplodingKittensGameState, userId: string |
         cursor.current = { stream, userId, id: initial }
         setQueue(undefined)
         setDrawHighlight(undefined)
+        setRecentTarget(undefined)
         return
       }
       const after = reset ? feedbackCursor(game, initial) : cursor.current.id
@@ -113,6 +117,12 @@ export function useMatchEvents(game: ExplodingKittensGameState, userId: string |
       cursor.current = { stream, userId, id: initial }
       const next = fresh.map(item => motionsFor(item, game, userId)).filter(moves => moves.length)
       if (reset) setDrawHighlight(undefined)
+      const resolvedTarget = fresh.findLast(event => event.type === 'attack' || event.type === 'transfer')?.targetId
+      if (resolvedTarget) {
+        setRecentTarget({ stream, userId: resolvedTarget })
+        window.clearTimeout(targetTimer.current)
+        targetTimer.current = window.setTimeout(() => setRecentTarget(undefined), 2000)
+      }
       setQueue(current => ({
         stream, userId, through: initial,
         batches: [...(reset ? [] : current?.batches ?? []), ...next],
@@ -126,5 +136,9 @@ export function useMatchEvents(game: ExplodingKittensGameState, userId: string |
   const transferBatch = current?.batches.find(isTransferBatch)
   const handReveal = current?.batches.flat().find(isHandReveal)
   const discardReady = !stream || current?.through === initial
-  return { batch, transferBatch, handReveal, discardReady, finishBatch, drawnCardId: drawHighlight?.stream === stream ? drawHighlight?.cardId : undefined }
+  return {
+    batch, transferBatch, handReveal, discardReady, finishBatch,
+    drawnCardId: drawHighlight?.stream === stream ? drawHighlight?.cardId : undefined,
+    recentTargetId: recentTarget?.stream === stream ? recentTarget?.userId : undefined,
+  }
 }

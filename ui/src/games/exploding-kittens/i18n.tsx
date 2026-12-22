@@ -129,6 +129,7 @@ export const cardText = {
 		ordinal,
 		resolve: "Keep this order",
 		drag: "Drag to reorder",
+		dragOrderHint: "Drag-and-drop to change order of cards",
 		up: "Move toward top",
 		down: "Move toward bottom",
 	},
@@ -155,6 +156,7 @@ export const cardText = {
 		ordinal: (value: number) => `${value}번째`,
 		resolve: "이 순서로 확정",
 		drag: "끌어서 순서 바꾸기",
+		dragOrderHint: "카드를 끌어다 놓아 순서를 바꾸세요.",
 		up: "위로 이동",
 		down: "아래로 이동",
 	},
@@ -441,13 +443,18 @@ export function kittensRoomError(language: Language, code: string) {
 export const matchText = {
   en: {
     table: 'Exploding Kittens table', hand: 'Your hand', draw: 'Draw', discard: 'Discard Pile', empty: 'Empty',
-    play: 'Play selected cards', chooseTarget: 'Choose a target from the table.', chooseCat: 'Choose which Cat your Feral Cats match.',
+    selectValidCards: 'Select valid card(s)', chooseTarget: 'Choose a target from the table.', chooseCat: 'Choose which Cat your Feral Cats match.',
     invalidCards: 'Choose an action card or a valid Cat combo.', pair: 'Two of a kind', triple: 'Three of a kind',
     retrieve: 'Five different Cats', done: 'Done', pass: 'Pass', stack: 'Stack matching cards', expand: 'Expand hand',
     watching: (name: string) => `Watching ${name}`, watchHint: 'Select a player at the table to see their hand.',
     readOnly: 'You’re watching this player’s choices.', sound: 'Game sounds', history: 'Game history',
     bots: 'Play with Bots', practice: 'Bot practice', bot: 'Bot', you: 'You', noAction: 'Wait for your turn.',
-    waitRoom: 'Waiting for players to get ready.', choose: 'Choose a card to give', return: 'Return to waiting room',
+    waitRoom: 'Waiting for players to get ready.', choose: 'Choose a card to give', give: 'Give card', return: 'Return to waiting room',
+    tableDetails: 'Play details', chooseAgainst: (name: string) => `Choose a card to request from ${name}`,
+    confirmTarget: (name: string) => `Play against ${name}?`,
+    privateActions: {
+      peek: 'See the future', reorder: 'Alter the future', retrieve: 'Choose a card from the discard pile', insert: 'Put the kitten back',
+    },
     waitForHost: 'Waiting for host to start the game.',
     phases: {
       turn: 'Taking a turn', reaction: 'Waiting for Nope', peek: 'Looking at the Draw Pile', reorder: 'Altering the Future',
@@ -488,13 +495,18 @@ export const matchText = {
   },
   ko: {
     table: '익스플로딩 키튼 테이블', hand: '내 카드', draw: '카드 뽑기', discard: '버린 카드 더미', empty: '비어 있음',
-    play: '선택한 카드 내기', chooseTarget: '테이블에서 대상을 선택하세요.', chooseCat: '야생 고양이가 대신할 고양이를 고르세요.',
+    selectValidCards: '낼 수 있는 카드 선택', chooseTarget: '테이블에서 대상을 선택하세요.', chooseCat: '야생 고양이가 대신할 고양이를 고르세요.',
     invalidCards: '행동 카드 한 장이나 유효한 고양이 조합을 고르세요.', pair: '같은 고양이 2장', triple: '같은 고양이 3장',
     retrieve: '서로 다른 고양이 5장', done: '완료', pass: '패스', stack: '같은 카드 모으기', expand: '카드 펼치기',
     watching: (name: string) => `${name}의 시점`, watchHint: '테이블에서 플레이어를 선택하면 손에 든 카드를 볼 수 있습니다.',
     readOnly: '이 플레이어의 선택을 관전 중입니다.', sound: '게임 효과음', history: '게임 기록',
     bots: '봇과 플레이', practice: '봇 연습 게임', bot: '봇', you: '나', noAction: '내 차례를 기다리세요.',
-    waitRoom: '플레이어들이 준비할 때까지 기다리는 중입니다.', choose: '줄 카드 고르기', return: '대기실로 돌아가기',
+    waitRoom: '플레이어들이 준비할 때까지 기다리는 중입니다.', choose: '줄 카드 고르기', give: '카드 주기', return: '대기실로 돌아가기',
+    tableDetails: '진행 상황 자세히 보기', chooseAgainst: (name: string) => `${name} 님에게 요청할 카드 고르기`,
+    confirmTarget: (name: string) => `${name} 님을 대상으로 카드를 낼까요?`,
+    privateActions: {
+      peek: '미래 보기', reorder: '미래 바꾸기', retrieve: '버린 카드 더미에서 카드 고르기', insert: '고양이 다시 넣기',
+    },
     waitForHost: '방장이 게임을 시작하기를 기다리는 중입니다.',
     phases: {
       turn: '차례 진행 중', reaction: '안 돼를 기다리는 중', peek: '뽑을 카드 확인 중', reorder: '미래를 바꾸는 중',
