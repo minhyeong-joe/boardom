@@ -150,7 +150,8 @@ export const coupRoomText = {
 	en: {
 		firstPlayerMode: "First player",
 		firstPlayerModeHelp: "How the first player is chosen",
-		spectatorChatReadOnly: "Spectators can read chat during the match and send messages once it ends.",
+		spectatorChatReadOnly:
+			"Spectators can read chat during the match and send messages once it ends.",
 		firstPlayer: {
 			rotating: {
 				label: "Rotating",
@@ -180,10 +181,11 @@ export const coupRoomText = {
 	ko: {
 		firstPlayerMode: "선 플레이어",
 		firstPlayerModeHelp: "선 플레이어를 정하는 방식",
-		spectatorChatReadOnly: "관전자는 게임 중 채팅을 읽을 수 있으며, 게임이 끝나면 메시지를 보낼 수 있습니다.",
+		spectatorChatReadOnly:
+			"관전자는 게임 중 채팅을 읽을 수 있으며, 게임이 끝나면 메시지를 보낼 수 있습니다.",
 		firstPlayer: {
 			rotating: {
-				label: "순환",
+				label: "순서대로",
 				description: "새 게임마다 시작 자리가 한 칸씩 이동합니다.",
 			},
 			randomized: {

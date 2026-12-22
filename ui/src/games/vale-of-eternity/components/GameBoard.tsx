@@ -269,7 +269,7 @@ export function GameBoard({
 				<div
 					ref={track}
 					id={boardId}
-					className="vale-board-track flex min-w-0 items-stretch gap-1.5 overflow-x-auto px-1 py-1 focus-visible:outline-offset-[-2px]"
+					className="vale-board-track flex min-w-0 items-stretch gap-1.5 overflow-x-auto py-1 pl-1 pr-2 focus-visible:outline-offset-[-2px]"
 					role="region"
 					aria-label={boardLabel}
 					tabIndex={0}
