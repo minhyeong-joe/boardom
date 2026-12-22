@@ -36,4 +36,15 @@ export const EXPLODING_KITTENS_TIMING = Object.freeze({
   fast: Object.freeze({ turnMs: 30_000, reactionMs: 6_000, choiceMs: 12_000 }),
 })
 
-export const EXPLODING_KITTENS_FEEDBACK = Object.freeze({ deal: 900, reveal: 650, defuse: 300, insert: 400, explode: 750, finalExplosion: 1000 })
+export const EXPLODING_KITTENS_CARD_REVEAL_HOLD_MS = 2000
+export const EXPLODING_KITTENS_CARD_REVEAL_MOTION = Object.freeze({
+  transfer: 600 + EXPLODING_KITTENS_CARD_REVEAL_HOLD_MS + 600,
+  receive: EXPLODING_KITTENS_CARD_REVEAL_HOLD_MS + 500,
+  retrieve: 600 + EXPLODING_KITTENS_CARD_REVEAL_HOLD_MS + 600,
+})
+
+export const EXPLODING_KITTENS_FEEDBACK = Object.freeze({
+  deal: 900, reveal: 1200, defuse: 640, insert: 680, explode: 900, finalExplosion: 1000,
+  transfer: EXPLODING_KITTENS_CARD_REVEAL_MOTION.transfer + 100,
+  retrieve: EXPLODING_KITTENS_CARD_REVEAL_MOTION.retrieve + 100,
+})

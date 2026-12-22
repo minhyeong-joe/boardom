@@ -129,6 +129,7 @@ export const cardText = {
 		ordinal,
 		resolve: "Keep this order",
 		drag: "Drag to reorder",
+		dragOrderHint: "Drag-and-drop to change order of cards",
 		up: "Move toward top",
 		down: "Move toward bottom",
 	},
@@ -155,6 +156,7 @@ export const cardText = {
 		ordinal: (value: number) => `${value}번째`,
 		resolve: "이 순서로 확정",
 		drag: "끌어서 순서 바꾸기",
+		dragOrderHint: "카드를 끌어다 놓아 순서를 바꾸세요.",
 		up: "위로 이동",
 		down: "아래로 이동",
 	},
@@ -441,22 +443,39 @@ export function kittensRoomError(language: Language, code: string) {
 export const matchText = {
   en: {
     table: 'Exploding Kittens table', hand: 'Your hand', draw: 'Draw', discard: 'Discard Pile', empty: 'Empty',
-    play: 'Play selected cards', chooseTarget: 'Choose a target from the table.', chooseCat: 'Choose which Cat your Feral Cats match.',
+    selectValidCards: 'Select valid card(s)', chooseTarget: 'Choose a target from the table.', chooseCat: 'Choose which Cat your Feral Cats match.',
     invalidCards: 'Choose an action card or a valid Cat combo.', pair: 'Two of a kind', triple: 'Three of a kind',
     retrieve: 'Five different Cats', done: 'Done', pass: 'Pass', stack: 'Stack matching cards', expand: 'Expand hand',
     watching: (name: string) => `Watching ${name}`, watchHint: 'Select a player at the table to see their hand.',
     readOnly: 'You’re watching this player’s choices.', sound: 'Game sounds', history: 'Game history',
     bots: 'Play with Bots', practice: 'Bot practice', bot: 'Bot', you: 'You', noAction: 'Wait for your turn.',
-    waitRoom: 'Waiting for players to get ready.', choose: 'Choose a card to give', return: 'Return to waiting room',
+    waitRoom: 'Waiting for players to get ready.', choose: 'Choose a card to give', give: 'Give card', return: 'Return to waiting room',
+    tableDetails: 'Play details', chooseAgainst: (name: string) => `Choose a card to request from ${name}`,
+    confirmTarget: (name: string) => `Play against ${name}?`,
+    privateActions: {
+      peek: 'See the future', reorder: 'Alter the future', retrieve: 'Choose a card from the discard pile', insert: 'Put the kitten back',
+    },
     waitForHost: 'Waiting for host to start the game.',
     phases: {
       turn: 'Taking a turn', reaction: 'Waiting for Nope', peek: 'Looking at the Draw Pile', reorder: 'Altering the Future',
       favor: 'Choosing a card for Favor', retrieve: 'Taking a card from the Discard Pile', insert: 'Putting the Kitten back',
       feedback: 'Resolving the play', finished: 'Game finished',
     },
-    beats: { reveal: 'Exploding Kitten!', defuse: 'Defuse used', insert: 'Kitten returned', explode: 'A player exploded' },
+    beats: { reveal: 'Exploding Kitten!', transfer: 'Transferring a card', retrieve: 'Taking a card from the discard pile', defuse: 'Defuse used', insert: 'Kitten returned', explode: 'A player exploded' },
     owed: (count: number) => `${count} turns left`, turn: (name: string) => `${name}’s turn`,
-    passed: 'You passed.', react: 'Play a Nope or pass.', noNope: 'You do not have any Nope card.',
+    attacksQueued: (count: number) => `${count} ${count === 1 ? 'attack' : 'attacks'} stacked`,
+    attackTarget: 'Current attack target', target: 'Target',
+    turnsLeft: (count: number) => `${count} ${count === 1 ? 'turn' : 'turns'} left`,
+    attackIfResolved: (count: number) => `${count} turns if the attack goes through`,
+    playGoesThrough: 'Goes through if nobody Nopes',
+    playIsBlocked: 'Blocked unless someone plays a Yup',
+    blocks: (action: string) => `Blocks ${action}`,
+    counters: (action: string) => `Counters ${action}, restoring the original play`,
+    playReaction: (action: string, against: string) => `Play ${action} against ${against}, or pass.`,
+    cardTaken: (card: string, name: string) => `${card} went to ${name}`,
+    cardReceived: (card: string, name: string) => `You got ${card} from ${name}`,
+    cardRetrieved: (card: string, name: string) => `${name} picked up ${card} from the discard pile`,
+    passed: 'You passed.', noNope: 'You do not have any Nope card.',
     nopePending: 'Deciding', waitingFor: 'Waiting for', resolvingReaction: 'Resolving the play…',
     inserted: (position: string) => `You placed the Exploding Kitten ${position} from the top.`,
     winner: (name: string) => `${name} wins!`, ended: 'The game ended early.',
@@ -476,22 +495,39 @@ export const matchText = {
   },
   ko: {
     table: '익스플로딩 키튼 테이블', hand: '내 카드', draw: '카드 뽑기', discard: '버린 카드 더미', empty: '비어 있음',
-    play: '선택한 카드 내기', chooseTarget: '테이블에서 대상을 선택하세요.', chooseCat: '야생 고양이가 대신할 고양이를 고르세요.',
+    selectValidCards: '낼 수 있는 카드 선택', chooseTarget: '테이블에서 대상을 선택하세요.', chooseCat: '야생 고양이가 대신할 고양이를 고르세요.',
     invalidCards: '행동 카드 한 장이나 유효한 고양이 조합을 고르세요.', pair: '같은 고양이 2장', triple: '같은 고양이 3장',
     retrieve: '서로 다른 고양이 5장', done: '완료', pass: '패스', stack: '같은 카드 모으기', expand: '카드 펼치기',
     watching: (name: string) => `${name}의 시점`, watchHint: '테이블에서 플레이어를 선택하면 손에 든 카드를 볼 수 있습니다.',
     readOnly: '이 플레이어의 선택을 관전 중입니다.', sound: '게임 효과음', history: '게임 기록',
     bots: '봇과 플레이', practice: '봇 연습 게임', bot: '봇', you: '나', noAction: '내 차례를 기다리세요.',
-    waitRoom: '플레이어들이 준비할 때까지 기다리는 중입니다.', choose: '줄 카드 고르기', return: '대기실로 돌아가기',
+    waitRoom: '플레이어들이 준비할 때까지 기다리는 중입니다.', choose: '줄 카드 고르기', give: '카드 주기', return: '대기실로 돌아가기',
+    tableDetails: '진행 상황 자세히 보기', chooseAgainst: (name: string) => `${name} 님에게 요청할 카드 고르기`,
+    confirmTarget: (name: string) => `${name} 님을 대상으로 카드를 낼까요?`,
+    privateActions: {
+      peek: '미래 보기', reorder: '미래 바꾸기', retrieve: '버린 카드 더미에서 카드 고르기', insert: '고양이 다시 넣기',
+    },
     waitForHost: '방장이 게임을 시작하기를 기다리는 중입니다.',
     phases: {
       turn: '차례 진행 중', reaction: '안 돼를 기다리는 중', peek: '뽑을 카드 확인 중', reorder: '미래를 바꾸는 중',
       favor: '부탁으로 줄 카드를 고르는 중', retrieve: '버린 카드 더미에서 고르는 중', insert: '고양이를 다시 넣는 중',
       feedback: '카드 효과 적용 중', finished: '게임 종료',
     },
-    beats: { reveal: '폭발하는 고양이!', defuse: '해체 카드 사용', insert: '고양이를 다시 넣었습니다', explode: '플레이어 폭발' },
+    beats: { reveal: '폭발하는 고양이!', transfer: '카드를 주고받는 중', retrieve: '버린 카드 더미에서 카드를 가져오는 중', defuse: '해체 카드 사용', insert: '고양이를 다시 넣었습니다', explode: '플레이어 폭발' },
     owed: (count: number) => `남은 차례 ${count}번`, turn: (name: string) => `${name}의 차례`,
-    passed: '패스했습니다.', react: '안 돼 카드를 내거나 패스하세요.', noNope: '안 돼 카드가 없습니다.',
+    attacksQueued: (count: number) => `쌓인 공격 ${count}개`,
+    attackTarget: '현재 공격 대상', target: '대상',
+    turnsLeft: (count: number) => `남은 차례 ${count}번`,
+    attackIfResolved: (count: number) => `공격이 적용되면 차례 ${count}번`,
+    playGoesThrough: '안 돼 카드가 나오지 않으면 효과가 적용됩니다',
+    playIsBlocked: '돼 카드가 나오기 전까지 효과가 막힙니다',
+    blocks: (action: string) => `${action} 효과를 막음`,
+    counters: (action: string) => `${action} 효과를 막아 처음 효과를 되살림`,
+    playReaction: (action: string, against: string) => `${against}에 대응해 ${action} 카드를 내거나 패스하세요.`,
+    cardTaken: (card: string, name: string) => `${card} 카드가 ${name} 님에게 넘어갔습니다`,
+    cardReceived: (card: string, name: string) => `${name} 님에게서 ${card} 카드를 받았습니다`,
+    cardRetrieved: (card: string, name: string) => `${name} 님이 버린 카드 더미에서 ${card} 카드를 가져갔습니다`,
+    passed: '패스했습니다.', noNope: '안 돼 카드가 없습니다.',
     nopePending: '결정 중', waitingFor: '응답을 기다리는 중', resolvingReaction: '카드 효과 적용 중…',
     inserted: (position: string) => `폭발하는 고양이를 맨 위에서 ${position}에 넣었습니다.`,
     winner: (name: string) => `${name} 승리!`, ended: '게임이 일찍 끝났습니다.',
@@ -511,6 +547,11 @@ export const matchText = {
   },
 }
 
+export function playName(language: Language, play: NonNullable<ExplodingKittensHistoryEvent['play']>) {
+  return play.kind === 'pair' || play.kind === 'triple' || play.kind === 'retrieve' ? matchText[language][play.kind]
+    : cardText[language].cards[play.kind]
+}
+
 export function eventDetails(language: Language, game: ExplodingKittensGameState, event: ExplodingKittensHistoryEvent) {
   const text = matchText[language]
   const play = event.play
@@ -525,8 +566,7 @@ export function eventDetails(language: Language, game: ExplodingKittensGameState
   const privateCard = event.type === 'transfer' || event.type === 'draw' ? privateEventCard(game, event.id) : undefined
   const shownCard = event.card ?? privateCard
   const cards = play?.cards ?? event.cards ?? (shownCard ? [shownCard] : [])
-  const effect = play?.kind === 'pair' || play?.kind === 'triple' || play?.kind === 'retrieve' ? text[play.kind]
-    : play ? titles[play.kind] : undefined
+  const effect = play && playName(language, play)
   const wanted = play?.wanted && titles[play.wanted]
   let sentence
   switch (event.type) {
@@ -544,7 +584,12 @@ export function eventDetails(language: Language, game: ExplodingKittensGameState
     case 'nope':
     case 'yup': {
       const name = event.type === 'nope' ? titles.nope : cardText[language].yup
+      const original = game.history.find(item => item.id === event.playId)?.play
+      const previous = game.history.find(item => item.id === event.reactionTo)
+      const against = previous?.type === 'nope' ? titles.nope : previous?.type === 'yup' ? cardText[language].yup
+        : original && playName(language, original)
       sentence = ko ? <>{subject} {action(`${name} 카드를 냄`)}</> : <>{subject} <strong>played {name}</strong>.</>
+      if (against) sentence = <>{sentence} <span>{event.type === 'nope' ? text.blocks(against) : text.counters(against)}</span></>
       break
     }
     case 'canceled':

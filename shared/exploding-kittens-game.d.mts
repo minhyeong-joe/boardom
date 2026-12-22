@@ -15,7 +15,9 @@ export const EXPLODING_KITTENS_CATS: readonly NamedCat[]
 export const EXPLODING_KITTENS_TIMING: Readonly<Record<ExplodingKittensPace, Readonly<{
   turnMs: number | null; reactionMs: number; choiceMs: number | null
 }>>>
-export const EXPLODING_KITTENS_FEEDBACK: Readonly<Record<'deal' | 'reveal' | 'defuse' | 'insert' | 'explode' | 'finalExplosion', number>>
+export const EXPLODING_KITTENS_CARD_REVEAL_HOLD_MS: number
+export const EXPLODING_KITTENS_CARD_REVEAL_MOTION: Readonly<Record<'transfer' | 'receive' | 'retrieve', number>>
+export const EXPLODING_KITTENS_FEEDBACK: Readonly<Record<'deal' | 'reveal' | 'transfer' | 'retrieve' | 'defuse' | 'insert' | 'explode' | 'finalExplosion', number>>
 
 export type ExplodingKittensCard = Readonly<{ id: string; kind: ExplodingKittensCardKind; variantIndex: number }>
 export type ExplodingKittensAction =
@@ -35,11 +37,15 @@ export type ExplodingKittensPlay = {
   targetId?: string; wanted?: Exclude<ExplodingKittensCardKind, 'kitten'>; feralAs?: NamedCat
   cards: ExplodingKittensCard[]
 }
+export type ExplodingKittensReactionStep = {
+  id: number; type: 'nope' | 'yup'; actorId: string; card: ExplodingKittensCard
+}
 export type ExplodingKittensHistoryEvent = {
   id: number; type: 'deal' | 'turn' | 'play' | 'nope' | 'yup' | 'canceled' | 'draw' | 'attack' | 'skip' |
     'peek' | 'reorder' | 'shuffle' | 'transfer' | 'retrieve' | 'kitten' | 'defuse' | 'insert' | 'explode' | 'forfeit' | 'finish'
   actorId?: string; targetId?: string; card?: ExplodingKittensCard; cards?: ExplodingKittensCard[]
   play?: ExplodingKittensPlay; source?: 'top' | 'bottom' | 'discard'; transferred?: boolean; owed?: number
+  reactionTo?: number; playId?: number
 }
 export type ExplodingKittensChoice =
   | { type: 'turn'; canDraw: boolean; playableCardIds: string[]; opponentIds: string[] }
@@ -56,8 +62,12 @@ export type ExplodingKittensGameState = {
   hand: ExplodingKittensCard[]; choice: ExplodingKittensChoice | null
   watching: { userId: string; hand: ExplodingKittensCard[]; choice: ExplodingKittensChoice | null } | null
   timer: { endsAt: number; durationMs: number; remainingMs: number; expired: boolean; isOwner: boolean } | null
-  feedback: { beat: 'deal' | 'reveal' | 'defuse' | 'insert' | 'explode'; endsAt: number } | null
-  reaction: { play: ExplodingKittensPlay; lastActorId: string; nopeCount: number; pendingUserIds: string[] } | null
+  feedback: { beat: 'deal' | 'reveal' | 'transfer' | 'retrieve' | 'defuse' | 'insert' | 'explode'; endsAt: number } | null
+  attackStack: Array<{ id: number; actorId: string; card: ExplodingKittensCard; remainingTurns: number }>
+  reaction: {
+    play: ExplodingKittensPlay; playId: number; lastActorId: string; nopeCount: number; pendingUserIds: string[]
+    attack: { targetId: string; owedTurns: number } | null; responses: ExplodingKittensReactionStep[]
+  } | null
   history: ExplodingKittensHistoryEvent[]
   privateEvents: Array<{ eventId: number; card: ExplodingKittensCard; transfer?: true } | { eventId: number; position: number }>
   result: { reason: 'winner' | 'end-early'; winnerId: string | null; placements: ExplodingKittensPlacement[] } | null

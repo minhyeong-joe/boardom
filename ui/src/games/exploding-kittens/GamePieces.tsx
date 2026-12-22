@@ -1,10 +1,9 @@
-import { ArrowDown, ArrowUp, GripVertical, Hourglass, Search, Target } from 'lucide-react'
+import { ArrowDown, ArrowUp, Crosshair, GripVertical, Hourglass, Search, Target } from 'lucide-react'
 import { useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import back from '../../assets/exploding-kittens/cards/card-back.png'
 import { GameAssetDetails } from '../../components/GameAssetDetails'
 import { GamePieceDetailsDialog } from '../../components/GamePieceDetailsDialog'
 import { MemberAvatar } from '../../components/MemberAvatar'
-import { isRoomChatFocused } from '../../components/roomChatFocus'
 import { useTouchInspection } from '../../components/useTouchInspection'
 import { LanguageContext } from '../../i18n/languageContext'
 import { translateRoom } from '../../i18n/roomText'
@@ -15,9 +14,9 @@ export function CardFace({ card, lazy = false }: { card?: Card; lazy?: boolean }
   return <img className="ek-face" src={card?.image ?? back} alt="" draggable={false} loading={lazy ? 'lazy' : undefined} />
 }
 
-export function InspectableCard({ card, text, selected, onSelect, lazy, count = 1, selectedCount = 0, reaction, drawn, faceOnly, inspectOnMouse = true }: {
+export function InspectableCard({ card, text, selected, onSelect, lazy, count = 1, selectedCount = 0, drawn, faceOnly, inspectOnMouse = true, selectOnTouch }: {
   card: Card; text: CardText; selected?: boolean; onSelect?: () => void; lazy?: boolean
-  count?: number; selectedCount?: number; reaction?: string; drawn?: boolean; faceOnly?: boolean; inspectOnMouse?: boolean
+  count?: number; selectedCount?: number; drawn?: boolean; faceOnly?: boolean; inspectOnMouse?: boolean; selectOnTouch?: boolean
 }) {
   const language = useContext(LanguageContext)
   const touchInspection = useTouchInspection()
@@ -35,7 +34,7 @@ export function InspectableCard({ card, text, selected, onSelect, lazy, count = 
   function activate() {
     const usingTouch = pointer.current === undefined ? touchInspection : pointer.current === 'touch'
     pointer.current = undefined
-    if (usingTouch || (!onSelect && inspectOnMouse)) setOpen(true)
+    if ((usingTouch && !(selectOnTouch && onSelect)) || (!onSelect && inspectOnMouse)) setOpen(true)
     else onSelect?.()
   }
 
@@ -44,7 +43,7 @@ export function InspectableCard({ card, text, selected, onSelect, lazy, count = 
       <GameAssetDetails language={language} label={label} details={details} size="large"
         wrapperClassName={faceOnly ? 'ek-face-inspector' : 'ek-card'}
         wrapperAttributes={{
-          'data-selected': selected ? 'true' : undefined, 'data-reacting': reaction ? 'true' : undefined,
+          'data-selected': selected ? 'true' : undefined,
           'data-newly-drawn': drawn ? 'true' : undefined,
           onPointerDown: event => { pointer.current = event.pointerType },
           onPointerCancel: () => { pointer.current = undefined },
@@ -55,7 +54,6 @@ export function InspectableCard({ card, text, selected, onSelect, lazy, count = 
           {count > 1 && <span className="ek-card-count" aria-hidden="true">×{count}</span>}
           {!faceOnly && <span>{name}</span>}
           {count > 1 && selectedCount > 0 && <small>{text.selected(selectedCount, count)}</small>}
-          {reaction && <strong className="ek-react-label">{reaction}</strong>}
         </span>
       </GameAssetDetails>
       {open && <GamePieceDetailsDialog title={name} closeLabel={translateRoom(language, 'close')} onClose={() => setOpen(false)}>
@@ -63,7 +61,7 @@ export function InspectableCard({ card, text, selected, onSelect, lazy, count = 
         {onSelect && <button className="primary-button mt-3" type="button" onClick={() => {
           setOpen(false)
           onSelect()
-        }}>{reaction ?? text.select}</button>}
+        }}>{text.select}</button>}
       </GamePieceDetailsDialog>}
     </>
   )
@@ -77,32 +75,38 @@ export function NamedCardPicker({ text, selected, onSelect }: {
     <p className="ek-picker-note">{text.requestNote}</p>
     <div className="ek-discards" aria-label={text.request}>
       {representativeCards.filter(card => card.kind !== 'kitten').map(card => (
-        <InspectableCard key={card.kind} card={card} text={text} selected={selected === card.kind} onSelect={() => onSelect(card.kind)} lazy />
+        <InspectableCard key={card.kind} card={card} text={text} selected={selected === card.kind}
+          onSelect={() => onSelect(card.kind)} selectOnTouch lazy />
       ))}
     </div>
   </div>
 }
 
-export function PlayerSeat({ name, avatar, count, active, detail, pending, selected, onSelect, onOpenProfile, text, seat }: {
+export function PlayerSeat({ name, avatar, count, active, detail, pending, selected, targeted, onSelect, onOpenProfile, text, seat }: {
   name: string; avatar: string; count?: number; active?: boolean; detail?: ReactNode; seat: number
-  pending?: string; selected?: boolean; onSelect?: () => void; onOpenProfile?: () => void; text: CardText
+  pending?: string; selected?: boolean; targeted?: boolean; onSelect?: () => void; onOpenProfile?: () => void; text: CardText
 }) {
   const status = detail ?? (count === undefined ? undefined : text.cardCount(count))
-  const marker = pending && <span className="ek-seat-pending">
-    <Hourglass size={12} aria-hidden="true" />{pending}
+  const marker = pending && <span className="ek-seat-pending" title={pending}>
+    <Hourglass size={12} aria-hidden="true" /><span className="sr-only">{pending}</span>
+  </span>
+  const portrait = <span className="ek-seat-avatar">
+    <MemberAvatar avatarId={avatar} size={56} previewName={name} hoverOnly={Boolean(onSelect)} />
+    {targeted && <Crosshair className="ek-seat-crosshair" aria-hidden="true" />}
   </span>
   return (
-    <div className="ek-seat" data-card-location={`seat-${seat}`} data-active={active} data-targeting={!!onSelect} data-selected={selected}>
+    <div className="ek-seat" data-card-location={`seat-${seat}`} data-active={active} data-targeting={!!onSelect}
+      data-selected={selected} data-targeted={targeted || undefined}>
       {onSelect ? (
         <button type="button" className="ek-target" aria-pressed={selected} onClick={onSelect}>
-          <MemberAvatar avatarId={avatar} size={56} previewName={name} hoverOnly />
+          {portrait}
           <span className="ek-seat-name">{name}</span>
           {status && <span className="ek-seat-count">{status}</span>}
           {marker}
-          <Target size={15} aria-hidden="true" />
+          <Target className="ek-seat-target-icon" size={15} aria-hidden="true" />
         </button>
       ) : <>
-        <MemberAvatar avatarId={avatar} size={56} previewName={name} />
+        {portrait}
         {onOpenProfile
           ? <button type="button" className="ek-seat-name cursor-pointer rounded-sm hover:underline" onClick={onOpenProfile}>{name}</button>
           : <span className="ek-seat-name">{name}</span>}
@@ -113,27 +117,13 @@ export function PlayerSeat({ name, avatar, count, active, detail, pending, selec
   )
 }
 
-export function ChoiceArea({ title, children, focus = true }: { title: string; children: ReactNode; focus?: boolean }) {
-  const area = useRef<HTMLElement>(null)
-  const heading = useRef<HTMLHeadingElement>(null)
-  useEffect(() => {
-    if (!focus || isRoomChatFocused()) return
-    heading.current?.focus()
-    area.current?.scrollIntoView({ block: 'nearest' })
-  }, [focus])
-  return <section ref={area} className="ek-choice scroll-mb-20" aria-label={title}>
-    <h2 ref={heading} tabIndex={-1}>{title}</h2>
-    {children}
-  </section>
-}
-
 export function DiscardPicker({ cards, text, onChoose }: {
   cards: Card[]; text: CardText; onChoose: (id: string) => void
 }) {
   const [query, setQuery] = useState('')
   const [selected, setSelected] = useState('')
   const visible = cards.filter(card => text.cards[card.kind].toLowerCase().includes(query.trim().toLowerCase()))
-  return <ChoiceArea title={text.discard}>
+  return <div className="ek-choice-body grid gap-3">
     <div className="ek-row ek-search">
       <label><Search size={17} aria-hidden="true" />
         <input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder={text.search} aria-label={text.search} />
@@ -142,14 +132,15 @@ export function DiscardPicker({ cards, text, onChoose }: {
     </div>
     <div className="ek-discards" tabIndex={0} aria-label={text.discard}>
       {visible.length ? visible.map(card => (
-        <InspectableCard key={card.id} card={card} text={text} selected={selected === card.id} onSelect={() => setSelected(card.id)} lazy />
+        <InspectableCard key={card.id} card={card} text={text} selected={selected === card.id}
+          onSelect={() => setSelected(card.id)} selectOnTouch lazy />
       )) : <p>{text.noMatches}</p>}
     </div>
     <div className="ek-row ek-confirm-row">
       {cards.filter(card => card.id === selected).map(card => <span key={card.id}>{text.cards[card.kind]}</span>)}
       <button className="primary-button" type="button" disabled={!selected} onClick={() => onChoose(selected)}>{text.take}</button>
     </div>
-  </ChoiceArea>
+  </div>
 }
 
 export function ReinsertKitten({ card, count, text, onChoose }: {
@@ -159,7 +150,7 @@ export function ReinsertKitten({ card, count, text, onChoose }: {
   const position = Number(depth)
   const bottom = count + 1
   const valid = depth.trim() !== '' && Number.isInteger(position) && position >= 1 && position <= bottom
-  return <ChoiceArea title={text.insert}>
+  return <div className="ek-choice-body grid gap-3">
     <p>{text.insertHint}</p>
     <div className="ek-insert">
       <InspectableCard card={card} text={text} faceOnly />
@@ -180,7 +171,7 @@ export function ReinsertKitten({ card, count, text, onChoose }: {
       </div>
     </div>
     <button className="primary-button" type="button" disabled={!valid} onClick={() => onChoose(position)}>{text.insert}</button>
-  </ChoiceArea>
+  </div>
 }
 
 export function FutureOrder({ cards, text, onConfirm }: {
@@ -207,8 +198,8 @@ export function FutureOrder({ cards, text, onConfirm }: {
     const tile = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-future-index]')
     return tile ? Number(tile.dataset.futureIndex) : null
   }
-  return <ChoiceArea title={text.cards.alter}>
-    <ol className="ek-future">
+  return <div className="ek-choice-body grid gap-3">
+    <ol className="ek-future ek-future-cards">
       {order.map((card, index) => (
         <li key={card.id} data-future-index={index} data-drop-target={dropTarget === index} draggable
           onDragStart={event => {
@@ -252,5 +243,6 @@ export function FutureOrder({ cards, text, onConfirm }: {
       ))}
     </ol>
     <button className="primary-button" type="button" onClick={() => onConfirm(order)}>{text.resolve}</button>
-  </ChoiceArea>
+    <p className="ek-future-mouse-hint">{text.dragOrderHint}</p>
+  </div>
 }
