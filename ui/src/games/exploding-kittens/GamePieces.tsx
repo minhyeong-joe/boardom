@@ -48,10 +48,12 @@ export function InspectableCard({ card, text, selected, onSelect, lazy, count = 
           onPointerCancel: () => { pointer.current = undefined },
         }}
         onActivate={onSelect ?? activate} activationAttributes={{ 'aria-pressed': onSelect ? selected : undefined }}
-        secondaryAction={onSelect && <button type="button" className="ek-card-inspect" aria-label={text.inspect(name)}
-          aria-haspopup="dialog" onClick={() => setOpen(true)}>
-          <Search size={16} aria-hidden="true" />
-        </button>}>
+        secondaryAction={onSelect && <span className="ek-card-inspect-area">
+          <button type="button" className="ek-card-inspect" aria-label={text.inspect(name)}
+            aria-haspopup="dialog" onClick={() => setOpen(true)}>
+            <Search size={16} aria-hidden="true" />
+          </button>
+        </span>}>
         <span className="ek-card-content" ref={face}>
           <CardFace card={card} lazy={lazy} />
           {count > 1 && <span className="ek-card-count" aria-hidden="true">×{count}</span>}
