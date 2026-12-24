@@ -299,6 +299,7 @@
   padding: .28rem;
 }
 .ek-card {
+  position: relative;
   min-width: 0;
   padding: .25rem;
   text-align: center;
@@ -310,6 +311,22 @@
   font-weight: 650;
   overflow-wrap: anywhere;
 }
+.ek-card > button { touch-action: manipulation; }
+.ek-card-inspect {
+  position: absolute;
+  inset: .3rem auto auto .3rem;
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--paper);
+  color: var(--ink);
+  cursor: zoom-in;
+}
+.ek-card-inspect:hover { background: var(--raised); }
 .ek-hand .ek-card { flex: 0 0 clamp(4.25rem, 7vw, 6.4rem); }
 .ek-history-cards .ek-face-inspector { width: 2.5rem; }
 .ek-card-content { position: relative; display: grid; width: 100%; gap: .22rem; align-content: start; text-align: center; }
@@ -329,7 +346,6 @@
   outline-offset: 0;
 }
 .ek-card[data-newly-drawn="true"] {
-  position: relative;
   z-index: 1;
   scroll-margin-block: 1rem 5rem;
   border-color: #b97824;
@@ -382,12 +398,16 @@
   list-style: none;
 }
 .ek-future-cards li { display: grid; min-width: 0; gap: .3rem; overflow-wrap: anywhere; font-size: .8rem; }
-.ek-future li { cursor: grab; }
-.ek-future-mouse-hint { display: none; color: var(--muted); font-size: .8rem; }
+.ek-future li[draggable="true"] { cursor: grab; }
+.ek-future-mouse-hint { color: var(--muted); font-size: .8rem; }
 .ek-future li[data-drop-target="true"] { outline: 2px dashed var(--ek-red); outline-offset: 3px; border-radius: .4rem; }
-.ek-future .ek-row { gap: .2rem; }
-.ek-future .ek-icon { min-width: 1.85rem; min-height: 2.55rem; }
-.ek-grip { display: grid; min-width: 1.9rem; min-height: 2.55rem; place-items: center; cursor: grab; touch-action: none; }
+.ek-future-tools {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .2rem;
+  max-width: 5.75rem;
+}
+.ek-future .ek-icon { min-width: 0; min-height: 2.75rem; }
 
 .ek-flight {
   position: fixed;
@@ -492,16 +512,12 @@
   to { transform: none; opacity: 1; }
 }
 
-@media (any-pointer: fine) {
-  .ek-future-mouse-hint { display: block; }
-  .ek-future-tools .ek-grip { display: none; }
-  .ek-future-tools:not(:focus-within) {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
+.ek-future[data-drag="true"] .ek-future-tools:not(:focus-within) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 
 @media (prefers-reduced-motion: reduce) {

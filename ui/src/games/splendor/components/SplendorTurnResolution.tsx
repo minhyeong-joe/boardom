@@ -91,7 +91,7 @@ export function SplendorTurnResolution({ game, choice, language, suspended, time
     <ModalDialog
       preserveChatFocus
       titleId={titleId}
-      className="m-auto max-h-[calc(100dvh-2rem)] w-md max-w-[calc(100%-2rem)] overflow-y-auto rounded-xl border border-line bg-surface p-4 text-ink shadow-xl backdrop:bg-black/50 sm:p-5"
+      className={`m-auto box-border w-[calc(100dvw-1.5rem)] max-w-md overflow-y-auto rounded-xl border border-line bg-surface p-3 text-ink shadow-xl backdrop:bg-black/50 sm:p-5 ${returning ? 'sm:max-w-xl' : ''}`}
       dismissible={false}
       onClose={() => {}}
       initialFocus="[data-turn-heading]"
@@ -115,18 +115,18 @@ export function SplendorTurnResolution({ game, choice, language, suspended, time
       <form className="mt-3" onSubmit={(event) => { event.preventDefault(); void submit(action) }}>
         {returning && (
           <>
-            <ul className="m-0 grid list-none gap-1.5 p-0 text-sm">
+            <ul className="m-0 grid list-none gap-1.5 p-0 text-sm sm:grid-cols-2">
               {SPLENDOR_GEMS.filter((gem) => player.tokens[gem] > 0).map((gem) => {
                 const name = text.gems[gem]
                 const count = tokens[gem] ?? 0
                 const stepClass = 'grid size-9 shrink-0 place-items-center rounded-md border border-line bg-surface p-0 text-ink enabled:cursor-pointer enabled:hover:bg-raised disabled:opacity-45'
                 return (
-                  <li key={gem} className="flex items-center justify-between gap-2 rounded-lg border border-line bg-paper px-2 py-1">
+                  <li key={gem} className="flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1 rounded-lg border border-line bg-paper px-2 py-1">
                     <span className="flex min-w-0 items-center gap-2">
                       <Gem gem={gem} alt="" className="size-7 shrink-0" />
                       <span className="wrap-anywhere font-semibold">{name}<small className="block font-normal text-muted">{labels.held(player.tokens[gem])}</small></span>
                     </span>
-                    <div className="flex items-center gap-2">
+                    <div className="ml-auto flex items-center gap-2">
                       <button type="button" className={stepClass} aria-label={labels.undoReturn(name)} disabled={pending || count === 0} onClick={() => adjustReturn(gem, -1)}>
                         <Minus size={16} aria-hidden="true" />
                       </button>
@@ -158,12 +158,12 @@ export function SplendorTurnResolution({ game, choice, language, suspended, time
           </fieldset>
         )}
         {error && <p role="alert" className="mt-3 mb-0 text-sm font-semibold text-danger-red">{error}</p>}
-        <div className="mt-3 flex gap-2">
-          <button type="submit" className="primary-button flex-1 disabled:opacity-50" disabled={pending || !action}>
+        <div className="mt-3 flex flex-wrap gap-x-2">
+          <button type="submit" className="primary-button min-w-0 flex-auto wrap-anywhere disabled:opacity-50" disabled={pending || !action}>
             {returning ? labels.confirmReturn : selectingNoble ? labels.confirmNoble : labels.confirmPass}
           </button>
           {returning && choice.canCancel && (
-            <button type="button" className="secondary-button flex-1 disabled:opacity-50" disabled={pending}
+            <button type="button" className="secondary-button mt-2 min-w-0 flex-auto wrap-anywhere disabled:opacity-50" disabled={pending}
               onClick={() => void submit({ type: 'cancel-overflow' })}>
               {translateRoom(language, 'cancel')}
             </button>

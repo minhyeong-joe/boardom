@@ -233,7 +233,7 @@ export function KittensMatch({ game, language, userId, spectator, disabled: conn
           const selectable = !disabled && ((turn && !draft.picking) || group.some(item => selectableIds.includes(item.id)))
           return <InspectableCard key={stacked && !drawn ? card.kind : card.id} card={card} text={names}
             count={group.length} selectedCount={count} selected={count > 0} drawn={drawn}
-            selectOnTouch={Boolean(favor || nopeIds.length)} onSelect={selectable ? () => selectHand(group) : undefined} />
+            onSelect={selectable ? () => selectHand(group) : undefined} />
         })}
       </div>
     </section>}
