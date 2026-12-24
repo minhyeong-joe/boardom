@@ -382,12 +382,16 @@
   list-style: none;
 }
 .ek-future-cards li { display: grid; min-width: 0; gap: .3rem; overflow-wrap: anywhere; font-size: .8rem; }
-.ek-future li { cursor: grab; }
-.ek-future-mouse-hint { display: none; color: var(--muted); font-size: .8rem; }
+.ek-future li[draggable="true"] { cursor: grab; }
+.ek-future-mouse-hint { color: var(--muted); font-size: .8rem; }
 .ek-future li[data-drop-target="true"] { outline: 2px dashed var(--ek-red); outline-offset: 3px; border-radius: .4rem; }
-.ek-future .ek-row { gap: .2rem; }
-.ek-future .ek-icon { min-width: 1.85rem; min-height: 2.55rem; }
-.ek-grip { display: grid; min-width: 1.9rem; min-height: 2.55rem; place-items: center; cursor: grab; touch-action: none; }
+.ek-future-tools {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .2rem;
+  max-width: 5.75rem;
+}
+.ek-future .ek-icon { min-width: 0; min-height: 2.75rem; }
 
 .ek-flight {
   position: fixed;
@@ -492,16 +496,12 @@
   to { transform: none; opacity: 1; }
 }
 
-@media (any-pointer: fine) {
-  .ek-future-mouse-hint { display: block; }
-  .ek-future-tools .ek-grip { display: none; }
-  .ek-future-tools:not(:focus-within) {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
+.ek-future[data-drag="true"] .ek-future-tools:not(:focus-within) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 
 @media (prefers-reduced-motion: reduce) {

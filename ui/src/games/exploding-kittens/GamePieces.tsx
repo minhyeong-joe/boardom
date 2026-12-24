@@ -1,5 +1,5 @@
-import { ArrowDown, ArrowUp, Crosshair, GripVertical, Hourglass, Search, Target } from 'lucide-react'
-import { useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { ArrowDown, ArrowUp, Crosshair, Hourglass, Search, Target } from 'lucide-react'
+import { useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import back from '../../assets/exploding-kittens/cards/card-back.png'
 import { GameAssetDetails } from '../../components/GameAssetDetails'
 import { GamePieceDetailsDialog } from '../../components/GamePieceDetailsDialog'
@@ -174,10 +174,23 @@ export function ReinsertKitten({ card, count, text, onChoose }: {
   </div>
 }
 
+const futureDragQuery = typeof window === 'undefined' ? undefined
+  : window.matchMedia('(hover: hover) and (pointer: fine) and (not (any-pointer: coarse))')
+
+function subscribeToFuturePointer(listener: () => void) {
+  futureDragQuery?.addEventListener('change', listener)
+  return () => futureDragQuery?.removeEventListener('change', listener)
+}
+
+function canDragFutureCards() {
+  return futureDragQuery?.matches === true && navigator.maxTouchPoints === 0
+}
+
 export function FutureOrder({ cards, text, onConfirm }: {
   cards: Card[]; text: CardText; onConfirm: (cards: Card[]) => void
 }) {
   const [order, setOrder] = useState(cards)
+  const canDrag = useSyncExternalStore(subscribeToFuturePointer, canDragFutureCards, () => false)
   const dragged = useRef<number | null>(null)
   const [dropTarget, setDropTarget] = useState<number | null>(null)
   function move(index: number, destination: number) {
@@ -194,55 +207,42 @@ export function FutureOrder({ cards, text, onConfirm }: {
     dragged.current = null
     setDropTarget(null)
   }
-  function hoveredIndex(x: number, y: number) {
-    const tile = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-future-index]')
-    return tile ? Number(tile.dataset.futureIndex) : null
-  }
   return <div className="ek-choice-body grid gap-3">
-    <ol className="ek-future ek-future-cards">
+    <ol className="ek-future ek-future-cards" data-drag={canDrag}>
       {order.map((card, index) => (
-        <li key={card.id} data-future-index={index} data-drop-target={dropTarget === index} draggable
+        <li key={card.id} data-drop-target={canDrag && dropTarget === index} draggable={canDrag}
           onDragStart={event => {
+            if (!canDrag) return
             dragged.current = index
             event.dataTransfer.effectAllowed = 'move'
             event.dataTransfer.setData('text/plain', card.id)
             if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
           }}
           onDragOver={event => {
-            if (dragged.current === null) return
+            if (!canDrag || dragged.current === null) return
             event.preventDefault()
             event.dataTransfer.dropEffect = 'move'
             setDropTarget(index)
           }}
-          onDrop={event => { event.preventDefault(); finish(index) }}
+          onDrop={event => {
+            if (!canDrag || dragged.current === null) return
+            event.preventDefault()
+            finish(index)
+          }}
           onDragEnd={() => finish(null)}>
           <strong>{index + 1}{index === 0 ? ` · ${text.top}` : ''}</strong>
           <InspectableCard card={card} text={text} faceOnly />
           <span>{text.cards[card.kind]}</span>
-          <div className="ek-row ek-future-tools">
+          <div className="ek-future-tools">
             <button type="button" className="ek-icon" aria-label={`${text.up}: ${text.cards[card.kind]}`} disabled={index === 0}
               onClick={() => move(index, index - 1)}><ArrowUp size={18} /></button>
             <button type="button" className="ek-icon" aria-label={`${text.down}: ${text.cards[card.kind]}`} disabled={index === order.length - 1}
               onClick={() => move(index, index + 1)}><ArrowDown size={18} /></button>
-            <span className="ek-grip" aria-hidden="true" title={text.drag}
-              onPointerDown={event => {
-                if (event.pointerType === 'mouse') return
-                dragged.current = index
-                event.currentTarget.setPointerCapture(event.pointerId)
-                setDropTarget(index)
-              }}
-              onPointerMove={event => {
-                if (event.currentTarget.hasPointerCapture(event.pointerId)) setDropTarget(hoveredIndex(event.clientX, event.clientY))
-              }}
-              onPointerUp={event => {
-                if (event.currentTarget.hasPointerCapture(event.pointerId)) finish(hoveredIndex(event.clientX, event.clientY))
-              }}
-              onPointerCancel={() => finish(null)}><GripVertical size={17} /></span>
           </div>
         </li>
       ))}
     </ol>
     <button className="primary-button" type="button" onClick={() => onConfirm(order)}>{text.resolve}</button>
-    <p className="ek-future-mouse-hint">{text.dragOrderHint}</p>
+    {canDrag && <p className="ek-future-mouse-hint">{text.dragOrderHint}</p>}
   </div>
 }

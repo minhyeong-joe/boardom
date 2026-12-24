@@ -10,6 +10,9 @@ export function createGameSocket(
   const socket = io(new URL(`/${encodeURIComponent(gameId)}`, origin).href, {
     autoConnect: false,
     multiplex: false,
+    // Connect directly to WebSocket to avoid queuing messages during the polling upgrade.
+    transports: ['websocket', 'polling'],
+    tryAllTransports: true,
     reconnectionDelay: 1_000,
     reconnectionDelayMax: 10_000,
     randomizationFactor: 0.3,
