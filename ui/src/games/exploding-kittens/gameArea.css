@@ -195,7 +195,8 @@
 .ek-draw-stack:enabled { cursor: pointer; }
 .ek-draw-stack:enabled:hover { outline: 2px solid var(--ek-red); outline-offset: 3px; }
 .ek-empty { display: grid; place-items: center; border: 1px dashed #926b4e; box-shadow: none; }
-.ek-face { display: block; width: 100%; aspect-ratio: 2.5 / 3.5; object-fit: contain; border-radius: .35rem; }
+.ek-face, .ek-card-inspect-area { aspect-ratio: 2.5 / 3.5; }
+.ek-face { display: block; width: 100%; object-fit: contain; border-radius: .35rem; }
 .ek-status {
   min-height: 2.55rem;
   width: min(100%, 32rem);
@@ -311,22 +312,32 @@
   font-weight: 650;
   overflow-wrap: anywhere;
 }
-.ek-card > button { touch-action: manipulation; }
-.ek-card-inspect {
+.ek-card button { touch-action: manipulation; }
+.ek-card-inspect-area {
   position: absolute;
-  inset: .3rem auto auto .3rem;
+  inset: .25rem .25rem auto;
+  display: grid;
+  place-items: end start;
+  pointer-events: none;
+}
+.ek-card-inspect {
   display: grid;
   place-items: center;
   width: 2rem;
   height: 2rem;
+  margin: .15rem;
   padding: 0;
   border: 1px solid var(--line);
   border-radius: 50%;
   background: var(--paper);
   color: var(--ink);
   cursor: zoom-in;
+  pointer-events: auto;
 }
 .ek-card-inspect:hover { background: var(--raised); }
+@media (any-hover: hover) and (any-pointer: fine) {
+  .ek-card-inspect-area { display: none; }
+}
 .ek-hand .ek-card { flex: 0 0 clamp(4.25rem, 7vw, 6.4rem); }
 .ek-history-cards .ek-face-inspector { width: 2.5rem; }
 .ek-card-content { position: relative; display: grid; width: 100%; gap: .22rem; align-content: start; text-align: center; }
