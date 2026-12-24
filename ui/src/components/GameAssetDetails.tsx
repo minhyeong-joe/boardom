@@ -4,7 +4,7 @@ import { translateRoom } from '../i18n/roomText'
 import type { Language } from '../i18n/translations'
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type HTMLAttributes, type ReactNode } from 'react'
 
-export function GameAssetDetails({ children, language, label, details, size = 'regular', onActivate, activationAttributes, wrapperClassName = '', wrapperAttributes, passive = false }: {
+export function GameAssetDetails({ children, language, label, details, size = 'regular', onActivate, activationAttributes, wrapperClassName = '', wrapperAttributes, passive = false, secondaryAction }: {
   children: ReactNode
   language: Language
   label: string
@@ -15,6 +15,7 @@ export function GameAssetDetails({ children, language, label, details, size = 'r
   wrapperClassName?: string
   wrapperAttributes?: HTMLAttributes<HTMLElement> & Record<`data-${string}`, string | undefined>
   passive?: boolean
+  secondaryAction?: ReactNode
 }) {
   const id = useId()
   const trigger = useRef<HTMLElement>(null)
@@ -97,6 +98,7 @@ export function GameAssetDetails({ children, language, label, details, size = 'r
       >
         {children}
       </Trigger>
+      {secondaryAction}
       <span
         ref={panel}
         id={id}

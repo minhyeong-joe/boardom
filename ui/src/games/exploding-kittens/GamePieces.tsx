@@ -14,9 +14,9 @@ export function CardFace({ card, lazy = false }: { card?: Card; lazy?: boolean }
   return <img className="ek-face" src={card?.image ?? back} alt="" draggable={false} loading={lazy ? 'lazy' : undefined} />
 }
 
-export function InspectableCard({ card, text, selected, onSelect, lazy, count = 1, selectedCount = 0, drawn, faceOnly, inspectOnMouse = true, selectOnTouch }: {
+export function InspectableCard({ card, text, selected, onSelect, lazy, count = 1, selectedCount = 0, drawn, faceOnly, inspectOnMouse = true }: {
   card: Card; text: CardText; selected?: boolean; onSelect?: () => void; lazy?: boolean
-  count?: number; selectedCount?: number; drawn?: boolean; faceOnly?: boolean; inspectOnMouse?: boolean; selectOnTouch?: boolean
+  count?: number; selectedCount?: number; drawn?: boolean; faceOnly?: boolean; inspectOnMouse?: boolean
 }) {
   const language = useContext(LanguageContext)
   const touchInspection = useTouchInspection()
@@ -34,8 +34,7 @@ export function InspectableCard({ card, text, selected, onSelect, lazy, count = 
   function activate() {
     const usingTouch = pointer.current === undefined ? touchInspection : pointer.current === 'touch'
     pointer.current = undefined
-    if ((usingTouch && !(selectOnTouch && onSelect)) || (!onSelect && inspectOnMouse)) setOpen(true)
-    else onSelect?.()
+    if (usingTouch || inspectOnMouse) setOpen(true)
   }
 
   return (
@@ -48,7 +47,11 @@ export function InspectableCard({ card, text, selected, onSelect, lazy, count = 
           onPointerDown: event => { pointer.current = event.pointerType },
           onPointerCancel: () => { pointer.current = undefined },
         }}
-        onActivate={activate} activationAttributes={{ 'aria-pressed': selected }}>
+        onActivate={onSelect ?? activate} activationAttributes={{ 'aria-pressed': onSelect ? selected : undefined }}
+        secondaryAction={onSelect && <button type="button" className="ek-card-inspect" aria-label={text.inspect(name)}
+          aria-haspopup="dialog" onClick={() => setOpen(true)}>
+          <Search size={16} aria-hidden="true" />
+        </button>}>
         <span className="ek-card-content" ref={face}>
           <CardFace card={card} lazy={lazy} />
           {count > 1 && <span className="ek-card-count" aria-hidden="true">×{count}</span>}
@@ -58,10 +61,6 @@ export function InspectableCard({ card, text, selected, onSelect, lazy, count = 
       </GameAssetDetails>
       {open && <GamePieceDetailsDialog title={name} closeLabel={translateRoom(language, 'close')} onClose={() => setOpen(false)}>
         {details}
-        {onSelect && <button className="primary-button mt-3" type="button" onClick={() => {
-          setOpen(false)
-          onSelect()
-        }}>{text.select}</button>}
       </GamePieceDetailsDialog>}
     </>
   )
@@ -76,7 +75,7 @@ export function NamedCardPicker({ text, selected, onSelect }: {
     <div className="ek-discards" aria-label={text.request}>
       {representativeCards.filter(card => card.kind !== 'kitten').map(card => (
         <InspectableCard key={card.kind} card={card} text={text} selected={selected === card.kind}
-          onSelect={() => onSelect(card.kind)} selectOnTouch lazy />
+          onSelect={() => onSelect(card.kind)} lazy />
       ))}
     </div>
   </div>
@@ -133,7 +132,7 @@ export function DiscardPicker({ cards, text, onChoose }: {
     <div className="ek-discards" tabIndex={0} aria-label={text.discard}>
       {visible.length ? visible.map(card => (
         <InspectableCard key={card.id} card={card} text={text} selected={selected === card.id}
-          onSelect={() => setSelected(card.id)} selectOnTouch lazy />
+          onSelect={() => setSelected(card.id)} lazy />
       )) : <p>{text.noMatches}</p>}
     </div>
     <div className="ek-row ek-confirm-row">
