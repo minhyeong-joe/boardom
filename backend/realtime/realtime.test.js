@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import crypto, { randomBytes, randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { createServer } from "node:http";
+import { syncBuiltinESMExports } from "node:module";
 import test from "node:test";
 import express from "express";
 import mongoose from "mongoose";
@@ -318,7 +319,7 @@ test("Exploding Kittens local practice adds playable bots without adding room me
 	assert.equal((await send(ExplodingKittensGameEvents.REQUEST_STATE)).state.result.reason, "end-early");
 });
 
-test("Exploding Kittens clocks cue only the owner, lock late actions, and cancel pending work on End Early", { timeout: 8_000 }, async (t) => {
+test("Exploding Kittens reaction clocks expire silently and turn clocks cue only the owner", { timeout: 8_000 }, async (t) => {
 	const { newClient } = await startServer(t, {
 		resolveIdentity(socket) {
 			const userId = socket.handshake.auth.ticket;
@@ -333,14 +334,35 @@ test("Exploding Kittens clocks cue only the owner, lock late actions, and cancel
 	assert.equal((await send(guest, RoomEvents.JOIN)).ok, true);
 	assert.equal((await send(guest, RoomEvents.READY, { isReady: true })).ok, true);
 	t.mock.timers.enable({ apis: ["Date", "setTimeout"], now: Date.now() });
+	// Deal a Shuffle card to the host so the reaction resolves back to the same turn.
+	const pickCard = t.mock.method(crypto, "randomInt", count => 13 % count);
+	syncBuiltinESMExports();
+	t.after(() => {
+		pickCard.mock.restore();
+		syncBuiltinESMExports();
+	});
 	assert.equal((await send(host, ExplodingKittensGameEvents.START)).ok, true);
 	t.mock.timers.tick(EXPLODING_KITTENS_FEEDBACK.deal);
+	const initial = await read(host);
+	const shuffle = initial.hand.find(card => card.kind === "shuffle");
+	let otherCues = 0;
+	guest.on(GAME_TIMER_EXPIRED, () => otherCues++);
+	assert.equal((await send(host, ExplodingKittensGameEvents.ACTION, {
+		matchId: initial.matchId, decisionId: initial.decisionId, commandId: "shuffle",
+		action: { type: "play-card", cardId: shuffle.id },
+	})).ok, true);
+	const reaction = await read(guest);
+	assert.equal(reaction.phase, "reaction");
+	assert.equal(reaction.timer.isOwner, true);
+	t.mock.timers.tick(reaction.timer.remainingMs);
+	assert.equal((await read(guest)).timer.expired, true);
+	assert.equal(otherCues, 0);
+	t.mock.timers.tick(GAME_TIMER_EXPIRY_DELAY_MS);
 	const turn = await read(host);
+	assert.equal(turn.phase, "turn");
 	const { matchId, decisionId, drawCount } = turn;
 	assert.equal(turn.timer.durationMs, 30_000);
 	const expiration = receive(host, GAME_TIMER_EXPIRED);
-	let otherCues = 0;
-	guest.on(GAME_TIMER_EXPIRED, () => otherCues++);
 	t.mock.timers.tick(turn.timer.durationMs);
 	assert.equal((await expiration).decisionId, decisionId);
 	assert.equal(otherCues, 0);
