@@ -262,6 +262,40 @@ test('Assassinate refunds on a failed action claim before the claimant loses fin
   assert.deepEqual(game.history.filter(({ type }) => type === 'coins').map(({ amount }) => amount), [-3, 3])
 })
 
+for (const [attack, cost] of [['coup', 7], ['assassinate', 3]]) {
+  test(`${attack} automatically reveals the last influence and plays its feedback before finishing`, () => {
+    const game = match(2, { feedbackMs: COUP_FEEDBACK_MS })
+    const target = seat(game, 'b')
+    seat(game, 'a').coins = cost
+    target.hand[0].revealed = true
+    moves(game, ['a', declare(attack, 'b')])
+    const declaration = view(game, 'b')
+    const now = declaration.feedback.endsAt
+    assert.equal(declaration.seats[1].influence[1].kind, 'active')
+    assert.equal(advanceCoupFeedback(game, declaration.decisionId, now), true)
+    if (attack === 'assassinate') {
+      for (const phase of ['action-challenge', 'block']) {
+        assert.equal(game.decision.phase, phase)
+        assert.equal(applyCoupAction(game, 'b', game.decisionId, pass, now), undefined)
+      }
+    }
+
+    const loss = view(game, 'b')
+    assert.equal(loss.phase, 'feedback')
+    assert.equal(loss.choice, null)
+    assert.equal(loss.timer, null)
+    assert.equal(loss.result, null)
+    assert.deepEqual(view(game).seats[1].influence[1], { kind: 'revealed', role: target.hand[1].role })
+    assert.equal(loss.seats[1].placement, 2)
+    const event = loss.history.find(({ id }) => id === loss.feedback.eventId)
+    assert.equal(event.type, 'revealed')
+    assert.equal(event.slot, 1)
+    assert.equal(event.reason, attack)
+    assert.equal(advanceCoupFeedback(game, loss.decisionId, loss.feedback.endsAt), true)
+    assert.equal(game.result.winnerId, 'a')
+  })
+}
+
 test('Assassinate preserves the charge and orders both double-loss paths, skipping an impossible second loss', () => {
   for (const scenario of ['failed-challenge', 'failed-block', 'one-card', 'proven-block']) {
     const game = match()
@@ -282,7 +316,6 @@ test('Assassinate preserves the charge and orders both double-loss paths, skippi
       moves(game, ['b', challenge], ['a', prove(0)], ['b', reveal(0)])
       if (scenario === 'failed-challenge') moves(game, ['b', pass])
     }
-    if (scenario === 'failed-challenge' || scenario === 'failed-block') moves(game, ['b', reveal(1)])
     assert.equal(seat(game, 'a').coins, 0)
     assert.equal(game.decision.phase, 'turn')
     assert.equal(game.turnOwnerId, scenario === 'proven-block' ? 'b' : 'c')
