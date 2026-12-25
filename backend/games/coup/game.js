@@ -196,6 +196,8 @@ function resolveAction(game, now) {
   }
   if (action === 'coup' || action === 'assassinate') {
     if (target.placement) return advance(game, now, 'no-target')
+    const slots = activeSlots(target)
+    if (slots.length === 1) return resolveInfluenceLoss(game, now, target, slots[0], action, 'resolve')
     return openDecision(game, now, { phase: 'influence-loss', userId: targetId, continuation: 'resolve', reason: action }, 'private')
   }
   if (action === 'exchange' && living(game).length > 1) {
@@ -324,6 +326,10 @@ function beginLoss(game, now, userId, continuation, reason) {
 function loseInfluence(game, now, seat, { type, slot }) {
   if (type !== 'reveal' || !activeSlots(seat).includes(slot)) return 'INVALID_INFLUENCE'
   const { reason, continuation } = game.decision
+  return resolveInfluenceLoss(game, now, seat, slot, reason, continuation)
+}
+
+function resolveInfluenceLoss(game, now, seat, slot, reason, continuation) {
   const eventId = reveal(game, seat, slot, reason)
   if (!activeSlots(seat).length) eliminate(game, seat, 'influence')
   pause(game, now, 'effect', { step: 'after-loss', continuation }, eventId)

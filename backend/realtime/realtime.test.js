@@ -578,7 +578,13 @@ test("Coup sockets authorize spectator hands and chat, arbitrate responses, and 
 	host = await open("coup-match-host");
 	const hostResumed = receive(host, CoupGameEvents.STATE);
 	assert.equal((await send(host, RoomEvents.RESUME)).ok, true);
-	assert.deepEqual((await hostResumed).state, proof);
+	const { state: resumedProof } = await hostResumed;
+	assert.ok(resumedProof.timer.remainingMs > 0);
+	assert.ok(resumedProof.timer.remainingMs <= proof.timer.remainingMs);
+	assert.deepEqual(resumedProof, {
+		...proof,
+		timer: { ...proof.timer, remainingMs: resumedProof.timer.remainingMs },
+	});
 	const loss = receiveCoupPhase(host, "influence-loss");
 	assert.equal((await act(host, proof, { type: "concede" })).ok, true);
 	const feedback = await read(spectator);
@@ -612,7 +618,10 @@ test("Coup sockets authorize spectator hands and chat, arbitrate responses, and 
 	assert.equal(departed.seats[1].coins, 0);
 	assert.ok(departed.seats[1].influence.every(({ kind }) => kind === "revealed"));
 	t.mock.timers.tick(GAME_TIMER_EXPIRY_DELAY_MS);
-	assert.deepEqual(await read(host), departed);
+	assert.deepEqual(await read(host), {
+		...departed,
+		timer: { ...departed.timer, remainingMs: departed.timer.remainingMs - GAME_TIMER_EXPIRY_DELAY_MS },
+	});
 	t.mock.timers.tick(departed.timer.durationMs - GAME_TIMER_EXPIRY_DELAY_MS);
 	const lockedTurn = await read(host);
 	assert.equal(lockedTurn.timer.expired, true);
