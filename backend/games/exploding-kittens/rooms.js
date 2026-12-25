@@ -390,9 +390,11 @@ function expireClock(io, room, game, now) {
     logTransition('exploding-kittens:timeout', room, undefined, game)
     publishTransition(io, room, game)
   })
-  for (const member of room.players) {
-    if (member.isConnected && owners.includes(member.userId)) {
-      io.sockets.get(member.socketId)?.emit(GAME_TIMER_EXPIRED, { roomId: room.id, matchId: game.matchId, decisionId })
+  if (game.decision.phase !== 'reaction') {
+    for (const member of room.players) {
+      if (member.isConnected && owners.includes(member.userId)) {
+        io.sockets.get(member.socketId)?.emit(GAME_TIMER_EXPIRED, { roomId: room.id, matchId: game.matchId, decisionId })
+      }
     }
   }
   publishGame(io, room)
