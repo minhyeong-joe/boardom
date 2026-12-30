@@ -3,6 +3,13 @@ import { ArrowLeft, ChevronDown, Dices } from 'lucide-react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
 import type { CodenamesStanding, MatchDetail, MatchHistoryResult, MatchRow, SecretHitlerStanding, ValeStanding } from '../../../shared/match-history'
 import { CODENAMES_GAME_ID } from '../../../shared/codenames-room.mjs'
+import { COUP_GAME_ID } from '../../../shared/coup-room.mjs'
+import { EXPLODING_KITTENS_GAME_ID } from '../../../shared/exploding-kittens-room.mjs'
+import type { CoupHistoryDetails } from '../../../shared/match-history'
+import { RankBadge } from '../components/RankBadge'
+import { CoupCoinCount } from '../games/coup/GamePieces'
+import { MatchPlayerName } from '../components/MatchPlayerName'
+import { CoupResultCards, CoupStatsList } from '../games/coup/CoupStats'
 import { SECRET_HITLER_GAME_ID } from '../../../shared/secret-hitler-room.mjs'
 import type { SplendorStanding } from '../../../shared/splendor-match'
 import { SPLENDOR_MAX_SCORES, type SplendorMaxScore } from '../../../shared/splendor-room.mjs'
@@ -83,6 +90,30 @@ function MatchDetails({ matchId, playerId, language }: { matchId: string; player
     return <Suspense fallback={loading}>
       <SecretHitlerStandings players={match.players as SecretHitlerStanding[]} language={language} />
     </Suspense>
+  }
+  if (match.resultVersion === 1 && (match.gameId === COUP_GAME_ID || match.gameId === EXPLODING_KITTENS_GAME_ID)) {
+    const isCoup = match.gameId === COUP_GAME_ID
+    return (
+      <ol className={`m-0 grid list-none gap-2 p-0 ${isCoup ? 'sm:grid-cols-2' : ''}`}>
+        {match.players.map((player, index) => {
+          const details = isCoup ? player.details as CoupHistoryDetails : undefined
+          return (
+            <li key={index} className="grid min-w-0 content-start gap-2 rounded-lg border border-line bg-surface p-3">
+              <div className="flex items-center gap-2">
+                {player.rank && <RankBadge rank={player.rank} language={language} />}
+                <MemberAvatar avatarId={player.avatarId} size={40} previewName={player.displayName} />
+                <MatchPlayerName player={player} language={language} className="min-w-0 font-semibold" />
+              </div>
+              {details?.influence && <div className="flex items-start justify-between gap-2">
+                <CoupResultCards influence={details.influence} language={language} />
+                {details.coins !== undefined && <CoupCoinCount count={details.coins} language={language} />}
+              </div>}
+              {details && <CoupStatsList stats={details} language={language} />}
+            </li>
+          )
+        })}
+      </ol>
+    )
   }
   return <p className="m-0 text-sm text-muted">{messages.historyDetailsUnavailable}</p>
 }

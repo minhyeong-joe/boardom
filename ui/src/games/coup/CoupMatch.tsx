@@ -8,9 +8,10 @@ import type { Language } from '../../i18n/translations'
 import { translations } from '../../i18n/translations'
 import { CoupActionPanel, type CoupActionPanelState } from './ActionPanel'
 import { coupRoleImages } from './assets'
-import { CoupCoinCount, CoupInfluenceCard } from './GamePieces'
+import { CoupCoinCount } from './GamePieces'
 import { CoupPhasePanel, CoupTable, type CoupBoardTimer } from './GameTable'
 import { CoupTransferAnimation } from './CoupTransferAnimation'
+import { CoupResultCards, CoupStatsList } from './CoupStats'
 import { coupDeclaration, coupHistoryLabel, coupMatchText, coupRoleTerm, coupText } from './i18n'
 import type { CoupPlayerView } from './PlayerArea'
 import { coupTurnActions, isChallengeInfluenceLoss, type CoupPanelChoice } from './pieces'
@@ -282,17 +283,8 @@ export function CoupMatchResult({ game, language, disabled, onReturn }: {
                 {standing?.reason === 'departure' && <span className="text-xs text-muted">{text.departed}</span>}
                 <CoupCoinCount count={coins} language={language} />
               </header>
-              <div className="grid grid-cols-[repeat(2,minmax(0,4.5rem))] gap-2">
-                {influence.map((card, slot) => <figure key={slot} className="m-0 grid justify-items-center gap-1 text-center">
-                  <CoupInfluenceCard influence={card} language={language} />
-                  <figcaption className="text-xs font-semibold wrap-anywhere">{coupText[language].roles[card.role]}</figcaption>
-                </figure>)}
-              </div>
-              <dl className="m-0 grid grid-cols-[1fr_auto] gap-x-2 gap-y-1 border-t border-line pt-2 text-xs">
-                <dt>{text.challengedStat}</dt><dd className="m-0 text-end tabular-nums">{stats.challenged}</dd>
-                <dt>{text.bluffsStat}</dt><dd className="m-0 text-end tabular-nums">{stats.caughtBluffs} / {stats.bluffs}</dd>
-                <dt>{text.challengesStat}</dt><dd className="m-0 text-end tabular-nums">{stats.successfulChallenges} / {stats.challenges}</dd>
-              </dl>
+              <CoupResultCards influence={influence} language={language} />
+              <CoupStatsList stats={stats} language={language} />
             </li>
           )
         })}

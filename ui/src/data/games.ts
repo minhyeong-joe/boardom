@@ -139,7 +139,6 @@ export const games: readonly Game[] = [
     rulebook: { url: 'https://officialgamerules.org/wp-content/uploads/2025/02/Coup-Rulebook.pdf' },
     banner: coupBanner,
     cover: coupCover,
-    betaTest: true,
   },
   {
     id: 'exploding-kittens',
@@ -158,6 +157,5 @@ export const games: readonly Game[] = [
     rulebook: { url: 'https://dumekj556jp75.cloudfront.net/ek-party-pack/EK_Party_Pack-Rules_wAttack.pdf' },
     banner: explodingKittensBanner,
     cover: explodingKittensCover,
-    betaTest: true,
   },
 ]

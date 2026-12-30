@@ -5,6 +5,7 @@ import { COUP_FIRST_PLAYER_MODES, COUP_GAME_ID, COUP_PACES, COUP_PLAYER_COUNTS }
 import { GAME_TIMER_EXPIRED, GAME_TIMER_EXPIRY_DELAY_MS } from '../../../shared/game-timer.mjs'
 import { LobbyEvents, RoomEvents } from '../../realtime/rooms/events.js'
 import { createRoomHandlers } from '../../realtime/rooms/handlers.js'
+import { persistRankedResult } from '../../matches/ranked.js'
 import { matchSeats, nextStartingSeat } from '../../realtime/rooms/seats.js'
 import { registerRoomSockets } from '../../realtime/rooms/sockets.js'
 import { createRoomStore, roomMembers } from '../../realtime/rooms/store.js'
@@ -103,7 +104,7 @@ const handlers = createRoomHandlers(coupRooms, {
 
 export const removeAccountFromCoup = handlers.removeAccountFromRooms
 
-export function registerCoupRooms(io, resolveIdentity, acquireMembership, roomNamespaces) {
+export function registerCoupRooms(io, resolveIdentity, acquireMembership, roomNamespaces, saveMatch) {
   registerRoomSockets(io, {
     store: coupRooms, handlers, resolveIdentity, acquireMembership, roomNamespaces, logSocketEvent,
     onRoomResume: sendState,
@@ -128,7 +129,7 @@ export function registerCoupRooms(io, resolveIdentity, acquireMembership, roomNa
       },
     },
     onConnection(socket, restoreRoom) {
-      registerRequest(socket, CoupGameEvents.START, (room, payload, now) => startMatch(io, socket, room, now, payload.fillBots))
+      registerRequest(socket, CoupGameEvents.START, (room, payload, now) => startMatch(io, socket, room, now, payload.fillBots, saveMatch))
       registerRequest(socket, CoupGameEvents.REQUEST_STATE, (room) => ({
         ok: true, roomId: room.id, state: memberView(socket, room),
       }), restoreRoom)
@@ -141,7 +142,7 @@ function isBotMatch(game) {
   return game.seats.some(({ isBot }) => isBot)
 }
 
-function startMatch(io, socket, room, now, fillBots = false) {
+function startMatch(io, socket, room, now, fillBots = false, saveMatch) {
   if (room.hostSocketId !== socket.id) return { ok: false, code: 'NOT_HOST' }
   if (typeof fillBots !== 'boolean') return { ok: false, code: 'INVALID_PAYLOAD' }
   if (fillBots && !testBotsEnabled()) return { ok: false, code: 'TEST_BOTS_DISABLED' }
@@ -163,7 +164,7 @@ function startMatch(io, socket, room, now, fillBots = false) {
   })
   if (rotating) room[rotationKey] = startIndex
   reviews.delete(room)
-  matches.set(room, { game, accepted: new Map() })
+  matches.set(room, { game, saveMatch, accepted: new Map() })
   closeRoomVote(io, room)
   room.status = 'in-progress'
   publishRoom(io, room)
@@ -229,6 +230,7 @@ function finishRoom(io, room, game) {
   closeRoomVote(io, room)
   reviews.set(room, new Map(roomMembers(room).map(({ userId }) => [userId, game])))
   for (const player of room.players) player.isReady = player.userId === room.hostUserId
+  persistRankedResult(game, COUP_GAME_ID, matches.get(room).saveMatch)
   room.status = 'finished'
   reopenRoom(room)
   publishRoom(io, room)

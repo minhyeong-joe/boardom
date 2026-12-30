@@ -7,6 +7,7 @@ import {
 import { GAME_TIMER_EXPIRED, GAME_TIMER_EXPIRY_DELAY_MS } from '../../../shared/game-timer.mjs'
 import { LobbyEvents, RoomEvents } from '../../realtime/rooms/events.js'
 import { createRoomHandlers } from '../../realtime/rooms/handlers.js'
+import { persistRankedResult } from '../../matches/ranked.js'
 import { matchSeats, nextStartingSeat } from '../../realtime/rooms/seats.js'
 import { registerRoomSockets } from '../../realtime/rooms/sockets.js'
 import { createRoomStore, roomMembers } from '../../realtime/rooms/store.js'
@@ -129,7 +130,7 @@ const handlers = createRoomHandlers(explodingKittensRooms, {
 
 export const removeAccountFromExplodingKittens = handlers.removeAccountFromRooms
 
-export function registerExplodingKittensRooms(io, resolveIdentity, acquireMembership, roomNamespaces) {
+export function registerExplodingKittensRooms(io, resolveIdentity, acquireMembership, roomNamespaces, saveMatch) {
   registerRoomSockets(io, {
     store: explodingKittensRooms, handlers, resolveIdentity, acquireMembership, roomNamespaces, logSocketEvent,
     onRoomResume: sendState,
@@ -154,7 +155,7 @@ export function registerExplodingKittensRooms(io, resolveIdentity, acquireMember
       },
     },
     onConnection(socket, restoreRoom) {
-      registerRequest(socket, ExplodingKittensGameEvents.START, (room, payload, now) => startMatch(io, socket, room, now, payload.fillBots))
+      registerRequest(socket, ExplodingKittensGameEvents.START, (room, payload, now) => startMatch(io, socket, room, now, payload.fillBots, saveMatch))
       registerRequest(socket, ExplodingKittensGameEvents.REQUEST_STATE, room => ({
         ok: true, roomId: room.id, state: memberView(socket, room),
       }), restoreRoom)
@@ -164,7 +165,7 @@ export function registerExplodingKittensRooms(io, resolveIdentity, acquireMember
   })
 }
 
-function startMatch(io, socket, room, now, fillBots = false) {
+function startMatch(io, socket, room, now, fillBots = false, saveMatch) {
   if (room.hostSocketId !== socket.id) return { ok: false, code: 'NOT_HOST' }
   if (typeof fillBots !== 'boolean') return { ok: false, code: 'INVALID_PAYLOAD' }
   if (fillBots && !testBotsEnabled()) return { ok: false, code: 'TEST_BOTS_DISABLED' }
@@ -187,7 +188,7 @@ function startMatch(io, socket, room, now, fillBots = false) {
   if (rotating) room[rotationKey] = startIndex
   reviews.delete(room)
   watchedSeats.delete(room)
-  matches.set(room, { game, accepted: new Map() })
+  matches.set(room, { game, saveMatch, accepted: new Map() })
   closeRoomVote(io, room)
   room.status = 'in-progress'
   publishRoom(io, room)
@@ -303,6 +304,7 @@ function publishTransition(io, room, game) {
     closeRoomVote(io, room)
     reviews.set(room, new Map(roomMembers(room).map(({ userId }) => [userId, game])))
     for (const player of room.players) player.isReady = player.userId === room.hostUserId
+    persistRankedResult(game, EXPLODING_KITTENS_GAME_ID, matches.get(room).saveMatch)
     room.status = 'finished'
     reopenRoom(room)
     publishRoom(io, room)

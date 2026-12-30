@@ -67,9 +67,29 @@ test('challenge feedback plays before reveal prompts, with full clocks and final
   assert.ok(finished.result.players[1].influence.every(card => card.kind === 'active' && card.role))
   assert.equal(finished.result.players[1].coins, 2)
   assert.deepEqual(finished.result.players[0].stats, {
-    challenged: 1, bluffs: 1, caughtBluffs: 1, challenges: 0, successfulChallenges: 0,
+    challenged: 1, bluffs: 1, successfulBluffs: 0, caughtBluffs: 1, challenges: 0, successfulChallenges: 0,
   })
   assert.equal(finished.result.players[1].stats.successfulChallenges, 1)
+})
+
+test('results count unchallenged action and block bluffs and both challenge outcomes', () => {
+  const game = match(2)
+  swapWithCourt(game, 'a', 0, 'duke')
+  moves(game, ['a', declare('foreign-aid')], ['b', block('duke')], ['a', pass])
+  moves(game, ['b', declare('income')])
+  moves(game, ['a', declare('steal', 'b')], ['b', pass], ['b', pass])
+  moves(game, ['b', declare('income')])
+  moves(game, ['a', declare('tax')], ['b', challenge], ['a', prove(0)], ['b', reveal(0)])
+  moves(game, ['b', declare('tax')], ['a', challenge], ['b', concede], ['b', reveal(1)])
+  const [a, b] = view(game).result.players
+  assert.equal(a.stats.bluffs, 1)
+  assert.equal(a.stats.successfulBluffs, 1)
+  assert.equal(b.stats.bluffs, 2)
+  assert.equal(b.stats.successfulBluffs, 1)
+  assert.equal(a.stats.challenges, 1)
+  assert.equal(a.stats.successfulChallenges, 1)
+  assert.equal(b.stats.challenges, 1)
+  assert.equal(b.stats.successfulChallenges, 0)
 })
 
 test('conceding an honest claim wins the challenge without counting a caught bluff', () => {

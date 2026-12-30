@@ -1,4 +1,9 @@
 import type { RoomMemberIdentity } from './room-member.js'
+import type { CoupGameState } from './coup-game.mjs'
+
+type CoupResultPlayer = NonNullable<CoupGameState['result']>['players'][number]
+export type CoupStats = CoupResultPlayer['stats']
+export type CoupHistoryDetails = CoupStats & Partial<Pick<CoupResultPlayer, 'coins' | 'influence'>>
 import type { CodenamesEndReason, CodenamesRole } from './codenames-game.mjs'
 import type { CodenamesTeam } from './codenames-room.mjs'
 import type { SecretHitlerRole } from './secret-hitler-game.mjs'
@@ -20,6 +25,10 @@ export interface MatchHistoryStats {
   gamesPlayed: number
   topGames?: { gameId: string; gamesPlayed: number }[]
   ranks?: { rank: number; gamesPlayed: number }[]
+  averageBluffs?: number
+  averageSuccessfulBluffs?: number
+  averageChallenges?: number
+  averageSuccessfulChallenges?: number
   averageRank?: number | null
   averageScore?: number | null
   maxScore?: number | null
