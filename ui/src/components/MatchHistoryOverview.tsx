@@ -1,6 +1,7 @@
 import { useId } from 'react'
 import type { MatchHistoryStats } from '../../../shared/match-history'
 import { CODENAMES_GAME_ID } from '../../../shared/codenames-room.mjs'
+import { COUP_GAME_ID } from '../../../shared/coup-room.mjs'
 import { SECRET_HITLER_GAME_ID } from '../../../shared/secret-hitler-room.mjs'
 import { games } from '../data/games'
 import { codenamesMatchText } from '../games/codenames/i18n'
@@ -43,7 +44,17 @@ function HistoryColumns({ title, rows, format }: {
 export function MatchHistoryOverview({ stats, game, language }: { stats: MatchHistoryStats; game: string; language: Language }) {
   const messages = translations[language]
   const format = new Intl.NumberFormat(language, { maximumFractionDigits: 1 })
-  const metrics: { label: string; value?: number | null }[] = [{ label: messages.historyGamesPlayed, value: stats.gamesPlayed }]
+  const metrics: { label: string; value?: number | string | null }[] = [{ label: messages.historyGamesPlayed, value: stats.gamesPlayed }]
+  if (game === COUP_GAME_ID) metrics.push(
+    {
+      label: messages.historyAverageBluffs,
+      value: `${format.format(stats.averageSuccessfulBluffs ?? 0)} / ${format.format(stats.averageBluffs ?? 0)}`,
+    },
+    {
+      label: messages.historyAverageChallenges,
+      value: `${format.format(stats.averageSuccessfulChallenges ?? 0)} / ${format.format(stats.averageChallenges ?? 0)}`,
+    },
+  )
   if (game === VALE_GAME_ID) metrics.push(
     { label: messages.historyAverageScore, value: stats.averageScore },
     { label: messages.historyMaxScore, value: stats.maxScore },
@@ -71,7 +82,7 @@ export function MatchHistoryOverview({ stats, game, language }: { stats: MatchHi
         {metrics.map(({ label, value }) => (
           <div key={label} className="rounded-xl border border-line bg-paper p-3 sm:p-4">
             <dt className="text-sm text-muted">{label}</dt>
-            <dd className="m-0 mt-1 text-2xl font-bold tabular-nums">{value == null ? '—' : format.format(value)}</dd>
+            <dd className="m-0 mt-1 text-2xl font-bold tabular-nums">{typeof value === 'number' ? format.format(value) : value ?? '—'}</dd>
           </div>
         ))}
       </dl>

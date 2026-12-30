@@ -27,7 +27,7 @@ export function createCoupGame({ roomId, matchId, players, firstPlayerId, pace, 
     userId, displayName, avatarId, ...(isBot && { isBot: true }),
     coins: count === 2 && userId === firstPlayerId ? 1 : 2,
     hand: [court.pop(), court.pop()],
-    stats: { challenged: 0, bluffs: 0, caughtBluffs: 0, challenges: 0, successfulChallenges: 0 },
+    stats: { challenged: 0, bluffs: 0, successfulBluffs: 0, caughtBluffs: 0, challenges: 0, successfulChallenges: 0 },
   }))
   const game = {
     roomId, matchId, seats, court, pickIndex, firstPlayerId, pace, feedbackMs,
@@ -233,6 +233,13 @@ function declare(game, now, { action, targetId }) {
 }
 
 function closeResponse(game, now) {
+  const { phase } = game.decision
+  if (phase !== 'block') {
+    const { actorId, role, block } = game.pending
+    const claimant = seatFor(game, phase === 'block-challenge' ? block.userId : actorId)
+    const claimedRole = phase === 'block-challenge' ? block.role : role
+    if (!holdsRole(claimant, claimedRole)) claimant.stats.successfulBluffs++
+  }
   switch (game.decision.phase) {
     case 'action-challenge': return offerBlock(game, now)
     case 'block': return resolveAction(game, now)

@@ -275,7 +275,7 @@ export const coupMatchText = {
 		challengeSucceeded: "Challenge succeeded",
 		challengeFailed: "Challenge failed",
 		challengedStat: "Times challenged",
-		bluffsStat: "Bluffs caught / total",
+		bluffsStat: "Bluffs successful / total",
 		challengesStat: "Challenges won / made",
 		proveHelp:
 			"Choose a matching card to prove your claim, or concede and lose one influence.",
@@ -423,7 +423,7 @@ export const coupMatchText = {
 		challengeSucceeded: "도전 성공",
 		challengeFailed: "도전 실패",
 		challengedStat: "도전받은 횟수",
-		bluffsStat: "들킨 블러핑 / 전체",
+		bluffsStat: "성공한 블러핑 / 전체",
 		challengesStat: "성공한 도전 / 전체",
 		proveHelp:
 			"주장한 역할의 카드를 골라 증명하거나, 포기하고 영향력 1개를 잃으세요.",

@@ -117,7 +117,7 @@ export type CoupGameState = {
       userId: string
       coins: number
       influence: [Exclude<CoupInfluence, { kind: 'face-down' }>, Exclude<CoupInfluence, { kind: 'face-down' }>]
-      stats: { challenged: number; bluffs: number; caughtBluffs: number; challenges: number; successfulChallenges: number }
+      stats: { challenged: number; bluffs: number; successfulBluffs: number; caughtBluffs: number; challenges: number; successfulChallenges: number }
     }[]
   } | null
 }

@@ -1,4 +1,4 @@
-import { GalleryHorizontal, Layers, List, Medal, Trophy } from 'lucide-react'
+import { GalleryHorizontal, Layers, List } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
 import type {
   ExplodingKittensAction as Action, ExplodingKittensChoice as Choice,
@@ -8,6 +8,7 @@ import type { Language } from '../../i18n/translations'
 import { translateRoom } from '../../i18n/roomText'
 import { GamePieceDetailsDialog } from '../../components/GamePieceDetailsDialog'
 import { GameTimer, type GameTimerSound } from '../../components/GameTimer'
+import { RankBadge } from '../../components/RankBadge'
 import { MemberAvatar } from '../../components/MemberAvatar'
 import { CardMotionLayer } from './CardMotionLayer'
 import { CardFace, DiscardPicker, FutureOrder, InspectableCard, NamedCardPicker, PlayerSeat, ReinsertKitten } from './GamePieces'
@@ -371,13 +372,7 @@ export function KittensResult({ game, language, disabled, onReturn }: {
         const won = placement?.reason === 'winner'
         return <li key={seat.userId} className={`grid grid-cols-[3rem_auto_minmax(0,1fr)] items-center gap-2 rounded-lg border px-3 py-2 ${
           won ? 'border-warning-line bg-warning-surface' : 'border-line bg-surface'}`}>
-          <span className={placement ? 'grid h-10 w-12 place-content-center justify-items-center rounded-lg bg-paper font-bold tabular-nums' : undefined}>
-            {won ? <Trophy size={17} className="text-warning" aria-hidden="true" />
-              : placement && placement.place <= 3
-                ? <Medal size={15} className={placement.place === 3 ? 'text-[#a96d3e]' : 'text-muted'} aria-hidden="true" />
-                : null}
-            {placement && <><span aria-hidden="true">{placement.place}</span><span className="sr-only">{text.rank(placement.place)}</span></>}
-          </span>
+          {placement ? <RankBadge rank={placement.place} language={language} /> : <span />}
           <MemberAvatar avatarId={seat.avatarId ?? 'avatar_1'} size={40} previewName={seat.displayName} />
           <div className="grid min-w-0">
             <strong className="break-words text-focus-blue">{seat.displayName}</strong>

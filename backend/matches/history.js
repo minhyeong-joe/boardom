@@ -1,6 +1,8 @@
 import { findActiveSession } from '../auth/sessions.js'
 import { sendAuthError } from '../auth/logging.js'
 import { findAcceptedFriend } from '../auth/friends.js'
+import { COUP_GAME_ID } from '../../shared/coup-room.mjs'
+import { EXPLODING_KITTENS_GAME_ID } from '../../shared/exploding-kittens-room.mjs'
 import { CODENAMES_GAME_ID } from '../../shared/codenames-room.mjs'
 import { SECRET_HITLER_GAME_ID } from '../../shared/secret-hitler-room.mjs'
 import { SPLENDOR_DEFAULT_MAX_SCORE, SPLENDOR_MAX_SCORES } from '../../shared/splendor-room.mjs'
@@ -16,6 +18,12 @@ import { publicMatchOutcome, publicStandings } from './standings.js'
 const historyLimit = 20
 const matchIdPattern = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/
 const gameStats = new Map([
+  [COUP_GAME_ID, {
+    averageBluffs: { $avg: '$players.details.bluffs' },
+    averageSuccessfulBluffs: { $avg: '$players.details.successfulBluffs' },
+    averageChallenges: { $avg: '$players.details.challenges' },
+    averageSuccessfulChallenges: { $avg: '$players.details.successfulChallenges' },
+  }],
   [VALE_GAME_ID, valeHistoryStats],
   [SPLENDOR_GAME_ID, splendorHistoryStats],
   [CODENAMES_GAME_ID, codenamesHistoryStats],
@@ -28,7 +36,8 @@ async function findHistoryPlayer(viewerId, player) {
 }
 
 async function summarizeHistory(filter, userId, game) {
-  const rankedGame = game === VALE_GAME_ID || game === SPLENDOR_GAME_ID
+  const rankedGame = game === VALE_GAME_ID || game === SPLENDOR_GAME_ID ||
+    game === COUP_GAME_ID || game === EXPLODING_KITTENS_GAME_ID
   const playedMatches = [
     { $match: filter },
     ...(rankedGame ? [{ $set: { playerCount: { $size: '$players' } } }] : []),
